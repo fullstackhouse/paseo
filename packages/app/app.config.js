@@ -9,6 +9,7 @@ const withAndroidProfileable = require("./plugins/with-android-profileable");
 const withAndroidSplashWindowBackground = require("./plugins/with-android-splash-window-background");
 const withAndroidTransparentNavigationBar = require("./plugins/with-android-transparent-navigation-bar");
 const withFdroidAutolinking = require("./plugins/with-fdroid-autolinking");
+const withFshReleaseSigning = require("./plugins/with-fsh-release-signing");
 const withPasteInput = require("./plugins/with-paste-input");
 const withAndroidScroll = require("./modules/paseo-scroll/app.plugin");
 const withAndroidDisplayMetrics = require("./modules/paseo-display-metrics/app.plugin");
@@ -118,6 +119,12 @@ function resolveVariant(appVariant, isAndroidNightly) {
         envKey: "GOOGLE_SERVICE_INFO_PLIST_DEBUG",
         fallbackRelativePath: "./.secrets/GoogleService-Info.debug.plist",
       }),
+    },
+    // FSH fork: our own sideloaded Android build, installable next to the store app.
+    // No Google services: it is always built with PASEO_FDROID_BUILD=1 (see fsh-android.yml).
+    fsh: {
+      name: "Paseo FSH",
+      packageId: "house.fullstack.paseo",
     },
   };
 
@@ -244,6 +251,7 @@ module.exports = ({ config } = {}) => {
         },
       ],
       ...buildProfile.fdroidPlugins,
+      ...(appVariant === "fsh" ? [withFshReleaseSigning] : []),
       ...(isProfileBuild || isWatchdogBuild ? [withAndroidProfileable] : []),
     ],
     experiments: {
