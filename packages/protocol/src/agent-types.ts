@@ -138,6 +138,7 @@ export interface ProviderSnapshotEntry {
   defaultModeId?: string | null;
   /** The provider can run a session behind an `agent.open.before` wrap. Absent means it cannot. */
   launchWrap?: boolean;
+  supportsPlanApproval?: boolean;
 }
 
 export interface AgentFeatureToggle {
@@ -519,6 +520,7 @@ export type AgentPermissionResponse =
       selectedActionId?: string;
       updatedInput?: AgentMetadata;
       updatedPermissions?: AgentPermissionUpdate[];
+      modeId?: string;
     }
   | {
       behavior: "deny";

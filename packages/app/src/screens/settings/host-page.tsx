@@ -49,6 +49,7 @@ import {
 } from "@/runtime/host-runtime";
 import { ProviderList } from "@/provider-settings";
 import { openProviderSettings } from "@/navigation/settings-navigation";
+import { PlanApprovalModesSection } from "@/screens/settings/plan-approval-modes-section";
 import { HostUsageSection } from "@/usage";
 import { MetadataGenerationPage } from "@/screens/settings/metadata-generation-page";
 import { useSessionStore } from "@/stores/session-store";
@@ -271,6 +272,7 @@ export function HostToolsPage({ serverId }: { serverId: string }) {
           <Text style={styles.emptyText}>{t("settings.host.agents.unavailable")}</Text>
         </View>
       )}
+      <PlanApprovalModesSection serverId={serverId} />
       <AgentSkillsSection serverId={serverId} />
     </View>
   );

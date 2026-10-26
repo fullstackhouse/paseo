@@ -149,6 +149,7 @@ export interface ProviderSnapshotEntry {
   docsUrl?: string;
   defaultModeId?: string | null;
   launchWrap?: boolean;
+  supportsPlanApproval?: boolean;
 }
 
 export interface AgentCreateConfigParent {
@@ -541,6 +542,7 @@ export type AgentPermissionResponse =
       selectedActionId?: string;
       updatedInput?: AgentMetadata;
       updatedPermissions?: AgentPermissionUpdate[];
+      modeId?: string;
     }
   | {
       behavior: "deny";

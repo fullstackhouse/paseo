@@ -79,6 +79,8 @@ export interface ProviderDefinition extends AgentProviderDefinition {
   derivedFromProviderId: string | null;
   supportsExactMcpPreapproval: boolean;
   supportsLaunchWrap: boolean;
+  /** Emits `plan` permissions and applies the `modeId` of an approval. */
+  supportsPlanApproval: boolean;
   applyToolPolicy: (
     config: AgentSessionConfig,
     toolPolicy: ToolPolicy | undefined,
@@ -164,13 +166,22 @@ interface ProviderContract {
   supportsExactMcpPreapproval: boolean;
   /** Sessions spawn their harness behind an `agent.open.before` wrap. */
   supportsLaunchWrap?: boolean;
+  supportsPlanApproval?: boolean;
   applyToolPolicy?: (provider: string, toolPolicy: ToolPolicy) => ToolPolicy;
 }
 
 // Every built-in provider that starts a local harness honors a wrap; the mock providers start none.
 const PROVIDER_CONTRACTS: Record<string, ProviderContract> = {
-  claude: { supportsExactMcpPreapproval: true, supportsLaunchWrap: true },
-  codex: { supportsExactMcpPreapproval: true, supportsLaunchWrap: true },
+  claude: {
+    supportsExactMcpPreapproval: true,
+    supportsLaunchWrap: true,
+    supportsPlanApproval: true,
+  },
+  codex: {
+    supportsExactMcpPreapproval: true,
+    supportsLaunchWrap: true,
+    supportsPlanApproval: true,
+  },
   copilot: { supportsExactMcpPreapproval: false, supportsLaunchWrap: true },
   opencode: { supportsExactMcpPreapproval: true, supportsLaunchWrap: true },
   pi: { supportsExactMcpPreapproval: false, supportsLaunchWrap: true },
@@ -773,6 +784,7 @@ function createRegistryEntry(
     derivedFromProviderId: resolved.derivedFromProviderId,
     supportsExactMcpPreapproval: resolved.contract.supportsExactMcpPreapproval,
     supportsLaunchWrap: resolved.contract.supportsLaunchWrap === true,
+    supportsPlanApproval: resolved.contract.supportsPlanApproval ?? false,
     applyToolPolicy: (config, toolPolicy) => {
       if (toolPolicy && !resolved.contract.supportsExactMcpPreapproval) {
         throw new ToolPolicyUnsupportedError(provider);
