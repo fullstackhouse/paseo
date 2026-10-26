@@ -166,6 +166,7 @@ export interface ProviderSnapshotEntry {
   launchWrap?: boolean;
   /** User-picked model IDs, in display order. Pickers show these first and fold the rest. */
   shownModels?: string[];
+  supportsPlanApproval?: boolean;
 }
 
 export interface AgentCreateConfigParent {
@@ -594,6 +595,7 @@ export type AgentPermissionResponse =
       selectedActionId?: string;
       updatedInput?: AgentMetadata;
       updatedPermissions?: AgentPermissionUpdate[];
+      modeId?: string;
     }
   | {
       behavior: "deny";

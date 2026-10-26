@@ -1186,6 +1186,8 @@ async function assemblePaseoDaemon({
         createRealpathAwarePathMatcher(workspace.cwd)(cwd)
       );
     },
+    resolvePlanApprovalModeId: (provider) =>
+      daemonConfigStore.get().providers[provider]?.planApprovalModeId,
     logger,
   });
   const runningAgentCwdById = new Map<string, string>();
