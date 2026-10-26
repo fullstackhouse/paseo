@@ -234,6 +234,7 @@ const MutableDaemonProviderConfigSchema = z
     enabled: z.boolean().optional(),
     additionalModels: z.array(MutableDaemonProviderModelSchema).optional(),
     shownModels: z.array(z.string()).optional(),
+    planApprovalModeId: z.string().nullable().optional(),
   })
   .passthrough();
 
@@ -544,6 +545,7 @@ export const ProviderSnapshotEntrySchema = z.object({
   defaultModeId: z.string().nullable().optional(),
   launchWrap: z.boolean().optional(),
   shownModels: z.array(z.string()).optional(),
+  supportsPlanApproval: z.boolean().optional(),
 });
 
 export const CompactProviderSnapshotModelSchema = AgentModelDefinitionSchema.omit({
@@ -680,6 +682,7 @@ export const AgentPermissionResponseSchema: z.ZodType<AgentPermissionResponse> =
       selectedActionId: z.string().optional(),
       updatedInput: z.record(z.string(), z.unknown()).optional(),
       updatedPermissions: z.array(AgentPermissionUpdateSchema).optional(),
+      modeId: z.string().optional(),
     }),
     z.object({
       behavior: z.literal("deny"),

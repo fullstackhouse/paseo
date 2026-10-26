@@ -1297,6 +1297,7 @@ export class ProviderSnapshotManager {
           docsUrl: definition.docsUrl,
           defaultModeId: definition.defaultModeId ?? null,
           ...(definition.supportsLaunchWrap ? { launchWrap: true } : {}),
+          ...(definition.supportsPlanApproval ? { supportsPlanApproval: true } : {}),
         }),
       });
     }

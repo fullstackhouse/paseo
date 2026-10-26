@@ -79,6 +79,8 @@ export interface ProviderDefinition extends AgentProviderDefinition {
    */
   derivedFromProviderId: string | null;
   supportsLaunchWrap: boolean;
+  /** Emits `plan` permissions and applies the `modeId` of an approval. */
+  supportsPlanApproval: boolean;
   createClient: (logger: Logger) => AgentClient;
   resolveCreateConfig: (input: ResolveAgentCreateConfigInput) => ResolveAgentCreateConfigResult;
   isCreateConfigUnattended: (input: AgentCreateConfigUnattendedInput) => boolean;
@@ -158,12 +160,13 @@ interface ResolvedProvider {
 interface ProviderContract {
   /** Sessions spawn their harness behind an `agent.open.before` wrap. */
   supportsLaunchWrap?: boolean;
+  supportsPlanApproval?: boolean;
 }
 
 // Every built-in provider that starts a local harness honors a wrap; the mock providers start none.
 const PROVIDER_CONTRACTS: Record<string, ProviderContract> = {
-  claude: { supportsLaunchWrap: true },
-  codex: { supportsLaunchWrap: true },
+  claude: { supportsLaunchWrap: true, supportsPlanApproval: true },
+  codex: { supportsLaunchWrap: true, supportsPlanApproval: true },
   copilot: { supportsLaunchWrap: true },
   opencode: { supportsLaunchWrap: true },
   pi: { supportsLaunchWrap: true },
@@ -763,6 +766,7 @@ function createRegistryEntry(
     enabled: resolved.enabled,
     derivedFromProviderId: resolved.derivedFromProviderId,
     supportsLaunchWrap: resolved.contract.supportsLaunchWrap === true,
+    supportsPlanApproval: resolved.contract.supportsPlanApproval ?? false,
     createClient: (providerLogger: Logger) =>
       createResolvedProviderClient(providerLogger, provider, resolved),
     resolveCreateConfig: modelClient.resolveCreateConfig ?? resolveDefaultAgentCreateConfig,
