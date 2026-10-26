@@ -19,6 +19,8 @@ import { useWorkspaceDirectory } from "@/stores/session-store-hooks";
 import { defaultChangesState, changesStateSchema } from "@/panels/changes/state";
 import { usePanelState } from "@/panels/use-panel-state";
 import { RenderProfile } from "@/utils/render-profiler";
+import { useHostFeature } from "@/runtime/host-features";
+import type { DiffImagePreviewSource } from "@/git/diff-document/types";
 
 function useDiffPanelPreferences() {
   const { settings } = useAppSettings();
@@ -157,6 +159,14 @@ export function CommitDiffPanel() {
     enabled: Boolean(cwd),
   });
   const mode = useMemo(() => ({ kind: "commit" as const }), []);
+  const imagePreviewSupported = useHostFeature(serverId, "checkoutDiffImages");
+  const imagePreview = useMemo<DiffImagePreviewSource | undefined>(
+    () =>
+      imagePreviewSupported && cwd
+        ? { serverId, cwd, source: { kind: "commit", sha: target.sha } }
+        : undefined,
+    [cwd, imagePreviewSupported, serverId, target.sha],
+  );
 
   let body: ReactNode;
   if (!cwd) {
@@ -182,6 +192,7 @@ export function CommitDiffPanel() {
         files={files}
         scrollStateRef={diffScrollStateRef}
         displayPreferences={panelPreferences.displayPreferences}
+        imagePreview={imagePreview}
         mode={mode}
       />
     );
