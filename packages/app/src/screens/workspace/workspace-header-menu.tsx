@@ -167,6 +167,28 @@ function WorkspaceHeaderWorkspaceActionItems({
   );
 }
 
+/** Archive for both header menus — the same flow, risk warning and redirect as the sidebar row. */
+function WorkspaceHeaderArchiveItem({ workspace }: { workspace: WorkspaceRef }) {
+  const { t } = useTranslation();
+  const { canArchive, archive } = useWorkspaceArchiveAction(workspace);
+  const handleArchiveWorkspace = useCallback(() => {
+    archive();
+  }, [archive]);
+  return (
+    <>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem
+        testID="workspace-header-archive-workspace"
+        leading={MENU_ARCHIVE_ICON}
+        disabled={!canArchive}
+        onSelect={handleArchiveWorkspace}
+      >
+        {t("sidebar.workspace.actions.archiveWorkspace")}
+      </DropdownMenuItem>
+    </>
+  );
+}
+
 function workspaceHeaderMenuButtonStyle({
   hovered,
   pressed,
@@ -212,6 +234,7 @@ export function WorkspaceHeaderMenuDesktop({
           {...workspaceActions}
           archivedAgentsTrigger={archivedAgents.trigger}
         />
+        <WorkspaceHeaderArchiveItem workspace={workspace} />
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -304,10 +327,6 @@ export function WorkspaceHeaderMenuMobile({
   const handleEditProfiles = useCallback(() => {
     router.push(buildSettingsHostSectionRoute(serverId, "terminals") as Href);
   }, [serverId, router]);
-  const { canArchive, archive } = useWorkspaceArchiveAction(workspace);
-  const handleArchiveWorkspace = useCallback(() => {
-    archive();
-  }, [archive]);
   const scriptsMenu = useWorkspaceScriptsMenuPages(scripts);
   const pluginMenu = usePluginWorkspaceMenu(serverId, workspaceId);
   const archivedAgents = useArchivedAgentsMenu(workspace);
@@ -402,15 +421,7 @@ export function WorkspaceHeaderMenuMobile({
           reopenClosedTabItem={reopenClosedTabItem}
           archivedAgentsTrigger={archivedAgents.trigger}
         />
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          testID="workspace-header-archive-workspace"
-          leading={MENU_ARCHIVE_ICON}
-          disabled={!canArchive}
-          onSelect={handleArchiveWorkspace}
-        >
-          {t("sidebar.workspace.actions.archiveWorkspace")}
-        </DropdownMenuItem>
+        <WorkspaceHeaderArchiveItem workspace={workspace} />
         <DropdownMenuSeparator />
         <DropdownMenuLabel>{t("workspace.tabs.actions.terminalProfilesMenu")}</DropdownMenuLabel>
         {profiles.map((profile) => (
