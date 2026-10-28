@@ -17,6 +17,8 @@ import { DensityIcon } from "@/components/ui/density-icon";
 import { PressHighlight as Pressable } from "@/components/ui/press-highlight";
 import { useSidebarViewStore } from "@/stores/sidebar-view-store";
 import { density, densityIconBox } from "@/styles/density";
+import { ALL_PROJECT_CATEGORIES } from "@/projects/categories/model";
+import { useProjectCategoriesStore } from "@/projects/categories/store";
 
 function rowStyle({
   hovered = false,
@@ -81,13 +83,15 @@ export function SidebarFilterEmptyState() {
   const { t } = useTranslation();
   const clearLabelFilter = useSidebarViewStore((state) => state.clearLabelFilter);
   const clearProjectFilters = useSidebarViewStore((state) => state.clearProjectFilters);
+  const selectProjectCategory = useProjectCategoriesStore((state) => state.select);
   // Clears every filter that can empty the list, not just the one that did. The row names no
   // filter, so a Clear that undid only one of two active filters would leave it on screen looking
   // like it had failed.
   const clearFilters = useCallback(() => {
     clearLabelFilter();
     clearProjectFilters();
-  }, [clearLabelFilter, clearProjectFilters]);
+    selectProjectCategory(ALL_PROJECT_CATEGORIES);
+  }, [clearLabelFilter, clearProjectFilters, selectProjectCategory]);
 
   return (
     <View style={styles.list} testID="sidebar-filter-empty-state">

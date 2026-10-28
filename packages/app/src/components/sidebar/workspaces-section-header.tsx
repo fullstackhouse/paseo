@@ -8,6 +8,7 @@ import { sectionActionSlot } from "@/components/sidebar/sidebar-metrics";
 import { SidebarSectionHeader } from "@/components/sidebar/sidebar-section-header";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIsCompactFormFactor } from "@/constants/layout";
+import { ProjectCategorySwitcher } from "@/projects/categories/menu";
 import { useSidebarCollapsedSectionsStore } from "@/stores/sidebar-collapsed-sections-store";
 
 /**
@@ -29,7 +30,7 @@ export function WorkspacesSectionHeader({ ruled, peek }: { ruled: boolean; peek:
       showRule={false}
       peek={peek}
       testID="sidebar-workspaces-section-header"
-      actions={isCompact ? undefined : displayMenuAction}
+      actions={isCompact ? categorySwitcherAction : desktopActions}
     />
   );
 }
@@ -49,8 +50,15 @@ function DisplayMenuAction() {
   );
 }
 
-// One element for every render, so the header's `actions` prop keeps its identity.
-const displayMenuAction = <DisplayMenuAction />;
+// One element per layout for every render, so the header's `actions` prop keeps its identity.
+// The category switcher is the only way back out of a category, so compact keeps it too.
+const categorySwitcherAction = <ProjectCategorySwitcher />;
+const desktopActions = (
+  <>
+    <ProjectCategorySwitcher />
+    <DisplayMenuAction />
+  </>
+);
 
 const styles = StyleSheet.create((theme) => ({
   railSlot: sectionActionSlot(SIDEBAR_DISPLAY_MENU_TRIGGER_SIZE),

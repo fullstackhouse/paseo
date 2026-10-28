@@ -174,6 +174,12 @@ import { useHostBadges } from "@/hosts/use-host-badges";
 import { useSidebarRowItems } from "@/components/sidebar/display-preferences/model";
 import { PullRequestStateIcon } from "@/git/pull-request-state-icon";
 import { bySizing, controlSizingForLayout, TOUCH_TARGET } from "@/components/ui/control-geometry";
+import { ProjectCategorySubTrigger, useProjectCategoryMenuPages } from "@/projects/categories/menu";
+import {
+  ALL_PROJECT_CATEGORIES,
+  resolveProjectCategorySelection,
+} from "@/projects/categories/model";
+import { useProjectCategoriesStore } from "@/projects/categories/store";
 
 const workspaceKeyExtractor = (workspace: SidebarWorkspacePlacement) => workspace.workspaceKey;
 
@@ -513,6 +519,7 @@ function ProjectMenuItems({
           {t("sidebar.project.actions.openNewWindow")}
         </ContextMenuItem>
       ) : null}
+      <ProjectCategorySubTrigger projectViewKey={projectViewKey} />
       <OpenInFileManagerMenuItem
         serverId={localDaemonServerId}
         surface="context"
@@ -795,6 +802,7 @@ function ProjectHeaderRow({
   const projectPath = resolveSidebarProjectLocalPath(project, localDaemonServerId);
   const settingsTarget = project.hosts[0] ?? null;
   const isTouchSizing = controlSizingForLayout(useIsCompactFormFactor()) === "touch";
+  const categoryPages = useProjectCategoryMenuPages(project.viewKey);
   const handleBeginWorkspaceSetup = useCallback(() => {
     if (!worktreeTarget) {
       return;
@@ -953,6 +961,7 @@ function ProjectHeaderRow({
       <ContextMenuContent
         align="start"
         width={220}
+        pages={categoryPages}
         testID={`sidebar-project-context-menu-${project.viewKey}`}
       >
         <ProjectMenuItems
@@ -2136,12 +2145,14 @@ function resolveWorkspacesSectionLayout({
   unpinnedProjectCount,
   hasActiveHostFilter,
   hasActiveProjectFilter,
+  hasActiveProjectCategory,
   sidebarFilterEmpty,
 }: {
   projectCount: number;
   unpinnedProjectCount: number;
   hasActiveHostFilter: boolean;
   hasActiveProjectFilter: boolean;
+  hasActiveProjectCategory: boolean;
   sidebarFilterEmpty: boolean;
 }): { showHeader: boolean; firstItem: "row" | "groupHeader" } {
   return {
@@ -2150,6 +2161,7 @@ function resolveWorkspacesSectionLayout({
       unpinnedProjectCount > 0 ||
       hasActiveHostFilter ||
       hasActiveProjectFilter ||
+      hasActiveProjectCategory ||
       sidebarFilterEmpty,
     firstItem: sidebarFilterEmpty || projectCount === 0 ? "row" : "groupHeader",
   };
@@ -2199,6 +2211,9 @@ function ProjectModeList({
 }) {
   const { t } = useTranslation();
   const hasActiveHostFilter = useSidebarViewStore((state) => state.hostFilters.length > 0);
+  const hasActiveProjectCategory = useProjectCategoriesStore(
+    (state) => resolveProjectCategorySelection(state) !== ALL_PROJECT_CATEGORIES,
+  );
   const [creatingWorkspaceIds, setCreatingWorkspaceIds] = useState<Set<string>>(() => new Set());
   const creatingWorkspaceTimeoutsRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(
     new Map(),
@@ -2597,13 +2612,15 @@ function ProjectModeList({
   // projects exist and every project has been hoisted into Pinned with no active filters. Every
   // filter that can empty this branch needs a term here: a project filter pinned to a project
   // whose chats are all pinned leaves `unpinnedProjects` empty, and without its term the header
-  // would go with it, taking the only route back to the filter page.
+  // would go with it, taking the only route back to the filter page. The header also holds the
+  // project category switcher, the only way back out of a category.
   const { showHeader: showWorkspacesHeader, firstItem: workspacesFirstItem } =
     resolveWorkspacesSectionLayout({
       projectCount: projects.length,
       unpinnedProjectCount: unpinnedProjects.length,
       hasActiveHostFilter,
       hasActiveProjectFilter,
+      hasActiveProjectCategory,
       sidebarFilterEmpty,
     });
   const workspacesBody = sidebarFilterEmpty ? <SidebarFilterEmptyState /> : projectBody;
