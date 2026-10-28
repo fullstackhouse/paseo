@@ -15,6 +15,8 @@ import { usePathname } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { useSidebarRowItems } from "@/components/sidebar/display-preferences/model";
 import { filterWorkspacesByLabels } from "@/components/sidebar/sidebar-labels";
+import { createProjectCategoryMatcher } from "@/projects/categories/model";
+import { useProjectCategoriesStore } from "@/projects/categories/store";
 import {
   filterWorkspacesByProjects,
   resolveActiveProjectFilters,
@@ -443,6 +445,20 @@ function useSidebarFilteredData(options: {
   const projectFilters = useSidebarViewStore((state) => state.projectFilters);
   const hostFilters = useSidebarViewStore((state) => state.hostFilters);
   const reconcileLabelFilter = useSidebarViewStore((state) => state.reconcileLabelFilter);
+  const projectCategories = useProjectCategoriesStore((state) => state.categories);
+  const projectCategoryAssignments = useProjectCategoriesStore((state) => state.assignments);
+  const projectCategorySelection = useProjectCategoriesStore((state) => state.selection);
+  // Like the project filter, a membership test on the project itself: it narrows by
+  // `projectViewKey` and needs no workspace hydration.
+  const matchesProjectCategory = useMemo(
+    () =>
+      createProjectCategoryMatcher({
+        categories: projectCategories,
+        assignments: projectCategoryAssignments,
+        selection: projectCategorySelection,
+      }),
+    [projectCategories, projectCategoryAssignments, projectCategorySelection],
+  );
   const { hosts: labelHosts } = useWorkspaceLabelProjection();
 
   const collapsedProjectKeys = useSidebarCollapsedSectionsStore(
@@ -489,13 +505,22 @@ function useSidebarFilteredData(options: {
 
   const filteredWorkspaceEntriesByKey = useMemo(() => {
     if (!needsEntries) return EMPTY_WORKSPACE_ENTRIES;
-    if (showBackground && !hasActiveProjectFilter && !hasActiveLabelFilter) {
+    if (
+      showBackground &&
+      !hasActiveProjectFilter &&
+      !hasActiveLabelFilter &&
+      !matchesProjectCategory
+    ) {
       return workspaceEntriesByKey;
     }
     const byProject = filterWorkspacesByProjects({
       workspaces: [...workspaceEntriesByKey.values()],
       projectFilters: resolvedProjectFilters,
-    });
+    }).filter(
+      (workspace) =>
+        !matchesProjectCategory ||
+        (workspace.projectViewKey !== null && matchesProjectCategory(workspace.projectViewKey)),
+    );
     const filtered = filterWorkspacesByLabels({
       workspaces: byProject.filter((workspace) => showBackground || !workspace.background),
       ...labelFilter,
@@ -505,6 +530,7 @@ function useSidebarFilteredData(options: {
     hasActiveLabelFilter,
     hasActiveProjectFilter,
     labelFilter,
+    matchesProjectCategory,
     needsEntries,
     resolvedProjectFilters,
     showBackground,
@@ -528,6 +554,9 @@ function useSidebarFilteredData(options: {
       const included = new Set(resolvedProjectFilters);
       projects = projects.filter((project) => included.has(project.viewKey));
     }
+    if (matchesProjectCategory) {
+      projects = projects.filter((project) => matchesProjectCategory(project.viewKey));
+    }
     if (hasActiveLabelFilter || !showBackground) {
       projects = projects.flatMap((project) => {
         const workspaces = project.workspaces.filter((workspace) =>
@@ -544,12 +573,14 @@ function useSidebarFilteredData(options: {
     hasActiveLabelFilter,
     hasActiveProjectFilter,
     resolvedProjectFilters,
+    matchesProjectCategory,
     list.projects,
     visibleWorkspaceKeys,
   ]);
 
   const filteredUnownedWorkspaces = useMemo(() => {
-    if (hasActiveProjectFilter) {
+    // A project category, like a project filter, names projects; workspaces with no project are in none.
+    if (hasActiveProjectFilter || matchesProjectCategory) {
       return EMPTY_PLACEMENTS;
     }
     if (!hasActiveLabelFilter && showBackground) {
@@ -565,6 +596,7 @@ function useSidebarFilteredData(options: {
     hasActiveLabelFilter,
     hasActiveProjectFilter,
     list.unownedWorkspaces,
+    matchesProjectCategory,
     showBackground,
     visibleWorkspaceKeys,
   ]);
@@ -582,6 +614,7 @@ function useSidebarFilteredData(options: {
     hasActiveHostFilter,
     hasActiveProjectFilter,
     hasActiveLabelFilter,
+    hasActiveProjectCategory: matchesProjectCategory !== null,
     resolvedProjectFilters,
     collapsedProjectKeys,
     collapsedWorkspaceGroupKeys,
@@ -776,8 +809,12 @@ function SidebarVisualProducerCore({
     hasProjectsBeforeFilter &&
     data.filteredProjects.length === 0 &&
     data.filteredUnownedWorkspaces.length === 0;
+  // The header also holds the project category switcher, the only way back out of a category.
   const hasActiveFilter =
-    data.hasActiveHostFilter || data.hasActiveProjectFilter || data.hasActiveLabelFilter;
+    data.hasActiveHostFilter ||
+    data.hasActiveProjectFilter ||
+    data.hasActiveLabelFilter ||
+    data.hasActiveProjectCategory;
 
   const projection = useMemo(
     () =>

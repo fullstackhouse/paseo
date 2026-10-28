@@ -54,6 +54,11 @@ import { buildNewWorkspaceRoute, buildProjectSettingsRoute } from "@/utils/host-
 import { resolveProjectCreateHost } from "@/utils/sidebar-project-row-model";
 import { getStatusDotColor } from "@/utils/status-dot-color";
 import { OpenInFileManagerMenuItem } from "@/workspace/open-in-file-manager/menu-item";
+import {
+  ProjectCategorySubTrigger,
+  ProjectCategorySwitcher,
+  useProjectCategoryMenuPages,
+} from "@/projects/categories/menu";
 import { useSidebarModelStores } from "./model-provider";
 import { resolveNoProjectCreateServerId } from "./projection";
 import type { CreateTarget, Fold, Header, Mark, ProjectHeaderMenu } from "./types";
@@ -113,8 +118,15 @@ function DisplayMenuAction() {
   );
 }
 
-// One element for every render, so SidebarSectionHeader's `actions` prop keeps its identity.
-const displayMenuAction = <DisplayMenuAction />;
+// One element per layout for every render, so SidebarSectionHeader's `actions` prop keeps its
+// identity. The category switcher is the only way back out of a category, so compact keeps it too.
+const categorySwitcherAction = <ProjectCategorySwitcher />;
+const desktopActions = (
+  <>
+    <ProjectCategorySwitcher />
+    <DisplayMenuAction />
+  </>
+);
 
 function navigateToCreateTarget(
   target: CreateTarget,
@@ -203,7 +215,9 @@ function SectionLevelHeader({
       showRule={header.showRule ?? true}
       peek={peek}
       chevron={header.chevron === "trailing" ? "trailing" : "afterTitle"}
-      actions={header.displayMenu && !isCompact ? displayMenuAction : undefined}
+      actions={
+        header.displayMenu ? (isCompact ? categorySwitcherAction : desktopActions) : undefined
+      }
       testID={header.testID}
     />
   );
@@ -283,6 +297,7 @@ function GroupHeaderWithMenu({
   const localDaemonServerId = useLocalDaemonServerId();
   const projectPath = resolveProjectLocalPath(menu, localDaemonServerId);
   const settingsTarget = menu.hosts[0] ?? null;
+  const categoryPages = useProjectCategoryMenuPages(menu.viewKey);
   const { isRemoving, removeProject } = useRemoveProject({
     displayName: menu.projectName,
     hosts: menu.hosts,
@@ -374,6 +389,7 @@ function GroupHeaderWithMenu({
       <ContextMenuContent
         align="start"
         width={220}
+        pages={categoryPages}
         testID={`sidebar-project-context-menu-${menu.viewKey}`}
       >
         <ProjectMenuItems
@@ -674,6 +690,7 @@ function ProjectMenuItems({
           {t("sidebar.project.actions.openNewWindow")}
         </ContextMenuItem>
       ) : null}
+      <ProjectCategorySubTrigger projectViewKey={projectViewKey} />
       <OpenInFileManagerMenuItem
         serverId={localDaemonServerId}
         surface="context"
