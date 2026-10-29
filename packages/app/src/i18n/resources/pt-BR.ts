@@ -1917,6 +1917,10 @@ export const ptBR: TranslationResources = {
         newVersionReady: "Uma nova versão está pronta para instalar.",
         restartWarning:
           "Atualizar o app vai interromper agentes em execução e fechar sessões de terminal.",
+        waitingTitle: "Atualização aguardando",
+        waitingDescription: "Instala assim que nenhum agente local estiver trabalhando.",
+        installWhenIdle: "Instalar quando ocioso",
+        installNow: "Instalar agora",
       },
     },
     settings: {
@@ -3303,6 +3307,9 @@ export const ptBR: TranslationResources = {
         download: "Baixar",
         downloadTo: "Baixar {{version}}",
         downloading: "Baixando...",
+        autoInstallLabel: "Instalar atualizações quando ocioso",
+        autoInstallDescription:
+          "Instala e reinicia assim que nenhum agente local estiver trabalhando.",
         installTitle: "Instalar atualização desktop",
         installMessage: "Isso atualiza o Paseo neste computador",
         installConfirm: "Instalar atualização",

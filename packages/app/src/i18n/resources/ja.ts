@@ -1903,6 +1903,10 @@ export const ja: TranslationResources = {
         newVersionReady: "新しいバージョンのインストール準備ができました。",
         restartWarning:
           "アプリを更新すると、実行中のエージェントが停止しターミナルセッションが閉じられます。",
+        waitingTitle: "アップデート待機中",
+        waitingDescription: "ローカルのエージェントがすべて停止したらすぐにインストールします。",
+        installWhenIdle: "アイドル時にインストール",
+        installNow: "今すぐインストール",
       },
     },
     settings: {
@@ -3282,6 +3286,9 @@ export const ja: TranslationResources = {
         download: "ダウンロード",
         downloadTo: "{{version}}をダウンロード",
         downloading: "ダウンロード中...",
+        autoInstallLabel: "アイドル時にアップデートをインストール",
+        autoInstallDescription:
+          "ローカルのエージェントがすべて停止したらすぐにインストールして再起動します。",
         installTitle: "デスクトップの更新をインストール",
         installMessage: "このコンピューターのPaseoを更新します",
         installConfirm: "更新をインストール",
