@@ -9,6 +9,7 @@ import { useIsCompactFormFactor } from "@/constants/layout";
 import { useHosts } from "@/runtime/host-runtime";
 import type { Theme } from "@/styles/theme";
 import type { PluginTimelineStreamItem } from "@/types/stream";
+import { usePluginHostNavigation } from "../host-navigation";
 import { useInstalledPlugin } from "../registry";
 import { PluginInstallationProvider } from "../installation-provider";
 import { SurfaceErrorBoundary } from "../surface-error-boundary";
@@ -66,6 +67,7 @@ function PluginTimelineItemBody({
     }),
     [agentId, item.id, itemTimestampMs],
   );
+  const navigation = usePluginHostNavigation(serverId);
 
   if (!plugin || !renderer || !parsed) {
     return <TimelineItemUnavailable />;
@@ -77,6 +79,7 @@ function PluginTimelineItemBody({
     theme,
     host,
     layout,
+    navigation,
     timestamp: item.timestamp,
     item: {
       type: "plugin",
