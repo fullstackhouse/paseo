@@ -1,5 +1,5 @@
 import { Gift } from "lucide-react-native";
-import { type ReactNode, useEffect, useMemo, useRef } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, useUnistyles } from "react-native-unistyles";
@@ -14,6 +14,8 @@ import {
   type UpdateCalloutBody,
 } from "@/desktop/updates/resolve-update-callout";
 import { useDesktopAppUpdater } from "@/desktop/updates/use-desktop-app-updater";
+import { useInstallWhenIdle, useLocalHostActivity } from "@/desktop/updates/use-install-when-idle";
+import { useAppSettings } from "@/hooks/use-settings";
 import { useStableEvent } from "@/hooks/use-stable-event";
 import { openChangelog } from "@/changelog";
 
@@ -34,7 +36,8 @@ function renderBody(body: UpdateCalloutBody, t: ReturnType<typeof useTranslation
   return (
     <UpdateAvailableDescription
       versionLabel={body.versionLabel ?? undefined}
-      readyToInstall={body.readyToInstall !== false}
+      readyToInstall={body.kind === "waiting" || body.readyToInstall !== false}
+      waiting={body.kind === "waiting"}
       t={t}
     />
   );
@@ -42,7 +45,7 @@ function renderBody(body: UpdateCalloutBody, t: ReturnType<typeof useTranslation
 
 function materializeActions(
   actions: readonly UpdateCalloutActionDescriptor[],
-  handlers: { changelog: () => void; install: () => void; retry: () => void },
+  handlers: Record<UpdateCalloutActionDescriptor["role"], () => void>,
 ): SidebarCalloutAction[] {
   return actions.map((action) => ({
     label: action.label,
@@ -69,6 +72,14 @@ export function UpdateCalloutSource() {
     isInstalling,
   } = useDesktopAppUpdater();
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const autoInstallWhenIdle = useAppSettings().settings.autoInstallUpdatesWhenIdle;
+  // Per-version choice from the callout; overrides the setting for that version only.
+  const [idleChoice, setIdleChoice] = useState<{ version: string; wait: boolean } | null>(null);
+  const latestVersion = availableUpdate?.latestVersion ?? "";
+  const waitingForIdle =
+    status === "available" &&
+    !isInstalling &&
+    (idleChoice?.version === latestVersion ? idleChoice.wait : autoInstallWhenIdle);
 
   const install = useStableEvent(() => {
     void installUpdate();
@@ -76,6 +87,14 @@ export function UpdateCalloutSource() {
   const retry = useStableEvent(() => {
     void checkForUpdates();
   });
+  const installWhenIdle = useStableEvent(() => {
+    setIdleChoice({ version: latestVersion, wait: true });
+  });
+  const cancelWaiting = useStableEvent(() => {
+    setIdleChoice({ version: latestVersion, wait: false });
+  });
+  const localHostActivity = useLocalHostActivity();
+  useInstallWhenIdle({ activity: localHostActivity, enabled: waitingForIdle, onIdle: install });
   useEffect(() => {
     if (!isDesktopApp || isLoadingSettings || updateMode === "off") return;
 
@@ -100,6 +119,8 @@ export function UpdateCalloutSource() {
       availableUpdate,
       downloadProgress,
       errorMessage,
+      waitingForIdle,
+      localHostBusy: localHostActivity === "busy",
     });
     if (!descriptor) return;
 
@@ -116,20 +137,27 @@ export function UpdateCalloutSource() {
       actions: materializeActions(descriptor.actions, {
         changelog: openChangelog,
         install,
+        installWhenIdle,
         retry,
       }),
+      // Dismissing a waiting update also stops the wait.
+      onDismiss: waitingForIdle ? cancelWaiting : undefined,
       testID: descriptor.testID,
     });
   }, [
     availableUpdate,
     callouts,
+    cancelWaiting,
     downloadProgress,
     errorMessage,
     install,
+    installWhenIdle,
     isDesktopApp,
     isInstalling,
+    localHostActivity,
     retry,
     status,
+    waitingForIdle,
     theme.colors.foregroundMuted,
     theme.iconSize.sm,
     t,
@@ -156,10 +184,12 @@ function formatAvailableSummary(
 function UpdateAvailableDescription({
   versionLabel,
   readyToInstall,
+  waiting,
   t,
 }: {
   versionLabel?: string;
   readyToInstall: boolean;
+  waiting: boolean;
   t: ReturnType<typeof useTranslation>["t"];
 }) {
   const summary = formatAvailableSummary(t, versionLabel, readyToInstall);
@@ -167,6 +197,11 @@ function UpdateAvailableDescription({
   return (
     <>
       <SidebarCalloutDescriptionText>{summary}</SidebarCalloutDescriptionText>
+      {waiting ? (
+        <SidebarCalloutDescriptionText>
+          {t("desktop.updates.callout.waitingDescription")}
+        </SidebarCalloutDescriptionText>
+      ) : null}
       <SidebarCalloutDescriptionText>
         {t("desktop.updates.callout.restartWarning")}
       </SidebarCalloutDescriptionText>
