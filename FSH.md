@@ -19,6 +19,7 @@ temporary by design: every patch is meant to go upstream and then drop out of `f
 - FSH-only (not upstream yet): project categories. Put each project in a category from its menu, then pick a category in the Workspaces header so the sidebar shows only that category's projects. Categories are stored per device
 - FSH-only (not upstream yet): docs and a `paseo-run` skill for running a branch, or testing a plugin, next to the Paseo you work in
 - FSH-only: the desktop app's update callout installs new FSH builds through `scripts/install-fsh.sh` (see Install below)
+- FSH-only (upstreamable): **Create PR & Merge** in a feature branch's git menu asks the workspace's agent to commit, push, open the PR, get CI green and merge. With no agent in the workspace, it opens a new agent tab with that prompt filled in. Shown until the branch has a PR
 
 Keep this list in sync with what's merged into `fsh`.
 
