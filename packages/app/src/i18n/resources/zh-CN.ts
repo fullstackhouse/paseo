@@ -1754,6 +1754,16 @@ export const zhCN: TranslationResources = {
       commandPlaceholder: "输入要运行的命令，或留空以打开空白终端",
     },
   },
+  pluginUpdates: {
+    callout: {
+      title: "插件有可用更新",
+      description: "{{plugins}} 可以更新。",
+      descriptionOnHost: "{{host}} 上的 {{plugins}} 可以更新。",
+      update: "更新",
+      updating: "正在更新...",
+      failedTitle: "插件更新失败",
+    },
+  },
   desktop: {
     windowControls: {
       minimize: "最小化窗口",
