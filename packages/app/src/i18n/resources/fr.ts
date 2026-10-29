@@ -1197,6 +1197,20 @@ export const fr: TranslationResources = {
           pluginWarning: "{{plugin}} : {{warning}}",
         },
       },
+      sync: {
+        uncommitted: "Modifications non validées",
+        filesUncommitted_one: "{{count}} fichier non validé",
+        filesUncommitted_other: "{{count}} fichiers non validés",
+        toPush: "{{number}} à pousser",
+        toPull: "{{number}} à tirer",
+        moreCommits: "+{{number}} de plus",
+        next: {
+          commit: "Étape suivante : valider",
+          pullThenPush: "Étape suivante : tirer, puis pousser",
+          pull: "Étape suivante : tirer",
+          push: "Étape suivante : pousser",
+        },
+      },
       diff: {
         baseBranch: {
           title: "Branche de base",

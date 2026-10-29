@@ -1190,6 +1190,20 @@ export const ru: TranslationResources = {
           pluginWarning: "{{plugin}}: {{warning}}",
         },
       },
+      sync: {
+        uncommitted: "Незакоммиченные изменения",
+        filesUncommitted_one: "{{count}} незакоммиченный файл",
+        filesUncommitted_other: "Незакоммиченных файлов: {{count}}",
+        toPush: "К отправке: {{number}}",
+        toPull: "К получению: {{number}}",
+        moreCommits: "Ещё {{number}}",
+        next: {
+          commit: "Далее: коммит",
+          pullThenPush: "Далее: получить, затем отправить",
+          pull: "Далее: получить",
+          push: "Далее: отправить",
+        },
+      },
       diff: {
         baseBranch: {
           title: "Базовая ветка",

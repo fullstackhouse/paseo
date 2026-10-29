@@ -1193,6 +1193,20 @@ export const ptBR: TranslationResources = {
           pluginWarning: "{{plugin}}: {{warning}}",
         },
       },
+      sync: {
+        uncommitted: "Alterações não commitadas",
+        filesUncommitted_one: "{{count}} arquivo não commitado",
+        filesUncommitted_other: "{{count}} arquivos não commitados",
+        toPush: "{{number}} para enviar",
+        toPull: "{{number}} para puxar",
+        moreCommits: "+{{number}} a mais",
+        next: {
+          commit: "Próximo: commit",
+          pullThenPush: "Próximo: puxar e depois enviar",
+          pull: "Próximo: puxar",
+          push: "Próximo: enviar",
+        },
+      },
       diff: {
         baseBranch: {
           title: "Branch base",

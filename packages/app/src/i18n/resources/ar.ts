@@ -1177,6 +1177,20 @@ export const ar: TranslationResources = {
           pluginWarning: "{{plugin}}: {{warning}}",
         },
       },
+      sync: {
+        uncommitted: "تغييرات غير مُودَعة",
+        filesUncommitted_one: "{{count}} ملف غير مُودَع",
+        filesUncommitted_other: "{{count}} ملفات غير مُودَعة",
+        toPush: "{{number}} للدفع",
+        toPull: "{{number}} للسحب",
+        moreCommits: "+{{number}} أخرى",
+        next: {
+          commit: "التالي: إيداع",
+          pullThenPush: "التالي: سحب ثم دفع",
+          pull: "التالي: سحب",
+          push: "التالي: دفع",
+        },
+      },
       diff: {
         baseBranch: {
           title: "الفرع الأساسي",
