@@ -197,6 +197,8 @@ When the timeout expires, Paseo stops the command and its child processes and st
 
 Run scripts from the **Scripts** menu in the app, or manage them from automation with [`paseo script`](/docs/reference/cli#paseo-script) and the [MCP workspace-script tools](/docs/reference/mcp).
 
+Write `command` in POSIX `sh` syntax. Each script runs in a terminal with your login shell. If that shell is bash, zsh or another POSIX shell, the command is typed into it, so your shell functions and aliases work. Other shells, such as fish, nu or PowerShell, run it through `/bin/sh` instead.
+
 ### Plain scripts
 
 ```json
