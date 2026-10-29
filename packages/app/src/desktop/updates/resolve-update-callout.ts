@@ -4,11 +4,12 @@ import { i18n } from "@/i18n/i18next";
 
 export type UpdateCalloutBody =
   | { kind: "available"; versionLabel: string | null; readyToInstall?: boolean }
+  | { kind: "waiting"; versionLabel: string | null }
   | { kind: "downloading"; versionLabel: string | null; percent: number }
   | { kind: "installing" }
   | { kind: "error"; message: string };
 
-export type UpdateCalloutActionRole = "changelog" | "install" | "retry";
+export type UpdateCalloutActionRole = "changelog" | "install" | "installWhenIdle" | "retry";
 
 export interface UpdateCalloutActionDescriptor {
   role: UpdateCalloutActionRole;
@@ -36,6 +37,10 @@ export interface ResolveUpdateCalloutInput {
   availableUpdate: { latestVersion?: string | null; readyToInstall?: boolean } | null;
   downloadProgress?: DesktopAppUpdateDownloadProgress | null;
   errorMessage: string | null;
+  /** FSH: the update installs on its own once the local host goes idle. */
+  waitingForIdle?: boolean;
+  /** FSH: local agents are working, so offering "Install when idle" makes sense. */
+  localHostBusy?: boolean;
 }
 
 function formatVersionLabel(latestVersion: string | null | undefined): string | null {
@@ -46,6 +51,7 @@ function formatVersionLabel(latestVersion: string | null | undefined): string | 
 function resolveCalloutPresentation(input: {
   isError: boolean;
   isInstalling: boolean;
+  isWaiting: boolean;
   readyToInstall: boolean;
   latestVersion: string | null;
   downloadProgress: DesktopAppUpdateDownloadProgress | null | undefined;
@@ -77,6 +83,12 @@ function resolveCalloutPresentation(input: {
     };
   }
   const versionLabel = formatVersionLabel(input.latestVersion);
+  if (input.isWaiting) {
+    return {
+      title: i18n.t("desktop.updates.callout.waitingTitle"),
+      body: { kind: "waiting", versionLabel },
+    };
+  }
   return {
     title: i18n.t("desktop.updates.callout.availableTitle"),
     body: input.readyToInstall
@@ -96,6 +108,45 @@ function resolveInstallActionLabel(input: {
   return i18n.t("desktop.updates.callout.downloadAndRestart");
 }
 
+function resolveActions(state: {
+  isError: boolean;
+  isDownloading: boolean;
+  isInstalling: boolean;
+  isWaiting: boolean;
+  readyToInstall: boolean;
+  offerInstallWhenIdle: boolean;
+}): UpdateCalloutActionDescriptor[] {
+  const { isError, isDownloading, isInstalling, isWaiting, readyToInstall } = state;
+  // The callout shows two actions. While local agents are working, an update that isn't waiting
+  // yet offers "Install when idle" in place of the changelog.
+  const actions: UpdateCalloutActionDescriptor[] = [];
+  if (state.offerInstallWhenIdle) {
+    actions.push({
+      role: "installWhenIdle",
+      label: i18n.t("desktop.updates.callout.installWhenIdle"),
+    });
+  } else {
+    actions.push({ role: "changelog", label: i18n.t("desktop.updates.callout.whatsNew") });
+  }
+  if (isError) {
+    actions.push({ role: "retry", label: i18n.t("common.actions.retry"), variant: "primary" });
+  } else if (isWaiting) {
+    actions.push({
+      role: "install",
+      label: i18n.t("desktop.updates.callout.installNow"),
+      variant: "primary",
+    });
+  } else {
+    actions.push({
+      role: "install",
+      label: resolveInstallActionLabel({ isDownloading, isInstalling, readyToInstall }),
+      variant: "primary",
+      disabled: isInstalling,
+    });
+  }
+  return actions;
+}
+
 export function resolveUpdateCalloutDescriptor(
   input: ResolveUpdateCalloutInput,
 ): UpdateCalloutDescriptor | null {
@@ -109,6 +160,7 @@ export function resolveUpdateCalloutDescriptor(
   const isDownloading = isInstalling && input.downloadProgress != null;
   const isAvailable = !isInstalling && !isError;
   const readyToInstall = input.availableUpdate?.readyToInstall !== false;
+  const isWaiting = isAvailable && input.waitingForIdle === true;
 
   const latestVersion =
     input.availableUpdate?.latestVersion ?? input.downloadProgress?.version ?? null;
@@ -117,25 +169,21 @@ export function resolveUpdateCalloutDescriptor(
   const { title, body } = resolveCalloutPresentation({
     isError,
     isInstalling,
+    isWaiting,
     readyToInstall,
     latestVersion,
     downloadProgress: input.downloadProgress,
     errorMessage: input.errorMessage,
   });
 
-  const actions: UpdateCalloutActionDescriptor[] = [
-    { role: "changelog", label: i18n.t("desktop.updates.callout.whatsNew") },
-  ];
-  if (isError) {
-    actions.push({ role: "retry", label: i18n.t("common.actions.retry"), variant: "primary" });
-  } else {
-    actions.push({
-      role: "install",
-      label: resolveInstallActionLabel({ isDownloading, isInstalling, readyToInstall }),
-      variant: "primary",
-      disabled: isInstalling,
-    });
-  }
+  const actions = resolveActions({
+    isError,
+    isDownloading,
+    isInstalling,
+    isWaiting,
+    readyToInstall,
+    offerInstallWhenIdle: isAvailable && !isWaiting && input.localHostBusy === true,
+  });
 
   return {
     id: "desktop-update",
