@@ -80,8 +80,8 @@ import { EditorSection } from "@/screens/settings/editor-section";
 import { FilesSection } from "@/screens/settings/files-section";
 import { AdaptiveModalSheet, type SheetHeader } from "@/components/adaptive-modal-sheet";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { CommunityLinks } from "@/components/community-links";
+import { Switch } from "@/components/ui/switch";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { DesktopPermissionsSection } from "@/desktop/components/desktop-permissions-section";
@@ -723,6 +723,12 @@ function DesktopAppUpdateRow() {
     },
     [updateSettings],
   );
+  const handleAutoInstallChange = useCallback(
+    (autoInstallUpdatesWhenIdle: boolean) => {
+      void updateSettings({ autoInstallUpdatesWhenIdle });
+    },
+    [updateSettings],
+  );
   const releaseChannelOptions = useMemo(
     () => [
       { value: "stable" as const, label: t("settings.about.releaseChannel.stable") },
@@ -822,6 +828,15 @@ function DesktopAppUpdateRow() {
             testID="settings-about-update-mode"
           />
         </SettingsRow>
+      </View>
+      <View style={settingsStyles.rowBorder}>
+        <SettingsSwitch
+          label={t("settings.about.updates.autoInstallLabel")}
+          hint={t("settings.about.updates.autoInstallDescription")}
+          value={settings.autoInstallUpdatesWhenIdle}
+          onValueChange={handleAutoInstallChange}
+          testID="auto-install-updates-toggle"
+        />
       </View>
       <View style={settingsStyles.rowBorder}>
         <SettingsRow
