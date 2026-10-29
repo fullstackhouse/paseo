@@ -37,6 +37,7 @@ import {
 } from "@/git/worktree-archive-warning";
 import { useWorkspaceArchive } from "@/workspace/use-workspace-archive";
 import { readValidatedString } from "@/storage/validated-storage";
+import { useCreatePrAndMerge } from "@/git/use-create-pr-and-merge";
 
 export type { GitActionId, GitAction, GitActions } from "@/git/policy";
 
@@ -290,6 +291,7 @@ function useWorkspaceScreenArchiveController({
 
   return {
     ...controller,
+    workspaceDescriptor,
     isArchiving:
       workspaceDescriptor?.archivingAt != null || isHidingWorkspace || controller.isConfirming,
     showArchiveIndicator:
@@ -631,6 +633,12 @@ export function useGitActions({
     t,
   });
 
+  const handleCreatePrAndMerge = useCreatePrAndMerge({
+    serverId,
+    workspace: archiveController.workspaceDescriptor,
+    forge,
+  });
+
   const handleArchiveWorkspace = useCallback(() => {
     archiveController.archive();
   }, [archiveController]);
@@ -729,6 +737,12 @@ export function useGitActions({
           status: hasPullRequest ? "idle" : prCreateStatus,
           icon: prIcon,
           handler: handlePrAction,
+        },
+        "create-pr-and-merge": {
+          disabled: actionsDisabled,
+          status: "idle",
+          icon: prIcon,
+          handler: handleCreatePrAndMerge,
         },
         "merge-pr-squash": {
           disabled: isActionDisabled(actionsDisabled, mergePrStatuses.squash),
@@ -842,6 +856,7 @@ export function useGitActions({
     handlePush,
     handlePullAndPush,
     handlePrAction,
+    handleCreatePrAndMerge,
     handleMergePr,
     handleEnablePrAutoMerge,
     handleDisablePrAutoMerge,
@@ -964,6 +979,12 @@ function getTranslatedGitActionLabels(
             pendingLabel: t("workspace.git.actions.createPr.pending", forgeVocabulary(forge)),
             successLabel: t("workspace.git.actions.createPr.success", forgeVocabulary(forge)),
           };
+    case "create-pr-and-merge":
+      return {
+        label: t("workspace.git.actions.createPrAndMerge.label", forgeVocabulary(forge)),
+        pendingLabel: t("workspace.git.actions.createPrAndMerge.pending", forgeVocabulary(forge)),
+        successLabel: t("workspace.git.actions.createPrAndMerge.success", forgeVocabulary(forge)),
+      };
     case "merge-pr-squash":
       return {
         label: t("workspace.git.actions.mergePr.squash", forgeVocabulary(forge)),

@@ -1044,6 +1044,14 @@ export const zhCN: TranslationResources = {
           pending_mr: "正在创建 MR...",
           success_mr: "MR 已创建",
         },
+        createPrAndMerge: {
+          label: "创建 PR 并合并",
+          pending: "正在发送给代理...",
+          success: "已发送给代理",
+          sent: "已请代理创建并合并 PR",
+          label_mr: "创建 MR 并合并",
+          sent_mr: "已请代理创建并合并 MR",
+        },
         mergeBranch: {
           label: "本地合并",
           pending: "正在合并...",
@@ -1121,6 +1129,7 @@ export const zhCN: TranslationResources = {
           failedPush: "推送失败",
           failedPullAndPush: "拉取并推送失败",
           failedCreatePr: "创建 PR 失败",
+          failedCreatePrAndMerge: "无法将请求发送给代理",
           failedMergePr: "合并 PR 失败",
           failedEnableAutoMerge: "启用自动合并失败",
           failedDisableAutoMerge: "禁用自动合并失败",
