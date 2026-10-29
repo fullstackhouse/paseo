@@ -2936,6 +2936,7 @@ export class Session {
           ? this.agentManager.getAgentLocalWaitingOn(payload.id)
           : payload.waitingOn;
     }
+    payload.interruptedAt = storedRecord?.interruptedAt ?? null;
     return payload;
   }
 
