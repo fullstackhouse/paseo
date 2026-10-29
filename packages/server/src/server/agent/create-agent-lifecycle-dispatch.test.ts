@@ -12,6 +12,7 @@ import type { WorkspaceGitService } from "../workspace-git-service.js";
 import type { PersistedWorkspaceRecord } from "../workspace-registry.js";
 import type { AgentManager, AgentManagerEvent, AgentSubscriber } from "./agent-manager.js";
 import type { AgentStorage } from "./agent-storage.js";
+import type { CreatePaseoWorktreeInput } from "../paseo-worktree-service.js";
 import {
   CreateAgentLifecycleDispatch,
   registerAgentAutoArchive,
@@ -207,4 +208,27 @@ test("first-turn auto-archive skips teardown commands for an unapproved cross-re
   expect(archived.has(createdWorktree.workspace.workspaceId)).toBe(true);
   expect(existsSync(createdWorktree.worktree.worktreePath)).toBe(false);
   expect(existsSync(marker)).toBe(false);
+});
+
+test("a checkout-pr target checks out the PR from its project", async () => {
+  const placements: CreatePaseoWorktreeInput[] = [];
+  const dispatch = new CreateAgentLifecycleDispatch({
+    paseoHome: "/paseo-home",
+    createPaseoWorktreeWorkflow: async (input: CreatePaseoWorktreeInput) => {
+      placements.push(input);
+      return null;
+    },
+  } as unknown as ConstructorParameters<typeof CreateAgentLifecycleDispatch>[0]);
+
+  await dispatch.createWorktreeForRequest({
+    cwd: "/repo",
+    target: { mode: "checkout-pr", prNumber: 234, projectPath: "acme/app" },
+    firstAgentContext: { prompt: "" },
+  });
+
+  expect(placements[0]?.checkoutSource).toEqual({
+    kind: "change_request",
+    number: 234,
+    projectPath: "acme/app",
+  });
 });
