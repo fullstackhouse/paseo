@@ -1077,6 +1077,20 @@ export const zhCN: TranslationResources = {
           runningAgents: "将停止 {{count}} 个正在运行的 Agent（撤销无法恢复已停止的轮次）",
         },
       },
+      sync: {
+        uncommitted: "未提交的更改",
+        filesUncommitted_one: "{{count}} 个未提交的文件",
+        filesUncommitted_other: "{{count}} 个未提交的文件",
+        toPush: "{{number}} 个待推送",
+        toPull: "{{number}} 个待拉取",
+        moreCommits: "另外 {{number}} 个",
+        next: {
+          commit: "下一步：提交",
+          pullThenPush: "下一步：先拉取，再推送",
+          pull: "下一步：拉取",
+          push: "下一步：推送",
+        },
+      },
       diff: {
         baseBranch: {
           title: "基准分支",
