@@ -2621,6 +2621,7 @@ export class Session {
       payload.backgroundWork = this.agentManager.getAgentBackgroundWorkSummary(payload.id);
       payload.waitingOn = this.agentManager.getAgentWaitingOn(payload.id);
     }
+    payload.interruptedAt = storedRecord?.interruptedAt ?? null;
     return payload;
   }
 

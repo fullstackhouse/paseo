@@ -95,6 +95,8 @@ const RAW_STORED_AGENT_SCHEMA = z.object({
   internal: z.boolean().optional(),
   background: z.boolean().optional(),
   archivedAt: z.string().nullable().optional(),
+  /** Set when a daemon stop or crash cut a turn short; cleared when the next turn starts. */
+  interruptedAt: z.string().nullable().optional(),
   owner: AgentOwnerSchema.optional(),
 });
 
@@ -211,6 +213,10 @@ function mergeStoredAgentSnapshot(
   }
   record.resumeOnStartup =
     Boolean(existing?.resumeOnStartup) && agent.lifecycle !== "idle" && agent.lifecycle !== "error";
+  // An interruption stays until the agent's next turn starts.
+  if (existing?.interruptedAt && agent.lifecycle !== "running") {
+    record.interruptedAt = existing.interruptedAt;
+  }
   return record;
 }
 
@@ -515,6 +521,18 @@ export class AgentStorage {
         hasInternalOverride,
         hasPreviousSessionsOverride,
         options,
+      }),
+    );
+  }
+
+  /** Marks agents whose turn a daemon stop cut short, so clients can offer to resume them. */
+  async markInterrupted(agentIds: readonly string[], interruptedAt: string): Promise<void> {
+    await this.load();
+    await Promise.all(
+      agentIds.map(async (agentId) => {
+        await this.waitForPendingWrite(agentId);
+        const record = await this.get(agentId);
+        if (record) await this.upsert({ ...record, interruptedAt });
       }),
     );
   }
