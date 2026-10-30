@@ -55,6 +55,7 @@ import {
   pushCurrentBranch,
   listCheckoutCommits,
   getCheckoutDiffImage,
+  resolveCheckoutComparisonBaseRef,
 } from "../../../utils/checkout-git.js";
 import {
   resolveManagedWorkspaceScopeAsync,
@@ -64,6 +65,10 @@ import { runGitCommand } from "../../../utils/run-git-command.js";
 import { expandTilde } from "../../../utils/path.js";
 import { listGitWorktrees } from "../../../utils/worktree.js";
 import type { GitMetadataGenerator } from "./git-metadata-generator.js";
+import { buildPrAgentPrompt, findPullRequestTemplate } from "./pr-agent-prompt.js";
+import type { ProjectConfigStore } from "../../../utils/paseo-config-file.js";
+import { readProjectMetadataOverrides } from "../../../utils/build-metadata-prompt.js";
+import { branchNameFromRef } from "../../../utils/worktree-metadata.js";
 
 /**
  * The collaborators a checkout command reaches that are NOT part of the checkout
@@ -85,6 +90,11 @@ export interface CheckoutSessionHost {
   isWorkspaceObserved(cwd: string): boolean;
   noteWorkspaceDemand(cwd: string, options?: { ensureObserved?: boolean }): Promise<void> | void;
   retainWorkspaceDemand(key: string, cwd: string): () => void;
+}
+
+// "refs/remotes/origin/main" -> "origin/main", the form an agent types into git.
+function shortRefName(ref: string): string {
+  return ref.replace(/^refs\/(heads|remotes)\//, "");
 }
 
 type CurrentWorkspacePullRequest = NonNullable<
@@ -138,6 +148,7 @@ export interface CheckoutSessionOptions {
   github: ForgeService;
   checkoutDiffManager: CheckoutDiffSubscriber;
   gitMetadataGenerator: GitMetadataGenerator;
+  projectConfigStore: ProjectConfigStore;
   paseoHome: string;
   worktreesRoot: string | undefined;
   logger: pino.Logger;
@@ -165,6 +176,7 @@ export class CheckoutSession {
   private readonly github: ForgeService;
   private readonly checkoutDiffManager: CheckoutDiffSubscriber;
   private readonly gitMetadataGenerator: GitMetadataGenerator;
+  private readonly projectConfigStore: ProjectConfigStore;
   private readonly paseoHome: string;
   private readonly worktreesRoot: string | undefined;
   private readonly logger: pino.Logger;
@@ -178,6 +190,7 @@ export class CheckoutSession {
     this.github = options.github;
     this.checkoutDiffManager = options.checkoutDiffManager;
     this.gitMetadataGenerator = options.gitMetadataGenerator;
+    this.projectConfigStore = options.projectConfigStore;
     this.paseoHome = options.paseoHome;
     this.worktreesRoot = options.worktreesRoot;
     this.logger = options.logger;
@@ -1146,6 +1159,54 @@ export class CheckoutSession {
           error: toCheckoutError(error),
           requestId,
         },
+      });
+    }
+  }
+
+  async handleCheckoutPrAgentPromptRequest(
+    msg: Extract<SessionInboundMessage, { type: "checkout.pr.agent_prompt.request" }>,
+  ): Promise<void> {
+    const { cwd, requestId } = msg;
+
+    try {
+      const snapshot = await this.workspaceGitService.getSnapshot(cwd);
+      if (!snapshot.git.isGit || !snapshot.git.repoRoot) {
+        throw new Error(`Not a git repository: ${cwd}`);
+      }
+      if (!snapshot.git.baseRef) {
+        throw new Error("Base branch is required to create a PR");
+      }
+      const baseBranch = branchNameFromRef(snapshot.git.baseRef);
+      const currentBranch = snapshot.git.currentBranch;
+      const [template, overrides, forge, comparisonBaseRef] = await Promise.all([
+        findPullRequestTemplate(snapshot.git.repoRoot),
+        readProjectMetadataOverrides({
+          cwd,
+          workspaceGitService: this.workspaceGitService,
+          projectConfigStore: this.projectConfigStore,
+        }),
+        this.resolveForgeService(cwd).catch(() => null),
+        currentBranch
+          ? resolveCheckoutComparisonBaseRef({ cwd, currentBranch }).catch(() => null)
+          : null,
+      ]);
+      const prompt = buildPrAgentPrompt({
+        forge: forge?.forge ?? null,
+        baseBranch,
+        diffBase: comparisonBaseRef ? shortRefName(comparisonBaseRef) : baseBranch,
+        template,
+        preferences: overrides?.pullRequest?.instructions ?? null,
+        merge: msg.merge === true,
+      });
+
+      this.host.emit({
+        type: "checkout.pr.agent_prompt.response",
+        payload: { cwd, prompt, error: null, requestId },
+      });
+    } catch (error) {
+      this.host.emit({
+        type: "checkout.pr.agent_prompt.response",
+        payload: { cwd, prompt: null, error: toCheckoutError(error), requestId },
       });
     }
   }
