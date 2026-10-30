@@ -357,6 +357,10 @@ permanently. Restore brings back an empty folder, so a workspace that had become
 returns as a plain directory. Clients without `workspace_archive_warnings` skip the check and the
 daemon removes the folder with `rmdir`, which refuses a non-empty one and leaves it on disk.
 
+Auto-archive after a PR merge (`autoArchiveAfterMerge`) skips a workspace while any of its agents
+has a run in flight, because workspace archive closes every agent in it. The skip is not retried:
+the workspace stays until you archive it or its git snapshot changes again.
+
 Opening an archived agent shows it without changing either archive state. Workspace
 **Unarchive**, **Restore**, Undo, and reopening the directory recover the agents closed by that
 workspace archive, including
