@@ -183,6 +183,7 @@ export const ar: TranslationResources = {
     },
     attachments: {
       addImage: "أضف صورة",
+      takePhoto: "التقاط صورة",
       pasteImage: "لصق صورة",
       addFile: "Upload file",
       addIssueOrPr: "أضف مشكلة أو PR",
@@ -1831,6 +1832,8 @@ export const ar: TranslationResources = {
     failed: "تعذر تحميل السجل الأقدم",
   },
   imageAttachmentPicker: {
+    cameraPermissionMessage: "اسمح بالوصول إلى الكاميرا في الإعدادات لالتقاط صور لإرفاقها.",
+    failedToCapture: "تعذر إرفاق الصورة",
     permissionTitle: "الإذن مطلوب",
     permissionMessage: "يرجى السماح بالوصول إلى مكتبة الصور الخاصة بك لإرفاق الصور.",
     errorTitle: "خطأ",
