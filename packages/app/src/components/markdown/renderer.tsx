@@ -215,17 +215,12 @@ function resolveHostImageContext(
   destinations: MarkdownDestinations,
   imageContext: MarkdownImageContext,
   environment: ReturnType<typeof useAssistantFileLinkEnvironment>,
+  fallbackClient: MarkdownImageContext["client"],
 ): MarkdownImageContext {
   if (destinations === "https") return {};
   const environmentMatchesHost =
     !imageContext.serverId || imageContext.serverId === environment.serverId;
-  const client =
-    imageContext.client ??
-    (environmentMatchesHost && environment.client?.readFileConditional
-      ? {
-          readFileConditional: environment.client.readFileConditional.bind(environment.client),
-        }
-      : undefined);
+  const client = imageContext.client ?? (environmentMatchesHost ? fallbackClient : undefined);
   return {
     workspaceRoot: environmentMatchesHost ? environment.workspaceRoot : undefined,
     serverId: environment.serverId,
@@ -277,9 +272,18 @@ const MarkdownPart = memo(function MarkdownPart({
     if (!streaming || preStabilized) return text;
     return (stabilizerRef.current ??= createStreamingMarkdownStabilizer()).stabilize(text);
   }, [streaming, preStabilized, text]);
+  // A stable bound client keeps the image acquisitions memoized across renders.
+  const environmentClient = environment.client;
+  const fallbackClient = useMemo(
+    () =>
+      environmentClient?.readFileConditional
+        ? { readFileConditional: environmentClient.readFileConditional.bind(environmentClient) }
+        : undefined,
+    [environmentClient],
+  );
   const { markdown, imageSources, linkRecognition, linkSource } = useMarkdownSource(
     stabilizedText,
-    resolveHostImageContext(destinations, imageContext, environment),
+    resolveHostImageContext(destinations, imageContext, environment, fallbackClient),
     {
       commandNames: commandHints?.names,
       forgeReferencePattern: activeForgeShorthand?.pattern,

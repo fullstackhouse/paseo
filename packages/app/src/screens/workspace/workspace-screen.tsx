@@ -1275,9 +1275,6 @@ function WorkspaceScreenContent({
     workspaceDirectory,
   ]);
 
-  const panelRevisions = useWorkspaceLayoutStore(
-    (state) => state.panelRevisionByWorkspace[workspaceKey],
-  );
   const hasHydratedWorkspaces = useSessionStore(
     (state) => state.sessions[normalizedServerId]?.hasHydratedWorkspaces ?? false,
   );
@@ -2515,7 +2512,6 @@ function WorkspaceScreenContent({
         host:
           input.host ??
           (input.paneId !== null && input.paneId === explorerSidebarPaneId ? "explorer" : "main"),
-        panelRevision: panelRevisions?.[input.tab.tabId] ?? 0,
         onOpenTab: (target) => {
           const tabId = commands.tabs.open(target, {
             parentTabId: input.tab.tabId,
@@ -2570,7 +2566,6 @@ function WorkspaceScreenContent({
       }),
     [
       commands,
-      panelRevisions,
       handleOpenWorkspaceFileFromPane,
       canRenderDesktopPaneSplits,
       openImportSheet,

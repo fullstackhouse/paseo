@@ -59,6 +59,7 @@ export function FileEditorView({
     highlightEngine,
     onReady,
   });
+  const themeExtension = editorTheme(theme, highlightEngine);
   const onCursorChangeRef = useRef(onCursorChange);
   onCursorChangeRef.current = onCursorChange;
 
@@ -142,10 +143,8 @@ export function FileEditorView({
   }, [filename, highlightEngine]);
 
   useEffect(() => {
-    viewRef.current?.dispatch({
-      effects: themeCompartment.reconfigure(editorTheme(theme, highlightEngine)),
-    });
-  }, [theme, highlightEngine]);
+    viewRef.current?.dispatch({ effects: themeCompartment.reconfigure(themeExtension) });
+  }, [themeExtension]);
 
   useEffect(() => {
     const view = viewRef.current;

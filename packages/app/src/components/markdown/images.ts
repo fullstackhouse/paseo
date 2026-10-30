@@ -94,31 +94,53 @@ export function useMarkdownSource(
       }),
     [text, workspaceRoot, commandNames, forgeReferencePattern, destinations],
   );
-  const sources = [...new Set(prepared.images.map((image) => image.source))];
-  const acquisitions = sources.map((source) => {
-    if (httpsOnly) return null;
-    const resolved = resolveMarkdownPreviewImageSource({
-      source,
-      markdownPath: context.filePath ?? "",
-      workspaceRoot: context.workspaceRoot,
-    });
-    return createAssistantImageFileAcquisition({
-      port: context.client
-        ? {
-            readFileConditional: (cwd, path, readOptions) =>
-              context.client!.readFileConditional(cwd, path, readOptions),
-            persist: persistAttachmentFromBytes,
-          }
-        : null,
-      resolution: resolved
-        ? resolveAssistantImageSource({ source: resolved, workspaceRoot: context.workspaceRoot })
-        : null,
-      serverId: context.serverId,
-      occurrenceKey,
+  const sources = useMemo(
+    () => [...new Set(prepared.images.map((image) => image.source))],
+    [prepared],
+  );
+  // Memoized: fresh acquisitions every render restart the image queries and can freeze the app.
+  const { client, filePath, serverId } = context;
+  const contextWorkspaceRoot = context.workspaceRoot;
+  const acquisitions = useMemo(
+    () =>
+      sources.map((source) => {
+        if (httpsOnly) return null;
+        const resolved = resolveMarkdownPreviewImageSource({
+          source,
+          markdownPath: filePath ?? "",
+          workspaceRoot: contextWorkspaceRoot,
+        });
+        return createAssistantImageFileAcquisition({
+          port: client
+            ? {
+                readFileConditional: (cwd, path, readOptions) =>
+                  client.readFileConditional(cwd, path, readOptions),
+                persist: persistAttachmentFromBytes,
+              }
+            : null,
+          resolution: resolved
+            ? resolveAssistantImageSource({
+                source: resolved,
+                workspaceRoot: contextWorkspaceRoot,
+              })
+            : null,
+          serverId,
+          occurrenceKey,
+          itemTimestampMs,
+          unavailableMessage: "Image unavailable",
+        });
+      }),
+    [
+      client,
+      contextWorkspaceRoot,
+      filePath,
+      httpsOnly,
       itemTimestampMs,
-      unavailableMessage: "Image unavailable",
-    });
-  });
+      occurrenceKey,
+      serverId,
+      sources,
+    ],
+  );
   const results = useFetchQueries(
     acquisitions.map((acquisition, index) => ({
       queryKey: ["markdownImage", acquisition?.key ?? sources[index]],

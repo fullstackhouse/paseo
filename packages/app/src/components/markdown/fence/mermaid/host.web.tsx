@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View, type LayoutChangeEvent, type ViewStyle } from "react-native";
 import Code from "lucide-react-native/icons/code";
 import Maximize2 from "lucide-react-native/icons/maximize-2";
@@ -35,6 +35,8 @@ function MermaidFenceHostImpl({
     phase,
     colorScheme,
   });
+  const sourceRef = useRef<View>(null);
+  const nearViewport = useNearViewport(sourceRef);
   const [hasRuntimeContent, setHasRuntimeContent] = useState(false);
   const [containerWidth, setContainerWidth] = useState(0);
   const handleLayout = useCallback((event: LayoutChangeEvent) => {
@@ -109,7 +111,7 @@ function MermaidFenceHostImpl({
   return (
     <View onLayout={handleLayout} style={hostStyle}>
       {sourceVisible ? (
-        <View style={sourceContainerStyle}>
+        <View ref={sourceRef} style={sourceContainerStyle}>
           <HighlightedCodeBlock
             code={code}
             language="mermaid"
@@ -134,6 +136,7 @@ function MermaidFenceHostImpl({
           ) : null}
         </View>
       ) : null}
+      {nearViewport ? (
       <div inert={!diagramVisible} style={boundaryStyle} {...diagramCopyAttributes}>
         <ZoomableViewport
           accessibilityLabel={t("message.diagram.diagram")}
@@ -150,6 +153,7 @@ function MermaidFenceHostImpl({
           />
         </ZoomableViewport>
       </div>
+      ) : null}
       {isFullscreen && visible ? (
         <MermaidFullscreenViewer
           source={visible.source}
@@ -159,6 +163,29 @@ function MermaidFenceHostImpl({
       ) : null}
     </View>
   );
+}
+
+/**
+ * Each diagram loads its own Mermaid runtime, so a document with many diagrams loads
+ * only the ones the reader reaches. Stays true once seen, so scrolling back keeps the diagram.
+ */
+function useNearViewport(ref: React.RefObject<View | null>): boolean {
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    if (near) return;
+    const element = ref.current as unknown as Element | null;
+    if (!element) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setNear(true);
+      },
+      // rootMargin only grows the browser viewport; scrollMargin also applies to nested scrollers.
+      { rootMargin: "100% 0px", scrollMargin: "100% 0px" },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [near, ref]);
+  return near;
 }
 
 // Gantt charts use the iframe width during rendering. Measure at the message column width.

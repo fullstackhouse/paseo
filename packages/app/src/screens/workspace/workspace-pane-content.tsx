@@ -24,6 +24,7 @@ import type { WorkspaceFileOpenRequest } from "@/workspace/file-open";
 import type { OpenInSidePaneSource } from "@/workspace-tabs/open-beside";
 import type { PaneHost } from "@/panels/panel-manifest";
 import type { WorkspaceRef } from "@/workspace/ref";
+import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 
 export interface WorkspacePaneContentModel {
   key: string;
@@ -35,7 +36,6 @@ export interface BuildWorkspacePaneContentModelInput {
   tab: WorkspaceTabDescriptor;
   workspace: WorkspaceRef;
   host: PaneHost;
-  panelRevision?: number;
   onOpenTab: (target: WorkspaceTabDescriptor["target"]) => void;
   onOpenPreferredTarget: (
     target: WorkspaceTabDescriptor["target"],
@@ -53,7 +53,6 @@ export function buildWorkspacePaneContentModel({
   tab,
   workspace,
   host,
-  panelRevision,
   onOpenTab,
   onOpenPreferredTarget,
   onOpenTargetToSide,
@@ -74,7 +73,6 @@ export function buildWorkspacePaneContentModel({
       tabId: tab.tabId,
       target: tab.target,
       state: tab.state,
-      panelRevision,
       openTab: onOpenTab,
       openPreferredTarget: onOpenPreferredTarget,
       openTargetToSide: onOpenTargetToSide,
@@ -131,6 +129,11 @@ export function WorkspacePaneContent({
   onFocusPane,
 }: WorkspacePaneContentProps) {
   const { Component, key, paneContextValue } = content;
+  // Each tab reads only its own revision, so opening one file doesn't re-render every tab.
+  const panelRevision = useWorkspaceLayoutStore(
+    (state) =>
+      state.panelRevisionByWorkspace[paneContextValue.workspace.key]?.[paneContextValue.tabId] ?? 0,
+  );
   const openTab = useStableEvent(paneContextValue.openTab);
   const openPreferredTarget = useStableEvent(paneContextValue.openPreferredTarget);
   const openTargetToSide = useStableEvent(paneContextValue.openTargetToSide ?? (() => undefined));
@@ -146,7 +149,7 @@ export function WorkspacePaneContent({
       tabId: paneContextValue.tabId,
       target: paneContextValue.target,
       state: paneContextValue.state,
-      panelRevision: paneContextValue.panelRevision,
+      panelRevision,
       openTab,
       openPreferredTarget,
       openTargetToSide: paneContextValue.openTargetToSide ? openTargetToSide : undefined,
@@ -164,7 +167,7 @@ export function WorkspacePaneContent({
       openPreferredTarget,
       openTargetToSide,
       paneContextValue.workspace,
-      paneContextValue.panelRevision,
+      panelRevision,
       paneContextValue.tabId,
       paneContextValue.target,
       paneContextValue.state,
