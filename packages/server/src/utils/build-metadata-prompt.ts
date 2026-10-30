@@ -66,7 +66,7 @@ function renderHostInstructions(
   return `${label}:\n${hostInstructions.trim()}`;
 }
 
-async function readProjectMetadataOverrides(
+export async function readProjectMetadataOverrides(
   options: Pick<BuildMetadataPromptOptions, "cwd" | "workspaceGitService">,
 ): Promise<PaseoMetadataGeneration | undefined> {
   if (!options.workspaceGitService) {
