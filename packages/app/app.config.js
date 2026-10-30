@@ -25,6 +25,9 @@ function readTrimmedEnv(key) {
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
+const cameraPermission =
+  "Allow $(PRODUCT_NAME) to access your camera to take photo attachments and scan pairing QR codes.";
+
 function resolveSecretFile(params) {
   const fromEnv = readTrimmedEnv(params.envKey);
   if (fromEnv) {
@@ -46,6 +49,8 @@ function resolveBuildProfile(isFdroidBuild) {
         "RECORD_AUDIO",
         "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS",
+        "CAMERA",
+        "android.permission.CAMERA",
       ],
       cameraPlugins: [],
       fdroidPlugins: [withFdroidAutolinking],
@@ -65,7 +70,7 @@ function resolveBuildProfile(isFdroidBuild) {
       [
         "expo-camera",
         {
-          cameraPermission: "Allow $(PRODUCT_NAME) to access your camera to scan pairing QR codes.",
+          cameraPermission,
         },
       ],
     ],
@@ -212,6 +217,7 @@ module.exports = ({ config } = {}) => {
       withAndroidIgnoreBoldText,
       [withAndroidAsyncStorageSize, 64],
       ...buildProfile.cameraPlugins,
+      ["expo-image-picker", { cameraPermission }],
       withAndroidOptionalCamera,
       [
         "expo-splash-screen",
