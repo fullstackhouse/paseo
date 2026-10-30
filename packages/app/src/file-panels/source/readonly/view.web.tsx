@@ -36,6 +36,7 @@ export function FileSourceView({
   const [ready, setReady] = useState(false);
   const highlightEngine = useHighlightEngine({ enabled: presentation === "highlighted" });
   const initial = useRef({ content, filename, presentation, theme, highlightEngine });
+  const themeExtension = editorTheme(theme, highlightEngine);
 
   useEffect(() => {
     if (!hostRef.current) return;
@@ -79,14 +80,15 @@ export function FileSourceView({
 
   useEffect(() => {
     viewRef.current?.dispatch({
-      effects: [
-        languageCompartment.reconfigure(
-          languageFor({ filename, presentation, engine: highlightEngine }),
-        ),
-        themeCompartment.reconfigure(editorTheme(theme, highlightEngine)),
-      ],
+      effects: languageCompartment.reconfigure(
+        languageFor({ filename, presentation, engine: highlightEngine }),
+      ),
     });
-  }, [filename, presentation, theme, highlightEngine]);
+  }, [filename, presentation, highlightEngine]);
+
+  useEffect(() => {
+    viewRef.current?.dispatch({ effects: themeCompartment.reconfigure(themeExtension) });
+  }, [themeExtension]);
 
   useEffect(() => {
     const view = viewRef.current;

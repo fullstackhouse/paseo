@@ -46,7 +46,28 @@ export function editorBaseExtensions(onSave: () => void) {
   ];
 }
 
-export function editorTheme(theme: EditorVisualTheme, highlightEngine: HighlightEngine | null) {
+type EditorThemeExtension = ReturnType<typeof buildEditorTheme>;
+
+// Each build injects new CSS rules into the document, so equal themes share one extension.
+// Highlight styles are per engine, so each engine keeps its own cache.
+const defaultHighlightThemeCache: Record<string, EditorThemeExtension> = {};
+const engineThemeCaches = new WeakMap<HighlightEngine, Record<string, EditorThemeExtension>>();
+
+export function editorTheme(
+  theme: EditorVisualTheme,
+  highlightEngine: HighlightEngine | null,
+): EditorThemeExtension {
+  let cache = defaultHighlightThemeCache;
+  if (highlightEngine) {
+    cache = engineThemeCaches.get(highlightEngine) ?? {};
+    engineThemeCaches.set(highlightEngine, cache);
+  }
+  const key = JSON.stringify(theme);
+  cache[key] ??= buildEditorTheme(theme, highlightEngine);
+  return cache[key];
+}
+
+function buildEditorTheme(theme: EditorVisualTheme, highlightEngine: HighlightEngine | null) {
   let highlightStyle = defaultHighlightStyle;
   if (highlightEngine) {
     highlightStyle = highlightEngine.createCodeMirrorHighlightStyle(theme.syntax);
