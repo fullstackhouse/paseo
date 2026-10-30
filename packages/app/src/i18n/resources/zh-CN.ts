@@ -1052,6 +1052,9 @@ export const zhCN: TranslationResources = {
           label_mr: "创建 MR",
           pending_mr: "正在创建 MR...",
           success_mr: "MR 已创建",
+          sent: "已请代理创建 PR",
+          sent_mr: "已请代理创建 MR",
+          alreadySent: "已发送给代理，请查看其标签页",
         },
         createPrAndMerge: {
           label: "创建 PR 并合并",
@@ -1137,6 +1140,7 @@ export const zhCN: TranslationResources = {
           failedPull: "拉取失败",
           failedPush: "推送失败",
           failedPullAndPush: "拉取并推送失败",
+          updateHostForAgentPr: "请更新主机以通过代理创建 PR",
           failedCreatePr: "创建 PR 失败",
           failedCreatePrAndMerge: "无法将请求发送给代理",
           failedMergePr: "合并 PR 失败",

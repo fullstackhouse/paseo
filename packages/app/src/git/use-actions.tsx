@@ -37,7 +37,7 @@ import {
 } from "@/git/worktree-archive-warning";
 import { useWorkspaceArchive } from "@/workspace/use-workspace-archive";
 import { readValidatedString } from "@/storage/validated-storage";
-import { useCreatePrAndMerge } from "@/git/use-create-pr-and-merge";
+import { useAgentPr } from "@/git/use-agent-pr";
 
 export type { GitActionId, GitAction, GitActions } from "@/git/policy";
 
@@ -400,9 +400,6 @@ export function useGitActions({
   const pullAndPushStatus = useCheckoutGitActionsStore((s) =>
     s.getStatus({ serverId, cwd, actionId: "pull-and-push" }),
   );
-  const prCreateStatus = useCheckoutGitActionsStore((s) =>
-    s.getStatus({ serverId, cwd, actionId: "create-pr" }),
-  );
   const mergePrStatuses: Record<CheckoutPrMergeMethod, CheckoutGitActionStatus> = {
     squash: useCheckoutGitActionsStore((s) =>
       s.getStatus({ serverId, cwd, actionId: "merge-pr-squash" }),
@@ -439,7 +436,6 @@ export function useGitActions({
   const runPull = useCheckoutGitActionsStore((s) => s.pull);
   const runPush = useCheckoutGitActionsStore((s) => s.push);
   const runPullAndPush = useCheckoutGitActionsStore((s) => s.pullAndPush);
-  const runCreatePr = useCheckoutGitActionsStore((s) => s.createPr);
   const runMergePr = useCheckoutGitActionsStore((s) => s.mergePr);
   const runEnablePrAutoMerge = useCheckoutGitActionsStore((s) => s.enablePrAutoMerge);
   const runDisablePrAutoMerge = useCheckoutGitActionsStore((s) => s.disablePrAutoMerge);
@@ -510,27 +506,6 @@ export function useGitActions({
         toastActionError(err, t("workspace.git.actions.toasts.failedPullAndPush"));
       });
   }, [cwd, runPullAndPush, serverId, t, toastActionError, toastActionSuccess]);
-
-  const handleCreatePr = useCallback(() => {
-    void persistShipDefault("pr");
-    void runCreatePr({ serverId, cwd })
-      .then(() => {
-        toastActionSuccess(t("workspace.git.actions.createPr.success", forgeVocabulary(forge)));
-        return;
-      })
-      .catch((err) => {
-        toastActionError(err, t("workspace.git.actions.toasts.failedCreatePr"));
-      });
-  }, [
-    cwd,
-    forge,
-    persistShipDefault,
-    runCreatePr,
-    serverId,
-    t,
-    toastActionError,
-    toastActionSuccess,
-  ]);
 
   const handleMergePr = useCallback(
     (method: CheckoutPrMergeMethod) => {
@@ -633,10 +608,24 @@ export function useGitActions({
     t,
   });
 
-  const handleCreatePrAndMerge = useCreatePrAndMerge({
+  const sendCreatePr = useAgentPr({
     serverId,
+    cwd,
     workspace: archiveController.workspaceDescriptor,
     forge,
+    merge: false,
+  });
+  const handleCreatePr = useCallback(() => {
+    void persistShipDefault("pr");
+    sendCreatePr();
+  }, [persistShipDefault, sendCreatePr]);
+
+  const handleCreatePrAndMerge = useAgentPr({
+    serverId,
+    cwd,
+    workspace: archiveController.workspaceDescriptor,
+    forge,
+    merge: true,
   });
 
   const handleArchiveWorkspace = useCallback(() => {
@@ -733,8 +722,8 @@ export function useGitActions({
           handler: handlePullAndPush,
         },
         pr: {
-          disabled: isActionDisabled(actionsDisabled, prCreateStatus),
-          status: hasPullRequest ? "idle" : prCreateStatus,
+          disabled: actionsDisabled,
+          status: "idle",
           icon: prIcon,
           handler: handlePrAction,
         },
@@ -838,7 +827,6 @@ export function useGitActions({
     pullStatus,
     pushStatus,
     pullAndPushStatus,
-    prCreateStatus,
     mergePrStatuses.squash,
     mergePrStatuses.merge,
     mergePrStatuses.rebase,
