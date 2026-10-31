@@ -121,7 +121,7 @@ export function UpdateCalloutSource() {
       downloadProgress,
       errorMessage,
       waitingForIdle,
-      localHostBusy: localHostActivity === "busy",
+      localHostActivity,
     });
     if (!descriptor) return;
 

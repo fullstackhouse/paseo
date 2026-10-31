@@ -39,8 +39,7 @@ export interface ResolveUpdateCalloutInput {
   errorMessage: string | null;
   /** FSH: the update installs on its own once the local host goes idle. */
   waitingForIdle?: boolean;
-  /** FSH: local agents are working, so offering "Install when idle" makes sense. */
-  localHostBusy?: boolean;
+  localHostActivity?: LocalHostActivity;
 }
 
 function formatVersionLabel(latestVersion: string | null | undefined): string | null {
