@@ -36,6 +36,7 @@ import { SettingsCard, SettingsDetailHeader, SettingsRow } from "@/components/se
 import { settingsStyles } from "@/styles/settings";
 import { useProjects } from "@/hooks/use-projects";
 import type { ProjectEditFormSnapshot } from "@/projects/edit-form";
+import { ProjectCategorySelect } from "@/projects/categories/menu";
 import { useProjectIcons } from "@/projects/icons";
 import { createProjectIconTarget } from "@/projects/icon-target";
 import { useRemoveProject } from "@/projects/use-remove-project";
@@ -371,6 +372,17 @@ function ProjectSettingsBody({
         supportsCustomIcon={supportsCustomIcon}
         snapshot={editSnapshot}
       />
+
+      <SettingsSection title={t("settings.project.sidebarTitle")} testID="project-sidebar-section">
+        <SettingsCard>
+          <SettingsRow
+            label={t("sidebar.categories.label")}
+            hint={t("settings.project.categoryHint")}
+          >
+            <ProjectCategorySelect projectViewKey={project.viewKey} />
+          </SettingsRow>
+        </SettingsCard>
+      </SettingsSection>
 
       {renderContent({
         readQuery,

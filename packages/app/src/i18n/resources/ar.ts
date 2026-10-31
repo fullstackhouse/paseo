@@ -4030,6 +4030,8 @@ export const ar: TranslationResources = {
     project: {
       noEditableTarget: "هذا المشروع غير متاح للتحرير على هذا المضيف.",
       backToProjects: "العودة إلى المشاريع",
+      sidebarTitle: "الشريط الجانبي",
+      categoryHint: "صفِّ الشريط الجانبي حسب الفئة لعرض مشاريعها فقط. يُحفظ على هذا الجهاز.",
       edit: {
         title: "تعديل المشروع",
         name: "الاسم",
