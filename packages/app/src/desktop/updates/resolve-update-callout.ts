@@ -1,11 +1,12 @@
 import type { DesktopAppUpdateStatus } from "@/desktop/updates/use-desktop-app-updater";
 import type { DesktopAppUpdateDownloadProgress } from "@/desktop/updates/desktop-updates";
+import { IDLE_INSTALL_QUIET_MS, type LocalHostActivity } from "./install-when-idle";
 import { i18n } from "@/i18n/i18next";
 
 export type UpdateCalloutBody =
   | { kind: "available"; versionLabel: string | null; readyToInstall?: boolean }
   | { kind: "downloading"; versionLabel: string | null; percent: number }
-  | { kind: "waiting"; versionLabel: string | null }
+  | { kind: "waiting"; versionLabel: string | null; message: string }
   | { kind: "installing" }
   | { kind: "error"; message: string };
 
@@ -39,8 +40,7 @@ export interface ResolveUpdateCalloutInput {
   errorMessage: string | null;
   /** FSH: the update installs on its own once the local host goes idle. */
   waitingForIdle?: boolean;
-  /** FSH: local agents are working, so offering "Install when idle" makes sense. */
-  localHostBusy?: boolean;
+  localHostActivity?: LocalHostActivity;
 }
 
 function formatVersionLabel(latestVersion: string | null | undefined): string | null {
@@ -52,6 +52,7 @@ function resolveCalloutPresentation(input: {
   isError: boolean;
   isInstalling: boolean;
   isWaiting: boolean;
+  localHostActivity: LocalHostActivity | undefined;
   readyToInstall: boolean;
   latestVersion: string | null;
   downloadProgress: DesktopAppUpdateDownloadProgress | null | undefined;
@@ -85,8 +86,23 @@ function resolveCalloutPresentation(input: {
   const versionLabel = formatVersionLabel(input.latestVersion);
   if (input.isWaiting) {
     return {
-      title: i18n.t("desktop.updates.callout.waitingTitle"),
-      body: { kind: "waiting", versionLabel },
+      title: i18n.t(
+        input.localHostActivity === "idle"
+          ? "desktop.updates.callout.idleTitle"
+          : "desktop.updates.callout.waitingTitle",
+      ),
+      body: {
+        kind: "waiting",
+        versionLabel,
+        message: i18n.t(
+          {
+            idle: "desktop.updates.callout.idleDescription",
+            busy: "desktop.updates.callout.waitingDescription",
+            unknown: "desktop.updates.callout.checkingActivityDescription",
+          }[input.localHostActivity ?? "unknown"],
+          { seconds: IDLE_INSTALL_QUIET_MS / 1000 },
+        ),
+      },
     };
   }
   return {
@@ -168,6 +184,7 @@ export function resolveUpdateCalloutDescriptor(
     isError,
     isInstalling,
     isWaiting,
+    localHostActivity: input.localHostActivity,
     readyToInstall,
     latestVersion,
     downloadProgress: input.downloadProgress,
@@ -179,7 +196,7 @@ export function resolveUpdateCalloutDescriptor(
     isWaiting,
     installLabel: resolveInstallActionLabel({ isDownloading, isInstalling, readyToInstall }),
     isInstalling,
-    offerInstallWhenIdle: isAvailable && !isWaiting && input.localHostBusy === true,
+    offerInstallWhenIdle: isAvailable && !isWaiting && input.localHostActivity === "busy",
   });
 
   return {

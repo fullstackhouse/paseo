@@ -37,7 +37,7 @@ function renderBody(body: UpdateCalloutBody, t: ReturnType<typeof useTranslation
     <UpdateAvailableDescription
       versionLabel={body.versionLabel ?? undefined}
       readyToInstall={body.kind === "waiting" || body.readyToInstall !== false}
-      waiting={body.kind === "waiting"}
+      waitingMessage={body.kind === "waiting" ? body.message : undefined}
       t={t}
     />
   );
@@ -120,7 +120,7 @@ export function UpdateCalloutSource() {
       downloadProgress,
       errorMessage,
       waitingForIdle,
-      localHostBusy: localHostActivity === "busy",
+      localHostActivity,
     });
     if (!descriptor) return;
 
@@ -184,12 +184,12 @@ function formatAvailableSummary(
 function UpdateAvailableDescription({
   versionLabel,
   readyToInstall,
-  waiting,
+  waitingMessage,
   t,
 }: {
   versionLabel?: string;
   readyToInstall: boolean;
-  waiting: boolean;
+  waitingMessage?: string;
   t: ReturnType<typeof useTranslation>["t"];
 }) {
   const summary = formatAvailableSummary(t, versionLabel, readyToInstall);
@@ -197,10 +197,8 @@ function UpdateAvailableDescription({
   return (
     <>
       <SidebarCalloutDescriptionText>{summary}</SidebarCalloutDescriptionText>
-      {waiting ? (
-        <SidebarCalloutDescriptionText>
-          {t("desktop.updates.callout.waitingDescription")}
-        </SidebarCalloutDescriptionText>
+      {waitingMessage ? (
+        <SidebarCalloutDescriptionText>{waitingMessage}</SidebarCalloutDescriptionText>
       ) : null}
       <SidebarCalloutDescriptionText>
         {t("desktop.updates.callout.restartWarning")}
