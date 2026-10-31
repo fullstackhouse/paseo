@@ -3990,6 +3990,9 @@ export const ja: TranslationResources = {
     project: {
       noEditableTarget: "このホストではこのプロジェクトを編集できません。",
       backToProjects: "プロジェクトに戻る",
+      sidebarTitle: "サイドバー",
+      categoryHint:
+        "サイドバーをカテゴリで絞り込むと、そのカテゴリのプロジェクトだけが表示されます。この端末に保存されます。",
       edit: {
         title: "プロジェクトを編集",
         name: "名前",

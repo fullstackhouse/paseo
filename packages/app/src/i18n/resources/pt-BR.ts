@@ -4010,6 +4010,9 @@ export const ptBR: TranslationResources = {
     project: {
       noEditableTarget: "Este projeto não pode ser editado neste host.",
       backToProjects: "Voltar para projetos",
+      sidebarTitle: "Barra lateral",
+      categoryHint:
+        "Filtre a barra lateral por categoria para ver só os projetos dela. Salvo neste dispositivo.",
       edit: {
         title: "Editar projeto",
         name: "Nome",

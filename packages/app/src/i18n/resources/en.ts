@@ -4124,6 +4124,9 @@ export const en = {
     project: {
       noEditableTarget: "This project isn't editable on this host.",
       backToProjects: "Back to projects",
+      sidebarTitle: "Sidebar",
+      categoryHint:
+        "Filter the sidebar by category to show only its projects. Saved on this device.",
       edit: {
         title: "Edit project",
         name: "Name",

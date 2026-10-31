@@ -4077,6 +4077,9 @@ export const ru: TranslationResources = {
     project: {
       noEditableTarget: "Этот проект нельзя редактировать на этом хосте.",
       backToProjects: "Вернуться к проектам",
+      sidebarTitle: "Боковая панель",
+      categoryHint:
+        "Отфильтруйте боковую панель по категории, чтобы видеть только её проекты. Хранится на этом устройстве.",
       edit: {
         title: "Изменить проект",
         name: "Название",
