@@ -3791,6 +3791,8 @@ export const zhCN: TranslationResources = {
     project: {
       noEditableTarget: "此项目无法在这个 Host 上编辑。",
       backToProjects: "返回 Projects",
+      sidebarTitle: "侧边栏",
+      categoryHint: "按分类筛选侧边栏，只显示该分类的项目。保存在此设备上。",
       edit: {
         title: "编辑 Project",
         name: "名称",

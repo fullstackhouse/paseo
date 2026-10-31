@@ -3923,6 +3923,9 @@ export const ko: TranslationResources = {
     project: {
       noEditableTarget: "이 호스트에서는 이 프로젝트를 편집할 수 없습니다.",
       backToProjects: "프로젝트로 돌아가기",
+      sidebarTitle: "사이드바",
+      categoryHint:
+        "사이드바를 카테고리로 필터링하면 해당 카테고리의 프로젝트만 표시됩니다. 이 기기에 저장됩니다.",
       edit: {
         title: "프로젝트 편집",
         name: "이름",
