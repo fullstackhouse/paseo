@@ -58,12 +58,7 @@ import { TerminalSection } from "@/screens/settings/terminal/terminal-section";
 import { ChatSection } from "@/screens/settings/chat/chat-section";
 import { SidebarNavSection } from "@/screens/settings/sidebar/sidebar-nav-section";
 import { SendingSection } from "@/screens/settings/general/sending-section";
-import {
-  useAppSettings,
-  useSettings,
-  type AppSettings,
-  type Settings as EffectiveSettings,
-} from "@/hooks/use-settings";
+import { useAppSettings, useSettings, type AppSettings } from "@/hooks/use-settings";
 import { useHosts } from "@/runtime/host-runtime";
 import {
   orderHostsLocalFirst,
@@ -717,24 +712,11 @@ function DesktopAppUpdateRow() {
     void checkForUpdates();
   }, [checkForUpdates, isDesktopApp]);
 
-  const handleReleaseChannelChange = useCallback(
-    (releaseChannel: EffectiveSettings["releaseChannel"]) => {
-      void updateSettings({ releaseChannel });
-    },
-    [updateSettings],
-  );
   const handleAutoInstallChange = useCallback(
     (autoInstallUpdatesWhenIdle: boolean) => {
       void updateSettings({ autoInstallUpdatesWhenIdle });
     },
     [updateSettings],
-  );
-  const releaseChannelOptions = useMemo(
-    () => [
-      { value: "stable" as const, label: t("settings.about.releaseChannel.stable") },
-      { value: "beta" as const, label: t("settings.about.releaseChannel.beta") },
-    ],
-    [t],
   );
 
   const handleUpdateModeChange = useCallback(
@@ -806,16 +788,8 @@ function DesktopAppUpdateRow() {
 
   return (
     <>
-      <SettingsRow
-        label={t("settings.about.releaseChannel.label")}
-        hint={t("settings.about.releaseChannel.description")}
-      >
-        <SegmentedControl
-          value={settings.releaseChannel}
-          onValueChange={handleReleaseChannelChange}
-          options={releaseChannelOptions}
-        />
-      </SettingsRow>
+      {/* FSH fork: no release channel picker. FSH builds update from GitHub's latest
+          release (fsh-updater), which has no beta channel. */}
       <View style={settingsStyles.rowBorder}>
         <SettingsRow
           label={t("settings.about.autoUpdate.label")}
