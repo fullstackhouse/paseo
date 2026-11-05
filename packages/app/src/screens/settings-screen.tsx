@@ -60,12 +60,7 @@ import { TerminalSection } from "@/screens/settings/terminal/terminal-section";
 import { ChatSection } from "@/screens/settings/chat/chat-section";
 import { SidebarNavSection } from "@/screens/settings/sidebar/sidebar-nav-section";
 import { SendingSection } from "@/screens/settings/general/sending-section";
-import {
-  useAppSettings,
-  useSettings,
-  type AppSettings,
-  type Settings as EffectiveSettings,
-} from "@/hooks/use-settings";
+import { useAppSettings, useSettings, type AppSettings } from "@/hooks/use-settings";
 import { useHosts } from "@/runtime/host-runtime";
 import {
   orderHostsLocalFirst,
@@ -95,13 +90,7 @@ import { IntegrationsSection } from "@/desktop/components/integrations-section";
 import { isElectronRuntime } from "@/desktop/host";
 import { useDesktopSettings, type DesktopUpdateMode } from "@/desktop/settings/desktop-settings";
 import { useDesktopAppUpdater } from "@/desktop/updates/use-desktop-app-updater";
-import {
-  buildNightlyChangesUrl,
-  formatVersionWithPrefix,
-  resolveReleaseChannelStatus,
-  type ReleaseChannelStatus,
-} from "@/desktop/updates/desktop-updates";
-import { buildBugReportUrl } from "@/utils/bug-report";
+import { formatVersionWithPrefix } from "@/desktop/updates/desktop-updates";
 import { formatNightlyBuildDetails, resolveAppVersion } from "@/utils/app-version";
 import { openChangelog } from "@/changelog";
 import { useAppDiagnosticStore } from "@/diagnostics/store";
@@ -679,21 +668,6 @@ function getUpdateConfirmDialogCopy(t: TFunction, isUpdateReady: boolean) {
   };
 }
 
-function getReleaseChannelHint(t: TFunction, status: ReleaseChannelStatus): string {
-  if (status === "nightly") return t("settings.about.releaseChannel.nightlyDescription");
-  if (status === "leavingNightly") return t("settings.about.releaseChannel.leavingNightly");
-  return t("settings.about.releaseChannel.description");
-}
-
-function confirmNightly(t: TFunction): Promise<boolean> {
-  return confirmDialog({
-    title: t("settings.about.releaseChannel.confirmTitle"),
-    message: t("settings.about.releaseChannel.confirmMessage"),
-    confirmLabel: t("settings.about.releaseChannel.confirmLabel"),
-    cancelLabel: t("common.actions.cancel"),
-  });
-}
-
 function DesktopUpdateProgressBar({ percent }: { percent: number }) {
   const accessibilityValue = useMemo(() => ({ min: 0, max: 100, now: percent }), [percent]);
   const fillStyle = useMemo(
@@ -752,50 +726,11 @@ function DesktopAppUpdateRow() {
     void checkForUpdates();
   }, [checkForUpdates, isDesktopApp]);
 
-  const handleReleaseChannelChange = useCallback(
-    (releaseChannel: EffectiveSettings["releaseChannel"]) => {
-      if (releaseChannel === "stable") {
-        void updateSettings({ releaseChannel });
-        return;
-      }
-      void confirmNightly(t).then((confirmed) => {
-        if (!confirmed) {
-          return undefined;
-        }
-        return updateSettings({ releaseChannel });
-      });
-    },
-    [t, updateSettings],
-  );
   const handleAutoInstallChange = useCallback(
     (autoInstallUpdatesWhenIdle: boolean) => {
       void updateSettings({ autoInstallUpdatesWhenIdle });
     },
     [updateSettings],
-  );
-  const releaseChannelOptions = useMemo(
-    () => [
-      { value: "stable" as const, label: t("settings.about.releaseChannel.stable") },
-      { value: "nightly" as const, label: t("settings.about.releaseChannel.nightly") },
-    ],
-    [t],
-  );
-  const appVersion = resolveAppVersion();
-  const releaseChannelStatus = resolveReleaseChannelStatus(settings.releaseChannel, appVersion);
-  const nightlyLinks = useMemo(
-    () => [
-      {
-        href: buildBugReportUrl(appVersion),
-        label: t("settings.about.releaseChannel.reportIssue"),
-        testID: "settings-release-channel-report-issue",
-      },
-      {
-        href: buildNightlyChangesUrl(appVersion),
-        label: t("settings.about.releaseChannel.viewChanges"),
-        testID: "settings-release-channel-view-changes",
-      },
-    ],
-    [appVersion, t],
   );
 
   const handleUpdateModeChange = useCallback(
@@ -867,19 +802,8 @@ function DesktopAppUpdateRow() {
 
   return (
     <>
-      <SettingsRow
-        label={t("settings.about.releaseChannel.label")}
-        hint={getReleaseChannelHint(t, releaseChannelStatus)}
-        links={releaseChannelStatus === "stable" ? undefined : nightlyLinks}
-        testID="settings-release-channel"
-      >
-        <SegmentedControl
-          value={settings.releaseChannel}
-          onValueChange={handleReleaseChannelChange}
-          options={releaseChannelOptions}
-          testID="settings-release-channel-control"
-        />
-      </SettingsRow>
+      {/* FSH fork: no release channel picker. FSH builds update from GitHub's latest
+          release (fsh-updater), which has no beta channel. */}
       <View style={settingsStyles.rowBorder}>
         <SettingsRow
           label={t("settings.about.autoUpdate.label")}
