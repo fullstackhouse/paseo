@@ -1186,6 +1186,8 @@ export const ko: TranslationResources = {
           folderItemsDeleted: "폴더의 항목 {{count}}개가 영구적으로 삭제됩니다",
           checkFailed: "이 워크스페이스를 확인하지 못했습니다: {{message}}",
           pluginWarning: "{{plugin}}: {{warning}}",
+          openPullRequest: "열린 풀 리퀘스트 #{{number}}",
+          openPullRequest_mr: "열린 병합 요청 !{{number}}",
         },
       },
       sync: {

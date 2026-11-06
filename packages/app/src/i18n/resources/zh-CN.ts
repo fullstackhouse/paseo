@@ -1169,6 +1169,8 @@ export const zhCN: TranslationResources = {
           folderItemsDeleted: "文件夹中的 {{count}} 个项目将被永久删除",
           checkFailed: "无法检查此工作区：{{message}}",
           pluginWarning: "{{plugin}}：{{warning}}",
+          openPullRequest: "未合并的 Pull request #{{number}}",
+          openPullRequest_mr: "未合并的合并请求 !{{number}}",
         },
       },
       sync: {

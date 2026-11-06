@@ -1187,6 +1187,8 @@ export const ar: TranslationResources = {
           folderItemsDeleted: "سيتم حذف {{count}} عناصر في المجلد نهائيًا",
           checkFailed: "تعذّر فحص مساحة العمل هذه: {{message}}",
           pluginWarning: "{{plugin}}: {{warning}}",
+          openPullRequest: "طلب سحب مفتوح #{{number}}",
+          openPullRequest_mr: "طلب دمج مفتوح !{{number}}",
         },
       },
       sync: {

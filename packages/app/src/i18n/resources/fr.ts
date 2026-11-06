@@ -1207,6 +1207,8 @@ export const fr: TranslationResources = {
           folderItemsDeleted: "{{count}} éléments du dossier seront définitivement supprimés",
           checkFailed: "Impossible de vérifier cet espace de travail : {{message}}",
           pluginWarning: "{{plugin}} : {{warning}}",
+          openPullRequest: "Pull request ouverte #{{number}}",
+          openPullRequest_mr: "Merge request ouverte !{{number}}",
         },
       },
       sync: {

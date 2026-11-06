@@ -1213,6 +1213,8 @@ export const es: TranslationResources = {
           folderItemsDeleted: "Se eliminarán permanentemente {{count}} elementos de la carpeta",
           checkFailed: "No se pudo comprobar este espacio de trabajo: {{message}}",
           pluginWarning: "{{plugin}}: {{warning}}",
+          openPullRequest: "Solicitud de extracción abierta n.°{{number}}",
+          openPullRequest_mr: "Solicitud de fusión abierta !{{number}}",
         },
       },
       sync: {

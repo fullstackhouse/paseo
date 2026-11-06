@@ -1193,6 +1193,8 @@ export const ja: TranslationResources = {
           folderItemsDeleted: "フォルダ内の{{count}}項目が完全に削除されます",
           checkFailed: "このワークスペースを確認できませんでした: {{message}}",
           pluginWarning: "{{plugin}}: {{warning}}",
+          openPullRequest: "オープン中のプルリクエスト#{{number}}",
+          openPullRequest_mr: "オープン中のマージリクエスト !{{number}}",
         },
       },
       sync: {

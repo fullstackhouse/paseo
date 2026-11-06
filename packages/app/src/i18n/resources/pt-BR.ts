@@ -1203,6 +1203,8 @@ export const ptBR: TranslationResources = {
           folderItemsDeleted: "{{count}} itens da pasta serão excluídos permanentemente",
           checkFailed: "Não foi possível verificar este workspace: {{message}}",
           pluginWarning: "{{plugin}}: {{warning}}",
+          openPullRequest: "Pull request aberto #{{number}}",
+          openPullRequest_mr: "Merge request aberto !{{number}}",
         },
       },
       sync: {
