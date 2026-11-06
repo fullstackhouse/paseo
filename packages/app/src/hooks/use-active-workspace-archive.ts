@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import {
   useActiveWorkspaceSelection,
   type ActiveWorkspaceSelection,
@@ -9,6 +9,7 @@ import { useWorkspaceFields } from "@/stores/session-store-hooks";
 import { resolveWorkspaceMapKeyByIdentity } from "@/utils/workspace-identity";
 import { redirectIfArchivingActiveWorkspace } from "@/utils/sidebar-workspace-archive-redirect";
 import { useWorkspaceArchive } from "@/workspace/use-workspace-archive";
+import { selectPrHintFromStatus } from "@/git/pr-hint";
 import { isWorkspaceListed, type WorkspaceArchiveTarget } from "@/workspace/workspace-archive";
 
 // The redirect compares descriptor ids; the route's id is not guaranteed to equal one (see
@@ -50,6 +51,8 @@ export function useActiveWorkspaceArchive(): ActiveWorkspaceArchive {
     name: workspace.name,
     archivingAt: workspace.archivingAt,
     diffStat: workspace.diffStat,
+    pullRequest: workspace.githubRuntime?.pullRequest,
+    forge: workspace.forge,
   }));
 
   // The archive starts after the host answers and you confirm, by which time the header that began
@@ -62,6 +65,13 @@ export function useActiveWorkspaceArchive(): ActiveWorkspaceArchive {
     });
   }, []);
 
+  const pullRequestStatus = fields?.pullRequest;
+  const forge = fields?.forge;
+  const pullRequest = useMemo(
+    () => selectPrHintFromStatus(pullRequestStatus, forge),
+    [forge, pullRequestStatus],
+  );
+
   const archiveController = useWorkspaceArchive({
     serverId: serverId ?? "",
     workspaceId: fields?.id ?? "",
@@ -69,6 +79,7 @@ export function useActiveWorkspaceArchive(): ActiveWorkspaceArchive {
     workspaceDirectory: fields?.workspaceDirectory ?? "",
     name: fields?.name ?? "",
     diffStat: fields?.diffStat,
+    pullRequest,
     onArchiveStarted: redirectAfterArchive,
   });
 

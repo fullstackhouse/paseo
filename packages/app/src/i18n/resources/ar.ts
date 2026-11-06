@@ -1097,6 +1097,8 @@ export const ar: TranslationResources = {
             "سيتم إيقاف وكيل واحد قيد التشغيل ({{count}}) (لا يمكن للتراجع استئناف جولة متوقفة)",
           runningAgents:
             "سيتم إيقاف {{count}} وكلاء قيد التشغيل (لا يمكن للتراجع استئناف جولة متوقفة)",
+          openPullRequest: "طلب سحب مفتوح #{{number}}",
+          openPullRequest_mr: "طلب دمج مفتوح !{{number}}",
         },
       },
       sync: {

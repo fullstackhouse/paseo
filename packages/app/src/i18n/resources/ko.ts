@@ -1104,6 +1104,8 @@ export const ko: TranslationResources = {
             "실행 중인 에이전트 {{count}}개가 중단됩니다(실행 취소로 중단된 턴을 재개할 수 없습니다)",
           runningAgents:
             "실행 중인 에이전트 {{count}}개가 중단됩니다(실행 취소로 중단된 턴을 재개할 수 없습니다)",
+          openPullRequest: "열린 풀 리퀘스트 #{{number}}",
+          openPullRequest_mr: "열린 병합 요청 !{{number}}",
         },
       },
       sync: {

@@ -1130,6 +1130,8 @@ export const es: TranslationResources = {
             "Se detendrá {{count}} agente en ejecución (Deshacer no puede reanudar un turno detenido)",
           runningAgents:
             "Se detendrán {{count}} agentes en ejecución (Deshacer no puede reanudar un turno detenido)",
+          openPullRequest: "Solicitud de extracción abierta n.°{{number}}",
+          openPullRequest_mr: "Solicitud de fusión abierta !{{number}}",
         },
       },
       sync: {

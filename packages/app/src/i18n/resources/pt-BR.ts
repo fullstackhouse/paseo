@@ -1120,6 +1120,8 @@ export const ptBR: TranslationResources = {
             "{{count}} agente em execução será interrompido (Desfazer não retoma um turno interrompido)",
           runningAgents:
             "{{count}} agentes em execução serão interrompidos (Desfazer não retoma um turno interrompido)",
+          openPullRequest: "Pull request aberto #{{number}}",
+          openPullRequest_mr: "Merge request aberto !{{number}}",
         },
       },
       sync: {

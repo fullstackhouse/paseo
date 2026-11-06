@@ -1110,6 +1110,8 @@ export const ja: TranslationResources = {
             "実行中のエージェント{{count}}件が停止されます（取り消しても停止したターンは再開されません）",
           runningAgents:
             "実行中のエージェント{{count}}件が停止されます（取り消しても停止したターンは再開されません）",
+          openPullRequest: "オープン中のプルリクエスト#{{number}}",
+          openPullRequest_mr: "オープン中のマージリクエスト !{{number}}",
         },
       },
       sync: {

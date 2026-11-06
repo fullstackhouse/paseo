@@ -1087,6 +1087,8 @@ export const zhCN: TranslationResources = {
           unpushedCommits: "{{count}} 个未 push 的 commit",
           runningAgent: "将停止 {{count}} 个正在运行的 Agent（撤销无法恢复已停止的轮次）",
           runningAgents: "将停止 {{count}} 个正在运行的 Agent（撤销无法恢复已停止的轮次）",
+          openPullRequest: "未合并的 Pull request #{{number}}",
+          openPullRequest_mr: "未合并的合并请求 !{{number}}",
         },
       },
       sync: {

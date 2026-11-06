@@ -1114,6 +1114,8 @@ export const ru: TranslationResources = {
             "Будет остановлен {{count}} работающий агент (отмена не возобновит остановленный ход)",
           runningAgents:
             "Будет остановлено работающих агентов: {{count}} (отмена не возобновит остановленный ход)",
+          openPullRequest: "Открытый PR #{{number}}",
+          openPullRequest_mr: "Открытый MR !{{number}}",
         },
       },
       sync: {

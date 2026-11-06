@@ -1123,6 +1123,8 @@ export const fr: TranslationResources = {
             "{{count}} agent en cours sera arrêté (Annuler ne peut pas reprendre un tour arrêté)",
           runningAgents:
             "{{count}} agents en cours seront arrêtés (Annuler ne peut pas reprendre un tour arrêté)",
+          openPullRequest: "Pull request ouverte #{{number}}",
+          openPullRequest_mr: "Merge request ouverte !{{number}}",
         },
       },
       sync: {

@@ -1108,6 +1108,8 @@ export const en = {
             "{{count}} running agent will be stopped (Undo cannot resume a stopped turn)",
           runningAgents:
             "{{count}} running agents will be stopped (Undo cannot resume a stopped turn)",
+          openPullRequest: "Open pull request #{{number}}",
+          openPullRequest_mr: "Open merge request !{{number}}",
         },
       },
       sync: {
