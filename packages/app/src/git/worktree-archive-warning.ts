@@ -1,18 +1,22 @@
 import type { CheckoutStatusClient } from "@/git/checkout-status-cache";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import { i18n } from "@/i18n/i18next";
+import { getForgePresentation } from "@/git/forge";
+import type { PrHint } from "@/git/pr-hint";
 
 export interface WorktreeArchiveRisk {
   isDirty?: boolean | null;
   aheadOfOrigin?: number | null;
   diffStat?: { additions: number; deletions: number } | null;
   runningAgentCount?: number | null;
+  pullRequest?: Pick<PrHint, "number" | "state" | "forge"> | null;
 }
 
 export interface WorktreeArchiveRiskInput {
   archiveHasUncommittedChanges?: boolean | null;
   archiveUnpushedCommitCount?: number | null;
   diffStat?: WorktreeArchiveRisk["diffStat"];
+  prHint?: WorktreeArchiveRisk["pullRequest"];
 }
 
 export interface WorktreeArchiveConfirmationInput extends WorktreeArchiveRisk {
@@ -29,6 +33,7 @@ export interface WorktreeArchiveWarningLabels {
   deletedLine: (count: number) => string;
   unpushedCommit: (count: number) => string;
   runningAgents?: (count: number) => string;
+  openPullRequest: (pullRequest: Pick<PrHint, "number" | "forge">) => string;
 }
 
 export function createWorktreeArchiveWarningLabels(
@@ -70,6 +75,11 @@ export function createWorktreeArchiveWarningLabels(
           : "workspace.git.actions.archiveWarning.runningAgents",
         { count },
       ),
+    openPullRequest: ({ number, forge }) =>
+      translate("workspace.git.actions.archiveWarning.openPullRequest", {
+        number,
+        context: getForgePresentation(forge).changeRequestContext,
+      }),
   };
 }
 
@@ -96,6 +106,7 @@ export function toWorktreeArchiveRisk(input: WorktreeArchiveRiskInput): Worktree
     isDirty: input.archiveHasUncommittedChanges,
     aheadOfOrigin: input.archiveUnpushedCommitCount,
     diffStat: input.diffStat,
+    pullRequest: input.prHint,
   };
 }
 
@@ -145,6 +156,9 @@ export function buildWorktreeArchiveRiskReasons(
     const formatRunningAgents =
       labels.runningAgents ?? DEFAULT_WORKTREE_ARCHIVE_WARNING_LABELS.runningAgents!;
     reasons.push(formatRunningAgents(runningAgentCount));
+  }
+  if (input.pullRequest?.state === "open") {
+    reasons.push(labels.openPullRequest(input.pullRequest));
   }
 
   return reasons;

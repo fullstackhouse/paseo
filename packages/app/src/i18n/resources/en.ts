@@ -1194,6 +1194,8 @@ export const en = {
           folderItemsDeleted: "{{count}} items in the folder will be permanently deleted",
           checkFailed: "Couldn't check this workspace: {{message}}",
           pluginWarning: "{{plugin}}: {{warning}}",
+          openPullRequest: "Open pull request #{{number}}",
+          openPullRequest_mr: "Open merge request !{{number}}",
         },
       },
       sync: {

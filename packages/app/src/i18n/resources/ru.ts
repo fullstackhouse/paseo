@@ -1204,6 +1204,8 @@ export const ru: TranslationResources = {
           folderItemsDeleted: "Будет безвозвратно удалено элементов в папке: {{count}}",
           checkFailed: "Не удалось проверить рабочее пространство: {{message}}",
           pluginWarning: "{{plugin}}: {{warning}}",
+          openPullRequest: "Открытый PR #{{number}}",
+          openPullRequest_mr: "Открытый MR !{{number}}",
         },
       },
       sync: {

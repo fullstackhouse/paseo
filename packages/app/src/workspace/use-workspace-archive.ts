@@ -8,6 +8,7 @@ import {
   confirmRiskyWorktreeArchive,
   createWorktreeArchiveWarningLabels,
   readWorktreeArchiveRisk,
+  type WorktreeArchiveRisk,
   type WorktreeArchiveWarningLabels,
 } from "@/git/worktree-archive-warning";
 import { i18n } from "@/i18n/i18next";
@@ -53,6 +54,7 @@ export interface ArchiveWorkspaceInput {
   name: string;
   /** Labels the warning's line counts. Whether to warn comes from the host's git state. */
   diffStat?: { additions: number; deletions: number } | null;
+  pullRequest?: WorktreeArchiveRisk["pullRequest"];
   warningLabels?: WorktreeArchiveWarningLabels;
   /** Runs once the archive starts, with the workspace being archived. */
   onArchiveStarted: (workspace: WorkspaceArchiveTarget) => void;
@@ -83,25 +85,31 @@ function reportArchiveError(request: WorkspaceArchiveRequest, error: unknown): v
   );
 }
 
-/** Lists the host's warnings. Confirming archives anyway, with `force`. */
+/** Lists the host's warnings, plus an open PR. Confirming archives anyway, with `force`. */
 async function confirmHostWarnings(
   request: WorkspaceArchiveRequest,
   warnings: readonly WorkspaceArchiveWarning[],
   context: WorkspaceArchiveConfirmContext,
 ): Promise<{ force: boolean } | null> {
-  if (warnings.length === 0) {
+  const reasons = warnings.map(describeWorkspaceArchiveWarning);
+  // FSH: the host does not know about the PR, so the app adds it to the list.
+  if (request.pullRequest?.state === "open") {
+    reasons.push(request.warningLabels.openPullRequest(request.pullRequest));
+  }
+  if (reasons.length === 0) {
     return { force: false };
   }
   const confirmed = await confirmWorkspaceArchiveWarnings(
     {
       totalCount: 1,
-      workspaces: [
-        { workspaceName: request.name, reasons: warnings.map(describeWorkspaceArchiveWarning) },
-      ],
+      workspaces: [{ workspaceName: request.name, reasons }],
     },
     { onPromptOpen: context.onAwaitingConfirmation },
   );
-  return confirmed ? { force: true } : null;
+  if (!confirmed) {
+    return null;
+  }
+  return { force: warnings.length > 0 };
 }
 
 /** Asks the host what archiving would lose, then lists it. */
@@ -138,11 +146,11 @@ async function confirmWithClientChecks(
 ): Promise<{ force: boolean } | null> {
   const { runningAgentCount } = getCurrentWorkspaceArchiveImpact(request);
   if (request.workspaceKind !== "worktree") {
-    if (runningAgentCount === 0) {
+    if (runningAgentCount === 0 && request.pullRequest?.state !== "open") {
       return { force: false };
     }
     const confirmed = await confirmRiskyWorktreeArchive(
-      { workspaceName: request.name, runningAgentCount },
+      { workspaceName: request.name, runningAgentCount, pullRequest: request.pullRequest },
       request.warningLabels,
       { onPromptOpen: context.onAwaitingConfirmation },
     );
@@ -166,6 +174,7 @@ async function confirmWithClientChecks(
     {
       workspaceName: request.name,
       diffStat: request.diffStat,
+      pullRequest: request.pullRequest,
       ...risk,
       ...(runningAgentCount > 0 ? { runningAgentCount } : {}),
     },
@@ -243,6 +252,7 @@ export function useWorkspaceArchive(
   const workspaceDirectory = target?.workspaceDirectory ?? null;
   const name = target?.name ?? null;
   const diffStat = target?.diffStat;
+  const pullRequest = target?.pullRequest;
   const customWarningLabels = target?.warningLabels;
   const onArchiveStarted = target?.onArchiveStarted ?? null;
   const onSetHiding = target?.onSetHiding;
@@ -293,6 +303,7 @@ export function useWorkspaceArchive(
       workspaceDirectory,
       name,
       diffStat,
+      pullRequest,
       warningLabels,
       toast,
       onArchiveStarted: (workspace) => onArchiveStartedRef.current?.(workspace),
@@ -306,6 +317,7 @@ export function useWorkspaceArchive(
     diffStat,
     name,
     onSetHiding,
+    pullRequest,
     serverId,
     toast,
     warningLabels,
