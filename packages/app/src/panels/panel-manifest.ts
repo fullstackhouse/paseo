@@ -272,6 +272,14 @@ const manifests = {
       toParams: () => ({}),
     }),
   },
+  plugin_button: {
+    kind: "plugin_button",
+    supportedHosts: ["main", "explorer"],
+    showCloseButton: true,
+    singleton: false,
+    compactSheet: null,
+    resourceKey: (target) => `${target.pluginId}:${target.buttonId}:${target.agentId}`,
+  },
   plugin: {
     kind: "plugin",
     // Plugin targets are narrowed by the target-aware plugin panel capability resolver.
