@@ -992,7 +992,7 @@ function AdaptiveModalSheetPresentation({
   const desktopContent = (
     <View style={desktopOverlayStyle} testID={testID}>
       <DismissBackdrop label={t("common.actions.dismiss")} onPress={onClose} />
-      <View ref={overlayHandle.ref} style={desktopCardStyle} role="dialog" aria-modal tabIndex={-1}>
+      <View ref={overlayHandle.ref} style={desktopCardStyle} role="dialog" accessibilityLabel={header?.title} aria-modal tabIndex={-1}>
         <ActionScope activation={overlayHandle.actionScope}>{cardInner}</ActionScope>
       </View>
     </View>

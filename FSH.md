@@ -35,6 +35,8 @@ temporary by design: every patch is meant to go upstream and then drop out of `f
 - FSH-only (upstreamable): an existing workspace can move into or out of the background (`workspace.background.set`, `workspaces.ref(id).setBackground()` for plugins), so a plugin can show a hidden workspace in the sidebar once you start working in it. Gated on `server_info.features.workspaceBackgroundSet`
 - Fork-only (upstreamable): archiving a worktree workspace with an open pull request asks first, like uncommitted changes and unpushed commits already do. The dialog names the PR (`Open pull request #42`, `Open merge request !7` on GitLab); merged and closed PRs archive without asking
 
+- FSH-only (not upstream yet): composer plugins can opt into a tab in the existing resizable Explorer sidebar on desktop; clicking the badge shows or closes it. Existing plugins retain anchored popovers, and compact layouts retain bottom sheets. Asks opts in.
+
 Keep this list in sync with what's merged into `fsh`.
 
 ## Install the desktop app and plugins (macOS, Fedora)
