@@ -136,7 +136,8 @@ All other children archive with the parent. After the workspace layout hydrates,
 every managed subagent present in its tabs with `paseo.open-agent-tab.<client-id>=true` through the
 generic agent metadata update. This includes background and restored tabs; navigation does not own
 the marker. Closing a tab sets that client's label to `false`. Any `true` client label keeps the child
-open. Detach clears the parent and every open-tab label. The surviving child therefore becomes a
+open. Detach clears the parent and every open-tab label, and records the former parent in
+`paseo.detached-from` (and `paseo.detached-from-server-id` for another host) so lineage survives. The surviving child therefore becomes a
 normal root agent immediately, and closing its still-open tab archives it.
 
 Agent-scoped workspace creation records the caller's workspace as `parentWorkspaceId`.
@@ -152,7 +153,7 @@ Setup belongs to the workspace, including combined workspace-plus-agent creation
 The parent pill and the subagents track show a relationship from inside one chat. The Explorer
 [Lineage tab](explorer-sidebar.md#explorer-sidebar) shows it across workspaces.
 
-Users can also detach an existing subagent from the subagents track. Detach is a manual lifecycle gesture, not an agent-facing MCP tool. It clears `paseo.parent-agent-id`, `paseo.parent-server-id`, and every `paseo.open-agent-tab.*` label, and eagerly deletes parent-bound subscriptions (`boundToParent: true`) while preserving explicit peer subscriptions (`subscribe_agent` or `create_agent({ detached: true, subscribe: true })`). Detach does not stop, archive, move, or restart the agent.
+Users can also detach an existing subagent from the subagents track. Detach is a manual lifecycle gesture, not an agent-facing MCP tool. It clears `paseo.parent-agent-id`, `paseo.parent-server-id`, and every `paseo.open-agent-tab.*` label, and eagerly deletes parent-bound subscriptions (`boundToParent: true`) while preserving explicit peer subscriptions (`subscribe_agent` or `create_agent({ detached: true, subscribe: true })`). It keeps the former parent only as `paseo.detached-from`. Detach does not stop, archive, move, or restart the agent.
 
 Agent-scoped `create_agent` defaults `subscribe` to `true` when attached (`detached: false`) and `false` when `detached: true`; pass `subscribe` explicitly to override either default. `send_agent_prompt` never adds or removes subscriptions; it returns `subscribed: true | false` with guidance. Manage subscriptions explicitly with `subscribe_agent`, `unsubscribe_agent`, and `list_agent_subscriptions`.
 
