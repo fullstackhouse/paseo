@@ -183,6 +183,7 @@ import {
 } from "./workspace-archive/index.js";
 import { setupAutoArchiveOnMerge } from "./auto-archive-on-merge/index.js";
 import { setupWorkspaceSnoozeWaker } from "./workspace-snooze/index.js";
+import { continueSnoozedWorkspace } from "./workspace-snooze/continue.js";
 import type { SnoozedPermissionBehavior } from "@getpaseo/protocol/messages";
 import { wrapSessionMessage, type SessionOutboundMessage } from "./messages.js";
 import type { TerminalManager } from "../terminal/terminal-manager.js";
@@ -1444,7 +1445,12 @@ async function assemblePaseoDaemon({
     overrides?: Partial<ArchiveDependencies>,
   ): WorkspaceArchive =>
     workspaceArchiveFactory(buildDaemonWorkspaceArchiveDependencies(overrides));
-  const workspaceSnoozeWaker = setupWorkspaceSnoozeWaker({ workspaceRegistry, logger });
+  const workspaceSnoozeWaker = setupWorkspaceSnoozeWaker({
+    workspaceRegistry,
+    logger,
+    onWakePrompt: (workspace) =>
+      continueSnoozedWorkspace({ workspace, agentManager, agentStorage, logger }),
+  });
 
   setupAutoArchiveOnMerge({
     lifecycle: pluginRuntime,
