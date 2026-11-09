@@ -21,7 +21,6 @@ function ExplorerFrameBase({
   children,
   surfaceColor,
   isWorkspaceActive,
-  persistenceKey,
 }: ExplorerFrameProps) {
   const trailing = useTrailingRegionLayout();
   const containerWidth = trailing.containerWidth;
@@ -43,9 +42,9 @@ function ExplorerFrameBase({
   const onResize = useCallback(
     (width: number) => {
       if (width === resolvedWidth) return;
-      resize(persistenceKey, width);
+      resize(width);
     },
-    [persistenceKey, resize, resolvedWidth],
+    [resize, resolvedWidth],
   );
   const geometry = useExplorerGeometry({
     width: resolvedWidth,

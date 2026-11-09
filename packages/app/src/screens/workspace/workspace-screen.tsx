@@ -3179,7 +3179,7 @@ function WorkspaceScreenContent({
       />
     );
     return (
-      <ExplorerFrame isWorkspaceActive={isRouteFocused} persistenceKey={workspaceKey}>
+      <ExplorerFrame isWorkspaceActive={isRouteFocused}>
         {dock}
       </ExplorerFrame>
     );

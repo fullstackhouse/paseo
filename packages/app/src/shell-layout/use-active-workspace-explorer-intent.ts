@@ -35,11 +35,9 @@ export function useActiveWorkspaceExplorerIntent(input: {
       ? selectIsExplorerSidebarVisible(state, activeWorkspaceKey)
       : false,
   );
+  // FSH: one Explorer width for every workspace.
   const preferredWidth = useWorkspaceLayoutStore(
-    (state) =>
-      (activeWorkspaceKey
-        ? state.explorerSidebarWidthByWorkspace[activeWorkspaceKey]
-        : undefined) ?? DEFAULT_EXPLORER_PREFERRED_WIDTH,
+    (state) => state.explorerSidebarWidth ?? DEFAULT_EXPLORER_PREFERRED_WIDTH,
   );
   const activeWorkspaceLayout = useWorkspaceLayoutStore((state) =>
     open && activeWorkspaceKey ? (state.layoutByWorkspace[activeWorkspaceKey] ?? null) : null,
