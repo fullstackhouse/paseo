@@ -7,6 +7,7 @@ import type { SidebarItemKind } from "@/components/sidebar/sidebar-metrics";
 import type { SidebarSort } from "@/components/sidebar/sidebar-sort";
 import type { StatusBucket } from "@/hooks/sidebar-status-view-model";
 import type { PinnedSidebarKeys } from "@/hooks/use-sidebar-pins";
+import type { SnoozedSidebarKeys } from "@/hooks/use-sidebar-snoozes";
 import type {
   SidebarProjectEntry,
   SidebarStateBucket,
@@ -21,7 +22,7 @@ import type { SidebarShortcutModel } from "@/utils/sidebar-shortcuts";
 export type WorkspaceRef = Pick<SidebarWorkspaceEntry, "serverId" | "workspaceId">;
 
 export type Fold =
-  | { kind: "pinned" | "workspaces" }
+  | { kind: "pinned" | "workspaces" | "snoozed" }
   | { kind: "project"; viewKey: string }
   | { kind: "group"; key: string };
 
@@ -134,6 +135,9 @@ export interface SidebarProjectionInput {
   unownedWorkspaces: SidebarWorkspacePlacement[];
   pinnedKeys: PinnedSidebarKeys;
   pinnedWorkspaceOrder: string[];
+  /** FSH: snoozed workspaces leave Pinned and their groups for a Snoozed section at the bottom. */
+  snoozedKeys: SnoozedSidebarKeys;
+  snoozedCollapsed: boolean;
   workspaceEntriesByKey: ReadonlyMap<string, SidebarWorkspaceEntry>;
   projectNamesByViewKey: Map<string, string>;
   groupMode: SidebarGroupMode;

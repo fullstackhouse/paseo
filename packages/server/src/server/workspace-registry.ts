@@ -110,6 +110,17 @@ const PersistedWorkspaceRecordSchema = z.object({
     .nullable()
     .optional()
     .transform((value) => value ?? null),
+  // COMPAT(workspaceSnooze): FSH-only. Set while snoozed; snoozedUntil null means indefinitely.
+  snoozedAt: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((value) => value ?? null),
+  snoozedUntil: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((value) => value ?? null),
   labels: z.array(z.string()).optional(),
   // Plugin-owned data. Paseo stores it and never reads a key.
   metadata: z.record(z.string(), z.custom<JsonValue>()).default({}),
@@ -1002,6 +1013,8 @@ export function createPersistedWorkspaceRecord(input: {
   archivedAt?: string | null;
   autoArchivedChangeRequestUrl?: string | null;
   pinnedAt?: string | null;
+  snoozedAt?: string | null;
+  snoozedUntil?: string | null;
   labels?: string[];
   metadata?: Record<string, JsonValue>;
   untrustedSource?: UntrustedWorkspaceSource;
@@ -1025,6 +1038,8 @@ export function createPersistedWorkspaceRecord(input: {
     ...(input.metadata !== undefined
       ? { metadata: applyRecordPatch<JsonValue>({}, input.metadata) }
       : {}),
+    snoozedAt: input.snoozedAt ?? null,
+    snoozedUntil: input.snoozedUntil ?? null,
   });
 }
 

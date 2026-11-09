@@ -143,6 +143,9 @@ export interface WorkspaceDescriptor {
   title?: string | null;
   branch?: string | null;
   pinnedAt?: string | null;
+  // Set while snoozed; snoozedUntil null means until the user wakes it.
+  snoozedAt?: string | null;
+  snoozedUntil?: string | null;
   labels?: string[];
   metadata?: Record<string, JsonValue>;
   status: WorkspaceDescriptorPayload["status"];
@@ -213,6 +216,9 @@ export function normalizeWorkspaceDescriptor(
     title: payload.title ?? null,
     branch: payload.branch ?? null,
     pinnedAt: payload.pinnedAt ?? null,
+    // COMPAT(workspaceSnooze): hosts without snooze omit both.
+    snoozedAt: payload.snoozedAt ?? null,
+    snoozedUntil: payload.snoozedUntil ?? null,
     // COMPAT(workspaceLabels): old daemons omit assignments.
     labels: payload.labels ?? [],
     metadata: payload.metadata ?? {},

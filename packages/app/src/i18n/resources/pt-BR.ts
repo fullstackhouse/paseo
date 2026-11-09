@@ -1570,6 +1570,10 @@ export const ptBR: TranslationResources = {
       title: "Sem projeto",
       createWorkspace: "Criar um novo workspace sem projeto",
     },
+    snoozed: {
+      title: "Adiados",
+      blocked: "Esperando você: {{count}}",
+    },
     plugins: {
       title: "Plugins",
     },
@@ -1694,6 +1698,14 @@ export const ptBR: TranslationResources = {
         hideFromSidebar: "Ocultar da barra lateral",
         archiving: "Arquivando...",
         hiding: "Ocultando...",
+      },
+      snooze: {
+        title: "Adiar",
+        wake: "Retomar",
+        tonight: "Até hoje à noite",
+        tomorrow: "Até amanhã de manhã",
+        nextWeek: "Até a próxima semana",
+        indefinite: "Até eu retomar",
       },
       confirmations: {
         hideTitle: "Ocultar workspace?",
@@ -3733,6 +3745,16 @@ export const ptBR: TranslationResources = {
       workspaces: {
         archiveAfterMerge: en.settings.host.workspaces.archiveAfterMerge,
         unavailable: "Conecte-se a este host para gerenciar workspaces",
+        snoozedPermission: {
+          title: "Espaços adiados e pedidos de permissão",
+          hint: "O que acontece quando um agente em um espaço adiado pede permissão. Turnos concluídos nunca notificam enquanto adiado.",
+          updateFailed: "Não foi possível atualizar a configuração de adiamento",
+          options: {
+            wake: "Retomar e avisar",
+            badge: "Contar em Adiados",
+            silent: "Silencioso",
+          },
+        },
       },
       terminalAgents: en.settings.host.terminalAgents,
       terminalProfiles: {

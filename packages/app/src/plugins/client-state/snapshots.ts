@@ -69,6 +69,8 @@ export function createPluginWorkspaceSnapshot(
     status: workspace.status,
     statusEnteredAt: serializeTimestamp(workspace.statusEnteredAt),
     archivingAt: workspace.archivingAt,
+    snoozedAt: workspace.snoozedAt ?? null,
+    snoozedUntil: workspace.snoozedUntil ?? null,
     diffStat,
     metadata: cloneAndFreeze(workspace.metadata ?? {}),
   });

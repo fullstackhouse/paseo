@@ -9,6 +9,7 @@ import { resolveUngroupedSortForHosts } from "@/components/sidebar/sidebar-sort"
 import { buildStatusGroups, type StatusGroup } from "@/hooks/sidebar-status-view-model";
 import { sortUngroupedWorkspaces } from "@/hooks/sidebar-ungrouped-view-model";
 import { splitPinnedSidebarGroups, type PinnedSidebarGroups } from "@/hooks/use-sidebar-pins";
+import { splitSnoozedSidebarGroups } from "@/hooks/use-sidebar-snoozes";
 import type {
   SidebarProjectEntry,
   SidebarStateBucket,
@@ -53,6 +54,7 @@ const UNGROUPED_GROUP_KEY = "all";
 /** The project-mode group of workspaces that belong to no project. Folds like any group. */
 export const NO_PROJECT_GROUP_KEY = "no-project";
 export const PINNED_EXPAND_KEY = "pinned";
+export const SNOOZED_EXPAND_KEY = "snoozed";
 
 const PINNED_VISIBILITY_POLICY = { kind: "pinned" } as const;
 const STATUS_GROUP_VISIBILITY_POLICY: SidebarGroupVisibilityPolicy<SidebarWorkspaceEntry> = {
@@ -431,7 +433,9 @@ function buildDynamicGrouping(input: SidebarProjectionInput): DynamicGroupingRes
   }
   const pinnedWorkspaceKeys = new Set(input.pinnedKeys.pinnedWorkspaceKeys);
   const unpinnedWorkspaces = Array.from(input.workspaceEntriesByKey.values()).filter(
-    (workspace) => !pinnedWorkspaceKeys.has(workspace.workspaceKey),
+    (workspace) =>
+      !pinnedWorkspaceKeys.has(workspace.workspaceKey) &&
+      !input.snoozedKeys.has(workspace.workspaceKey),
   );
   switch (input.groupMode) {
     case "status":
@@ -455,6 +459,7 @@ function computeShortcutModel(
   input: SidebarProjectionInput,
   pinnedGroups: PinnedSidebarGroups,
   dynamic: DynamicGroupingResult,
+  snoozedChats: readonly SidebarWorkspacePlacement[],
 ): SidebarShortcutModel {
   const sections: SidebarShortcutSection[] = [];
   if (!input.pinnedCollapsed) {
@@ -495,7 +500,29 @@ function computeShortcutModel(
       }
     }
   }
+  if (!input.snoozedCollapsed && snoozedChats.length > 0) {
+    sections.push({ workspaces: [...snoozedChats] });
+  }
   return buildSidebarShortcutSections({ sections });
+}
+
+/** Snoozed chats come out first, so neither Pinned nor any group below lists them. */
+function splitSidebarGroups(input: SidebarProjectionInput): {
+  pinnedGroups: PinnedSidebarGroups;
+  snoozedChats: SidebarWorkspacePlacement[];
+} {
+  const { snoozedChats, awakeProjects, awakeUnownedWorkspaces } = splitSnoozedSidebarGroups({
+    projects: input.projects,
+    unownedWorkspaces: input.unownedWorkspaces,
+    keys: input.snoozedKeys,
+  });
+  const pinnedGroups = splitPinnedSidebarGroups({
+    projects: awakeProjects,
+    unownedWorkspaces: awakeUnownedWorkspaces,
+    keys: input.pinnedKeys,
+    pinnedWorkspaceOrder: input.pinnedWorkspaceOrder,
+  });
+  return { pinnedGroups, snoozedChats };
 }
 
 /**
@@ -509,16 +536,11 @@ export function buildSidebarShortcutsProjection(
 ): {
   shortcuts: SidebarShortcutModel;
 } {
-  const pinnedGroups = splitPinnedSidebarGroups({
-    projects: input.projects,
-    unownedWorkspaces: input.unownedWorkspaces,
-    keys: input.pinnedKeys,
-    pinnedWorkspaceOrder: input.pinnedWorkspaceOrder,
-  });
+  const { pinnedGroups, snoozedChats } = splitSidebarGroups(input);
   const dynamic = buildDynamicGrouping(input);
   const shortcuts = reuseShortcuts(
     previousShortcuts,
-    computeShortcutModel(input, pinnedGroups, dynamic),
+    computeShortcutModel(input, pinnedGroups, dynamic, snoozedChats),
   );
   return {
     shortcuts,
@@ -690,6 +712,57 @@ function buildPinnedSection(args: {
   });
 }
 
+/** FSH: snoozed workspaces, at the bottom of the sidebar in every grouping mode. */
+function buildSnoozedSection(args: {
+  input: ProjectionInput;
+  reuse: ProjectionReuseIndex;
+  snoozedChats: readonly SidebarWorkspacePlacement[];
+  rows: RowBuilders;
+}): SidebarSection | null {
+  const { input, reuse, snoozedChats, rows } = args;
+  const items = snoozedChats.filter((placement) =>
+    input.workspaceEntriesByKey.has(placement.workspaceKey),
+  );
+  if (items.length === 0) return null;
+
+  const sectionKey = "section:snoozed";
+  const sectionRows: SectionRowVisibility = partitionSidebarGroupRows({
+    items,
+    collapsed: input.snoozedCollapsed,
+    expanded: input.expanded.has(SNOOZED_EXPAND_KEY),
+    policy: PINNED_VISIBILITY_POLICY,
+    toRow: (item) => rows.fromPlacement(sectionKey, item, "entry"),
+    order: null,
+    listTestID: "sidebar-snoozed-list",
+    moreTestID: "sidebar-snoozed-show-more",
+  });
+
+  return reuseSection(reuse, {
+    key: sectionKey,
+    orderKey: null,
+    expandKey: SNOOZED_EXPAND_KEY,
+    layout: "section",
+    testID: "sidebar-snoozed-section",
+    header: {
+      level: "section",
+      title: input.t("sidebar.snoozed.title"),
+      label: input.t("sidebar.snoozed.title"),
+      mark: null,
+      fold: { kind: "snoozed" },
+      collapsed: input.snoozedCollapsed,
+      chevron: "afterTitle",
+      ruled: true,
+      showRule: true,
+      displayMenu: false,
+      create: null,
+      menu: null,
+      testID: "sidebar-snoozed-section-header",
+    },
+    rows: sectionRows,
+    body: EMPTY_BLOCKS,
+  });
+}
+
 /**
  * Single exhaustive pure structural sidebar projection. Resolves grouping (Pinned, Project,
  * No project, Status, None), sorting, visibility boundaries (20 pinned / 7 + non-Done others),
@@ -701,16 +774,11 @@ export function buildSidebarProjection(
   previous?: SidebarProjection,
 ): SidebarProjection {
   const reuse = buildReuseIndex(previous);
-  const pinnedGroups = splitPinnedSidebarGroups({
-    projects: input.projects,
-    unownedWorkspaces: input.unownedWorkspaces,
-    keys: input.pinnedKeys,
-    pinnedWorkspaceOrder: input.pinnedWorkspaceOrder,
-  });
+  const { pinnedGroups, snoozedChats } = splitSidebarGroups(input);
   const dynamic = buildDynamicGrouping(input);
   const shortcuts = reuseShortcuts(
     previous?.shortcuts,
-    computeShortcutModel(input, pinnedGroups, dynamic),
+    computeShortcutModel(input, pinnedGroups, dynamic, snoozedChats),
   );
   const rows = createRowBuilders({ input, reuse });
 
@@ -734,6 +802,10 @@ export function buildSidebarProjection(
       rows,
     }),
   );
+  const snoozedSection = buildSnoozedSection({ input, reuse, snoozedChats, rows });
+  if (snoozedSection) {
+    sections.push(snoozedSection);
+  }
 
   const finalSections =
     previous && areArraysShallowEqual(previous.sections, sections) ? previous.sections : sections;

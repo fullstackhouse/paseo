@@ -1580,6 +1580,10 @@ export const es: TranslationResources = {
       title: "Sin proyecto",
       createWorkspace: "Crear un espacio de trabajo nuevo sin proyecto",
     },
+    snoozed: {
+      title: "Pospuestos",
+      blocked: "Esperándote: {{count}}",
+    },
     plugins: {
       title: "Plugins",
     },
@@ -1704,6 +1708,14 @@ export const es: TranslationResources = {
         hideFromSidebar: "Ocultar de la barra lateral",
         archiving: "Archivando...",
         hiding: "Ocultación...",
+      },
+      snooze: {
+        title: "Posponer",
+        wake: "Reactivar",
+        tonight: "Hasta esta noche",
+        tomorrow: "Hasta mañana por la mañana",
+        nextWeek: "Hasta la próxima semana",
+        indefinite: "Hasta que lo reactive",
       },
       confirmations: {
         hideTitle: "¿Ocultar espacio de trabajo?",
@@ -3750,6 +3762,16 @@ export const es: TranslationResources = {
       workspaces: {
         archiveAfterMerge: en.settings.host.workspaces.archiveAfterMerge,
         unavailable: "Connect to this host to manage workspaces",
+        snoozedPermission: {
+          title: "Espacios pospuestos y solicitudes de permiso",
+          hint: "Qué ocurre cuando un agente en un espacio pospuesto pide permiso. Los turnos terminados nunca notifican mientras está pospuesto.",
+          updateFailed: "No se pudo actualizar el ajuste de posponer",
+          options: {
+            wake: "Reactivar y avisar",
+            badge: "Contar en Pospuestos",
+            silent: "Silencio",
+          },
+        },
       },
       terminalAgents: en.settings.host.terminalAgents,
       terminalProfiles: {

@@ -12,6 +12,9 @@ export function toggleSidebarFold(fold: Fold): void {
     case "workspaces":
       collapsed.toggleWorkspacesCollapsed();
       break;
+    case "snoozed":
+      collapsed.toggleSnoozedCollapsed();
+      break;
     case "project":
       collapsed.toggleProjectCollapsed(fold.viewKey);
       break;
