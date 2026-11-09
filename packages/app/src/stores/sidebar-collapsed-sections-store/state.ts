@@ -9,6 +9,8 @@ export interface CollapsedProjectsState {
   collapsedPlugins: boolean;
   /** The Archived group starts closed, so what is remembered is that it was opened. */
   expandedArchived: boolean;
+  /** Snoozed starts collapsed: it holds what you chose not to look at. */
+  collapsedSnoozed: boolean;
 }
 
 export interface PersistedCollapsedProjects {
@@ -19,6 +21,7 @@ export interface PersistedCollapsedProjects {
   collapsedWorkspaces?: boolean;
   collapsedPlugins?: boolean;
   expandedArchived?: boolean;
+  collapsedSnoozed?: boolean;
 }
 
 // Not strict: a newer build saves sections this one does not know, and a strict schema would
@@ -32,6 +35,7 @@ export const PersistedCollapsedProjectsSchema: z.ZodType<PersistedCollapsedProje
   collapsedWorkspaces: z.boolean().optional(),
   collapsedPlugins: z.boolean().optional(),
   expandedArchived: z.boolean().optional(),
+  collapsedSnoozed: z.boolean().optional(),
 });
 
 export function togglePinnedCollapsed(state: CollapsedProjectsState): CollapsedProjectsState {
@@ -48,6 +52,10 @@ export function togglePluginsCollapsed(state: CollapsedProjectsState): Collapsed
 
 export function toggleArchivedExpanded(state: CollapsedProjectsState): CollapsedProjectsState {
   return { ...state, expandedArchived: !state.expandedArchived };
+}
+
+export function toggleSnoozedCollapsed(state: CollapsedProjectsState): CollapsedProjectsState {
+  return { ...state, collapsedSnoozed: !state.collapsedSnoozed };
 }
 
 export function toggleProjectCollapsed(
@@ -97,6 +105,7 @@ export function serializeCollapsedProjects(state: CollapsedProjectsState): {
   collapsedWorkspaces: boolean;
   collapsedPlugins: boolean;
   expandedArchived: boolean;
+  collapsedSnoozed: boolean;
 } {
   return {
     collapsedProjectKeys: Array.from(state.collapsedProjectKeys),
@@ -105,6 +114,7 @@ export function serializeCollapsedProjects(state: CollapsedProjectsState): {
     collapsedWorkspaces: state.collapsedWorkspaces,
     collapsedPlugins: state.collapsedPlugins,
     expandedArchived: state.expandedArchived,
+    collapsedSnoozed: state.collapsedSnoozed,
   };
 }
 
@@ -128,7 +138,8 @@ export function mergePersistedCollapsedProjects<S extends CollapsedProjectsState
   const restoredPinned = persisted.collapsedPinned ?? current.collapsedPinned;
   const restoredWorkspaces = persisted.collapsedWorkspaces ?? current.collapsedWorkspaces;
   const restoredPlugins = persisted.collapsedPlugins ?? current.collapsedPlugins;
-  const restoredArchived = persisted.expandedArchived ?? current.expandedArchived;
+  const restoredArchived = persisted.expandedArchived ?? current.expandedArchived; &&
+    current.collapsedSnoozed === restoredSnoozed
   if (
     areSetsEqual(current.collapsedProjectKeys, restoredProjects) &&
     areSetsEqual(current.collapsedWorkspaceGroupKeys, restoredWorkspaceGroups) &&
@@ -136,6 +147,7 @@ export function mergePersistedCollapsedProjects<S extends CollapsedProjectsState
     current.collapsedWorkspaces === restoredWorkspaces &&
     current.collapsedPlugins === restoredPlugins &&
     current.expandedArchived === restoredArchived
+    current.collapsedSnoozed === restoredSnoozed
   ) {
     return current;
   }
@@ -147,6 +159,7 @@ export function mergePersistedCollapsedProjects<S extends CollapsedProjectsState
     collapsedWorkspaces: restoredWorkspaces,
     collapsedPlugins: restoredPlugins,
     expandedArchived: restoredArchived,
+    collapsedSnoozed: restoredSnoozed,
   };
 }
 

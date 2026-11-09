@@ -67,6 +67,7 @@ import { useProviderIcon } from "@/components/provider-icons";
 import { HostAgentToolsRow } from "./agent-tools-row";
 import { RestartRecoveryRow } from "./restart-recovery-card";
 import { IdleRuntimeCleanupRow } from "./idle-runtime-cleanup-card";
+import { SnoozedPermissionCard } from "./snoozed-permission-card";
 import { restartDaemonFromSettings, updateDaemonFromSettings } from "./daemon-lifecycle";
 
 const ThemedRestart = withUnistyles(RotateCw);
@@ -364,6 +365,7 @@ export function HostWorkspacesPage({ serverId }: { serverId: string }) {
         <>
           <SettingsSection title={t("settings.hostSections.workspaces")}>
             <AutoArchiveMergedWorkspacesCard serverId={serverId} />
+            <SnoozedPermissionCard serverId={serverId} />
           </SettingsSection>
           <MetadataGenerationPage serverId={serverId} />
         </>

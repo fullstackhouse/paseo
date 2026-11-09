@@ -26,6 +26,7 @@ import {
 import { sectionActionSlot } from "@/components/sidebar/sidebar-metrics";
 import { getSidebarRowBackdrop } from "@/components/sidebar/sidebar-row-backdrop";
 import { SidebarSectionHeader } from "@/components/sidebar/sidebar-section-header";
+import { SnoozedBlockedCounts } from "@/components/sidebar/sidebar-snoozed-section";
 import { useLongPressDragInteraction } from "@/components/sidebar/use-long-press-drag-interaction";
 import { WaitingRingIcon } from "@/components/status-ring/waiting";
 import {
@@ -127,6 +128,13 @@ const desktopActions = (
     <DisplayMenuAction />
   </>
 );
+const snoozedActions = <SnoozedBlockedCounts />;
+
+function resolveSectionActions(header: Header, isCompact: boolean) {
+  if (header.fold.kind === "snoozed") return snoozedActions;
+  if (!header.displayMenu) return undefined;
+  return isCompact ? categorySwitcherAction : desktopActions;
+}
 
 function navigateToCreateTarget(
   target: CreateTarget,
@@ -215,9 +223,7 @@ function SectionLevelHeader({
       showRule={header.showRule ?? true}
       peek={peek}
       chevron={header.chevron === "trailing" ? "trailing" : "afterTitle"}
-      actions={
-        header.displayMenu ? (isCompact ? categorySwitcherAction : desktopActions) : undefined
-      }
+      actions={resolveSectionActions(header, isCompact)}
       testID={header.testID}
     />
   );

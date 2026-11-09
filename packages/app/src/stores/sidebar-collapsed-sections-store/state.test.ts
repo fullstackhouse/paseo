@@ -10,6 +10,7 @@ import {
   toggleArchivedExpanded,
   togglePinnedCollapsed,
   toggleProjectCollapsed,
+  toggleSnoozedCollapsed,
   toggleWorkspaceGroupCollapsed,
   toggleWorkspacesCollapsed,
 } from "@/stores/sidebar-collapsed-sections-store/state";
@@ -22,6 +23,7 @@ function emptyState(): CollapsedProjectsState {
     collapsedWorkspaces: false,
     collapsedPlugins: false,
     expandedArchived: false,
+    collapsedSnoozed: true,
   };
 }
 
@@ -46,6 +48,7 @@ describe("sidebar collapsed projects transitions", () => {
       collapsedWorkspaces: true,
       collapsedPlugins: false,
       expandedArchived: true,
+      collapsedSnoozed: false,
     };
 
     expect(serializeCollapsedProjects(state)).toEqual({
@@ -55,7 +58,15 @@ describe("sidebar collapsed projects transitions", () => {
       collapsedWorkspaces: true,
       collapsedPlugins: false,
       expandedArchived: true,
+      collapsedSnoozed: false,
     });
+  });
+
+  it("starts with Snoozed collapsed and restores a persisted expand", () => {
+    expect(emptyState().collapsedSnoozed).toBe(true);
+    expect(toggleSnoozedCollapsed(emptyState()).collapsedSnoozed).toBe(false);
+    const restored = mergePersistedCollapsedProjects({ collapsedSnoozed: false }, emptyState());
+    expect(restored.collapsedSnoozed).toBe(false);
   });
 
   it("toggles and restores the pinned section collapse flag", () => {

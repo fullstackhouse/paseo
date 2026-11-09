@@ -18,6 +18,7 @@ import {
   filterWorkspacesByLabels,
   resolveActiveLabelFilter,
 } from "@/components/sidebar/sidebar-labels";
+import { useSnoozedSidebarKeys } from "@/hooks/use-sidebar-snoozes";
 import { createProjectCategoryMatcher } from "@/projects/categories/model";
 import { useProjectCategoriesStore } from "@/projects/categories/store";
 import {
@@ -474,6 +475,7 @@ function useSidebarFilteredData(options: {
   const workspacesCollapsed = useSidebarCollapsedSectionsStore(
     (state) => state.collapsedWorkspaces,
   );
+  const snoozedCollapsed = useSidebarCollapsedSectionsStore((state) => state.collapsedSnoozed);
   const pinnedWorkspaceOrder = useSidebarOrderStore((state) => state.pinnedWorkspaceOrder);
 
   const hasActiveHostFilter = hostFilters.length > 0;
@@ -611,6 +613,7 @@ function useSidebarFilteredData(options: {
     [filteredProjects, filteredUnownedWorkspaces],
   );
   const pinnedKeys = usePinnedSidebarKeys(pinnable, { enabled: true });
+  const snoozedKeys = useSnoozedSidebarKeys(filteredProjects, filteredUnownedWorkspaces);
 
   return {
     list,
@@ -626,11 +629,13 @@ function useSidebarFilteredData(options: {
     collapsedWorkspaceGroupKeys,
     pinnedCollapsed,
     workspacesCollapsed,
+    snoozedCollapsed,
     pinnedWorkspaceOrder,
     filteredWorkspaceEntriesByKey,
     filteredProjects,
     filteredUnownedWorkspaces,
     pinnedKeys,
+    snoozedKeys,
   };
 }
 
@@ -830,6 +835,8 @@ function SidebarVisualProducerCore({
           unownedWorkspaces: data.filteredUnownedWorkspaces,
           pinnedKeys: data.pinnedKeys,
           pinnedWorkspaceOrder: data.pinnedWorkspaceOrder,
+          snoozedKeys: data.snoozedKeys,
+          snoozedCollapsed: data.snoozedCollapsed,
           workspaceEntriesByKey: data.filteredWorkspaceEntriesByKey,
           projectNamesByViewKey: data.list.projectNamesByViewKey,
           groupMode: data.groupMode,
@@ -870,6 +877,8 @@ function SidebarVisualProducerCore({
       data.pinnedCollapsed,
       data.pinnedKeys,
       data.pinnedWorkspaceOrder,
+      data.snoozedKeys,
+      data.snoozedCollapsed,
       data.workspaceSort,
       data.workspacesCollapsed,
       effectiveExpanded,
@@ -950,6 +959,8 @@ function SidebarShortcutProducer({ stores }: { stores: SidebarModelStores }): nu
           unownedWorkspaces: data.filteredUnownedWorkspaces,
           pinnedKeys: data.pinnedKeys,
           pinnedWorkspaceOrder: data.pinnedWorkspaceOrder,
+          snoozedKeys: data.snoozedKeys,
+          snoozedCollapsed: data.snoozedCollapsed,
           workspaceEntriesByKey: data.filteredWorkspaceEntriesByKey,
           projectNamesByViewKey: data.list.projectNamesByViewKey,
           groupMode: data.groupMode,
@@ -975,6 +986,8 @@ function SidebarShortcutProducer({ stores }: { stores: SidebarModelStores }): nu
       data.pinnedCollapsed,
       data.pinnedKeys,
       data.pinnedWorkspaceOrder,
+      data.snoozedKeys,
+      data.snoozedCollapsed,
       data.workspaceSort,
       data.workspacesCollapsed,
       stores.shortcutStore,
