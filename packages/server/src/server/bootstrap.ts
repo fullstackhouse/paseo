@@ -169,6 +169,8 @@ import {
 } from "./workspace-archive-service.js";
 import { WorkspaceArchiveOperations } from "./workspace-archive-operations.js";
 import { setupAutoArchiveOnMerge } from "./auto-archive-on-merge/index.js";
+import { setupWorkspaceSnoozeWaker } from "./workspace-snooze/index.js";
+import type { SnoozedPermissionBehavior } from "@getpaseo/protocol/messages";
 import { wrapSessionMessage, type SessionOutboundMessage } from "./messages.js";
 import type { TerminalManager } from "../terminal/terminal-manager.js";
 import { startWorkerTerminalManager } from "../terminal/worker-terminal-manager.js";
@@ -390,6 +392,7 @@ export interface PaseoDaemonConfig {
     maxProcessConcurrency: number;
   };
   autoArchiveAfterMerge?: boolean;
+  snoozedPermission?: SnoozedPermissionBehavior;
   enableTerminalAgentHooks?: boolean;
   appendSystemPrompt?: string;
   terminalProfiles?: TerminalProfile[];
@@ -586,6 +589,7 @@ function createInitialMutableDaemonConfig(config: ResolvedDaemonSettings): Mutab
     providers,
     metadataGeneration: createInitialMetadataGenerationConfig(config),
     autoArchiveAfterMerge: config.autoArchiveAfterMerge ?? false,
+    snoozedPermission: config.snoozedPermission,
     enableTerminalAgentHooks: config.enableTerminalAgentHooks ?? false,
     idleRuntimeCleanup: config.idleRuntimeCleanup !== false,
     resumeOnStartup: config.resumeOnStartup === true,
@@ -1301,6 +1305,8 @@ async function assemblePaseoDaemon({
     },
     logger,
   });
+
+  const workspaceSnoozeWaker = setupWorkspaceSnoozeWaker({ workspaceRegistry, logger });
 
   setupAutoArchiveOnMerge({
     lifecycle: pluginRuntime,
@@ -2256,6 +2262,7 @@ async function assemblePaseoDaemon({
       scriptHealthMonitor.stop();
       unsubscribeIdleRuntimeCleanup();
       await idleRuntimeCleanup.close();
+      workspaceSnoozeWaker.close();
       // Freeze both ingress and registration before taking the agent closure snapshot.
       wsServer?.prepareForShutdown();
       await changeRequestWatches.close();

@@ -76,6 +76,7 @@ import {
 import { useSidebarOrderStore } from "@/stores/sidebar-order-store";
 import { useSidebarViewStore, type SidebarGroupMode } from "@/stores/sidebar-view-store";
 import { useShowShortcutBadges } from "@/hooks/use-show-shortcut-badges";
+import { SidebarSnoozedSection } from "@/components/sidebar/sidebar-snoozed-section";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -243,6 +244,8 @@ interface SidebarWorkspaceListProps {
   /** What `useProjectIcons` is asked for, straight from the projection. See `SidebarProjection`. */
   projectIconTargets: SidebarProjectIconTarget[];
   pinnedGroups: PinnedSidebarGroups;
+  /** Rows for the Snoozed section, rendered at the bottom in every grouping mode. */
+  snoozedWorkspaces: SidebarWorkspaceEntry[];
   projects: SidebarProjectEntry[];
   hasProjectsBeforeFilter: boolean;
   /** Whether a project filter is actually being applied — the resolved list, not the stored one. */
@@ -1942,6 +1945,7 @@ export function SidebarWorkspaceList({
   workspaceGroups,
   projectIconTargets,
   pinnedGroups,
+  snoozedWorkspaces,
   projects,
   hasProjectsBeforeFilter,
   hasActiveProjectFilter,
@@ -2013,6 +2017,29 @@ export function SidebarWorkspaceList({
   // whenever a local filter empties an otherwise populated directory, so users can
   // reach the display menu to reveal their work again.
   const sidebarFilterEmpty = hasProjectsBeforeFilter && projects.length === 0;
+  const showShortcutBadges = useShowShortcutBadges();
+  const snoozedSection = useMemo(
+    () => (
+      <SidebarSnoozedSection
+        workspaces={snoozedWorkspaces}
+        projectIconByProjectViewKey={projectIconByProjectViewKey}
+        hostBadgeByServerId={hostBadgeByServerId}
+        shortcutIndexByWorkspaceKey={shortcutIndexByWorkspaceKey}
+        showShortcutBadges={showShortcutBadges}
+        supportsPinningByServerId={supportsPinningByServerId}
+        onToggleWorkspacePin={onToggleWorkspacePin}
+      />
+    ),
+    [
+      hostBadgeByServerId,
+      onToggleWorkspacePin,
+      projectIconByProjectViewKey,
+      shortcutIndexByWorkspaceKey,
+      showShortcutBadges,
+      snoozedWorkspaces,
+      supportsPinningByServerId,
+    ],
+  );
 
   // Project mode is the one that keeps its project headers; every other grouping mode is a flat
   // list of grouped rows, so a new mode lands in the grouped branch rather than silently in this
@@ -2030,6 +2057,7 @@ export function SidebarWorkspaceList({
         supportsPinningByServerId={supportsPinningByServerId}
         onToggleWorkspacePin={onToggleWorkspacePin}
         onPinnedWorkspaceReorder={handlePinnedWorkspaceReorder}
+        listFooterComponent={snoozedSection}
         sidebarFilterEmpty={sidebarFilterEmpty}
         parentGestureRef={parentGestureRef}
         dragGestureHostActive={dragGestureHostActive}
@@ -2047,6 +2075,7 @@ export function SidebarWorkspaceList({
         onWorkspacePress={onWorkspacePress}
         onAddProject={onAddProject}
         onImportSession={onImportSession}
+        listFooterComponent={snoozedSection}
         sidebarFilterEmpty={sidebarFilterEmpty}
         hasActiveProjectFilter={hasActiveProjectFilter}
         parentGestureRef={parentGestureRef}
@@ -2090,6 +2119,7 @@ function SidebarGroupedModeList({
   supportsPinningByServerId,
   onToggleWorkspacePin,
   onPinnedWorkspaceReorder,
+  listFooterComponent,
   sidebarFilterEmpty,
   parentGestureRef,
   dragGestureHostActive,
@@ -2105,6 +2135,7 @@ function SidebarGroupedModeList({
   supportsPinningByServerId: ReadonlyMap<string, boolean>;
   onToggleWorkspacePin: ToggleSidebarWorkspacePin;
   onPinnedWorkspaceReorder: (workspaces: SidebarWorkspacePlacement[]) => void;
+  listFooterComponent?: ReactElement | null;
   sidebarFilterEmpty: boolean;
   parentGestureRef?: MutableRefObject<GestureType | undefined>;
   dragGestureHostActive?: boolean;
@@ -2132,6 +2163,7 @@ function SidebarGroupedModeList({
       supportsPinningByServerId={supportsPinningByServerId}
       onToggleWorkspacePin={onToggleWorkspacePin}
       onPinnedWorkspaceReorder={onPinnedWorkspaceReorder}
+      listFooterComponent={listFooterComponent}
       sidebarFilterEmpty={sidebarFilterEmpty}
       parentGestureRef={parentGestureRef}
       dragGestureHostActive={dragGestureHostActive}
@@ -2189,8 +2221,10 @@ function ProjectModeList({
   onToggleWorkspacePin,
   onPinnedWorkspaceReorder,
   leading,
+  listFooterComponent,
 }: Omit<
   SidebarWorkspaceListProps,
+  | "snoozedWorkspaces"
   | "workspaceGroups"
   | "workspaceEntriesByKey"
   | "projectIconTargets"
@@ -2208,6 +2242,8 @@ function ProjectModeList({
   supportsPinningByServerId: ReadonlyMap<string, boolean>;
   onToggleWorkspacePin: ToggleSidebarWorkspacePin;
   onPinnedWorkspaceReorder: (workspaces: SidebarWorkspacePlacement[]) => void;
+  /** Below the projects, inside the scroll area; holds the Snoozed section. */
+  listFooterComponent?: ReactElement | null;
 }) {
   const { t } = useTranslation();
   const hasActiveHostFilter = useSidebarViewStore((state) => state.hostFilters.length > 0);
@@ -2681,6 +2717,7 @@ function ProjectModeList({
         <WorkspacesSectionHeader ruled={pinnedChats.length > 0} peek={workspacesPeek !== null} />
       ) : null}
       {showWorkspacesHeader ? workspacesSectionBody : workspacesBody}
+      {listFooterComponent}
     </>
   );
 

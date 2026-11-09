@@ -17,6 +17,7 @@ import {
 } from "@/hooks/use-sidebar-workspaces-list";
 import { useSidebarWorkspaceEntries } from "@/hooks/use-sidebar-workspace-entries";
 import { usePinnedSidebarKeys, type PinnedSidebarGroups } from "@/hooks/use-sidebar-pins";
+import { useSnoozedSidebarKeys } from "@/hooks/use-sidebar-snoozes";
 import { useSidebarCollapsedSectionsStore } from "@/stores/sidebar-collapsed-sections-store";
 import {
   hasActiveSidebarLabelFilter,
@@ -29,6 +30,7 @@ import {
   buildSidebarShortcutModel,
   buildSidebarStructuralProjection,
   buildSidebarWorkspaceGroups,
+  resolveSnoozedWorkspaces,
 } from "./sidebar-projection";
 import type { SidebarProjectIconTarget } from "@/utils/sidebar-project-row-model";
 import { filterWorkspacesByLabels, type SidebarWorkspaceGroup } from "./sidebar-labels";
@@ -145,6 +147,7 @@ export interface SidebarListModel extends SidebarWorkspacesListResult {
   workspaceGroups: SidebarWorkspaceGroup[];
   projectIconTargets: SidebarProjectIconTarget[];
   pinnedGroups: PinnedSidebarGroups;
+  snoozedWorkspaces: SidebarWorkspaceEntry[];
   collapsedProjectKeys: ReadonlySet<string>;
   toggleProjectCollapsed: (projectViewKey: string) => void;
   shortcutModel: SidebarShortcutModel;
@@ -201,6 +204,7 @@ export function SidebarModelProvider({
   const workspacesCollapsed = useSidebarCollapsedSectionsStore(
     (state) => state.collapsedWorkspaces,
   );
+  const snoozedCollapsed = useSidebarCollapsedSectionsStore((state) => state.collapsedSnoozed);
   const pinnedWorkspaceOrder = useSidebarOrderStore((state) => state.pinnedWorkspaceOrder);
   const toggleProjectCollapsed = useSidebarCollapsedSectionsStore(
     (state) => state.toggleProjectCollapsed,
@@ -297,14 +301,20 @@ export function SidebarModelProvider({
     visibleWorkspaceKeys,
   ]);
   const pinnedKeys = usePinnedSidebarKeys(filteredProjects, { enabled: modelActive });
+  const snoozedKeys = useSnoozedSidebarKeys(filteredProjects);
   const structuralProjection = useMemo(
     () =>
       buildSidebarStructuralProjection({
         projects: filteredProjects,
         pinnedKeys,
         pinnedWorkspaceOrder,
+        snoozedKeys,
       }),
-    [filteredProjects, pinnedKeys, pinnedWorkspaceOrder],
+    [filteredProjects, pinnedKeys, pinnedWorkspaceOrder, snoozedKeys],
+  );
+  const snoozedWorkspaces = useMemo(
+    () => resolveSnoozedWorkspaces(structuralProjection.snoozedChats, filteredWorkspaceEntriesByKey),
+    [filteredWorkspaceEntriesByKey, structuralProjection.snoozedChats],
   );
   // Project mode renders rows from structural placements and reads entries per block/row, so
   // status updates must not rebuild workspaceGroups or shortcutModel in project mode.
@@ -315,6 +325,7 @@ export function SidebarModelProvider({
       buildSidebarWorkspaceGroups({
         groupMode,
         pinnedKeys,
+        snoozedKeys,
         workspaceEntriesByKey: dynamicEntriesByKey,
         projectNamesByViewKey: list.projectNamesByViewKey,
         workspaceSort,
@@ -327,6 +338,7 @@ export function SidebarModelProvider({
       list.projectNamesByViewKey,
       list.workspaceSortSupported,
       pinnedKeys,
+      snoozedKeys,
       t,
       workspaceSort,
     ],
@@ -337,8 +349,10 @@ export function SidebarModelProvider({
         groupMode,
         pinnedGroups: structuralProjection.pinnedGroups,
         workspaceGroups,
+        snoozedChats: structuralProjection.snoozedChats,
         pinnedCollapsed,
         workspacesCollapsed,
+        snoozedCollapsed,
         collapsedProjectKeys,
         collapsedWorkspaceGroupKeys,
       }),
@@ -348,6 +362,8 @@ export function SidebarModelProvider({
       groupMode,
       pinnedCollapsed,
       structuralProjection.pinnedGroups,
+      structuralProjection.snoozedChats,
+      snoozedCollapsed,
       workspaceGroups,
       workspacesCollapsed,
     ],
@@ -382,6 +398,7 @@ export function SidebarModelProvider({
       workspaceGroups,
       projectIconTargets: structuralProjection.projectIconTargets,
       pinnedGroups: structuralProjection.pinnedGroups,
+      snoozedWorkspaces,
       collapsedProjectKeys,
       toggleProjectCollapsed,
       shortcutModel,
@@ -395,6 +412,7 @@ export function SidebarModelProvider({
       list,
       resolvedProjectFilters,
       shortcutModel,
+      snoozedWorkspaces,
       structuralProjection,
       toggleProjectCollapsed,
       workspaceGroups,

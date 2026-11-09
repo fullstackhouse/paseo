@@ -6,9 +6,11 @@ import {
   type PinnedSidebarGroups,
   type PinnedSidebarKeys,
 } from "@/hooks/use-sidebar-pins";
+import { splitSnoozedSidebarGroups, type SnoozedSidebarKeys } from "@/hooks/use-sidebar-snoozes";
 import type {
   SidebarProjectEntry,
   SidebarWorkspaceEntry,
+  SidebarWorkspacePlacement,
 } from "@/hooks/use-sidebar-workspaces-list";
 import type { SidebarGroupMode } from "@/stores/sidebar-view-store";
 import {
@@ -28,11 +30,15 @@ const EMPTY_WORKSPACE_GROUPS: SidebarWorkspaceGroup[] = [];
 
 export interface SidebarStructuralProjection {
   pinnedGroups: PinnedSidebarGroups;
+  /** Snoozed chats, taken out of their projects and Pinned, soonest to wake first. */
+  snoozedChats: SidebarWorkspacePlacement[];
   projectIconTargets: SidebarProjectIconTarget[];
 }
 
 export interface SidebarProjection {
   pinnedGroups: PinnedSidebarGroups;
+  /** Rows for the Snoozed section at the bottom, soonest to wake first. */
+  snoozedWorkspaces: SidebarWorkspaceEntry[];
   workspaceGroups: SidebarWorkspaceGroup[];
   /**
    * The project icons this projection needs fetched, keyed by `projectViewKey` — one per project,
@@ -50,6 +56,8 @@ export interface SidebarProjectionInput {
   projects: SidebarProjectEntry[];
   pinnedKeys: PinnedSidebarKeys;
   pinnedWorkspaceOrder: string[];
+  snoozedKeys: SnoozedSidebarKeys;
+  snoozedCollapsed: boolean;
   workspaceEntriesByKey: ReadonlyMap<string, SidebarWorkspaceEntry>;
   projectNamesByViewKey: Map<string, string>;
   groupMode: SidebarGroupMode;
@@ -68,20 +76,38 @@ export function buildSidebarStructuralProjection(input: {
   projects: SidebarProjectEntry[];
   pinnedKeys: PinnedSidebarKeys;
   pinnedWorkspaceOrder: string[];
+  snoozedKeys: SnoozedSidebarKeys;
 }): SidebarStructuralProjection {
+  // Snoozed chats come out first, so neither Pinned nor any group below lists them.
+  const { snoozedChats, awakeProjects } = splitSnoozedSidebarGroups({
+    projects: input.projects,
+    keys: input.snoozedKeys,
+  });
   return {
     pinnedGroups: splitPinnedSidebarGroups({
-      projects: input.projects,
+      projects: awakeProjects,
       keys: input.pinnedKeys,
       pinnedWorkspaceOrder: input.pinnedWorkspaceOrder,
     }),
+    snoozedChats,
     projectIconTargets: resolveSidebarProjectIconTargets(input.projects),
   };
+}
+
+export function resolveSnoozedWorkspaces(
+  snoozedChats: SidebarWorkspacePlacement[],
+  workspaceEntriesByKey: ReadonlyMap<string, SidebarWorkspaceEntry>,
+): SidebarWorkspaceEntry[] {
+  return snoozedChats.flatMap((workspace) => {
+    const entry = workspaceEntriesByKey.get(workspace.workspaceKey);
+    return entry ? [entry] : [];
+  });
 }
 
 export function buildSidebarWorkspaceGroups(input: {
   groupMode: SidebarGroupMode;
   pinnedKeys: PinnedSidebarKeys;
+  snoozedKeys: SnoozedSidebarKeys;
   workspaceEntriesByKey: ReadonlyMap<string, SidebarWorkspaceEntry>;
   projectNamesByViewKey: Map<string, string>;
   workspaceSort: SidebarSort;
@@ -93,7 +119,9 @@ export function buildSidebarWorkspaceGroups(input: {
   }
   const pinnedWorkspaceKeys = new Set(input.pinnedKeys.pinnedWorkspaceKeys);
   const unpinnedWorkspaces = Array.from(input.workspaceEntriesByKey.values()).filter(
-    (workspace) => !pinnedWorkspaceKeys.has(workspace.workspaceKey),
+    (workspace) =>
+      !pinnedWorkspaceKeys.has(workspace.workspaceKey) &&
+      !input.snoozedKeys.has(workspace.workspaceKey),
   );
   // One switch decides both what the list groups by and what the keyboard shortcuts walk, so the
   // two cannot disagree and a new grouping mode is a compile error here rather than a silent
@@ -105,8 +133,10 @@ export function buildSidebarShortcutModel(input: {
   groupMode: SidebarGroupMode;
   pinnedGroups: PinnedSidebarGroups;
   workspaceGroups: SidebarWorkspaceGroup[];
+  snoozedChats: SidebarWorkspacePlacement[];
   pinnedCollapsed: boolean;
   workspacesCollapsed: boolean;
+  snoozedCollapsed: boolean;
   collapsedProjectKeys: ReadonlySet<string>;
   collapsedWorkspaceGroupKeys: ReadonlySet<string>;
 }): SidebarShortcutModel {
@@ -118,6 +148,9 @@ export function buildSidebarShortcutModel(input: {
   if (!input.workspacesCollapsed) {
     sections.push(...workspaceSections(input, input.pinnedGroups, input.workspaceGroups));
   }
+  if (!input.snoozedCollapsed) {
+    sections.push({ workspaces: input.snoozedChats });
+  }
   return buildSidebarShortcutSections({ sections });
 }
 
@@ -126,20 +159,27 @@ export function buildSidebarProjection(input: SidebarProjectionInput): SidebarPr
     projects: input.projects,
     pinnedKeys: input.pinnedKeys,
     pinnedWorkspaceOrder: input.pinnedWorkspaceOrder,
+    snoozedKeys: input.snoozedKeys,
   });
   const workspaceGroups = buildSidebarWorkspaceGroups(input);
   const shortcutModel = buildSidebarShortcutModel({
     groupMode: input.groupMode,
     pinnedGroups: structural.pinnedGroups,
     workspaceGroups,
+    snoozedChats: structural.snoozedChats,
     pinnedCollapsed: input.pinnedCollapsed,
     workspacesCollapsed: input.workspacesCollapsed,
+    snoozedCollapsed: input.snoozedCollapsed,
     collapsedProjectKeys: input.collapsedProjectKeys,
     collapsedWorkspaceGroupKeys: input.collapsedWorkspaceGroupKeys,
   });
 
   return {
     pinnedGroups: structural.pinnedGroups,
+    snoozedWorkspaces: resolveSnoozedWorkspaces(
+      structural.snoozedChats,
+      input.workspaceEntriesByKey,
+    ),
     workspaceGroups,
     projectIconTargets: structural.projectIconTargets,
     shortcutModel,
