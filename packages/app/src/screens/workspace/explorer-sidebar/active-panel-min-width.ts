@@ -100,10 +100,7 @@ export function useActiveWorkspaceExplorerIntent(input: {
       : false,
   );
   const preferredWidth = useWorkspaceLayoutStore(
-    (state) =>
-      (activeWorkspaceKey
-        ? state.explorerSidebarWidthByWorkspace[activeWorkspaceKey]
-        : undefined) ?? DEFAULT_EXPLORER_PREFERRED_WIDTH,
+    (state) => state.explorerSidebarWidth ?? DEFAULT_EXPLORER_PREFERRED_WIDTH,
   );
   const activeWorkspaceLayout = useWorkspaceLayoutStore((state) =>
     open && activeWorkspaceKey ? (state.layoutByWorkspace[activeWorkspaceKey] ?? null) : null,
