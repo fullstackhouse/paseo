@@ -115,8 +115,17 @@ function summaryRow(
   };
 }
 
+/**
+ * Plugin rows are widgets the reader may need to act on, such as an ask's buttons. A plugin row
+ * that renders an assistant message is that message, so it folds like one.
+ */
 function staysVisibleWhenCollapsed(item: StreamItem): boolean {
-  return isTurnTrigger(item) || item.kind === "compaction" || item.kind === "provider_switch";
+  return (
+    isTurnTrigger(item) ||
+    item.kind === "compaction" ||
+    item.kind === "provider_switch" ||
+    (item.kind === "plugin" && item.sourceKind !== "assistant_message")
+  );
 }
 
 function canHostSummary(item: StreamItem): boolean {
@@ -163,7 +172,7 @@ function collectCallIds(
  * A turn folds only once it is complete, its user message is loaded, and it sent messages or
  * called tools before its reply. Reasoning is revealed only when the turn opens. The running
  * turn is not folded; it reports the calls inside it so the view can leave it as it ran when
- * the reader had one open.
+ * the reader had one open. Plugin widgets stay in the chat.
  */
 export function collapseTurns(input: CollapseTurnsInput): TurnCollapse {
   const { tail } = input;
