@@ -171,6 +171,7 @@ import {
   type ProviderSubagentDescriptor,
   type ProviderSubagentStoreEvent,
 } from "./provider-subagents/store.js";
+import { settleReplayedSubagents } from "./provider-subagents/settle-replayed.js";
 import {
   AgentBackgroundWorkStore,
   isDaemonBackgroundWorkItem,
@@ -2941,7 +2942,10 @@ export class AgentManager {
       this.syncAgentMcpTokenAfterLaunch(resolvedAgentId, providerLaunchConfig);
       for (const update of await this.providerSubagents.applyBatch(
         agent.id,
-        imported.providerSubagentEvents ?? [],
+        settleReplayedSubagents(
+          imported.providerSubagentEvents ?? [],
+          this.runningProviderSubagentIds(agent.id),
+        ),
       )) {
         this.publishProviderSubagent(update);
       }
@@ -7588,7 +7592,9 @@ export class AgentManager {
     events: readonly ProviderSubagentStreamEvent[],
     options: { dispatch: boolean },
   ): Promise<void> {
-    for (const update of await this.providerSubagents.applyHistory(agentId, events)) {
+    // History is replayed into a fresh process, so children it left running are gone.
+    const settled = settleReplayedSubagents(events, this.runningProviderSubagentIds(agentId));
+    for (const update of await this.providerSubagents.applyHistory(agentId, settled)) {
       if (options.dispatch) this.dispatch({ type: "provider_subagent", event: update });
     }
   }
@@ -9158,6 +9164,12 @@ export class AgentManager {
     };
     this.broadcastAgentAttention(agent, "error");
   }
+
+  /** Children the live provider process has reported running, which a replay must not settle. */
+  private runningProviderSubagentIds(agentId: string): ReadonlySet<string> {
+    return this.runningProviderSubagents.get(agentId) ?? new Set<string>();
+  }
+
 
   private hasRunningProviderSubagents(agentId: string): boolean {
     return (this.runningProviderSubagents.get(agentId)?.size ?? 0) > 0;
