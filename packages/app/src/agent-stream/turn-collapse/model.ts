@@ -119,8 +119,17 @@ function summaryRow(
   };
 }
 
+/**
+ * Plugin rows are widgets the reader may need to act on, such as an ask's buttons. A plugin row
+ * that renders an assistant message is that message, so it folds like one.
+ */
 function staysVisibleWhenCollapsed(item: StreamItem): boolean {
-  return isTurnTrigger(item) || item.kind === "compaction" || item.kind === "provider_switch";
+  return (
+    isTurnTrigger(item) ||
+    item.kind === "compaction" ||
+    item.kind === "provider_switch" ||
+    (item.kind === "plugin" && item.sourceKind !== "assistant_message")
+  );
 }
 
 function findLastReplyIndex(tail: StreamItem[], start: number, end: number): number {
@@ -211,7 +220,7 @@ function indexTurnFoldedItems(input: {
  * did before its last message collapses into that row, and the last message stays in the chat.
  * While a turn is still running (`isLatestTurnOpen`), once work or a superseded reply appears, the
  * summary row mounts expanded right beneath its host so intermediate work stays inside the rail and
- * the latest reply stays outside at the bottom.
+ * the latest reply stays outside at the bottom. Plugin widgets stay in the chat.
  */
 export function collapseTurns(input: CollapseTurnsInput): TurnCollapse {
   const { tail } = input;
