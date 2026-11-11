@@ -212,6 +212,7 @@ export const ja: TranslationResources = {
       copyBrowserHostName: "ブラウザホスト名をコピー",
       profileGroupLabel: "プロファイル",
       profileSearchKeywords: "プロファイル プロファイルを適用 エージェントプロファイル プリセット",
+      updatePaseo: "Paseo をアップデート",
       modelGroupLabel: "モデル",
       modelSearchKeywords: "モデルを切り替え モデルを変更 モデルを設定 モデルを選択",
       themeSearchKeywords: "テーマ テーマを変更 テーマを切り替え 外観 カラー",

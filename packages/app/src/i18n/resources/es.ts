@@ -212,6 +212,7 @@ export const es: TranslationResources = {
       copyBrowserHostName: "Copiar el nombre del host del navegador",
       profileGroupLabel: "Perfil",
       profileSearchKeywords: "perfil aplicar perfil perfil de agente preajuste",
+      updatePaseo: "Actualizar Paseo",
       modelGroupLabel: "Modelo",
       modelSearchKeywords: "cambiar modelo modificar modelo establecer modelo seleccionar modelo",
       themeSearchKeywords: "tema cambiar tema apariencia color",
