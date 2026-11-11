@@ -284,6 +284,21 @@ describe("parseScheduleUpdateInput", () => {
     });
   });
 
+  test("--no-archive-on-finish and --isolation patch the new-agent config", () => {
+    expect(
+      parseScheduleUpdateInput({ id: "abc", archiveOnFinish: false, isolation: " local " }),
+    ).toEqual({
+      id: "abc",
+      newAgentConfig: { archiveOnFinish: false, isolation: "local" },
+    });
+  });
+
+  test("rejects an unknown --isolation", () => {
+    expect(() => parseScheduleUpdateInput({ id: "abc", isolation: "docker" })).toThrow(
+      expect.objectContaining({ code: "INVALID_ISOLATION" }),
+    );
+  });
+
   test("rejects empty --cwd", () => {
     expect(() => parseScheduleUpdateInput({ id: "abc", cwd: "   " })).toThrow(
       expect.objectContaining({ code: "INVALID_CWD" }),
@@ -351,5 +366,35 @@ describe("compileEveryPresetToCron", () => {
 
   test.each(["15minutes", "junk15m", "1h-nope"])("rejects malformed preset %s", (value) => {
     expect(() => compileEveryPresetToCron(value)).toThrow("Invalid duration format");
+  });
+});
+
+describe("parseScheduleCreateInput isolation", () => {
+  test("sets isolation on the new-agent target", () => {
+    const input = parseScheduleCreateInput({
+      ...baseOptions,
+      cwd: "/project",
+      isolation: "worktree",
+    });
+
+    expect(input.target).toEqual({
+      type: "new-agent",
+      config: { provider: "claude", cwd: "/project", isolation: "worktree" },
+    });
+  });
+
+  test("rejects an unknown isolation", () => {
+    expect(() => parseScheduleCreateInput({ ...baseOptions, isolation: "docker" })).toThrow(
+      expect.objectContaining({ code: "INVALID_ISOLATION" }),
+    );
+  });
+});
+
+describe("parseScheduleUpdateInput isolation", () => {
+  test("patches isolation", () => {
+    expect(parseScheduleUpdateInput({ id: "abc", isolation: "local" })).toEqual({
+      id: "abc",
+      newAgentConfig: { isolation: "local" },
+    });
   });
 });
