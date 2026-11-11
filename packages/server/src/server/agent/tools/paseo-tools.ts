@@ -513,6 +513,7 @@ interface ScheduleUpdateToolInput {
   mode?: string | null;
   cwd?: string;
   archiveOnFinish?: boolean;
+  isolation?: "local" | "worktree";
   expiresIn?: string;
   clearExpires?: boolean;
 }
@@ -647,6 +648,7 @@ function buildScheduleUpdateInput(input: ScheduleUpdateToolInput): UpdateSchedul
     ...(input.mode !== undefined ? { modeId: input.mode } : {}),
     ...(input.cwd !== undefined ? { cwd: input.cwd } : {}),
     ...(input.archiveOnFinish !== undefined ? { archiveOnFinish: input.archiveOnFinish } : {}),
+    ...(input.isolation !== undefined ? { isolation: input.isolation } : {}),
   };
 
   return {
@@ -3928,6 +3930,10 @@ function createToolCatalog(
             .boolean()
             .optional()
             .describe("Archive the workspace and agent of later runs when each run ends."),
+          isolation: z
+            .enum(["local", "worktree"])
+            .optional()
+            .describe("New workspace isolation for each run of a new-agent target."),
           expiresIn: scheduleDurationInputSchema
             .optional()
             .describe("New relative expiry duration (for example: 1h, 2d)."),
