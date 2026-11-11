@@ -126,6 +126,7 @@ export const ar: TranslationResources = {
       copyBrowserHostName: "نسخ اسم مضيف المتصفح",
       profileGroupLabel: "الملف الشخصي",
       profileSearchKeywords: "ملف شخصي تطبيق ملف شخصي ملف الوكيل إعداد مسبق",
+      updatePaseo: "تحديث Paseo",
       modelGroupLabel: "النموذج",
       modelSearchKeywords: "تبديل النموذج تغيير النموذج تعيين النموذج اختيار النموذج",
       thinkingGroupLabel: "التفكير",

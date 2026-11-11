@@ -126,6 +126,7 @@ export const zhCN: TranslationResources = {
       copyBrowserHostName: "复制浏览器宿主名称",
       profileGroupLabel: "配置文件",
       profileSearchKeywords: "配置文件 应用配置文件 代理配置文件 预设",
+      updatePaseo: "更新 Paseo",
       modelGroupLabel: "模型",
       modelSearchKeywords: "切换模型 更改模型 设置模型 选择模型",
       thinkingGroupLabel: "思考",

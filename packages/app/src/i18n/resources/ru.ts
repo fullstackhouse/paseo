@@ -127,6 +127,7 @@ export const ru: TranslationResources = {
       copyBrowserHostName: "Скопировать имя хоста браузера",
       profileGroupLabel: "Профиль",
       profileSearchKeywords: "профиль применить профиль профиль агента пресет",
+      updatePaseo: "Обновить Paseo",
       modelGroupLabel: "Модель",
       modelSearchKeywords: "Сменить, изменить, выбрать или установить модель",
       thinkingGroupLabel: "Мышление",
