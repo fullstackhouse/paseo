@@ -182,6 +182,33 @@ describe("parseScheduleCreateInput archive on finish", () => {
   });
 });
 
+describe("parseScheduleCreateInput isolation", () => {
+  test("sets isolation on the new-agent target", () => {
+    const input = parseScheduleCreateInput({
+      ...baseOptions,
+      cwd: "/project",
+      isolation: "worktree",
+      archiveOnFinish: false,
+    });
+
+    expect(input.target).toEqual({
+      type: "new-agent",
+      config: {
+        provider: "claude",
+        cwd: "/project",
+        isolation: "worktree",
+        archiveOnFinish: false,
+      },
+    });
+  });
+
+  test("rejects an unknown isolation", () => {
+    expect(() => parseScheduleCreateInput({ ...baseOptions, isolation: "docker" })).toThrow(
+      expect.objectContaining({ code: "INVALID_ISOLATION" }),
+    );
+  });
+});
+
 describe("parseScheduleUpdateInput", () => {
   test.each([false, true])("patches archiveOnFinish to %s", (archiveOnFinish) => {
     expect(parseScheduleUpdateInput({ id: "abc", archiveOnFinish })).toEqual({
@@ -282,6 +309,21 @@ describe("parseScheduleUpdateInput", () => {
       id: "abc",
       newAgentConfig: { modeId: null },
     });
+  });
+
+  test("--no-archive-on-finish and --isolation patch the new-agent config", () => {
+    expect(
+      parseScheduleUpdateInput({ id: "abc", archiveOnFinish: false, isolation: " local " }),
+    ).toEqual({
+      id: "abc",
+      newAgentConfig: { archiveOnFinish: false, isolation: "local" },
+    });
+  });
+
+  test("rejects an unknown --isolation", () => {
+    expect(() => parseScheduleUpdateInput({ id: "abc", isolation: "docker" })).toThrow(
+      expect.objectContaining({ code: "INVALID_ISOLATION" }),
+    );
   });
 
   test("rejects empty --cwd", () => {

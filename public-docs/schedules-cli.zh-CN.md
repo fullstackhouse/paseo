@@ -8,7 +8,7 @@ nav: CLI
 
 `paseo schedule` 在终端中创建和管理新建 Agent 的[定时任务](/docs/schedules)，适用于无界面的机器和脚本。每次运行都会启动一个新的 Agent。
 
-默认情况下，每次运行结束时都会归档其工作区。向 `paseo schedule create` 或 `paseo schedule update` 传入 `--no-archive-on-finish`，即可[让之后的运行工作区保持活跃](/docs/schedules#keep-run-workspaces)；它对应应用中的 **Archive on finish** 选项。
+默认情况下，每次运行结束时都会归档其工作区。向 `paseo schedule create` 或 `paseo schedule update` 传入 `--no-archive-on-finish`，即可[让之后的运行工作区保持活跃](/docs/schedules#keep-run-workspaces)；它对应应用中的 **Archive on finish** 选项。传入 `--isolation worktree` 可以让每次运行在各自的 worktree 中进行。
 
 ## 创建 {#create}
 
