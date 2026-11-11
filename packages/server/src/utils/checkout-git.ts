@@ -717,6 +717,56 @@ async function tryResolveMergeBase(cwd: string, baseRef: string): Promise<string
   }
 }
 
+/**
+ * The commit a branch's changes are diffed from. Normally the merge-base with `baseRef`. When the
+ * branch's commits already landed in base under different SHAs (a squash or rebase merge), merging
+ * HEAD into base changes nothing, so only uncommitted work remains and HEAD is the diff base.
+ * Throws when git cannot compute the merge-base.
+ */
+async function resolveBranchDiffBase(input: {
+  cwd: string;
+  baseRef: string;
+  runGit: RunGitCommand;
+}): Promise<string | null> {
+  const { cwd, baseRef, runGit } = input;
+  const options = { cwd, envOverlay: READ_ONLY_GIT_ENV };
+  const mergeBase = (await runGit(["merge-base", baseRef, "HEAD"], options)).stdout.trim();
+  if (!mergeBase) {
+    return null;
+  }
+  return resolveSquashAwareDiffBase({ cwd, baseRef, mergeBase, runGit });
+}
+
+/** {@link resolveBranchDiffBase} for a merge-base the caller already resolved. Never throws. */
+async function resolveSquashAwareDiffBase(input: {
+  cwd: string;
+  baseRef: string;
+  mergeBase: string;
+  runGit: RunGitCommand;
+}): Promise<string> {
+  const { cwd, baseRef, mergeBase, runGit } = input;
+  const options = { cwd, envOverlay: READ_ONLY_GIT_ENV };
+  try {
+    const { stdout: revs } = await runGit(
+      ["rev-parse", "HEAD", `${baseRef}^{commit}`, `${baseRef}^{tree}`],
+      options,
+    );
+    const [head, baseCommit, baseTree] = revs.trim().split("\n");
+    // Base contains HEAD, or HEAD contains base: plain ancestry, the merge-base is exact.
+    if (mergeBase === head || mergeBase === baseCommit) {
+      return mergeBase;
+    }
+    // Exits non-zero on conflicts, which means the branch still differs from base.
+    const { stdout: mergedTree } = await runGit(
+      ["merge-tree", "--write-tree", "--name-only", baseRef, "HEAD"],
+      options,
+    );
+    return mergedTree.split("\n")[0]?.trim() === baseTree ? "HEAD" : mergeBase;
+  } catch {
+    return mergeBase;
+  }
+}
+
 type FileStat = { additions: number; deletions: number; isBinary: boolean } | null;
 
 // Parsed patches need a stable wire format regardless of terminal presentation settings.
@@ -4125,9 +4175,16 @@ async function getCheckoutShortstatUncached(
     return { shortstat: null, mergeBase };
   }
 
+  // FSH: a squash-merged branch diffs from HEAD, so its landed commits stop counting.
+  const diffBase = await resolveSquashAwareDiffBase({
+    cwd,
+    baseRef: comparisonRef,
+    mergeBase: mergeBase.mergeBaseOid,
+    runGit: getRunGitCommand(context),
+  });
   const { shortstat, complete } = await computeCheckoutShortstatAgainstMergeBase({
     cwd,
-    mergeBase: mergeBase.mergeBaseOid,
+    mergeBase: diffBase,
     context,
     hasUntracked: options?.hasUntracked,
     throwOnGitError: options?.throwOnGitError,
@@ -4322,14 +4379,22 @@ async function refreshDerivedDiffStat(input: {
     sameComparisonRef && isSameObjectId(previousKnownMergeBase.headOid, nextMergeBase.headOid);
   const sameMergeBaseOid =
     sameHeadOid && isSameObjectId(nextMergeBase.mergeBaseOid, previousKnownMergeBase.mergeBaseOid);
-  if (sameMergeBaseOid) {
+  // FSH: a squash merge fast-forwards base without moving the merge-base, so check it before
+  // keeping the old diffStat.
+  const diffBase = await resolveSquashAwareDiffBase({
+    cwd,
+    baseRef: shortstatComparisonRef,
+    mergeBase: nextMergeBase.mergeBaseOid,
+    runGit: getRunGitCommand(freshContext),
+  });
+  if (sameMergeBaseOid && diffBase !== "HEAD") {
     // Merge-base did not change (e.g. origin/main fast-forward), and neither HEAD nor
     // the working tree moved — preserve existing diffStat without running diff/ls-files.
     return { diffStat: currentDiffStat, mergeBase: nextMergeBase };
   }
   const { shortstat, complete } = await computeCheckoutShortstatAgainstMergeBase({
     cwd,
-    mergeBase: nextMergeBase.mergeBaseOid,
+    mergeBase: diffBase,
     context: freshContext,
     throwOnGitError: true,
   });
@@ -4865,7 +4930,10 @@ async function resolveCheckoutDiffRefs(
   const bestBaseRef = await resolveCheckoutDiffBase(cwd, compare, context);
   if (!bestBaseRef) return null;
   return {
-    baseRef: (await tryResolveMergeBase(cwd, bestBaseRef)) ?? bestBaseRef,
+    baseRef:
+      (await resolveBranchDiffBase({ cwd, baseRef: bestBaseRef, runGit: runGitCommand }).catch(
+        () => null,
+      )) ?? bestBaseRef,
     targetRef: compare.mode === "base" ? "HEAD" : undefined,
     includeUntracked: compare.mode === "all",
   };
