@@ -209,6 +209,7 @@ export const en = {
       copyBrowserHostName: "Copy browser host name",
       profileGroupLabel: "Profile",
       profileSearchKeywords: "profile apply profile agent profile preset",
+      updatePaseo: "Update Paseo",
       modelGroupLabel: "Model",
       modelSearchKeywords: "switch model change model set model select model",
       themeSearchKeywords: "theme change theme switch theme appearance color",
