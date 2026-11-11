@@ -41,7 +41,11 @@ export function createPluginClientRuntime(
     workspaceLayout: (workspaceId) => pluginWorkspaceLayoutSource(installation).layout(workspaceId),
     addWorkspaceSummaryItem(contribution) {
       return workspaceSummaryStore.add(
-        { serverId: installation.serverId, pluginId: installation.id },
+        {
+          serverId: installation.serverId,
+          pluginId: installation.id,
+          resolveText: (text) => installation.i18n.resolve(text, installation.locale),
+        },
         contribution,
       );
     },
