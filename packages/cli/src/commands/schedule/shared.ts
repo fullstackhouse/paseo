@@ -6,6 +6,7 @@ import type {
   CreateScheduleInput,
   ScheduleCadence,
   ScheduleDaemonClient,
+  ScheduleIsolation,
   ScheduleListItem,
   ScheduleRecord,
   ScheduleTarget,
@@ -119,7 +120,7 @@ function resolveScheduleTarget(args: {
     throw {
       code: "INVALID_TARGET",
       message:
-        "--provider/--mode/--thinking/--archive-on-finish can only be used with a new-agent target",
+        "--provider/--mode/--thinking/--isolation/--archive-on-finish can only be used with a new-agent target",
       details: "Use --target new-agent or omit --target to create a new agent schedule",
     } satisfies CommandError;
   }
@@ -151,6 +152,7 @@ export function parseScheduleCreateInput(options: {
   mode?: string;
   thinking?: string;
   cwd?: string;
+  isolation?: string;
   archiveOnFinish?: boolean;
   host?: string;
   daemonTarget: import("../../utils/daemon-target.js").DaemonTarget;
@@ -194,11 +196,12 @@ export function parseScheduleCreateInput(options: {
       message: "--thinking cannot be empty",
     } satisfies CommandError;
   }
+  const runWorkspaceConfig = parseRunWorkspaceConfig(options);
   const hasExplicitNewAgentOption =
     options.provider !== undefined ||
     options.mode !== undefined ||
     options.thinking !== undefined ||
-    options.archiveOnFinish !== undefined;
+    Object.keys(runWorkspaceConfig).length > 0;
   const createNewAgentTarget = (): ScheduleTarget => {
     const resolvedProviderModel = resolveProviderAndModel({
       provider: options.provider,
@@ -212,9 +215,7 @@ export function parseScheduleCreateInput(options: {
         ...(resolvedProviderModel.model ? { model: resolvedProviderModel.model } : {}),
         ...(modeId ? { modeId } : {}),
         ...(thinkingOptionId ? { thinkingOptionId } : {}),
-        ...(options.archiveOnFinish !== undefined
-          ? { archiveOnFinish: options.archiveOnFinish }
-          : {}),
+        ...runWorkspaceConfig,
       },
     };
   };
@@ -261,6 +262,7 @@ export interface ScheduleUpdateOptionsInput {
   model?: string;
   mode?: string;
   cwd?: string;
+  isolation?: string;
   archiveOnFinish?: boolean;
   maxRuns?: string;
   expiresIn?: string;
@@ -425,7 +427,7 @@ function parseUpdatePrompt(options: ScheduleUpdateOptionsInput): string | undefi
 function buildNewAgentConfigPatch(
   options: ScheduleUpdateOptionsInput,
 ): UpdateScheduleNewAgentConfig | undefined {
-  const patch: UpdateScheduleNewAgentConfig = {};
+  const patch: UpdateScheduleNewAgentConfig = parseRunWorkspaceConfig(options);
   if (options.provider !== undefined) {
     const resolved = resolveProviderAndModel({
       provider: options.provider,
@@ -452,10 +454,34 @@ function buildNewAgentConfigPatch(
     }
     patch.cwd = resolveCallerPath(trimmed, options.daemonTarget);
   }
-  if (options.archiveOnFinish !== undefined) {
-    patch.archiveOnFinish = options.archiveOnFinish;
-  }
   return Object.keys(patch).length > 0 ? patch : undefined;
+}
+
+type RunWorkspaceConfig = Pick<UpdateScheduleNewAgentConfig, "isolation" | "archiveOnFinish">;
+
+function parseRunWorkspaceConfig(options: {
+  isolation?: string;
+  archiveOnFinish?: boolean;
+}): RunWorkspaceConfig {
+  const isolation = parseIsolationFlag(options.isolation);
+  return {
+    ...(isolation !== undefined ? { isolation } : {}),
+    ...(options.archiveOnFinish !== undefined ? { archiveOnFinish: options.archiveOnFinish } : {}),
+  };
+}
+
+function parseIsolationFlag(value: string | undefined): ScheduleIsolation | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  if (trimmed === "local" || trimmed === "worktree") {
+    return trimmed;
+  }
+  throw {
+    code: "INVALID_ISOLATION",
+    message: "--isolation must be local or worktree",
+  } satisfies CommandError;
 }
 
 function parsePositiveInt(value: string, flag: string): number {

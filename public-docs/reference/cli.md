@@ -383,6 +383,7 @@ Manages recurring cron schedules that start a fresh agent on every run. Run work
 | `--run-now`               | `create`           | Start one immediate run on creation.                                                  |
 | `--archive-on-finish`     | `create`, `update` | Archive each run's workspace when the run ends (default).                             |
 | `--no-archive-on-finish`  | `create`, `update` | Keep each run's workspace and agent active (**Archive on finish** off).               |
+| `--isolation <mode>`      | `create`, `update` | `local` (default) or `worktree`: run each one in its own worktree.                    |
 | `--max-runs <n>`          | `create`, `update` | Maximum number of runs.                                                               |
 | `--no-max-runs`           | `update`           | Clear the max-runs limit.                                                             |
 | `--expires-in <duration>` | `create`, `update` | Relative time to live (for example `10h`).                                            |

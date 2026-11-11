@@ -383,6 +383,7 @@ paseo terminal kill term_1
 | `--run-now`               | `create`           | 创建时立即启动一次运行。                                                 |
 | `--archive-on-finish`     | `create`、`update` | 每次运行结束后归档其工作区（默认）。                                     |
 | `--no-archive-on-finish`  | `create`、`update` | 保持每次运行的工作区与 Agent 活跃（关闭 **Archive on finish**）。        |
+| `--isolation <mode>`      | `create`、`update` | `local`（默认）或 `worktree`：让每次运行在各自的 worktree 中进行。       |
 | `--max-runs <n>`          | `create`、`update` | 最大运行次数。                                                           |
 | `--no-max-runs`           | `update`           | 清除最大运行次数限制。                                                   |
 | `--expires-in <duration>` | `create`、`update` | 相对过期时长（例如 `10h`）。                                             |
