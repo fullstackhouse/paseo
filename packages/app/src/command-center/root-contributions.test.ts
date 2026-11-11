@@ -5,8 +5,10 @@ import { buildContributionSections } from "./results";
 import {
   buildGroupingContribution,
   buildThemeSublistContribution,
+  buildUpdateContribution,
   type GroupingCommandCenterSource,
   type ThemeCommandCenterSource,
+  type UpdateCommandCenterSource,
 } from "./root-contributions";
 import { COMMAND_CENTER_THEMES_SUBLIST_ID } from "./sublist";
 
@@ -238,5 +240,41 @@ describe("theme command center contribution", () => {
     sublist.items[2].run?.();
     sublist.items[3].run?.();
     expect(fixture.selectedIds).toEqual(["dark", "pureBlack", "catppuccin/theme/mocha"]);
+  });
+});
+
+describe("update command center contribution", () => {
+  function update(overrides: Partial<UpdateCommandCenterSource> = {}) {
+    let installs = 0;
+    const value: UpdateCommandCenterSource = {
+      isDesktopApp: true,
+      status: "available",
+      isInstalling: false,
+      versionLabel: "v1.2.3",
+      labels: { section: "Actions", title: "Update Paseo" },
+      install: () => {
+        installs += 1;
+      },
+      ...overrides,
+    };
+    return { value, installs: () => installs };
+  }
+
+  it("installs the ready update", () => {
+    const fixture = update();
+    const contribution = buildUpdateContribution(fixture.value);
+
+    expect(contribution?.presentation).toMatchObject({
+      title: "Update Paseo",
+      subtitle: "v1.2.3",
+    });
+    contribution?.run();
+    expect(fixture.installs()).toBe(1);
+  });
+
+  it("is absent when no update is ready to install", () => {
+    expect(buildUpdateContribution(update({ status: "up-to-date" }).value)).toBeNull();
+    expect(buildUpdateContribution(update({ isInstalling: true }).value)).toBeNull();
+    expect(buildUpdateContribution(update({ isDesktopApp: false }).value)).toBeNull();
   });
 });

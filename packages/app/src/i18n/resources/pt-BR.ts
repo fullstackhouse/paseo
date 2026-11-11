@@ -141,6 +141,7 @@ export const ptBR: TranslationResources = {
       copyBrowserHostName: "Copiar o nome do host do navegador",
       profileGroupLabel: "Perfil",
       profileSearchKeywords: "perfil aplicar perfil perfil do agente predefinição",
+      updatePaseo: "Atualizar Paseo",
       modelGroupLabel: "Modelo",
       modelSearchKeywords: "trocar modelo mudar modelo definir modelo selecionar modelo",
       themeSearchKeywords: "tema mudar tema trocar tema aparência cor",

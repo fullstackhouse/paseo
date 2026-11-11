@@ -140,6 +140,7 @@ export const ko: TranslationResources = {
       copyBrowserHostName: "브라우저 호스트 이름 복사",
       profileGroupLabel: "프로필",
       profileSearchKeywords: "프로필 프로필 적용 에이전트 프로필 프리셋",
+      updatePaseo: "Paseo 업데이트",
       modelGroupLabel: "모델",
       modelSearchKeywords: "모델 전환 모델 변경 모델 설정 모델 선택",
       themeSearchKeywords: "테마 테마 변경 테마 전환 모양 색상",
