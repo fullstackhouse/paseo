@@ -227,6 +227,7 @@ import { RenderProfile } from "@/utils/render-profiler";
 import { useWorkspaceCheckoutStatus } from "@/screens/workspace/use-workspace-checkout-status";
 import { useWorkspacePullRequestDiscovery } from "@/panels/pull-request";
 import { useLineageAutoOpen } from "@/subagents/lineage-discovery";
+import { useExplorerAutoShow } from "@/workspace-attention/auto-show";
 
 const NO_SHEETS: readonly SheetTab[] = [];
 const WORKSPACE_FLOATING_PANEL_PORTAL_HOST_PREFIX = "workspace-floating-panels";
@@ -1349,6 +1350,13 @@ function WorkspaceScreenContent({
     workspaceKey: persistenceKey,
     workspaceActive: isRouteFocused,
   });
+  const { onExplorerToggled } = useExplorerAutoShow({
+    serverId: normalizedServerId,
+    workspaceId: normalizedWorkspaceId,
+    workspaceKey: persistenceKey,
+    workspaceActive: isRouteFocused,
+    isCompact: isMobile,
+  });
 
   useEffect(() => {
     // Back dismisses the compact overlay only. On a wide native layout the
@@ -1425,11 +1433,11 @@ function WorkspaceScreenContent({
   const splitWorkspacePaneEmpty = useWorkspaceLayoutStore((state) => state.splitPaneEmpty);
   const moveWorkspaceTabToPane = useWorkspaceLayoutStore((state) => state.moveTabToPane);
   const handleToggleExplorerSidebar = useCallback(() => {
-    toggleExplorerSidebar({
-      isCompact: isMobile,
-      workspaceKey: persistenceKey,
-    });
-  }, [isMobile, persistenceKey]);
+    const query = { isCompact: isMobile, workspaceKey: persistenceKey };
+    const wasOpen = isExplorerSidebarOpen(query);
+    toggleExplorerSidebar(query);
+    onExplorerToggled(!wasOpen);
+  }, [isMobile, onExplorerToggled, persistenceKey]);
   const paneFocusSuppressedRef = useRef(false);
   const resizeWorkspaceSplit = useWorkspaceLayoutStore((state) => state.resizeSplit);
   const reorderWorkspaceTabsInPane = useWorkspaceLayoutStore((state) => state.reorderTabsInPane);
