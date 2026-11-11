@@ -21,6 +21,7 @@ temporary by design: every patch is meant to go upstream and then drop out of `f
 - FSH-only (upstreamable): hovering a sidebar workspace row shows an Archive button beside its menu, so archiving takes one click. Off by default; turn it on under Show > Archive button in the sidebar's display menu. Desktop and web only; touch keeps the menu
 - FSH-only (not upstream yet): project categories. Put each project in a category from its menu or its settings page (Settings → Projects → project), then pick a category in the Workspaces header so the sidebar shows only that category's projects. Categories are stored per device
 - FSH-only (not upstream yet): docs and a `paseo-run` skill for running a branch, or testing a plugin, next to the Paseo you work in
+- FSH-only: macOS builds are signed with a self-signed FSH certificate instead of ad hoc, so folder-access answers survive updates (see Install below)
 - FSH-only: the desktop app's update callout installs new FSH builds through `scripts/install-fsh.sh`, on macOS (DMG) and Fedora (RPM) (see Install below)
 - FSH-only: Settings → About has no **Release channel** picker. FSH builds update from GitHub's latest release, which has no beta channel
 - FSH-only (upstreamable): the desktop update callout offers **Install when idle**: the update installs once no workspace on the local host has been running or waiting on a permission prompt for 15 seconds. Settings → About → **Install updates when idle** does this for every update
@@ -71,6 +72,12 @@ When a newer build is out, the script quits Paseo and stops the daemon before sw
 is mid-turn. It asks first; `--yes` skips the question. Every FSH build reports the same `0.13.0-beta.1`, so neither
 the app nor the daemon notices a swap underneath it — that's why the script stops both. It records the installed
 release tag in `~/.paseo/fsh-release` and does nothing when that matches the latest (`--force` reinstalls).
+
+macOS builds are signed with the self-signed FSH certificate "Paseo FSH" (not notarized, not a Developer ID), so macOS
+remembers your answers to its folder-access prompts (Documents, Downloads, network volumes) across updates. Ad-hoc
+builds asked again after every update. You don't need to trust the certificate. Its public half is
+`.github/fsh-macos-signing.crt`; the `.p12` is in GCP Secret Manager (`paseo-macos-signing-p12{,-password}`) and in the
+fork secrets `PASEO_MACOS_SIGNING_P12_{BASE64,PASSWORD}`. Rotating it makes every Mac ask once more.
 
 To see which build you're running, open Paseo → About Paseo: it shows the commit (`Version 0.13.0-beta.1 (fsh.<sha>)`),
 the build time, and links to the release and the commit.
