@@ -1500,6 +1500,7 @@ export const ru: TranslationResources = {
         status: "Статус",
         none: "Без группировки",
         labels: "Метки",
+        agentReportedStatus: "Статус от агента (бета)",
       },
       titleSource: {
         label: "Заголовок",

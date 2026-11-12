@@ -30,6 +30,7 @@ export type {
   PluginWorkspaceSummaryItemContribution,
   PluginWorkspaceSummaryItemRegistration,
   PluginWorkspaceSummaryItemState,
+  PluginWorkspaceWorkState,
   PluginIcon,
   PluginProviderIconProps,
   PluginPanelLocation,

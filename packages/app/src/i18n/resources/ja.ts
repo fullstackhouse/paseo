@@ -1491,6 +1491,7 @@ export const ja: TranslationResources = {
         status: "ステータス",
         none: "なし",
         labels: "ラベル",
+        agentReportedStatus: "エージェントが報告した状態（ベータ）",
       },
       titleSource: {
         label: "タイトル",
