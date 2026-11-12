@@ -1421,6 +1421,7 @@ export const ptBR: TranslationResources = {
         status: "Status",
         none: "Nenhum",
         labels: "Etiquetas",
+        agentReportedStatus: "Status informado pelo agente (beta)",
       },
       titleSource: {
         label: "Título",

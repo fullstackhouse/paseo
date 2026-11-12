@@ -1431,6 +1431,7 @@ export const es: TranslationResources = {
         status: "Estado",
         none: "Ninguno",
         labels: "Etiquetas",
+        agentReportedStatus: "Estado informado por el agente (beta)",
       },
       titleSource: {
         label: "Título",
