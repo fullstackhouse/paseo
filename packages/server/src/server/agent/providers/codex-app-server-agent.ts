@@ -73,6 +73,7 @@ import { z } from "zod";
 import { renderPromptAttachmentAsText } from "../prompt-attachments.js";
 import { composeAgentSystemPrompt, composeSystemPromptParts } from "../system-prompt.js";
 import { CodexInstructionSnapshot } from "./codex/instruction-snapshot.js";
+import { codexAlwaysLoadMcpNote } from "./codex/always-load-mcp.js";
 import { CodexAsyncQuestions, codexAsyncQuestionToTimeline } from "./codex/async-questions.js";
 import {
   commandExitMessage,
@@ -4140,7 +4141,7 @@ export class CodexAppServerAgentSession implements AgentSession {
       validateProviderOptions("codex", CodexProviderOptionsSchema, config.providerOptions) ?? {};
     this.config = config;
     this.instructionSnapshot = new CodexInstructionSnapshot(
-      composeAgentSystemPrompt(config),
+      this.composeDeveloperInstructions(),
       resumeHandle?.metadata?.paseoInstructionReceipt,
     );
     this.harnessEnvironment = deps.environment ?? buildCodexAppServerEnv();
@@ -4323,7 +4324,7 @@ export class CodexAppServerAgentSession implements AgentSession {
    * config, so Paseo's instructions carry the configured ones ahead of them.
    */
   private threadDeveloperInstructions(): string | undefined {
-    const paseoInstructions = composeAgentSystemPrompt(this.config);
+    const paseoInstructions = this.composeDeveloperInstructions();
     if (!paseoInstructions) return undefined;
     return composeSystemPromptParts(this.configuredDeveloperInstructions, paseoInstructions);
   }
@@ -5034,7 +5035,7 @@ export class CodexAppServerAgentSession implements AgentSession {
     if (options?.outputSchema) {
       params.outputSchema = normalizeCodexOutputSchema(options.outputSchema);
     }
-    const developerInstructions = composeAgentSystemPrompt(this.config);
+    const developerInstructions = this.composeDeveloperInstructions();
     const codexConfig = this.buildCodexInnerConfig();
     if (codexConfig) {
       params.config = codexConfig;
@@ -6703,6 +6704,13 @@ export class CodexAppServerAgentSession implements AgentSession {
       params.approvalsReviewer = preset.approvalsReviewer;
     }
     return { params, approvalPolicy, sandbox };
+  }
+
+  private composeDeveloperInstructions(): string | undefined {
+    return composeSystemPromptParts(
+      composeAgentSystemPrompt(this.config),
+      codexAlwaysLoadMcpNote(this.config.mcpServers),
+    );
   }
 
   private buildCodexInnerConfig(): Record<string, unknown> | null {
