@@ -1,5 +1,5 @@
 import { scheduleKeywords } from "./schedules";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { router, type Href } from "expo-router";
 import { useTranslation } from "react-i18next";
 import ArrowLeftRight from "lucide-react-native/icons/arrow-left-right";
@@ -14,6 +14,7 @@ import Keyboard from "lucide-react-native/icons/keyboard";
 import Palette from "lucide-react-native/icons/palette";
 import PanelLeft from "lucide-react-native/icons/panel-left";
 import Plus from "lucide-react-native/icons/plus";
+import Puzzle from "lucide-react-native/icons/puzzle";
 import Settings from "lucide-react-native/icons/settings";
 import { withUnistyles } from "react-native-unistyles";
 import { useThemeOptions } from "@/appearance/theme-options";
@@ -24,6 +25,7 @@ import { useOpenAddProject } from "@/hooks/use-open-add-project";
 import { useImportSession } from "@/hooks/use-import-session";
 import { useHardwareKeyboardPresent } from "@/keyboard";
 import { displayKeysFor, getDisplayPlatform, useKeybindings } from "@/keyboard";
+import { usePluginUpdateCheck } from "@/plugins/updates/use-plugin-update-check";
 import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
 import { usePanelStore } from "@/stores/panel-store";
 import { useSidebarViewStore } from "@/stores/sidebar-view-store";
@@ -39,7 +41,11 @@ import {
 import type { CommandCenterContribution, CommandCenterIconProps } from "./contributions";
 import { getCommandCenterIcon } from "./icon";
 import { useCommandCenterActionRunner, useCommandCenterActions } from "./provider";
-import { buildGroupingContribution, buildThemeSublistContribution } from "./root-contributions";
+import {
+  buildGroupingContribution,
+  buildPluginUpdateCheckContribution,
+  buildThemeSublistContribution,
+} from "./root-contributions";
 import { getThemeCommandCenterIcon } from "./theme-icon";
 
 const ThemedPlus = withUnistyles(Plus, (theme) => ({ color: theme.colors.foregroundMuted }));
@@ -61,6 +67,7 @@ const ThemedFolder = withUnistyles(Folder, (theme) => ({ color: theme.colors.for
 const ThemedCircleDashed = withUnistyles(CircleDashed, (theme) => ({
   color: theme.colors.foregroundMuted,
 }));
+const ThemedPuzzle = withUnistyles(Puzzle, (theme) => ({ color: theme.colors.foregroundMuted }));
 const ThemedPanelLeft = withUnistyles(PanelLeft, (theme) => ({
   color: theme.colors.foregroundMuted,
 }));
@@ -106,6 +113,10 @@ function CircleDashedIcon({ size }: CommandCenterIconProps) {
   return <ThemedCircleDashed size={size} strokeWidth={2.2} />;
 }
 
+function PuzzleIcon({ size }: CommandCenterIconProps) {
+  return <ThemedPuzzle size={size} strokeWidth={2.2} />;
+}
+
 function PanelLeftIcon({ size }: CommandCenterIconProps) {
   return <ThemedPanelLeft size={size} strokeWidth={2.2} />;
 }
@@ -137,6 +148,16 @@ export function CommandCenterRootActions() {
   const toggleDesktopAgentList = usePanelStore((state) => state.toggleDesktopAgentList);
   const toggleAgentList = isCompact ? toggleMobileAgentList : toggleDesktopAgentList;
   const themeOptions = useThemeOptions();
+  const pluginUpdateCheck = usePluginUpdateCheck();
+  const pluginUpdatesAvailable = pluginUpdateCheck.available && !pluginUpdateCheck.checking;
+  const runPluginUpdateCheck = pluginUpdateCheck.check;
+  const checkPluginUpdates = useCallback(async () => {
+    // The next toast replaces this one, so the result needs no explicit dismiss.
+    toast.show(t("pluginUpdates.check.checking"), { durationMs: null });
+    const { kind, message } = await runPluginUpdateCheck();
+    if (kind === "error") toast.error(message);
+    else toast.show(message, { variant: "success" });
+  }, [runPluginUpdateCheck, t, toast]);
   const actions = useMemo<CommandCenterContribution[]>(() => {
     const platform = getDisplayPlatform();
     const shortcutKeys = (actionId: string) =>
@@ -381,16 +402,29 @@ export function CommandCenterRootActions() {
       }),
     );
 
+    const pluginUpdateCheckAction = buildPluginUpdateCheckContribution({
+      available: pluginUpdatesAvailable,
+      labels: {
+        section: t("shell.commandCenter.actions"),
+        title: t("pluginUpdates.check.action"),
+      },
+      icon: PuzzleIcon,
+      check: checkPluginUpdates,
+    });
+    if (pluginUpdateCheckAction) availableActions.push(pluginUpdateCheckAction);
+
     return availableActions;
   }, [
     activeWorkspaceSelection,
     browserHostLabel,
+    checkPluginUpdates,
     groupMode,
     homeRoute,
     actionRegistry,
     bindings,
     openAddProject,
     openImportSession,
+    pluginUpdatesAvailable,
     schedulesRoute,
     setGroupMode,
     setShortcutsDialogOpen,
