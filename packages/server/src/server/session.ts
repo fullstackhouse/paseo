@@ -10214,9 +10214,16 @@ export class Session {
     try {
       // COMPAT(workspaceArchiveWarnings): added in v0.22.0, remove after 2027-06-15 once client floor >= v0.22.0.
       const skipBuiltInChecks = !this.supports(CLIENT_CAPS.workspaceArchiveWarnings);
+      // FSH: reply once the records are archived. Directory removal keeps running inside this
+      // archive's queue item, so an undo still waits for it or cancels it before the point of no
+      // return; only the reply stops waiting for `git worktree remove`, which can take 20-90 s.
+      let resolveRecordsArchived!: (value: "records-archived") => void;
+      const recordsArchived = new Promise<"records-archived">((resolveValue) => {
+        resolveRecordsArchived = resolveValue;
+      });
       // Claim the archive queue before any await, so an undo sent right behind this request
       // queues after it and cancels it instead of running first.
-      const outcome = await this.workspaceArchiveOperations.archive(
+      const archiving = this.workspaceArchiveOperations.archive(
         request.workspaceId,
         async (signal) => {
           const existing = await this.workspaceRegistry.get(request.workspaceId);
@@ -10229,12 +10236,20 @@ export class Session {
             requestId: request.requestId,
             signal,
             skipBuiltInChecks,
+            onRecordsArchived: () => resolveRecordsArchived("records-archived"),
           });
         },
         request.force,
       );
-
-      if (outcome.kind === "canceled") {
+      const outcome = await Promise.race([recordsArchived, archiving]);
+      if (outcome === "records-archived") {
+        void archiving.catch((error: unknown) => {
+          this.sessionLogger.warn(
+            { err: error, workspaceId: request.workspaceId, requestId: request.requestId },
+            "Worktree disk removal failed during archive; workspace already archived",
+          );
+        });
+      } else if (outcome.kind === "canceled") {
         this.emit({
           type: "archive_workspace_response",
           payload: {
@@ -10246,9 +10261,7 @@ export class Session {
           },
         });
         return;
-      }
-
-      if (outcome.kind === "blocked") {
+      } else if (outcome.kind === "blocked") {
         this.emit({
           type: "archive_workspace_response",
           payload: {
@@ -10261,7 +10274,6 @@ export class Session {
         });
         return;
       }
-
       const archivedWorkspace = await this.workspaceRegistry.get(request.workspaceId);
       const archivedAt = archivedWorkspace?.archivedAt ?? new Date().toISOString();
       this.emit({
@@ -10271,8 +10283,13 @@ export class Session {
           workspaceId: request.workspaceId,
           archivedAt,
           error: null,
-          removedDirectory: outcome.result.removedDirectory,
-          directoryLeftBehind: outcome.result.directoryLeftBehind,
+          // FSH: a reply sent once the records are archived doesn't know how removal ends.
+          ...(outcome === "records-archived"
+            ? {}
+            : {
+                removedDirectory: outcome.result.removedDirectory,
+                directoryLeftBehind: outcome.result.directoryLeftBehind,
+              }),
         },
       });
     } catch (error) {

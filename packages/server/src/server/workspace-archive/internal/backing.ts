@@ -59,6 +59,8 @@ export interface WorkspaceBacking {
   readonly path: string;
   /** Whether Paseo created this and may remove it on last reference. */
   readonly ownedByPaseo: boolean;
+  /** FSH: removals sharing this key run one at a time (a worktree's main repository). */
+  readonly removalQueueKey: string;
   /** What dispose would destroy right now. Empty means safe. Side-effect free. */
   inspectDisposal(options: { signal: AbortSignal }): Promise<WorkspaceArchiveWarning[]>;
   /**
@@ -103,6 +105,7 @@ const UNPROVEN_OWNERSHIP_REASON =
 
 class ExternalDirectoryBacking implements WorkspaceBacking {
   readonly key: string;
+  readonly removalQueueKey: string;
   readonly path: string;
   readonly ownedByPaseo = false;
 
@@ -112,6 +115,7 @@ class ExternalDirectoryBacking implements WorkspaceBacking {
   ) {
     this.path = resolve(descriptor.path);
     this.key = normalizePathForIdentity(this.path);
+    this.removalQueueKey = this.path;
   }
 
   async inspectDisposal(): Promise<WorkspaceArchiveWarning[]> {
@@ -141,6 +145,7 @@ class ExternalDirectoryBacking implements WorkspaceBacking {
 
 class ManagedDirectoryBacking implements WorkspaceBacking {
   readonly key: string;
+  readonly removalQueueKey: string;
   readonly path: string;
   readonly ownedByPaseo = true;
 
@@ -150,6 +155,7 @@ class ManagedDirectoryBacking implements WorkspaceBacking {
   ) {
     this.path = resolve(path);
     this.key = normalizePathForIdentity(this.path);
+    this.removalQueueKey = this.path;
   }
 
   async inspectDisposal(): Promise<WorkspaceArchiveWarning[]> {
@@ -225,6 +231,7 @@ function isErrnoException(error: unknown, code: string): boolean {
 
 class PaseoWorktreeBacking implements WorkspaceBacking {
   readonly key: string;
+  readonly removalQueueKey: string;
   readonly path: string;
   readonly ownedByPaseo = true;
   private untrustedBacking = false;
@@ -247,6 +254,7 @@ class PaseoWorktreeBacking implements WorkspaceBacking {
   ) {
     this.path = resolve(descriptor.path);
     this.key = normalizePathForIdentity(this.path);
+    this.removalQueueKey = descriptor.mainRepoRoot ?? this.path;
   }
 
   async inspectDisposal(options: { signal: AbortSignal }): Promise<WorkspaceArchiveWarning[]> {

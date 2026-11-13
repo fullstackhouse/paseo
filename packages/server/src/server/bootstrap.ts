@@ -1550,6 +1550,7 @@ async function assemblePaseoDaemon({
       scope: { kind: "workspace", workspaceId },
       ...(options?.actorAgentId ? { actorAgentId: options.actorAgentId } : {}),
       requestId,
+      directoryRemoval: "background",
     });
     if (result.status === "blocked") {
       throw new Error(formatArchiveWarningsSummary(result.warnings));
@@ -1649,6 +1650,7 @@ async function assemblePaseoDaemon({
     const result = await createDaemonWorkspaceArchive().archive({
       scope: { kind: "workspace", workspaceId },
       requestId: "schedule-run-finish",
+      directoryRemoval: "background",
     });
     if (result.status === "blocked") {
       logger.warn(

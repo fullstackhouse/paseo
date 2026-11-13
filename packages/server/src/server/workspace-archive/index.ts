@@ -4,6 +4,7 @@ import type { WorkspaceArchiveWarning } from "@getpaseo/protocol/messages";
 
 import { createRealpathAwarePathMatcher } from "../../utils/path.js";
 import { runWithGitCommandPriority } from "../../utils/run-git-command.js";
+import { enqueueWorktreeRemoval } from "../../utils/worktree-removal-queue.js";
 import {
   archiveWorkspaceContents,
   WorkspaceArchiveCanceledError,
@@ -79,6 +80,16 @@ export interface WorkspaceArchiveRequest {
   // COMPAT(workspaceArchiveWarnings): added in v0.22.0, remove after 2027-06-15 once client floor >= v0.22.0.
   // Clients without workspace_archive_warnings skip built-in checks and rely on non-forced backing.dispose.
   skipBuiltInChecks?: boolean;
+  // FSH: called once the records are archived, before the backing directory is disposed. The
+  // archiving marker clears and the final workspace updates go out first, so a caller can answer
+  // its client while disposal (teardown, git worktree remove, rm, prune) still runs. The archive
+  // itself, and so any lane or backing gate holding it, ends only after disposal: an undo still
+  // waits for it or cancels it before the point of no return.
+  onRecordsArchived?: (result: ArchivedWorkspaceResult) => void;
+  // FSH: "wait" (default) resolves after the backing is disposed, so `removedDirectory` is
+  // meaningful. "background" resolves at onRecordsArchived; disposal continues, failures are
+  // logged, and `removedDirectory` is false.
+  directoryRemoval?: "wait" | "background";
 }
 
 export interface WorkspaceArchiveOptions {
@@ -259,7 +270,30 @@ export function createWorkspaceArchive(
   }
 
   async function archive(request: WorkspaceArchiveRequest): Promise<WorkspaceArchiveRunResult> {
-    return runWithGitCommandPriority("high", () => archiveWithPriority(request));
+    if (request.directoryRemoval !== "background") {
+      return runWithGitCommandPriority("high", () => archiveWithPriority(request));
+    }
+    let resolveRecordsArchived!: (result: ArchivedWorkspaceResult) => void;
+    const recordsArchived = new Promise<ArchivedWorkspaceResult>((resolveResult) => {
+      resolveRecordsArchived = resolveResult;
+    });
+    const full = runWithGitCommandPriority("high", () =>
+      archiveWithPriority({
+        ...request,
+        directoryRemoval: "wait",
+        onRecordsArchived: (result) => {
+          request.onRecordsArchived?.(result);
+          resolveRecordsArchived(result);
+        },
+      }),
+    );
+    void full.catch((error: unknown) => {
+      dependencies.sessionLogger?.warn(
+        { err: error, requestId: request.requestId },
+        "Worktree disk removal failed during archive; workspace already archived",
+      );
+    });
+    return Promise.race([recordsArchived, full]);
   }
 
   async function archiveWithPriority(
@@ -324,6 +358,13 @@ export function createWorkspaceArchive(
 
       let removedDirectory = false;
       let directoryLeftBehind: { path: string; reason: string } | undefined;
+      let archivingCleared = false;
+      const clearArchiving = async () => {
+        if (archivingCleared || targetWorkspaceIds.length === 0) return;
+        archivingCleared = true;
+        dependencies.clearWorkspaceArchiving(targetWorkspaceIds);
+        await dependencies.emitWorkspaceUpdatesForWorkspaceIds(targetWorkspaceIds);
+      };
 
       try {
         if (targetWorkspaceIds.length > 0) {
@@ -342,18 +383,36 @@ export function createWorkspaceArchive(
           },
         );
         checkpoint();
+        if (request.onRecordsArchived) {
+          await clearArchiving();
+          request.onRecordsArchived({
+            status: "archived",
+            archivedAt,
+            archivedAgentIds: Array.from(archivedAgents),
+            archivedWorkspaceIds,
+            removedDirectory: false,
+          });
+        }
 
         if (target.backing !== null) {
-          const removal = await disposeBackingAfterRecordArchive({
-            backing: target.backing,
-            dependencies,
-            teardownTargets: target.teardownTargets,
-            checkoutWorkspaceIds: target.checkoutWorkspaceIds,
-            archivedWorkspaceIds,
-            requestId: request.requestId,
-            force: request.force ?? false,
-            signal,
-            checkpoint,
+          // FSH: on the worktree removal queue, so creating or restoring a worktree at this path
+          // waits for the deletion instead of racing it, and one repo's removals run in order.
+          const backing = target.backing;
+          const removal = await enqueueWorktreeRemoval({
+            repositoryKey: backing.removalQueueKey,
+            worktreePath: backing.path,
+            remove: () =>
+              disposeBackingAfterRecordArchive({
+                backing,
+                dependencies,
+                teardownTargets: target.teardownTargets,
+                checkoutWorkspaceIds: target.checkoutWorkspaceIds,
+                archivedWorkspaceIds,
+                requestId: request.requestId,
+                force: request.force ?? false,
+                signal,
+                checkpoint,
+              }),
           });
           removedDirectory = removal.removedDirectory;
           directoryLeftBehind = removal.directoryLeftBehind;
@@ -368,10 +427,7 @@ export function createWorkspaceArchive(
           ...(directoryLeftBehind ? { directoryLeftBehind } : {}),
         };
       } finally {
-        if (targetWorkspaceIds.length > 0) {
-          dependencies.clearWorkspaceArchiving(targetWorkspaceIds);
-          await dependencies.emitWorkspaceUpdatesForWorkspaceIds(targetWorkspaceIds);
-        }
+        await clearArchiving();
       }
     };
 

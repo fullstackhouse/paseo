@@ -129,6 +129,7 @@ export async function archiveIfSafe(input: {
           .archive({
             scope: { kind: "workspace", workspaceId },
             requestId: "auto-archive-on-merge",
+            directoryRemoval: "background",
           })
       : await deps.archiveByScope(
           {
@@ -164,6 +165,7 @@ export async function archiveIfSafe(input: {
           {
             scope: { kind: "workspace", workspaceId },
             requestId: "auto-archive-on-merge",
+            directoryRemoval: "background",
           },
         );
     if (result.status === "blocked") {
