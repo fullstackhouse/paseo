@@ -1428,7 +1428,7 @@ async function assemblePaseoDaemon({
         isCheckoutUntrusted: (checkoutPath) => isCheckoutUntrusted(workspaceRegistry, checkoutPath),
         sessionLogger: logger,
       },
-      { scope: { kind: "workspace", workspaceId }, requestId },
+      { scope: { kind: "workspace", workspaceId }, requestId, directoryRemoval: "background" },
     );
   const hubAgentLifecycle = new CreateAgentLifecycleDispatch({
     lifecycle: pluginRuntime,
@@ -1573,6 +1573,7 @@ async function assemblePaseoDaemon({
       {
         scope: { kind: "workspace", workspaceId },
         requestId: "schedule-run-finish",
+        directoryRemoval: "background",
       },
     );
   };
