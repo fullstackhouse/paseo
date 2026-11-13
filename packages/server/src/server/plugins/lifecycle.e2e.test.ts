@@ -1648,11 +1648,8 @@ test.each([false, true])(
         created.workspace!.id,
       );
       // The hook creates an untracked fixture. This flow needs to restore after disk removal.
-      const archived = await client.archiveWorkspace(created.workspace!.id, undefined, {
-        force: true,
-      });
-      expect(archived.removedDirectory).toBe(true);
-      await expect(stat(cwd)).rejects.toMatchObject({ code: "ENOENT" });
+      await client.archiveWorkspace(created.workspace!.id, undefined, { force: true });
+      await expectRemoved(cwd);
       const hookRecordsBeforeRestore = await readFile(orderFile, "utf8");
       await client.close();
       await daemon.close();
@@ -1866,7 +1863,7 @@ test("the placement example creates a sibling worktree, opens its first agent th
       .map((entry) => JSON.parse(entry.message));
     expect(opened.map((entry) => entry.config.cwd)).toContain(cwd);
     await client.archiveWorkspace(created.workspace!.id);
-    await expect(stat(cwd)).rejects.toMatchObject({ code: "ENOENT" });
+    await expectRemoved(cwd);
   } finally {
     await client.close();
     await daemon.close();
@@ -2060,3 +2057,15 @@ test("worktree includes reach the first agent without copying tracked or unignor
     await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 }, 60_000);
+
+// Archive replies before the worktree directory removal finishes.
+async function expectRemoved(directory: string): Promise<void> {
+  await expect
+    .poll(() =>
+      stat(directory).then(
+        () => "present",
+        (error: NodeJS.ErrnoException) => error.code,
+      ),
+    )
+    .toBe("ENOENT");
+}
