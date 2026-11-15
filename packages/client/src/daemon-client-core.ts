@@ -52,7 +52,11 @@ import {
 } from "./sync/index.js";
 import type { JsonValue } from "@getpaseo/protocol/agent-types";
 import type { z } from "zod";
-import type { SessionEventSubscription, WSOutboundMessage } from "@getpaseo/protocol/messages";
+import type {
+  ProviderSubagentEventFilter,
+  SessionEventSubscription,
+  WSOutboundMessage,
+} from "@getpaseo/protocol/messages";
 import type { WirePath } from "@getpaseo/protocol/validation/unknown-variants";
 import type { LocalSpeechModel } from "@getpaseo/protocol/speech/rpc-schemas";
 import { CLIENT_CAPS, type ClientCapability } from "@getpaseo/protocol/client-capabilities";
@@ -3344,7 +3348,11 @@ export class DaemonClientCore {
 
   observeEvents(
     events: SessionEventSubscription[],
-    options?: { signal?: AbortSignal; notifications?: boolean },
+    options?: {
+      signal?: AbortSignal;
+      notifications?: boolean;
+      providerSubagentFilter?: ProviderSubagentEventFilter;
+    },
   ): OwnedSubscription<CorrelatedResponsePayload<"session.events.set_subscription.response">> {
     return this.observe(
       "session.events.set_subscription.response",
@@ -3352,6 +3360,9 @@ export class DaemonClientCore {
         type: "session.events.set_subscription.request",
         events,
         notifications: options?.notifications,
+        ...(options?.providerSubagentFilter
+          ? { providerSubagentFilter: options.providerSubagentFilter }
+          : {}),
       },
       options,
     );
@@ -4900,11 +4911,22 @@ export class DaemonClientCore {
     return (await this.listProviderSubagents(agentId, options)).subagents;
   }
 
+  /**
+   * Observes provider subagent updates. Hosts that advertise
+   * `features.providerSubagentEventFilter` apply `filter` before sending; older hosts send every
+   * update, so callers still check the parent agent and kind of what arrives.
+   */
   observeProviderSubagents(
-    options: { signal?: AbortSignal } = {},
+    options: { signal?: AbortSignal; filter?: ProviderSubagentEventFilter } = {},
   ): OwnedSubscription<CorrelatedResponsePayload<"session.events.set_subscription.response">> {
     this.assertProviderSubagentsSupported();
-    return this.observeEvents(["agent.provider_subagents.update"], options);
+    const { filter, ...rest } = options;
+    // COMPAT(providerSubagentEventFilter): added after v0.15.3, remove gate after 2027-05-14.
+    const filtered = filter && this.lastServerInfoMessage?.features?.providerSubagentEventFilter;
+    return this.observeEvents(["agent.provider_subagents.update"], {
+      ...rest,
+      ...(filtered ? { providerSubagentFilter: filter } : {}),
+    });
   }
 
   private assertProviderSubagentsSupported(): void {
