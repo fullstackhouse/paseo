@@ -1557,6 +1557,9 @@ export const ar: TranslationResources = {
       title: "بلا مشروع",
       createWorkspace: "إنشاء مساحة عمل جديدة بلا مشروع",
     },
+    schedules: {
+      needsYou: "عمليات مجدولة تحتاجك: {{count}}",
+    },
     snoozed: {
       title: "مؤجلة",
       blocked: "بانتظارك: {{count}}",

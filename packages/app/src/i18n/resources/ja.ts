@@ -1559,6 +1559,9 @@ export const ja: TranslationResources = {
       title: "プロジェクトなし",
       createWorkspace: "プロジェクトなしで新しいワークスペースを作成",
     },
+    schedules: {
+      needsYou: "対応が必要なスケジュール実行: {{count}}",
+    },
     snoozed: {
       title: "スヌーズ中",
       blocked: "あなたを待機中: {{count}}",

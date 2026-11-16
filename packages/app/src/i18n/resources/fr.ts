@@ -1576,6 +1576,9 @@ export const fr: TranslationResources = {
       title: "Sans projet",
       createWorkspace: "Créer un espace de travail sans projet",
     },
+    schedules: {
+      needsYou: "Exécutions planifiées qui vous attendent : {{count}}",
+    },
     snoozed: {
       title: "En veille",
       blocked: "En attente de vous : {{count}}",

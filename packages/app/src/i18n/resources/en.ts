@@ -1556,6 +1556,9 @@ export const en = {
       title: "No project",
       createWorkspace: "Create a new workspace with no project",
     },
+    schedules: {
+      needsYou: "Scheduled runs need you: {{count}}",
+    },
     snoozed: {
       title: "Snoozed",
       blocked: "Waiting on you: {{count}}",

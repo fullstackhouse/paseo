@@ -1535,6 +1535,9 @@ export const zhCN: TranslationResources = {
       title: "无项目",
       createWorkspace: "新建无项目的 workspace",
     },
+    schedules: {
+      needsYou: "需要你处理的计划运行：{{count}}",
+    },
     snoozed: {
       title: "已暂缓",
       blocked: "等待你处理：{{count}}",

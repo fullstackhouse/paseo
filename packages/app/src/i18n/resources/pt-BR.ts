@@ -1572,6 +1572,9 @@ export const ptBR: TranslationResources = {
       title: "Sem projeto",
       createWorkspace: "Criar um novo workspace sem projeto",
     },
+    schedules: {
+      needsYou: "Execuções agendadas precisam de você: {{count}}",
+    },
     snoozed: {
       title: "Adiados",
       blocked: "Esperando você: {{count}}",

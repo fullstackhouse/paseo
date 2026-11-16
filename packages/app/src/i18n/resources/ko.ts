@@ -1552,6 +1552,9 @@ export const ko: TranslationResources = {
       title: "프로젝트 없음",
       createWorkspace: "프로젝트 없이 새 워크스페이스 생성",
     },
+    schedules: {
+      needsYou: "확인이 필요한 예약 실행: {{count}}",
+    },
     snoozed: {
       title: "다시 알림",
       blocked: "응답 대기: {{count}}",
