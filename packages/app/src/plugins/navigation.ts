@@ -121,6 +121,13 @@ export function createPluginNavigation(
         rememberHost,
       });
     },
+    openScreenTab({ pluginId, screenId, params, workspaceId: targetWorkspaceId }) {
+      navigateToWorkspace({
+        serverId,
+        workspaceId: targetWorkspaceId,
+        target: { kind: "plugin_screen", pluginId, screenId, params },
+      });
+    },
     openWorkspacePanel(pluginId, panelId, location, resolved) {
       if (!workspaceId) throw new Error("No active workspace");
       navigateToWorkspace({

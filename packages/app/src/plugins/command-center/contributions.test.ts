@@ -192,6 +192,7 @@ describe("plugin Command Center contributions", () => {
       navigation: {
         openSettings() {},
         openSurface() {},
+        openScreenTab() {},
         openWorkspacePanel() {},
         openAgentPanel() {},
       },
@@ -235,6 +236,7 @@ describe("plugin Command Center contributions", () => {
       receivedPaseo = context.paseo;
       rpcValue = (await context.rpc(inspect, { value: 4 })).value;
       context.openSurface("main");
+      context.openScreen({ screenId: "main", params: { id: "1" }, workspaceId: workspace.id });
       context.openPanel("details", { location: "explorer" });
     });
     const actions = buildPluginCommandCenterContributions({
@@ -246,6 +248,9 @@ describe("plugin Command Center contributions", () => {
         openSettings() {},
         openSurface(pluginId, surfaceId) {
           opened.push(`${pluginId}/surface/${surfaceId}`);
+        },
+        openScreenTab({ pluginId, screenId, workspaceId }) {
+          opened.push(`${pluginId}/tab/${screenId}/${workspaceId}`);
         },
         openWorkspacePanel(pluginId, panelId, location) {
           opened.push(`${pluginId}/workspace/${panelId}/${location}`);
@@ -268,7 +273,11 @@ describe("plugin Command Center contributions", () => {
     expect(rpcValue).toBe(5);
     // Commands use the plugin's one client.
     expect(receivedPaseo).toBe(installed.paseo);
-    expect(opened).toEqual(["review/surface/main", "review/agent/details/agent-1/explorer"]);
+    expect(opened).toEqual([
+      "review/surface/main",
+      `review/tab/main/${workspace.id}`,
+      "review/agent/details/agent-1/explorer",
+    ]);
   });
 
   it("runs an action row through the action, with the action's title and keys", () => {
@@ -362,6 +371,7 @@ describe("plugin Command Center contributions", () => {
         navigation: {
           openSettings() {},
           openSurface() {},
+          openScreenTab() {},
           openWorkspacePanel() {},
           openAgentPanel() {},
         },
