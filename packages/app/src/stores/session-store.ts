@@ -149,6 +149,8 @@ export interface WorkspaceDescriptor {
   labels?: string[];
   metadata?: Record<string, JsonValue>;
   status: WorkspaceDescriptorPayload["status"];
+  /** Running only because an idle agent's background shells or monitors are live. */
+  runningFromBackgroundWork?: boolean;
   statusEnteredAt: Date | null;
   /** What the workspace's agents wait on in total. Absent from older daemons. */
   waitingOn?: number;
@@ -223,6 +225,8 @@ export function normalizeWorkspaceDescriptor(
     labels: payload.labels ?? [],
     metadata: payload.metadata ?? {},
     status: payload.status,
+    // Optional by design: hosts send it only when true.
+    runningFromBackgroundWork: payload.runningFromBackgroundWork ?? false,
     statusEnteredAt: parseOptionalIsoDate(payload.statusEnteredAt),
     waitingOn: payload.waitingOn,
     heartbeatCount: payload.heartbeatCount,

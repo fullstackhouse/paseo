@@ -1704,6 +1704,8 @@ export class Session {
       workspaceLastUserMessageTimes: (workspaceIds) =>
         this.agentDirectory.workspaceLastUserMessageTimes(workspaceIds),
       listProviderSubagentActivity: async () => this.agentManager.listProviderSubagentActivity(),
+      agentWaitsOnBackgroundWork: (agentId) =>
+        this.agentManager.listAgentBackgroundWork(agentId).some((item) => item.kind === "monitor"),
       listTerminalActivityContributions: () => this.listTerminalActivityContributions(),
       isProviderVisibleToClient: (provider) => this.isProviderVisibleToClient(provider),
       resolveWorkspaceName: (workspace, nameOptions) =>
@@ -8066,6 +8068,7 @@ export class Session {
                 activityAtMs: snapshot.activityAtMs,
                 waitingOn: snapshot.waitingOn,
                 heartbeatCount: snapshot.heartbeatCount,
+                runningFromBackgroundWork: snapshot.runningFromBackgroundWork,
               }
             : null,
           update: {
@@ -8074,6 +8077,7 @@ export class Session {
             activityAtMs: Number.isNaN(updateActivityAtMs) ? null : updateActivityAtMs,
             waitingOn: payload.workspace.waitingOn,
             heartbeatCount: payload.workspace.heartbeatCount,
+            runningFromBackgroundWork: payload.workspace.runningFromBackgroundWork,
           },
         });
         if (!shouldEmit) {
@@ -9201,6 +9205,7 @@ export class Session {
         activityAtMs: Number.isNaN(parsedActivity) ? null : parsedActivity,
         waitingOn: entry.waitingOn,
         heartbeatCount: entry.heartbeatCount,
+        runningFromBackgroundWork: entry.runningFromBackgroundWork,
       });
     }
     return { snapshotByWorkspaceId };
