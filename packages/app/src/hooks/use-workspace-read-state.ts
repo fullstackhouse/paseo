@@ -3,6 +3,7 @@ import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
 import { i18n } from "@/i18n/i18next";
 import { useHostFeature } from "@/runtime/host-features";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
+import { isStatusDecidedByReport, useReportedWorkLookup } from "@/workspace-status/reported-work";
 import { markWorkspaceUnread } from "@/workspace/mark-unread";
 
 export interface WorkspaceReadStateController {
@@ -38,10 +39,15 @@ export function useWorkspaceReadState({
   statusBucket: SidebarStateBucket;
 }): WorkspaceReadStateController {
   const supportsMarkUnread = useHostFeature(serverId, "workspaceMarkUnread");
-  const { hasClearableAttention, canMarkUnread } = resolveWorkspaceReadStateFlags({
+  const flags = resolveWorkspaceReadStateFlags({ statusBucket, supportsMarkUnread });
+  const reportedWork = useReportedWorkLookup();
+  // The agent's report decides the group: read/unread would change only a status nobody sees.
+  const decidedByReport = isStatusDecidedByReport(
     statusBucket,
-    supportsMarkUnread,
-  });
+    reportedWork?.(serverId, workspaceId),
+  );
+  const hasClearableAttention = !decidedByReport && flags.hasClearableAttention;
+  const canMarkUnread = !decidedByReport && flags.canMarkUnread;
 
   const clearAttention = useCallback(async () => {
     if (!hasClearableAttention) {
