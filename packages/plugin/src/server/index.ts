@@ -32,6 +32,8 @@ export type {
   PluginSessionOpenCapabilities,
   PluginSessionOpenRequest,
   PluginTurnOutcome,
+  PluginScheduleRunAttention,
+  PluginScheduleRunFinishRequest,
   PluginLifecycleEvents,
   PluginBeforeRequests,
   PluginLifecycleRegistration,

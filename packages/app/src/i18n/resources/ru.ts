@@ -1574,6 +1574,9 @@ export const ru: TranslationResources = {
       title: "Без проекта",
       createWorkspace: "Создать новое рабочее пространство без проекта",
     },
+    schedules: {
+      needsYou: "Запланированные запуски ждут вас: {{count}}",
+    },
     snoozed: {
       title: "Отложенные",
       blocked: "Ждут вас: {{count}}",
