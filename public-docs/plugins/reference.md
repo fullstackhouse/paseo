@@ -1241,7 +1241,7 @@ export default function contribute(client: PluginClientContext) {
 | `layout`     | `compact` and the `ios`, `android`, or `web` platform.                                                                                                                                                                                                                                                                            |
 | `params`     | The params the screen was opened with, as string keys and values. `{}` when none.                                                                                                                                                                                                                                                 |
 | `openScreen` | Opens one of this plugin's screens on the screen's host: `{ screenId, params? }`. Unknown screen IDs throw. Requires a Paseo app newer than 0.19.1; set [`requirements.app`](#requirements) or check `typeof openScreen === "function"` on older apps.                                                                            |
-| `navigation` | Optional client navigation. `openAgent({ agentId, serverId? })` and `openWorkspace({ workspaceId, serverId? })` open targets on `serverId`, or on the selected host when omitted. `openBrowser({ url, workspaceId, serverId? })` is available only on Electron; see [links and browsers](#external-links-and-workspace-browsers). `openPluginScreen({ pluginId, screenId, params?, serverId? })` opens another plugin's screen and throws when it isn't installed; check `hasPluginScreen({ pluginId, screenId, serverId? })` before showing the control. Treat the other plugin's screen id and params as its public contract. |
+| `navigation` | Optional client navigation. `openAgent({ agentId, serverId? })` and `openWorkspace({ workspaceId, serverId? })` open targets on `serverId`, or on the selected host when omitted. `openBrowser({ url, workspaceId, serverId? })` is available only on Electron; see [links and browsers](#external-links-and-workspace-browsers). `openPluginScreen({ pluginId, screenId, params?, serverId?, workspaceId? })` opens another plugin's screen and throws when it isn't installed; check `hasPluginScreen({ pluginId, screenId, serverId? })` before showing the control. Treat the other plugin's screen id and params as its public contract. |
 
 If `navigation?.supportsFocusHost` is true, pass `focusHost: true` to `openAgent` or `openWorkspace`.
 Paseo selects only the destination host in the workspace sidebar, clears the project and label
@@ -1265,6 +1265,12 @@ ID instead; the screen still renders.
 Params live in the screen's URL query, so a reload, back and forward, and a link to the screen keep
 them. Any string key works; values must be strings, and anything else throws. Opening the same
 screen with other params shows the new params.
+
+Pass `workspaceId` to open the screen as a tab in that workspace instead of over the app, so the
+user can switch between it and the workspace's agents. `openPluginScreen` takes it too. Opening
+the same screen with the same params focuses the existing tab; other params open another tab. In
+a tab the screen gets the same props, and Paseo owns the tab's title, close button, and error
+boundary. Hosts older than this field ignore it and open the screen over the app.
 
 ### Sidebar items
 
