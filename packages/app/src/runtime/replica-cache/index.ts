@@ -370,6 +370,8 @@ const StoredWorkspaceSchema = z.strictObject({
   // Require metadata so older rows written before metadata was cached invalidate the workspace cursor.
   metadata: z.record(z.string(), z.unknown() as z.ZodType<JsonValue>),
   status: z.enum(["needs_input", "failed", "running", "waiting", "attention", "done"]),
+  // Optional because entries cached before the flag existed have none.
+  runningFromBackgroundWork: z.boolean().optional(),
   statusEnteredAt: IsoDateSchema.nullable(),
   // Required, with null for a daemon that does not send it: a row cached without the key would
   // restore as "waiting on nothing" and the current cursor would never bring the count back.
@@ -887,6 +889,7 @@ function serializeWorkspace(workspace: WorkspaceDescriptor): StoredWorkspace {
     labels: workspace.labels,
     metadata: workspace.metadata ?? {},
     status: workspace.status,
+    runningFromBackgroundWork: workspace.runningFromBackgroundWork ?? false,
     statusEnteredAt: workspace.statusEnteredAt?.toISOString() ?? null,
     waitingOn: workspace.waitingOn ?? null,
     heartbeatCount: workspace.heartbeatCount ?? null,
