@@ -69,6 +69,7 @@ function WorkspaceTabPresentationResolverInner({
     serverId,
     workspaceId,
     tabId: tab.tabId,
+    state: tab.state,
   });
   const attributes = usePanelInstanceAttributes({ workspace, tabId: tab.tabId });
 
