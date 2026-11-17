@@ -859,6 +859,7 @@ function createPaseoWorktreeForMcpTest(options: {
   const projectConfigStore = createTestProjectConfigStore();
   const workspaceAutoName = new WorkspaceAutoName({
     agentManager: buildAgentManagerSpies() as unknown as AgentManager,
+    agentStorage: { listByWorkspace: async () => [] },
     workspaceRegistry,
     workspaceGitService,
     projectConfigStore,
@@ -2287,6 +2288,7 @@ describe("create_agent MCP tool", () => {
     });
     const workspaceAutoName = new WorkspaceAutoName({
       agentManager,
+      agentStorage: { listByWorkspace: async () => [] },
       workspaceRegistry: {
         update: async (workspaceId, updater) => {
           const current = workspaceRecords.get(workspaceId);
