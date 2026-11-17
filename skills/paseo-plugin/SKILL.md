@@ -246,6 +246,8 @@ Register a panel that belongs to one agent with `addAgentPanel`, and read `param
 
 ### Add a screen and a sidebar item
 
+A screen's component receives the `params` it was opened with; `setTitle?.({ label, tooltip? })` names its header and tab after data it loads (e.g. `#123 Fix login`).
+
 A sidebar item is a component. It renders one or more `SidebarRow`s and decides what a press does:
 
 ```tsx
