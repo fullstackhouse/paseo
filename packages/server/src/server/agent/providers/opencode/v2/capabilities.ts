@@ -8,6 +8,7 @@ export const V2_CAPABILITIES: AgentCapabilityFlags = {
   supportsAppendSystemPrompt: true,
   supportsReasoningStream: true,
   supportsToolInvocations: true,
+  supportsSteering: true,
   supportsRewindBoth: true,
   supportsRewindConversation: true,
   supportsRewindFiles: false,

@@ -144,6 +144,7 @@ const OPENCODE_CAPABILITIES: AgentCapabilityFlags = {
   supportsAppendSystemPrompt: true,
   supportsReasoningStream: true,
   supportsToolInvocations: true,
+  supportsSteering: true,
   supportsRewindConversation: false,
   supportsRewindFiles: false,
   supportsRewindBoth: true,

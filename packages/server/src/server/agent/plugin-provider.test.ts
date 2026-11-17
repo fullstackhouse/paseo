@@ -2685,6 +2685,7 @@ describe("PluginAgentClientRegistry", () => {
     try {
       expect(client.capabilities.supportsActiveTurnSteering).toBe(true);
       expect(session.capabilities.supportsActiveTurnSteering).toBe(true);
+      expect(session.capabilities.supportsSteering).toBe(true);
       await expect(
         session.steerActiveTurn!("follow up", {
           expectedTurnId: "turn-1",
@@ -2725,6 +2726,7 @@ describe("PluginAgentClientRegistry", () => {
     try {
       expect(session.steerActiveTurn).toBeUndefined();
       expect(session.capabilities.supportsActiveTurnSteering).toBe(false);
+      expect(session.capabilities.supportsSteering).toBe(false);
     } finally {
       await session.close();
       registry.replace([]);
