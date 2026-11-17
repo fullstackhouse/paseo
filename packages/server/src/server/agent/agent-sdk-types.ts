@@ -214,6 +214,8 @@ export interface AgentCapabilityFlags {
   supportsAppendSystemPrompt?: boolean;
   supportsReasoningStream: boolean;
   supportsToolInvocations: boolean;
+  /** A message sent mid-turn with `activeTurnBehavior: "steer"` joins the turn. Without it, the turn is interrupted and replaced. */
+  supportsSteering?: boolean;
   supportsRewindConversation?: boolean;
   supportsRewindFiles?: boolean;
   supportsRewindBoth?: boolean;
