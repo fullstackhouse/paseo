@@ -161,6 +161,7 @@ const OMP_CORE_CAPABILITIES: AgentCapabilityFlags = {
   supportsAppendSystemPrompt: true,
   supportsReasoningStream: true,
   supportsToolInvocations: true,
+  supportsSteering: true,
   supportsRewindConversation: true,
   supportsRewindFiles: false,
   supportsRewindBoth: false,
