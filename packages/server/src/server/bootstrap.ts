@@ -1384,6 +1384,7 @@ async function assemblePaseoDaemon({
   };
   const workspaceAutoName = new WorkspaceAutoName({
     agentManager,
+    agentStorage,
     workspaceRegistry,
     workspaceGitService,
     projectConfigStore,
