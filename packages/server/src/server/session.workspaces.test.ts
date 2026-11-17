@@ -589,6 +589,7 @@ class CreateAgentTestClient implements AgentClient {
 function createSessionForWorkspaceTests(
   options: {
     clientId?: string;
+    hubExecutionAgents?: SessionOptions["hubExecutionAgents"];
     appVersion?: string | null;
     onMessage?: (message: SessionOutboundMessage) => void;
     onMessageToSource?: SessionOptions["onMessageToSource"];
@@ -694,6 +695,7 @@ function createSessionForWorkspaceTests(
       onMessageToSource: options.onMessageToSource,
       onWorkspaceRecovered: options.onWorkspaceRecovered,
       reportWorkspaceAttention: options.reportWorkspaceAttention,
+      hubExecutionAgents: options.hubExecutionAgents,
       logger: asSessionLogger(logger),
       downloadTokenStore: asDownloadTokenStore(),
       pushNotifications: asPushNotifications(),
@@ -14366,7 +14368,7 @@ test("resume_agent_request keeps the stored Claude prompt snapshot receipt the w
 });
 
 describe("a message to an agent in a snoozed workspace", () => {
-  function setup(clientId?: string) {
+  function setup(clientId?: string, hubExecutionAgents?: SessionOptions["hubExecutionAgents"]) {
     const snoozedAt = "2026-03-01T12:00:00.000Z";
     const workspaces = new Map([
       [
@@ -14387,6 +14389,7 @@ describe("a message to an agent in a snoozed workspace", () => {
     const session = asTestSession(
       createSessionForWorkspaceTests({
         clientId,
+        hubExecutionAgents,
         agentManager: {
           getAgent: (id: string) => (id === "agent-1" ? { id, workspaceId: "ws-1" } : null),
         },
@@ -14452,6 +14455,37 @@ describe("a message to an agent in a snoozed workspace", () => {
       requestId: "req-send",
       agentId: "agent-1",
       text: "you have open asks",
+    });
+    expect(workspaces.get("ws-1")?.snoozedAt).toBe("2026-03-01T12:00:00.000Z");
+  });
+
+  test("from a Hub session leaves the snooze alone", async () => {
+    // session-v1 Hubs pick their own clientId, so the session is told it is a Hub attach.
+    const { session, workspaces } = setup("local-hub", {
+      create: async () => {
+        throw new Error("unused");
+      },
+      control: async () => {},
+      subscribe: () => () => {},
+      invalidateAuthority: async () => {},
+    });
+    await session.handleMessage({
+      type: "send_agent_message_request",
+      requestId: "req-send",
+      agentId: "agent-1",
+      text: "follow-up",
+    });
+    expect(workspaces.get("ws-1")?.snoozedAt).toBe("2026-03-01T12:00:00.000Z");
+  });
+
+  test("marked keepSnoozed leaves the snooze alone", async () => {
+    const { session, workspaces } = setup();
+    await session.handleMessage({
+      type: "send_agent_message_request",
+      requestId: "req-send",
+      agentId: "agent-1",
+      text: "resume",
+      keepSnoozed: true,
     });
     expect(workspaces.get("ws-1")?.snoozedAt).toBe("2026-03-01T12:00:00.000Z");
   });
