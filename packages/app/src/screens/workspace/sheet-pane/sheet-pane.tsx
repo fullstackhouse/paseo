@@ -75,6 +75,7 @@ export function SheetPane({ sheet, onClose, onBack, opener = null, isTop }: Shee
     serverId: workspace.serverId,
     workspaceId: workspace.workspaceId,
     tabId: tab.tabId,
+    state: tab.state,
   });
   const attributes = usePanelInstanceAttributes({
     workspace,

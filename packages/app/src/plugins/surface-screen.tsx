@@ -1,9 +1,15 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useIsFocused } from "expo-router/react-navigation";
-import type { PluginIcon, PluginScreenParams, PluginScreenProps } from "@getpaseo/plugin/client";
+import type {
+  PluginIcon,
+  PluginScreenParams,
+  PluginScreenProps,
+  PluginScreenRuntimeTitle,
+} from "@getpaseo/plugin/client";
 import type { PluginTheme } from "@getpaseo/plugin";
 import X from "lucide-react-native/icons/x";
-import { useCallback, useMemo, type ComponentType } from "react";
+import { useCallback, useMemo, useState, type ComponentType } from "react";
+import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { MarkdownOccurrenceContext } from "@/components/markdown/occurrence-context";
@@ -106,6 +112,7 @@ function SurfaceRenderer({
   layout,
   host,
   params,
+  setTitle,
   theme,
   focused,
 }: {
@@ -116,6 +123,7 @@ function SurfaceRenderer({
   layout: PluginScreenProps["layout"];
   host: PluginScreenProps["host"];
   params: PluginScreenParams;
+  setTitle: (title: PluginScreenRuntimeTitle | null) => void;
   theme: PluginTheme;
 }) {
   const navigation = usePluginHostNavigation(host.id);
@@ -138,6 +146,7 @@ function SurfaceRenderer({
             navigation={navigation}
             params={params}
             openScreen={openScreen}
+            setTitle={setTitle}
           />
         </PluginSurfaceScope>
       </MarkdownOccurrenceContext.Provider>
@@ -219,7 +228,21 @@ export function PluginSurfaceScreenView({
     const serverIds = getPluginSurfaceContributionServerIds(installations, pluginId, identity);
     return hosts.filter((candidate) => serverIds.includes(candidate.serverId));
   }, [hosts, identity, installations, pluginId]);
-  const title = useMemo(() => {
+  // Keyed to the screen it came from, so another screen or params never shows a stale title.
+  const runtimeKey = `${serverId}/${pluginId}/${identity?.kind}/${contributionId}?${paramsKey}`;
+  const [runtimeTitle, setRuntimeTitle] = useState<{ key: string; label: string } | null>(null);
+  const setTitle = useCallback(
+    (next: PluginScreenRuntimeTitle | null) => {
+      const label = next?.label.trim() ?? "";
+      setRuntimeTitle((previous) => {
+        if (!label) return null;
+        if (previous?.key === runtimeKey && previous.label === label) return previous;
+        return { key: runtimeKey, label };
+      });
+    },
+    [runtimeKey],
+  );
+  const registeredTitle = useMemo(() => {
     if (surface && plugin)
       return resolvePluginScreenTitle(surface, sidebarItem, params, (text) =>
         plugin.i18n.resolve(text, plugin.locale),
@@ -227,6 +250,7 @@ export function PluginSurfaceScreenView({
     if (sidebarItem && plugin) return plugin.i18n.resolve(sidebarItem.title, plugin.locale);
     return pluginId || "Plugin";
   }, [params, plugin, pluginId, sidebarItem, surface]);
+  const title = runtimeTitle?.key === runtimeKey ? runtimeTitle.label : registeredTitle;
   const icon = sidebarItem?.icon ?? null;
   const layout = useMemo(() => ({ compact, platform: resolvePluginPlatform() }), [compact]);
   const host = useMemo(() => ({ id: serverId, label: hostLabel }), [hostLabel, serverId]);
@@ -304,6 +328,7 @@ export function PluginSurfaceScreenView({
               layout={layout}
               params={params}
               focused={focused}
+              setTitle={setTitle}
               uniProps={pluginThemeMapping}
             />
           </SurfaceErrorBoundary>

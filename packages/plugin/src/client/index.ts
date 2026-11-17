@@ -48,6 +48,7 @@ export type {
   PluginSurfaceContribution,
   PluginScreenContribution,
   PluginScreenTitle,
+  PluginScreenRuntimeTitle,
   PluginSidebarContribution,
   PluginChatFooterItemProps,
   PluginChatFooterItemContribution,
