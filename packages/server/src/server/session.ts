@@ -217,6 +217,7 @@ import {
   type ResolvedAgentPrompt,
   type WorkspaceNamingContext,
 } from "./agent/prompt-attachments.js";
+import { loadChatHistoryImages } from "./agent/providers/provider-image-output.js";
 import type { StructuredGenerationDaemonConfig } from "./agent/structured-generation-providers.js";
 import {
   getAgentStreamEventTurnId,
@@ -5787,7 +5788,12 @@ export class Session {
     );
 
     const promptText = options?.spokenInput ? wrapSpokenInput(text) : text;
-    const prompt = buildAgentPrompt(promptText, images, attachments);
+    const prompt = buildAgentPrompt(
+      promptText,
+      images,
+      attachments,
+      await loadChatHistoryImages(attachments),
+    );
     await this.wakeAgentWorkspace(agentId);
 
     try {

@@ -7,9 +7,11 @@ import {
   utimesSync,
   statSync,
   readFileSync,
+  writeFileSync,
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import MarkdownIt from "markdown-it";
 import { projectTimelineRows } from "../timeline-projection.js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -17,6 +19,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   MAX_PROVIDER_IMAGE_BYTES,
   isProviderImageMarkdown,
+  loadChatHistoryImages,
+  materializeProviderImage,
   renderProviderImageOutputAsAssistantMarkdown,
 } from "./provider-image-output.js";
 
@@ -554,4 +558,54 @@ test("derives a deterministic messageId from toolCallId and imageIndex", async (
     text: "\n\n![Image](file:///tmp/shots/tool-output-2.png)\n\n",
   });
   expect(sameAgain).toEqual(first);
+});
+
+describe("loadChatHistoryImages", () => {
+  function chatHistory(text: string) {
+    return {
+      type: "text" as const,
+      mimeType: "text/plain",
+      contextKind: "chat_history" as const,
+      title: "Chat history",
+      text: `<chat-history-summary>\n${text}\n</chat-history-summary>`,
+    };
+  }
+
+  test("loads images the forked agent showed, so the new agent sees them", async () => {
+    const item = await renderProviderImageOutputAsAssistantMarkdown(
+      { data: "c2hlZXQtcHJldmlldw==", mimeType: "image/png" },
+      { materialize: materializeProviderImage },
+    );
+    if (!item || item.type !== "assistant_message") throw new Error("Expected image markdown.");
+    const imagePath = fileURLToPath(/\]\((file:[^)]+)\)/.exec(item.text)![1]!);
+
+    try {
+      const images = await loadChatHistoryImages([
+        chatHistory(`[User] Print that sheet\n[Assistant] ${item.text.trim()}\n[Assistant] Done.`),
+      ]);
+      expect(images).toEqual([{ data: "c2hlZXQtcHJldmlldw==", mimeType: "image/png" }]);
+    } finally {
+      rmSync(path.dirname(imagePath), { recursive: true, force: true });
+    }
+  });
+
+  test("ignores files outside Paseo's attachment dirs, missing files and other attachments", async () => {
+    const outsideDir = mkdtempSync(path.join(os.tmpdir(), "not-paseo-"));
+    const outside = path.join(outsideDir, `${HASH}.png`);
+    writeFileSync(outside, "secret");
+    try {
+      const missing = path.join(os.tmpdir(), "paseo-attachments-gone", `${HASH}.png`);
+      expect(
+        await loadChatHistoryImages([
+          chatHistory(`![Image](${pathToFileURL(missing).href})`),
+          {
+            ...chatHistory(`![Image](${pathToFileURL(outside).href})`),
+            contextKind: undefined,
+          },
+        ]),
+      ).toEqual([]);
+    } finally {
+      rmSync(outsideDir, { recursive: true, force: true });
+    }
+  });
 });
