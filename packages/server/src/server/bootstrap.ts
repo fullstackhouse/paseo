@@ -170,6 +170,7 @@ import { WorkspaceGitServiceImpl } from "./workspace-git-service.js";
 import { resolveWorkspaceIdForPath } from "./resolve-workspace-id-for-path.js";
 import {
   archivePersistedWorkspaceRecord,
+  archiveWorkspaceContents,
   killTerminalsForWorkspace,
   type ActiveWorkspaceRef,
   type ArchiveDependencies,
@@ -181,6 +182,7 @@ import {
   type WorkspaceArchive,
   type WorkspaceArchiveFactory,
 } from "./workspace-archive/index.js";
+import { resolvePaseoWorktreesBaseRoot } from "../utils/worktree.js";
 import { setupAutoArchiveOnMerge } from "./auto-archive-on-merge/index.js";
 import { setupWorkspaceSnoozeWaker } from "./workspace-snooze/index.js";
 import { continueSnoozedWorkspace } from "./workspace-snooze/continue.js";
@@ -1284,7 +1286,31 @@ async function assemblePaseoDaemon({
     logger,
     workspaceGitService,
     onProjectUpdate: (update) => wsServer?.publishProjectUpdate(update),
-    onWorkspaceArchived: teardownArchivedWorkspaceRuntime,
+    worktreesRoot: resolvePaseoWorktreesBaseRoot({
+      paseoHome: config.paseoHome,
+      worktreesRoot: config.worktreesRoot,
+    }),
+    isWorkspaceBusy: (workspaceId) =>
+      agentManager
+        .listAgents({ includeInternal: true })
+        .some(
+          (agent) => agent.workspaceId === workspaceId && agentManager.hasInFlightRun(agent.id),
+        ),
+    // The directory is gone, so its agents can't run again: archive them with it, so plugins and
+    // clients see them archived instead of idle agents every message to which fails.
+    onWorkspaceArchived: async (workspaceId) => {
+      teardownArchivedWorkspaceRuntime(workspaceId);
+      await archiveWorkspaceContents(
+        {
+          agentManager,
+          agentStorage,
+          killTerminalsForWorkspace: (id) =>
+            killTerminalsForWorkspace({ terminalManager, sessionLogger: logger }, id),
+          sessionLogger: logger,
+        },
+        workspaceId,
+      );
+    },
     onWorkspacesChanged: async (workspaceIds) => {
       await fanOutReconciledWorkspaceUpdates({
         sessions: wsServer?.listSessions() ?? [],
