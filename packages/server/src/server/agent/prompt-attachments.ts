@@ -10,6 +10,7 @@ import { readUploadedImageFile, writeUploadedImage } from "../file-upload/index.
 import type { AgentPromptContentBlock, AgentPromptInput } from "./agent-sdk-types.js";
 import { sniffRasterMimeType } from "./image-dimensions.js";
 import { preprocessImages } from "./preprocess-image.js";
+import { loadChatHistoryImages } from "./providers/provider-image-output.js";
 
 export { renderPromptAttachmentAsText };
 
@@ -26,6 +27,7 @@ export function buildAgentPrompt(
   text: string,
   images?: Array<{ data: string; mimeType: string }>,
   attachments?: AgentAttachment[],
+  historyImages?: Array<{ data: string; mimeType: string }>,
 ): AgentPromptInput {
   const normalized = text.trim();
   const hasImages = (images?.length ?? 0) > 0;
@@ -45,6 +47,12 @@ export function buildAgentPrompt(
   }
 
   const blocks: AgentPromptContentBlock[] = [...chatHistoryAttachments];
+  if (chatHistoryAttachments.length > 0 && historyImages && historyImages.length > 0) {
+    blocks.push({ type: "text", text: "Images from the chat history above, oldest first:" });
+    for (const image of historyImages) {
+      blocks.push({ type: "image", data: image.data, mimeType: image.mimeType });
+    }
+  }
   if (normalized.length > 0) {
     blocks.push({ type: "text", text: normalized });
   }
@@ -134,7 +142,12 @@ export async function resolveAgentPrompt(input: {
 
   const savedInlineImageIds = new Set(savedInlineImages.map((image) => image.id));
   return {
-    prompt: buildAgentPrompt(input.text, processedImages, remainingAttachments),
+    prompt: buildAgentPrompt(
+      input.text,
+      processedImages,
+      remainingAttachments,
+      await loadChatHistoryImages(remainingAttachments),
+    ),
     uploadedImages,
     clientUploadedImages: uploadedImages.filter((image) => !savedInlineImageIds.has(image.id)),
     attachments,
