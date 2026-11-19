@@ -128,9 +128,12 @@ export interface AppSettings {
   notifications: NotificationPreferences;
   /** FSH, desktop: when entering a workspace shows Explorer by itself. */
   explorerOnWorkspaceEnter: ExplorerOnWorkspaceEnter;
+  /** FSH, desktop: the tab Explorer shows when entering a workspace opens it. */
+  explorerOnWorkspaceEnterTab: ExplorerOnWorkspaceEnterTab;
 }
 
 export type ExplorerOnWorkspaceEnter = "never" | "needed" | "always";
+export type ExplorerOnWorkspaceEnterTab = "overview" | "needed";
 
 export type AppSettingsUpdate =
   | Partial<AppSettings>
@@ -191,6 +194,7 @@ export const DEFAULT_CLIENT_SETTINGS: AppSettings = {
   pullRequestOpenLocation: "explorer",
   notifications: DEFAULT_NOTIFICATION_PREFERENCES,
   explorerOnWorkspaceEnter: "needed",
+  explorerOnWorkspaceEnterTab: "overview",
 };
 
 export const DEFAULT_APP_SETTINGS: Settings = {
@@ -327,6 +331,7 @@ const StoredAppSettingsSchema = z
       .transform((value) => normalizeNotificationPreferences(value))
       .catch(DEFAULT_NOTIFICATION_PREFERENCES),
     explorerOnWorkspaceEnter: z.enum(["never", "needed", "always"]).catch("needed"),
+    explorerOnWorkspaceEnterTab: z.enum(["overview", "needed"]).catch("overview"),
     // COMPAT(explorerSidebarRouting): replaced by source-specific side-pane preferences in v0.6.
     openSupportingTabsInSidePanel: z.boolean().optional().catch(undefined),
     // COMPAT(rendererDesktopSettings): these fields used to share this renderer-owned key.
