@@ -1489,7 +1489,6 @@ export const ar: TranslationResources = {
         status: "الحالة",
         none: "بلا",
         labels: "التسميات",
-        agentReportedStatus: "الحالة التي يبلغ عنها الوكيل (تجريبي)",
       },
       titleSource: {
         label: "العنوان",
