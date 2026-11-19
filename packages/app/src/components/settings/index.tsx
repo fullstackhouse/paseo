@@ -41,6 +41,7 @@ export { SettingsRowMenu } from "./row-menu";
 export { SettingsBackLink, SettingsDetailHeader } from "./detail-header";
 export { SettingsInfoTip } from "./headings/settings-info-tip";
 export { ListSettingsRows, MenuSettingsRows } from "./row-density";
+export { SettingsRevealText } from "./reveal-text";
 
 export type SettingsRowControlLayout = "intrinsic" | "fill";
 
