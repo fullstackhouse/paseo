@@ -1,8 +1,8 @@
 import { useMemo, type ReactNode } from "react";
 import { View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
-import { AppearanceText as Text } from "@/appearance/text";
 import { useSettingsRowLayout } from "./row-density";
+import { SettingsRevealText } from "./reveal-text";
 
 /**
  * A row's label line: the label, and beside it an accessory such as a badge or an info tip. Rows
@@ -12,10 +12,11 @@ import { useSettingsRowLayout } from "./row-density";
 export function SettingsRowTitle({ label, accessory }: { label: string; accessory?: ReactNode }) {
   const layout = useSettingsRowLayout();
   const titleStyle = useMemo(() => [layout.title, styles.title], [layout]);
-  if (!accessory) return <Text style={layout.title}>{label}</Text>;
+  // Settings search can jump to the label: it scrolls here and flashes it.
+  if (!accessory) return <SettingsRevealText style={layout.title}>{label}</SettingsRevealText>;
   return (
     <View style={styles.line}>
-      <Text style={titleStyle}>{label}</Text>
+      <SettingsRevealText style={titleStyle}>{label}</SettingsRevealText>
       <View style={styles.accessory}>{accessory}</View>
     </View>
   );
