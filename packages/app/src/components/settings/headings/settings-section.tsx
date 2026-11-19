@@ -5,6 +5,7 @@ import { StyleSheet } from "react-native-unistyles";
 import { ExternalLink, type ExternalLinkProps } from "@/components/ui/external-link";
 import { HeadingTrailing } from "./heading-trailing";
 import { SettingsInfoTip } from "./settings-info-tip";
+import { SettingsRevealText } from "../reveal-text";
 import { settingsStyles } from "@/styles/settings";
 
 interface SettingsSectionProps {
@@ -54,7 +55,7 @@ export function SettingsSection({
     <View style={sectionStyle} testID={testID}>
       <View style={styles.header}>
         <View style={styles.titleRow}>
-          <Text style={settingsStyles.sectionHeaderTitle}>{title}</Text>
+          <SettingsRevealText style={settingsStyles.sectionHeaderTitle}>{title}</SettingsRevealText>
           {info ? (
             <SettingsInfoTip
               title={title}

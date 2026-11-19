@@ -68,6 +68,7 @@ import { RestartRecoveryRow } from "./restart-recovery-card";
 import { IdleRuntimeCleanupRow } from "./idle-runtime-cleanup-card";
 import { SnoozedPermissionCard } from "./snoozed-permission-card";
 import { restartDaemonFromSettings, updateDaemonFromSettings } from "./daemon-lifecycle";
+import { SettingsRevealText } from "@/components/settings/reveal-text";
 
 const ThemedRestart = withUnistyles(RotateCw);
 const ThemedUpdate = withUnistyles(ArrowUpToLine);
@@ -527,7 +528,9 @@ function RestartDaemonCard({ host }: { host: HostProfile }) {
     <View style={settingsStyles.card} testID="host-page-restart-card">
       <View style={settingsStyles.row}>
         <View style={settingsStyles.rowContent}>
-          <Text style={settingsStyles.rowTitle}>{t("settings.host.daemon.restart.title")}</Text>
+          <SettingsRevealText style={settingsStyles.rowTitle}>
+            {t("settings.host.daemon.restart.title")}
+          </SettingsRevealText>
           <Text style={settingsStyles.rowHint}>{t("settings.host.daemon.restart.hint")}</Text>
         </View>
         <Button
@@ -725,7 +728,9 @@ function UpdateDaemonCard({ host }: { host: HostProfile }) {
     <View style={settingsStyles.card} testID="host-page-update-card">
       <View style={settingsStyles.row}>
         <View style={settingsStyles.rowContent}>
-          <Text style={settingsStyles.rowTitle}>{t("settings.host.daemon.update.title")}</Text>
+          <SettingsRevealText style={settingsStyles.rowTitle}>
+            {t("settings.host.daemon.update.title")}
+          </SettingsRevealText>
           <Text style={settingsStyles.rowHint}>
             {desktopManaged
               ? t("settings.host.daemon.update.desktopManagedHint")
@@ -790,7 +795,9 @@ function AutoArchiveMergedWorkspacesCard({ serverId }: { serverId: string }) {
     <View style={settingsStyles.card} testID="host-page-auto-archive-merged-workspaces-card">
       <View style={settingsStyles.row}>
         <View style={settingsStyles.rowContent}>
-          <Text style={settingsStyles.rowTitle}>Archive merged PR workspaces</Text>
+          <SettingsRevealText style={settingsStyles.rowTitle}>
+            Archive merged PR workspaces
+          </SettingsRevealText>
           <Text style={settingsStyles.rowHint}>
             Automatically archive clean Paseo workspaces after their pull request is merged
           </Text>
@@ -829,7 +836,9 @@ function EnableTerminalAgentHooksCard({ serverId }: { serverId: string }) {
     <View style={settingsStyles.card} testID="host-page-terminal-agent-hooks-card">
       <View style={settingsStyles.row}>
         <View style={settingsStyles.rowContent}>
-          <Text style={settingsStyles.rowTitle}>Enable terminal agent hooks</Text>
+          <SettingsRevealText style={settingsStyles.rowTitle}>
+            Enable terminal agent hooks
+          </SettingsRevealText>
           <Text style={settingsStyles.rowHint}>
             Get notifications and status from terminal agents. This installs hooks in your agent
             config files.
@@ -1019,9 +1028,9 @@ function TerminalProfileRow({
         )}
       </View>
       <View style={settingsStyles.rowContent}>
-        <Text style={settingsStyles.rowTitle} numberOfLines={1}>
+        <SettingsRevealText style={settingsStyles.rowTitle} numberOfLines={1}>
           {profile.name}
-        </Text>
+        </SettingsRevealText>
         <Text style={settingsStyles.rowHint} numberOfLines={1}>
           {commandText}
         </Text>

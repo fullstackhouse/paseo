@@ -38,6 +38,7 @@ export { SettingsAddRow } from "./add-row";
 export { SettingsBackLink, SettingsDetailHeader } from "./detail-header";
 export { SettingsInfoTip } from "./headings/settings-info-tip";
 export { MenuSettingsRows } from "./row-density";
+export { SettingsRevealText } from "./reveal-text";
 
 /**
  * What app screens can add to a plugin-facing row: an accessory beside the label, such as an info

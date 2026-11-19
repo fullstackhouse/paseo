@@ -1,20 +1,21 @@
 import { useMemo, type ReactNode } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useSettingsRowLayout } from "./row-density";
+import { SettingsRevealText } from "./reveal-text";
 
 /**
  * A row's label line: the label, and beside it an accessory such as a badge or an info tip. Rows
  * with inline controls and rows that lead somewhere both draw it, so their labels and hints keep
- * the same distances whether or not a row carries an accessory.
+ * the same distances whether or not a row carries an accessory. Settings search reveals the label.
  */
 export function SettingsRowTitle({ label, accessory }: { label: string; accessory?: ReactNode }) {
   const layout = useSettingsRowLayout();
   const titleStyle = useMemo(() => [layout.title, styles.title], [layout]);
-  if (!accessory) return <Text style={layout.title}>{label}</Text>;
+  if (!accessory) return <SettingsRevealText style={layout.title}>{label}</SettingsRevealText>;
   return (
     <View style={styles.line}>
-      <Text style={titleStyle}>{label}</Text>
+      <SettingsRevealText style={titleStyle}>{label}</SettingsRevealText>
       <View style={styles.accessory}>{accessory}</View>
     </View>
   );

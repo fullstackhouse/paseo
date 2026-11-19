@@ -9,6 +9,7 @@ import { useBrowserStore } from "@/desktop/browser/store";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
 import { settingsStyles } from "@/styles/settings";
 import { confirmDialog } from "@/utils/confirm-dialog";
+import { SettingsRevealText } from "@/components/settings/reveal-text";
 
 export function BrowserDataSection() {
   const { t } = useTranslation();
@@ -61,9 +62,9 @@ export function BrowserDataSection() {
       <View style={settingsStyles.card}>
         <View style={settingsStyles.row}>
           <View style={settingsStyles.rowContent}>
-            <Text style={settingsStyles.rowTitle}>
+            <SettingsRevealText style={settingsStyles.rowTitle}>
               {t("settings.general.browserData.siteData")}
-            </Text>
+            </SettingsRevealText>
             <Text style={settingsStyles.rowHint}>
               {t("settings.general.browserData.description")}
             </Text>
