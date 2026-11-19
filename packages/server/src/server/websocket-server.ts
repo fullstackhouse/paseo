@@ -386,6 +386,7 @@ function createNoopProjectRegistry(): ProjectRegistry {
       projectKey: input.projectKey ?? null,
       customName: null,
       customIconRevision: null,
+      lastAgentSetup: null,
       createdAt: input.timestamp,
       updatedAt: input.timestamp,
       archivedAt: null,
