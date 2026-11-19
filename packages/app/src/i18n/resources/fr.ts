@@ -1512,7 +1512,6 @@ export const fr: TranslationResources = {
         status: "Statut",
         none: "Aucun",
         labels: "Libellés",
-        agentReportedStatus: "Statut indiqué par l’agent (bêta)",
       },
       titleSource: {
         label: "Titre",

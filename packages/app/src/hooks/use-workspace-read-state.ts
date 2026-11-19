@@ -44,7 +44,7 @@ export function useWorkspaceReadState({
   // The agent's report decides the group: read/unread would change only a status nobody sees.
   const decidedByReport = isStatusDecidedByReport(
     { status: statusBucket },
-    reportedWork?.(serverId, workspaceId),
+    reportedWork(serverId, workspaceId),
   );
   const hasClearableAttention = !decidedByReport && flags.hasClearableAttention;
   const canMarkUnread = !decidedByReport && flags.canMarkUnread;
