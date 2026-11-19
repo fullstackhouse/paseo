@@ -1385,7 +1385,6 @@ export const zhCN: TranslationResources = {
         status: "状态",
         none: "不分组",
         labels: "标签",
-        agentReportedStatus: "智能体报告的状态（测试版）",
       },
       titleSource: {
         label: "标题",

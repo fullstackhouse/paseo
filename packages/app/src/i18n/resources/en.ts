@@ -1406,7 +1406,6 @@ export const en = {
         status: "Status",
         none: "None",
         labels: "Labels",
-        agentReportedStatus: "Agent-reported status (beta)",
       },
       titleSource: {
         label: "Title",
