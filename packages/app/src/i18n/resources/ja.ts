@@ -1471,6 +1471,7 @@ export const ja: TranslationResources = {
       working: "実行中",
       waiting: "待機中",
       done: "完了",
+      blocked: "ブロック中",
     },
     display: {
       showBackground: "バックグラウンドを表示",

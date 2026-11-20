@@ -1488,6 +1488,7 @@ export const fr: TranslationResources = {
       working: "En cours",
       waiting: "En attente",
       done: "Terminé",
+      blocked: "Bloqué",
     },
     display: {
       showBackground: "Afficher les espaces en arrière-plan",

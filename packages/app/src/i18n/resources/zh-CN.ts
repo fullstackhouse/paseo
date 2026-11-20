@@ -1447,6 +1447,7 @@ export const zhCN: TranslationResources = {
       working: "运行中",
       waiting: "等待中",
       done: "已完成",
+      blocked: "受阻",
     },
     display: {
       showBackground: "显示后台工作区",

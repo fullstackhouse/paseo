@@ -1,10 +1,11 @@
-import { memo, useCallback, useMemo, useState, type Ref } from "react";
+import { memo, useCallback, useMemo, useState, type ReactElement, type Ref } from "react";
 import { router, type Href } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Text, View, type PointerEvent } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import CircleCheck from "lucide-react-native/icons/circle-check";
+import CirclePause from "lucide-react-native/icons/circle-pause";
 import CircleX from "lucide-react-native/icons/circle-x";
 import ExternalLink from "lucide-react-native/icons/external-link";
 import Settings from "lucide-react-native/icons/settings";
@@ -74,6 +75,7 @@ const ThemedHalfCircle = withUnistyles(function HalfCircle(props: { size: number
   return <PieCircleIcon {...props} fraction={0.5} />;
 });
 const ThemedCircleX = withUnistyles(CircleX);
+const ThemedCirclePause = withUnistyles(CirclePause);
 
 const foregroundMutedColorMapping = (theme: Theme) => ({
   color: theme.colors.foregroundMuted,
@@ -627,7 +629,7 @@ function GroupHeaderMark({
   }
 }
 
-function StatusBucketIcon({ bucket }: { bucket: StatusBucket }) {
+function StatusBucketIcon({ bucket }: { bucket: StatusBucket }): ReactElement {
   switch (bucket) {
     case "needs_input":
       return <ThemedCircleAlert uniProps={needsInputGroupIconProps} />;
@@ -641,6 +643,8 @@ function StatusBucketIcon({ bucket }: { bucket: StatusBucket }) {
       return <ThemedWaitingRingIcon uniProps={waitingGroupIconProps} />;
     case "done":
       return <ThemedCircleCheck uniProps={mutedGroupIconProps} />;
+    case "blocked":
+      return <ThemedCirclePause uniProps={mutedGroupIconProps} />;
   }
 }
 
