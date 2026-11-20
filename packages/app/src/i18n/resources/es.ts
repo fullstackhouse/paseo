@@ -1666,6 +1666,7 @@ export const es: TranslationResources = {
     title: "Nuevo espacio de trabajo",
     recentProjects: "Proyectos recientes",
     create: "Crear",
+    startAnother: "Crear otro",
     isolation: {
       local: "Directorio del proyecto",
       worktree: "Nuevo worktree",
