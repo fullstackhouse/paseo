@@ -1401,6 +1401,7 @@ export const ptBR: TranslationResources = {
       working: "Em execução",
       waiting: "Aguardando",
       done: "Concluído",
+      blocked: "Bloqueado",
     },
     display: {
       showBackground: "Mostrar espaços em segundo plano",

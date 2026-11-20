@@ -1394,6 +1394,7 @@ export const ru: TranslationResources = {
       working: "В работе",
       waiting: "Ожидание",
       done: "Готово",
+      blocked: "Заблокировано",
     },
     display: {
       showBackground: "Показать фоновые пространства",

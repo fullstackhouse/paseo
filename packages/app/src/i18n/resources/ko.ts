@@ -1382,6 +1382,7 @@ export const ko: TranslationResources = {
       working: "실행 중",
       waiting: "대기 중",
       done: "완료",
+      blocked: "막힘",
     },
     display: {
       showBackground: "백그라운드 표시",

@@ -1386,6 +1386,7 @@ export const en = {
       working: "Working",
       waiting: "Waiting",
       done: "Done",
+      blocked: "Blocked",
     },
     display: {
       showBackground: "Show background",

@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
   type MutableRefObject,
+  type ReactElement,
   type ReactNode,
   type Ref,
 } from "react";
@@ -35,6 +36,7 @@ import type { SidebarSurfaceBackdrop } from "@/styles/surface-backdrop";
 import { withUnistyles } from "react-native-unistyles";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import CircleCheck from "lucide-react-native/icons/circle-check";
+import CirclePause from "lucide-react-native/icons/circle-pause";
 import CircleX from "lucide-react-native/icons/circle-x";
 import { useToast } from "@/contexts/toast-context";
 import { SidebarListScroll, useSidebarGroupReveal } from "@/components/sidebar/sidebar-list-scroll";
@@ -123,6 +125,7 @@ const ThemedWaitingRingIcon = withUnistyles(WaitingRingIcon);
 const ThemedHalfCircle = withUnistyles(function HalfCircle(props: { size: number; color: string }) {
   return <PieCircleIcon {...props} fraction={0.5} />;
 });
+const ThemedCirclePause = withUnistyles(CirclePause);
 const ThemedCircleX = withUnistyles(CircleX);
 const EMPTY_SHORTCUT_INDEX = new Map<string, number>();
 
@@ -637,7 +640,7 @@ function StatusGroupHeader({
   );
 }
 
-function StatusGroupIcon({ bucket }: { bucket: StatusBucket }) {
+function StatusGroupIcon({ bucket }: { bucket: StatusBucket }): ReactElement {
   switch (bucket) {
     case "needs_input":
       return <ThemedCircleAlert uniProps={needsInputGroupIconProps} />;
@@ -652,6 +655,8 @@ function StatusGroupIcon({ bucket }: { bucket: StatusBucket }) {
       return <ThemedWaitingRingIcon uniProps={waitingGroupIconProps} />;
     case "done":
       return <ThemedCircleCheck uniProps={mutedGroupIconProps} />;
+    case "blocked":
+      return <ThemedCirclePause uniProps={mutedGroupIconProps} />;
   }
 }
 

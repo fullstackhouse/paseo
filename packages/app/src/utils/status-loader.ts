@@ -1,10 +1,6 @@
-export type StatusLoaderBucket =
-  | "needs_input"
-  | "failed"
-  | "running"
-  | "waiting"
-  | "attention"
-  | "done";
+import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
+
+export type StatusLoaderBucket = SidebarStateBucket;
 
 export function shouldRenderSyncedStatusLoader(input: {
   bucket: StatusLoaderBucket | null | undefined;

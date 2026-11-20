@@ -14,6 +14,7 @@ const STATUS_BUCKET_LABEL_KEYS = {
   running: "sidebar.statusBucket.working",
   waiting: "sidebar.statusBucket.waiting",
   done: "sidebar.statusBucket.done",
+  blocked: "sidebar.statusBucket.blocked",
 } as const satisfies Record<SidebarWorkspaceEntry["statusBucket"], string>;
 
 export function getStatusBucketLabel(
