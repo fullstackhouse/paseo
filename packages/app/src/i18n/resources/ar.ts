@@ -1477,6 +1477,7 @@ export const ar: TranslationResources = {
       working: "قيد العمل",
       waiting: "في الانتظار",
       done: "تم",
+      blocked: "معلّقة",
     },
     display: {
       showBackground: "إظهار مساحات العمل في الخلفية",

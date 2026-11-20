@@ -386,6 +386,7 @@ function dotColorStyle(bucket: Exclude<SidebarStateBucket, "running" | "waiting"
     case "attention":
       return styles.dotAttention;
     case "done":
+    case "blocked":
       return styles.dotDone;
   }
 }

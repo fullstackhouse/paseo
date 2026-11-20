@@ -1,4 +1,5 @@
 import type { SidebarStateBucket } from "@/hooks/sidebar-workspaces-view-model";
+import { isIdleSidebarBucket } from "@/utils/sidebar-agent-state";
 
 export type SidebarGroupVisibilityPolicy<T> =
   | { kind: "pinned" }
@@ -111,7 +112,7 @@ export function partitionSidebarGroupRows<Item, Row, Order>(args: {
   for (let index = 0; index < items.length; index += 1) {
     const item = items[index]!;
     const inBaseline =
-      index < limit || (policy.kind === "workspaces" && policy.getStatusBucket(item) !== "done");
+      index < limit || (policy.kind === "workspaces" && !isIdleSidebarBucket(policy.getStatusBucket(item)));
     const row = toRow(item);
     if (!row) continue;
     allItems.push(row);
