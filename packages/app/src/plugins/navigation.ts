@@ -10,6 +10,7 @@ import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store"
 import { usePanelStore } from "@/stores/panel-store";
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { pluginScreensHostKey, rememberPluginContributionHost } from "./contribution-host";
+import { showWorkspaceExplorer } from "./explorer-placement";
 import { buildPluginSurfaceRoute } from "./routes";
 import { parsePluginOpenScreenInput } from "./surface-contribution";
 import type { InstalledPlugin } from "./types";
@@ -121,11 +122,13 @@ export function createPluginNavigation(
         rememberHost,
       });
     },
-    openScreenTab({ pluginId, screenId, params, workspaceId: targetWorkspaceId }) {
+    openScreenTab({ pluginId, screenId, params, workspaceId: targetWorkspaceId, location }) {
       navigateToWorkspace({
         serverId,
         workspaceId: targetWorkspaceId,
         target: { kind: "plugin_screen", pluginId, screenId, params },
+        placement:
+          location === "explorer" ? showWorkspaceExplorer(serverId, targetWorkspaceId) : undefined,
       });
     },
     openWorkspacePanel(pluginId, panelId, location, resolved) {

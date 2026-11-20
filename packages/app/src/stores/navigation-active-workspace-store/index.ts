@@ -59,7 +59,7 @@ function notifyBeforeNavigateToWorkspace(): void {
 function navigateDeps(): NavigateToWorkspaceDeps {
   return {
     beforeNavigate: notifyBeforeNavigateToWorkspace,
-    revealTab: revealWorkspaceTab,
+    revealTab: (workspaceKey, tabId) => revealWorkspaceTab(workspaceKey, tabId, { entering: true }),
     clearSettingsSidebarReturn: clearSettingsSidebarVisit,
     revealWorkspace: (workspaceKey, surface) => {
       useWorkspaceLayoutStore.getState().focusWorkspace(workspaceKey);
