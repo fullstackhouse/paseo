@@ -1294,22 +1294,28 @@ export function NewWorkspaceScreen({
       }
       const connectedClient = withConnectedClient();
       const createsWorktree = !supportsWorkspaceMultiplicity || effectiveIsolation === "worktree";
-      const checkoutStatusForCreate = createsWorktree
-        ? await ensureCheckoutStatus({
-            queryClient,
-            client: connectedClient,
-            serverId: selectedServerId,
-            cwd: selectedSourceDirectory,
-          })
-        : null;
-      const checkoutRequest = checkoutStatusForCreate
-        ? checkoutRequestOrExplain(
-            () =>
-              setup.checkoutRequestFor(
-                selectedItem ?? defaultBasePickerItem(checkoutStatusForCreate, workspaceStart),
-              ),
-            t,
-          )
+      // FSH: creation doesn't wait on checkout status, which can take minutes on a busy daemon.
+      // With nothing picked and no status yet, a bare branch-off lets the daemon resolve the same
+      // default base `defaultBasePickerItem` describes. A fork starts from the source agent's
+      // branch, which only the status names, so it still waits.
+      const checkoutStatusForCreate =
+        createsWorktree && !checkoutStatus && !selectedItem && workspaceStart === "fork"
+          ? await ensureCheckoutStatus({
+              queryClient,
+              client: connectedClient,
+              serverId: selectedServerId,
+              cwd: selectedSourceDirectory,
+            })
+          : checkoutStatus;
+      const baseItem =
+        selectedItem ??
+        (checkoutStatusForCreate
+          ? defaultBasePickerItem(checkoutStatusForCreate, workspaceStart)
+          : null);
+      const checkoutRequest = createsWorktree
+        ? baseItem
+          ? checkoutRequestOrExplain(() => setup.checkoutRequestFor(baseItem), t)
+          : { action: "branch-off" as const }
         : undefined;
       const normalizedWorkspace = await createNewWorkspace({
         ...creation,
@@ -1327,6 +1333,7 @@ export function NewWorkspaceScreen({
       return normalizedWorkspace;
     },
     [
+      checkoutStatus,
       creationIdentity,
       creationResult,
       effectiveIsolation,
