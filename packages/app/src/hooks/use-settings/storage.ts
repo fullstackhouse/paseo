@@ -190,7 +190,7 @@ export const DEFAULT_CLIENT_SETTINGS: AppSettings = {
   openInSidePane: DEFAULT_OPEN_IN_SIDE_PANE_PREFERENCES,
   pullRequestOpenLocation: "explorer",
   notifications: DEFAULT_NOTIFICATION_PREFERENCES,
-  explorerOnWorkspaceEnter: "needed",
+  explorerOnWorkspaceEnter: "always",
   explorerOnWorkspaceEnterTab: "overview",
 };
 
@@ -326,7 +326,7 @@ const StoredAppSettingsSchema = z
       .unknown()
       .transform((value) => normalizeNotificationPreferences(value))
       .catch(DEFAULT_NOTIFICATION_PREFERENCES),
-    explorerOnWorkspaceEnter: z.enum(["never", "needed", "always"]).catch("needed"),
+    explorerOnWorkspaceEnter: z.enum(["never", "needed", "always"]).catch("always"),
     explorerOnWorkspaceEnterTab: z.enum(["overview", "needed"]).catch("overview"),
     // COMPAT(explorerSidebarRouting): replaced by source-specific side-pane preferences in v0.6.
     openSupportingTabsInSidePanel: z.boolean().optional().catch(undefined),
