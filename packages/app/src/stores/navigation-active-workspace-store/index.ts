@@ -38,7 +38,7 @@ const lastWorkspaceSelectionStore = createLastWorkspaceSelectionStore(
 
 function navigateDeps(): NavigateToWorkspaceDeps {
   return {
-    revealTab: revealWorkspaceTab,
+    revealTab: (workspaceKey, tabId) => revealWorkspaceTab(workspaceKey, tabId, { entering: true }),
     clearSettingsSidebarReturn: clearSettingsSidebarVisit,
     revealWorkspace: (workspaceKey, surface) => {
       useWorkspaceLayoutStore.getState().focusWorkspace(workspaceKey);
