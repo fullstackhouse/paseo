@@ -87,6 +87,7 @@ temporary by design: every patch is meant to go upstream and then drop out of `f
 - FSH-only (upstreamable): a search field at the top of Settings finds sections and individual settings ("code font", "scrollback", "restart daemon") in the app's language and opens the section. The searchable settings are a list in `packages/app/src/screens/settings/search/settings-search-index.ts`; add new setting rows there
 - FSH-only (upstreamable): website e2e serves GitHub release and repo fixtures from `e2e/registry-server.mjs` through an optional `GITHUB_API_URL` override, so CI no longer gets 500s when shared runners hit GitHub's unauthenticated rate limit
 - FSH-only (upstreamable): creating a worktree workspace no longer waits for the source checkout's git status. When you picked no branch and the status hasn't loaded, the daemon resolves the default base itself. That status request took up to five minutes on a busy daemon while the create itself took seconds
+- FSH-only (upstreamable): while a workspace is being created, the New workspace screen shows **Start another**. It clears the form for the next workspace and lets the first one finish in the background without navigating to it; it appears in the sidebar when ready
 
 Keep this list in sync with what's merged into `fsh`.
 
