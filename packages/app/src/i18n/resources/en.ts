@@ -1524,6 +1524,7 @@ export const en = {
     title: "New workspace",
     recentProjects: "Recent projects",
     create: "Create",
+    startAnother: "Start another",
     isolation: {
       local: "Project directory",
       worktree: "New worktree",
