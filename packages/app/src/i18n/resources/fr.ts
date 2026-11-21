@@ -626,6 +626,9 @@ export const fr: TranslationResources = {
         unarchiveAction: "Désarchiver",
         unarchivingAction: "Désarchivage…",
         unavailableTitle: "Espace de travail indisponible",
+        recreateDescription:
+          "Vous pouvez le rouvrir dans un dossier vide au même emplacement. Ses agents gardent leurs conversations ; ses fichiers ne reviennent pas.",
+        recreateAction: "Recréer un dossier vide",
         checkFailedTitle: "Impossible de vérifier l’espace de travail",
       },
     },
