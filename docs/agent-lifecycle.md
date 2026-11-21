@@ -424,7 +424,9 @@ Auto-archive after a PR merge (`autoArchiveAfterMerge`) skips a workspace while 
 has a run in flight, because workspace archive closes every agent in it. The skip is not retried:
 the workspace stays until you archive it or its git snapshot changes again.
 
-Opening an archived agent shows it without changing either archive state. Workspace
+Opening an archived agent shows it without changing either archive state. While its workspace is
+archived, the agent shows read-only (the sheet pane host, no composer) under a banner carrying the
+recovery actions, so its conversation is readable before deciding to unarchive (FSH). Workspace
 **Unarchive**, **Restore**, Undo, and reopening the directory recover the agents closed by that
 workspace archive, including
 after a daemon restart or after the toast expires. Agents archived individually beforehand stay
