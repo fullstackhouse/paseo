@@ -2900,6 +2900,7 @@ function WorkspaceScreenContent({
       onManageHost: handleManageHost,
       onDismissMissingWorkspace: handleDismissMissingWorkspace,
       onUnarchiveWorkspace: workspaceRecovery.unarchive,
+      onRecreateWorkspace: workspaceRecovery.recreate,
       onRetryRecoveryInspection: workspaceRecovery.retryInspection,
     },
   });

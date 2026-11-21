@@ -545,6 +545,9 @@ export const zhCN: TranslationResources = {
         unarchiveAction: "取消归档",
         unarchivingAction: "正在取消归档...",
         unavailableTitle: "Workspace 不可用",
+        recreateDescription:
+          "你可以在原位置的空文件夹中重新打开它。其智能体保留对话，但文件不会恢复。",
+        recreateAction: "重新创建空文件夹",
         checkFailedTitle: "无法检查 workspace",
       },
     },

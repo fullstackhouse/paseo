@@ -545,6 +545,9 @@ export const ar: TranslationResources = {
         unarchiveAction: "إلغاء الأرشفة",
         unarchivingAction: "جارٍ إلغاء الأرشفة...",
         unavailableTitle: "مساحة العمل غير متاحة",
+        recreateDescription:
+          "يمكنك فتحها مجددًا في مجلد فارغ في المكان نفسه. يحتفظ وكلاؤها بمحادثاتهم؛ أما ملفاتها فلن تعود.",
+        recreateAction: "إنشاء مجلد فارغ",
         checkFailedTitle: "تعذر التحقق من مساحة العمل",
       },
     },

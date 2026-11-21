@@ -550,6 +550,9 @@ export const ja: TranslationResources = {
         unarchiveAction: "アーカイブを解除",
         unarchivingAction: "アーカイブを解除中...",
         unavailableTitle: "ワークスペースを利用できません",
+        recreateDescription:
+          "同じ場所に空のフォルダーを作成して再び開けます。エージェントの会話は残りますが、ファイルは戻りません。",
+        recreateAction: "空のフォルダーを再作成",
         checkFailedTitle: "ワークスペースを確認できませんでした",
       },
     },
