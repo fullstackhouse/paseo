@@ -6,11 +6,13 @@ import FolderPlus from "lucide-react-native/icons/folder-plus";
 import RotateCw from "lucide-react-native/icons/rotate-cw";
 import Settings from "lucide-react-native/icons/settings";
 import { useTranslation } from "react-i18next";
-import { StyleSheet } from "react-native-unistyles";
+import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useArchivedWorkspace } from "@/archived-workspaces";
 import { ArchivedGlyph } from "@/components/archived-mark";
 import { Button } from "@/components/ui/button";
 import { LoadingState } from "@/components/ui/loading-state";
+import { LoadingSpinner } from "@/components/ui/loading-spinner";
+import type { Theme } from "@/styles/theme";
 import { Shortcut } from "@/components/ui/shortcut";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { isWeb } from "@/constants/platform";
@@ -25,6 +27,10 @@ import type {
   WorkspaceRouteState,
 } from "@/screens/workspace/workspace-route-state";
 
+const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
+const foregroundMutedColorMapping = (theme: Theme) => ({
+  color: theme.colors.foregroundMuted,
+});
 const ARCHIVED_GLYPH_SIZE = 40;
 const ARCHIVED_GLYPH_STROKE = 1.25;
 const ENTER_HINT = isWeb ? <Shortcut keys={["Enter"]} /> : undefined;
@@ -38,12 +44,17 @@ interface WorkspaceRouteStateActions {
   onRetryRecoveryInspection: () => void;
 }
 
+// "banner" sits above an archived workspace's read-only conversation; "page" fills the screen.
+export type WorkspaceRouteGateLayout = "page" | "banner";
+
 export function renderWorkspaceRouteGate(input: {
   serverId: string;
   state: WorkspaceRouteState;
   isRouteFocused: boolean;
   actions: WorkspaceRouteStateActions;
+  layout?: WorkspaceRouteGateLayout;
 }): React.ReactNode {
+  const layout = input.layout ?? "page";
   switch (input.state.kind) {
     case "loading":
       return <WorkspaceLoading waitingFor={input.state.waitingFor} />;
@@ -60,6 +71,7 @@ export function renderWorkspaceRouteGate(input: {
         <ArchivedWorkspaceScreen
           serverId={input.serverId}
           state={input.state}
+          layout={layout}
           isRouteFocused={input.isRouteFocused}
           onUnarchive={input.actions.onUnarchiveWorkspace}
         />
@@ -85,6 +97,7 @@ export function renderWorkspaceRouteGate(input: {
       if (input.state.recreate) {
         return (
           <WorkspaceRecreateOffer
+            layout={layout}
             message={input.state.message}
             recreate={input.state.recreate}
             onRecreate={input.actions.onRecreateWorkspace}
@@ -95,6 +108,7 @@ export function renderWorkspaceRouteGate(input: {
       return (
         <WorkspaceEmptyState
           titleKey="workspace.route.recovery.unavailableTitle"
+          layout={layout}
           description={input.state.message}
           onDismiss={input.actions.onDismissMissingWorkspace}
         />
@@ -156,11 +170,13 @@ function useArchivedAt(ref: { serverId: string; workspaceId: string }): Date | n
 function ArchivedWorkspaceScreen({
   serverId,
   state,
+  layout,
   isRouteFocused,
   onUnarchive,
 }: {
   serverId: string;
   state: Extract<WorkspaceRouteState, { kind: "archived" }>;
+  layout: WorkspaceRouteGateLayout;
   isRouteFocused: boolean;
   onUnarchive: () => void;
 }) {
@@ -180,8 +196,53 @@ function ArchivedWorkspaceScreen({
   if (phase === "failed") actionLabel = t("common.actions.retry");
   if (unarchiving) actionLabel = t("workspace.route.recovery.unarchivingAction");
 
+  const unarchiveButton = (
+    <Button
+      variant="default"
+      leftIcon={ArchiveRestore}
+      trailing={ENTER_HINT}
+      loading={unarchiving}
+      onPress={onUnarchive}
+      testID="workspace-recovery-action"
+    >
+      {actionLabel}
+    </Button>
+  );
+
+  if (layout === "banner") {
+    // Above the archived agent's read-only conversation: what this is, and the way back.
+    return (
+      <View style={styles.banner} testID="workspace-recovery-gate">
+        <View style={styles.bannerTextStack}>
+          <Text style={[styles.title, styles.textStart]} numberOfLines={1}>
+            {recovery.workspaceName}
+          </Text>
+          <Text style={[styles.description, styles.textStart]}>
+            {archivedAgo
+              ? t("workspace.route.recovery.archivedAgo", { time: archivedAgo })
+              : t("workspace.route.recovery.archived")}
+          </Text>
+          {branch ? (
+            <View style={styles.fact} testID="workspace-archived-branch">
+              <Text style={styles.factLabel}>{t("workspace.route.recovery.branch")}</Text>
+              <Text style={styles.factValue} numberOfLines={1} ellipsizeMode="middle">
+                {branch}
+              </Text>
+            </View>
+          ) : null}
+          {error ? (
+            <Text style={[styles.error, styles.textStart]} testID="workspace-recovery-error">
+              {error}
+            </Text>
+          ) : null}
+        </View>
+        {unarchiveButton}
+      </View>
+    );
+  }
+
   return (
-    <View style={styles.archivedState}>
+    <View style={styles.archivedState} testID="workspace-recovery-gate">
       <ArchivedGlyph size={ARCHIVED_GLYPH_SIZE} strokeWidth={ARCHIVED_GLYPH_STROKE} />
       <View style={styles.textStack}>
         <Text style={styles.archivedName} numberOfLines={3} testID="workspace-archived-name">
@@ -206,26 +267,19 @@ function ArchivedWorkspaceScreen({
           </Text>
         ) : null}
       </View>
-      <Button
-        variant="default"
-        leftIcon={ArchiveRestore}
-        trailing={ENTER_HINT}
-        loading={unarchiving}
-        onPress={onUnarchive}
-        testID="workspace-recovery-action"
-      >
-        {actionLabel}
-      </Button>
+      {unarchiveButton}
     </View>
   );
 }
 
 function WorkspaceRecreateOffer({
+  layout,
   message,
   recreate,
   onRecreate,
   onDismiss,
 }: {
+  layout: WorkspaceRouteGateLayout;
   message: string;
   recreate: NonNullable<Extract<WorkspaceRouteState, { kind: "recoveryUnavailable" }>["recreate"]>;
   onRecreate: () => void;
@@ -233,17 +287,22 @@ function WorkspaceRecreateOffer({
 }) {
   const { t } = useTranslation();
   const isRecreating = recreate.phase === "restoring";
+  const textStart = layout === "banner" ? styles.textStart : null;
   return (
-    <View style={styles.emptyState}>
+    <View style={containerStyle(layout)} testID="workspace-recovery-gate">
       {isRecreating ? (
         <ThemedLoadingSpinner size="small" uniProps={foregroundMutedColorMapping} />
       ) : null}
-      <View style={styles.textStack}>
-        <Text style={styles.title}>{t("workspace.route.recovery.unavailableTitle")}</Text>
-        <Text style={styles.description}>{message}</Text>
-        <Text style={styles.description}>{t("workspace.route.recovery.recreateDescription")}</Text>
+      <View style={textStackStyle(layout)}>
+        <Text style={[styles.title, textStart]}>
+          {t("workspace.route.recovery.unavailableTitle")}
+        </Text>
+        <Text style={[styles.description, textStart]}>{message}</Text>
+        <Text style={[styles.description, textStart]}>
+          {t("workspace.route.recovery.recreateDescription")}
+        </Text>
         {recreate.error ? (
-          <Text style={styles.error} testID="workspace-recovery-recreate-error">
+          <Text style={[styles.error, textStart]} testID="workspace-recovery-recreate-error">
             {recreate.error}
           </Text>
         ) : null}
@@ -358,22 +417,25 @@ function WorkspaceUnreachable({
 
 function WorkspaceEmptyState({
   titleKey,
+  layout = "page",
   hostName,
   description,
   onDismiss,
 }: {
   titleKey: "workspace.route.needsHostUpgrade" | "workspace.route.recovery.unavailableTitle";
+  layout?: WorkspaceRouteGateLayout;
   hostName?: string;
   description?: string;
   onDismiss: () => void;
 }) {
   const { t } = useTranslation();
+  const textStart = layout === "banner" ? styles.textStart : null;
 
   return (
-    <View style={styles.emptyState}>
-      <View style={styles.textStack}>
-        <Text style={styles.title}>{t(titleKey)}</Text>
-        <Text style={styles.description}>{description ?? hostName}</Text>
+    <View style={containerStyle(layout)}>
+      <View style={textStackStyle(layout)}>
+        <Text style={[styles.title, textStart]}>{t(titleKey)}</Text>
+        <Text style={[styles.description, textStart]}>{description ?? hostName}</Text>
       </View>
       <View style={styles.actions}>
         <Button variant="default" leftIcon={ArrowLeftToLine} onPress={onDismiss}>
@@ -384,7 +446,34 @@ function WorkspaceEmptyState({
   );
 }
 
+function containerStyle(layout: WorkspaceRouteGateLayout) {
+  return layout === "banner" ? styles.banner : styles.emptyState;
+}
+
+function textStackStyle(layout: WorkspaceRouteGateLayout) {
+  return layout === "banner" ? styles.bannerTextStack : styles.textStack;
+}
+
 const styles = StyleSheet.create((theme) => ({
+  banner: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: theme.spacing[3],
+    paddingHorizontal: theme.spacing[4],
+    paddingVertical: theme.spacing[3],
+    borderBottomWidth: theme.borderWidth[1],
+    borderBottomColor: theme.colors.border,
+    backgroundColor: theme.colors.surface1,
+  },
+  bannerTextStack: {
+    flex: 1,
+    minWidth: 240,
+    gap: theme.spacing[1],
+  },
+  textStart: {
+    textAlign: "left",
+  },
   emptyState: {
     flex: 1,
     alignItems: "center",

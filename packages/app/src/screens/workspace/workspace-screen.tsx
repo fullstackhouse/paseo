@@ -152,6 +152,7 @@ import {
   type WorkspaceHeaderCheckoutState,
 } from "@/screens/workspace/workspace-header-source";
 import {
+  resolveArchivedPreviewAgentId,
   resolveWorkspaceRouteState,
   type WorkspaceRouteState,
 } from "@/screens/workspace/workspace-route-state";
@@ -170,6 +171,7 @@ import {
 import { HostRefusalHeaderButton } from "@/hosts/host-refusal-sheet";
 import { useActiveRefusalHost } from "@/hosts/host-refusal-sheet-state";
 import { useArchivedWorkspace, type ArchivedWorkspaceLookup } from "@/archived-workspaces";
+import { ArchivedWorkspacePreview } from "@/screens/workspace/archived-workspace-preview";
 import { useWorkspaceRecovery } from "@/workspace-recovery/use-workspace-recovery";
 import type { WorkspaceRecoveryModel } from "@/workspace-recovery/model";
 import {
@@ -845,6 +847,28 @@ function WorkspacePanelSurface({
         </SheetHostScope>
       </NewTabLauncherProvider>
     </WorkspaceComposerEditingSessionsProvider>
+  );
+}
+
+// An archived workspace opened on one of its agents (such as from Archived) shows that agent's
+// conversation read-only, with the recovery actions in a banner above it.
+function renderWorkspaceGate(
+  input: Parameters<typeof renderWorkspaceRouteGate>[0] & {
+    workspaceId: string;
+    previewAgentId: string | null;
+  },
+): ReactNode {
+  const { workspaceId, previewAgentId, ...gate } = input;
+  if (!previewAgentId) {
+    return renderWorkspaceRouteGate(gate);
+  }
+  return (
+    <ArchivedWorkspacePreview
+      serverId={gate.serverId}
+      workspaceId={workspaceId}
+      agentId={previewAgentId}
+      banner={renderWorkspaceRouteGate({ ...gate, layout: "banner" })}
+    />
   );
 }
 
@@ -2891,8 +2915,9 @@ function WorkspaceScreenContent({
 
   const containerStyle = useMemo(() => [styles.container, styles.containerWorkspaceBackground], []);
 
-  const workspaceScreenGate = renderWorkspaceRouteGate({
+  const workspaceScreenGate = renderWorkspaceGate({
     serverId: normalizedServerId,
+    workspaceId: normalizedWorkspaceId,
     state: displayedWorkspaceRouteState,
     isRouteFocused,
     actions: {
@@ -2903,6 +2928,7 @@ function WorkspaceScreenContent({
       onRecreateWorkspace: workspaceRecovery.recreate,
       onRetryRecoveryInspection: workspaceRecovery.retryInspection,
     },
+    previewAgentId: resolveArchivedPreviewAgentId(displayedWorkspaceRouteState, pendingOpenTarget),
   });
   const gatedWorkspaceScreen = renderWorkspaceScreenGateShell({
     gate: workspaceScreenGate,

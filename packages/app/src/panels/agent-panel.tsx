@@ -1222,6 +1222,8 @@ const ChatAgentReadyContent = memo(function ChatAgentReadyContent({
   onOpenWorkspaceFile?: (request: WorkspaceFileOpenRequest) => void;
 }) {
   const { t } = useTranslation();
+  // Shown for reading only (an archived workspace's agent): no composer, tracks, fork or rewind.
+  const readOnly = usePaneContext().readOnly === true;
   const showsComposer = draft !== null || surfaceShowsComposer(surface);
   // The dock lays out fullscreen for the same session the composer edits in.
   const composerEditingSession = useComposerEditingSession("chat");
@@ -1231,7 +1233,7 @@ const ChatAgentReadyContent = memo(function ChatAgentReadyContent({
     workspaceId,
     agentId,
   });
-  const hasActiveComposer = !agentState.archivedAt && !isArchivingCurrentAgent;
+  const hasActiveComposer = !readOnly && !agentState.archivedAt && !isArchivingCurrentAgent;
   const showsTrack = surfaceShowsTrack(surface, hasActiveComposer);
   const focusRestoredComposer = useStableEvent(() => {
     if (isPaneFocused && showsComposer && hasActiveComposer) {
@@ -1369,6 +1371,7 @@ const ChatAgentReadyContent = memo(function ChatAgentReadyContent({
           revealInitialHistory={hasCachedHistory || showHistorySyncError}
           reservesTrack={showsTrack}
           onInitialHistoryVisibilityChange={handleInitialHistoryVisibilityChange}
+          readOnly={readOnly}
           toast={toastApi}
           onOpenWorkspaceFile={onOpenWorkspaceFile}
         />
@@ -1606,6 +1609,7 @@ const AgentStreamSection = memo(function AgentStreamSection({
   revealInitialHistory,
   reservesTrack,
   onInitialHistoryVisibilityChange,
+  readOnly,
   toast,
   onOpenWorkspaceFile,
 }: {
@@ -1621,6 +1625,7 @@ const AgentStreamSection = memo(function AgentStreamSection({
   /** Whether the composer's track bar sits over the bottom of the stream. */
   reservesTrack: boolean;
   onInitialHistoryVisibilityChange?: (visible: boolean) => void;
+  readOnly: boolean;
   toast: ReturnType<typeof useToastHost>["api"];
   onOpenWorkspaceFile?: (request: WorkspaceFileOpenRequest) => void;
 }) {
@@ -1718,6 +1723,8 @@ const AgentStreamSection = memo(function AgentStreamSection({
       toast={toast}
       pendingMessageSubmissions={pendingMessageSubmissions}
       turnPresentation={turnPresentation}
+      readOnly={readOnly}
+      opensWorkspacePaths={!readOnly}
       onOpenWorkspaceFile={onOpenWorkspaceFile}
     />
   );
