@@ -36,6 +36,7 @@ export interface BuildWorkspacePaneContentModelInput {
   tab: WorkspaceTabDescriptor;
   workspace: WorkspaceRef;
   host: PaneHost;
+  readOnly?: boolean;
   onOpenTab: (target: WorkspaceTabDescriptor["target"]) => void;
   onOpenPreferredTarget: (
     target: WorkspaceTabDescriptor["target"],
@@ -53,6 +54,7 @@ export function buildWorkspacePaneContentModel({
   tab,
   workspace,
   host,
+  readOnly,
   onOpenTab,
   onOpenPreferredTarget,
   onOpenTargetToSide,
@@ -70,6 +72,7 @@ export function buildWorkspacePaneContentModel({
     paneContextValue: {
       workspace,
       host,
+      ...(readOnly ? { readOnly } : {}),
       tabId: tab.tabId,
       target: tab.target,
       state: tab.state,
@@ -83,6 +86,34 @@ export function buildWorkspacePaneContentModel({
       openImportSheet: onOpenImportSheet,
     },
   };
+}
+
+function ignore() {}
+
+/**
+ * An archived workspace's agent, for reading under its recovery banner: the read-only sheet
+ * host, and no callback that could open a tab or file in a workspace that isn't there.
+ */
+export function buildArchivedAgentPreviewContentModel(input: {
+  serverId: string;
+  workspaceId: string;
+  agentId: string;
+}): WorkspacePaneContentModel {
+  const tabId = `archived-preview:${input.agentId}`;
+  return buildWorkspacePaneContentModel({
+    tab: { key: tabId, tabId, kind: "agent", target: { kind: "agent", agentId: input.agentId } },
+    normalizedServerId: input.serverId,
+    normalizedWorkspaceId: input.workspaceId,
+    host: "sheet",
+    readOnly: true,
+    onOpenTab: ignore,
+    onOpenPreferredTarget: ignore,
+    onCloseCurrentTab: ignore,
+    onRetargetCurrentTab: ignore,
+    onSetCurrentTabState: ignore,
+    onOpenWorkspaceFile: ignore,
+    onOpenImportSheet: ignore,
+  });
 }
 
 export interface WorkspacePaneContentProps {
@@ -146,6 +177,7 @@ export function WorkspacePaneContent({
     () => ({
       workspace: paneContextValue.workspace,
       host: paneContextValue.host,
+      readOnly: paneContextValue.readOnly,
       tabId: paneContextValue.tabId,
       target: paneContextValue.target,
       state: paneContextValue.state,
@@ -166,6 +198,7 @@ export function WorkspacePaneContent({
       openTab,
       openPreferredTarget,
       openTargetToSide,
+      paneContextValue.readOnly,
       paneContextValue.workspace,
       panelRevision,
       paneContextValue.tabId,
