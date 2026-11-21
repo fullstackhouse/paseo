@@ -1725,6 +1725,7 @@ export function projectWorkspaceDescriptorRecord(input: {
     snoozedAt: workspace.snoozedAt,
     snoozedUntil: workspace.snoozedUntil,
     snoozeWakePrompt: workspace.snoozeWakePrompt,
+    manualGroup: workspace.manualGroup,
     metadata: workspace.metadata,
     background: workspace.background,
     parentWorkspaceId: workspace.parentWorkspaceId,
