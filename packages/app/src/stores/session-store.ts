@@ -44,6 +44,7 @@ import type {
   WorkspaceDescriptorPayload,
   WorkspaceProjectDescriptorPayload,
   ProjectLastAgentSetup,
+  WorkspaceManualGroup,
 } from "@getpaseo/protocol/messages";
 import {
   normalizeWorkspaceOpaqueId,
@@ -147,6 +148,8 @@ export interface WorkspaceDescriptor {
   // Set while snoozed; snoozedUntil null means until the user wakes it.
   snoozedAt?: string | null;
   snoozedUntil?: string | null;
+  /** The sidebar group the user moved this idle workspace to, until a turn or a newer agent status. */
+  manualGroup?: WorkspaceManualGroup | null;
   labels?: string[];
   metadata?: Record<string, JsonValue>;
   status: WorkspaceDescriptorPayload["status"];
@@ -191,6 +194,19 @@ function parseOptionalIsoDate(raw: string | null | undefined): Date | null {
   return typeof raw === "string" && raw.length > 0 ? new Date(raw) : null;
 }
 
+/** Where the user put the workspace by hand: snoozed, or moved to a sidebar group. FSH-only. */
+function normalizeWorkspaceAttentionFields(
+  payload: WorkspaceDescriptorPayload,
+): Pick<WorkspaceDescriptor, "snoozedAt" | "snoozedUntil" | "manualGroup"> {
+  return {
+    // COMPAT(workspaceSnooze): hosts without snooze omit both.
+    snoozedAt: payload.snoozedAt ?? null,
+    snoozedUntil: payload.snoozedUntil ?? null,
+    // COMPAT(workspaceManualGroup): hosts without manual groups omit it.
+    manualGroup: payload.manualGroup ?? null,
+  };
+}
+
 export function normalizeWorkspaceDescriptor(
   payload: WorkspaceDescriptorPayload,
 ): WorkspaceDescriptor {
@@ -219,9 +235,7 @@ export function normalizeWorkspaceDescriptor(
     title: payload.title ?? null,
     branch: payload.branch ?? null,
     pinnedAt: payload.pinnedAt ?? null,
-    // COMPAT(workspaceSnooze): hosts without snooze omit both.
-    snoozedAt: payload.snoozedAt ?? null,
-    snoozedUntil: payload.snoozedUntil ?? null,
+    ...normalizeWorkspaceAttentionFields(payload),
     // COMPAT(workspaceLabels): old daemons omit assignments.
     labels: payload.labels ?? [],
     metadata: payload.metadata ?? {},
