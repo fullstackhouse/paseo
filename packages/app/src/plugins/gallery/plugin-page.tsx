@@ -71,6 +71,7 @@ import {
   usePluginListing,
   usePluginUpdates,
 } from "./queries";
+import { useManualPluginUpdateScreen } from "@/plugins/updates/manual-update-screens";
 import { RelatedPluginsSection } from "./related-plugins";
 import { buildPluginListingRoute } from "./routes";
 import { OverviewSkeleton, OverviewSkeletonBody, PluginPageSkeleton } from "./skeletons";
@@ -893,6 +894,7 @@ export function PluginPage({
 }) {
   const { t } = useTranslation();
   const compact = useIsCompactFormFactor();
+  useManualPluginUpdateScreen(serverId);
   const { width: windowWidth } = useWindowDimensions();
   const { plugin, listingId, listing, detail, directory, loading } = useResolvedPlugin(
     serverId,
