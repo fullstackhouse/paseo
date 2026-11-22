@@ -35,6 +35,7 @@ import {
 import type { ChangeRequestCheckoutSource, FirstAgentContext } from "@getpaseo/protocol/messages";
 import type { WorkspaceGitService } from "./workspace-git-service.js";
 import { runWithRepositoryRoot } from "../utils/git-repository-discovery.js";
+import { assertRepositoryHasCommits } from "../utils/initial-branch.js";
 import { runGitCommand, runWithGitCommandPriority } from "../utils/run-git-command.js";
 import { setPaseoWorktreeUntrustedSource } from "../utils/worktree-metadata.js";
 
@@ -88,6 +89,7 @@ async function createWorktreeCoreWithPriority(
   deps: CreateWorktreeCoreDeps,
 ): Promise<CreateWorktreeCoreResult> {
   const repoRoot = await resolveWorktreeRepoRoot(input, deps.workspaceGitService);
+  await assertRepositoryHasCommits(repoRoot);
   return runWithRepositoryRoot(repoRoot, () =>
     createWorktreeAtRepositoryRoot(input, deps, repoRoot),
   );

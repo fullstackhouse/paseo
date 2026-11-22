@@ -14,6 +14,7 @@ import { getHostProjectId, type HostProjectListItem } from "@/projects/host-proj
 import { hostSupportsFeature } from "@/runtime/host-features";
 import { normalizeWorkspaceDescriptor } from "@/stores/session-store";
 import { startsNewBranch, type PickerCheckoutRequest } from "../new-workspace-picker-item";
+import { REPOSITORY_HAS_NO_COMMITS, RepositoryHasNoCommitsError } from "./initial-branch";
 
 /** Where the new workspace is created. */
 export type NewWorkspacePlacement =
@@ -133,6 +134,9 @@ export async function createNewWorkspace(input: {
     }),
     onEvent: input.onEvent,
   });
+  if (payload.errorCode === REPOSITORY_HAS_NO_COMMITS) {
+    throw new RepositoryHasNoCommitsError(payload.error ?? input.messages.createFailed);
+  }
   if (payload.error || !payload.workspace) {
     throw new Error(payload.error ?? input.messages.createFailed);
   }
