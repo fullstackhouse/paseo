@@ -8647,7 +8647,10 @@ export class Session {
       // FSH: reply once the records are archived. Directory removal keeps running inside this
       // archive's queue item, so an undo still waits for it or cancels it before the point of no
       // return; only the reply stops waiting for `git worktree remove`, which can take 20-90 s.
-      const recordsArchived = Promise.withResolvers<"records-archived">();
+      let markRecordsArchived!: () => void;
+      const recordsArchived = new Promise<"records-archived">((settle) => {
+        markRecordsArchived = () => settle("records-archived");
+      });
       // Claim the archive queue before any await, so an undo sent right behind this request
       // queues after it and cancels it instead of running first.
       const archiving = this.workspaceArchiveOperations.archive(
@@ -8690,12 +8693,12 @@ export class Session {
               scope: { kind: "workspace", workspaceId: existing.workspaceId },
               requestId: request.requestId,
               signal,
-              onRecordsArchived: () => recordsArchived.resolve("records-archived"),
+              onRecordsArchived: () => markRecordsArchived(),
             },
           );
         },
       );
-      const outcome = await Promise.race([recordsArchived.promise, archiving]);
+      const outcome = await Promise.race([recordsArchived, archiving]);
       if (outcome === "records-archived") {
         void archiving.catch((error: unknown) => {
           this.sessionLogger.warn(

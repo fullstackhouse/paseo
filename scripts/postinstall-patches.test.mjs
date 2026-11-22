@@ -442,7 +442,6 @@ test("patched react-native-gesture-handler Android root view passes mouse button
 });
 
 test("Unistyles web mappings do not forward uniProps to the wrapped DOM component", async () => {
-  const { createRequire } = await import("node:module");
   const { runInNewContext } = await import("node:vm");
   const require = createRequire(import.meta.url);
   const React = require("react");
