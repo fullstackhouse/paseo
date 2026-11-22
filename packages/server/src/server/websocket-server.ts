@@ -2935,6 +2935,8 @@ export class VoiceAssistantWebSocketServer {
         unarchiveAgent: true,
         // COMPAT(providerSubagentArchive): added in v0.23.0, remove gate after 2027-06-16.
         providerSubagentArchive: true,
+        // COMPAT(checkoutCreateInitialBranch): added in v0.15.4 (FSH fork), remove gate after 2027-05-20.
+        checkoutCreateInitialBranch: true,
       },
     };
   }
