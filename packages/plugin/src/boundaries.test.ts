@@ -108,6 +108,7 @@ describe("plugin SDK import boundaries", () => {
     expect(Object.keys(server).sort()).toEqual([
       "defineAgentTool",
       "execCommand",
+      "latestTurn",
       "spawnProcess",
       "terminateProcess",
     ]);

@@ -8212,12 +8212,18 @@ export class AgentManager {
     }
     agent.lastError = event.error;
     this.resolvePendingPermissionsForAgent(agent, event.provider, options, "Turn failed");
-    await this.appendSystemErrorTimelineMessage(
-      agent,
-      event.provider,
-      this.formatTurnFailedMessage(event),
-      options,
-    );
+    // FSH: a provider that already put the error in the chat (Claude's usage-limit reply) needs no
+    // second copy; plugins such as paseo-limits key their cards off that reply's exact text.
+    const lastReply = await this.getLastAssistantMessage(agent.id);
+    const alreadyShown = lastReply?.trim() === event.error.trim();
+    if (!alreadyShown) {
+      await this.appendSystemErrorTimelineMessage(
+        agent,
+        event.provider,
+        this.formatTurnFailedMessage(event),
+        options,
+      );
+    }
   }
 
   private onStreamTurnCanceled(params: {
