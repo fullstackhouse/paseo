@@ -481,9 +481,7 @@ function getPrimaryActionId(input: BuildGitActionsInput): GitActionId | null {
   if (!input.isOnBaseBranch && input.canMergeLocally && input.aheadCount > 0) {
     return "merge-branch";
   }
-  // A Paseo worktree with no commits of its own has nothing to update: its work is done or went
-  // elsewhere, so Archive beats Update from base.
-  if (canMergeFromBase(input) && !input.isPaseoOwnedWorktree) {
+  if (canUpdateFromBase(input)) {
     return "merge-from-base";
   }
   if (input.githubFeaturesEnabled && input.hasPullRequest && input.pullRequestUrl) {
@@ -992,4 +990,12 @@ function isPullRequestMergeMethodAllowed(
     return true;
   }
   return capability.allowedMethods.includes(method);
+}
+
+// A Paseo worktree with no commits of its own has nothing to update (FSH): its work is done or
+// went elsewhere, so Archive beats Update from base.
+function canUpdateFromBase(input: BuildGitActionsInput): boolean {
+  const finishedWorktree =
+    input.isPaseoOwnedWorktree && !input.isOnBaseBranch && input.aheadCount === 0;
+  return canMergeFromBase(input) && !finishedWorktree;
 }
