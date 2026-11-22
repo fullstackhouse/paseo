@@ -2381,6 +2381,8 @@ export class VoiceAssistantWebSocketServer {
         agentConfigApply: true,
         // COMPAT(networkTunnel): added in v0.17.6, remove gate after 2027-05-26.
         networkTunnel: true,
+        // COMPAT(checkoutCreateInitialBranch): added in v0.15.4 (FSH fork), remove gate after 2027-05-20.
+        checkoutCreateInitialBranch: true,
       },
     };
   }
