@@ -98,6 +98,9 @@ const runningGroupIconProps = densityIconProps("sm", (theme) => ({
 const waitingGroupIconProps = densityIconProps("sm", (theme) => ({
   color: getStatusDotColor({ theme, bucket: "waiting" }) ?? undefined,
 }));
+const blockedGroupIconProps = densityIconProps("sm", (theme) => ({
+  color: getStatusDotColor({ theme, bucket: "blocked" }) ?? undefined,
+}));
 
 const trash2LeadingIcon = <ThemedTrash2 size={14} uniProps={foregroundMutedColorMapping} />;
 const settingsLeadingIcon = <ThemedSettings size={14} uniProps={foregroundMutedColorMapping} />;
@@ -644,7 +647,7 @@ function StatusBucketIcon({ bucket }: { bucket: StatusBucket }): ReactElement {
     case "done":
       return <ThemedCircleCheck uniProps={mutedGroupIconProps} />;
     case "blocked":
-      return <ThemedCirclePause uniProps={mutedGroupIconProps} />;
+      return <ThemedCirclePause uniProps={blockedGroupIconProps} />;
   }
 }
 

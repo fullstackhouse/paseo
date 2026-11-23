@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import Check from "lucide-react-native/icons/check";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
+import CirclePause from "lucide-react-native/icons/circle-pause";
 import Folder from "lucide-react-native/icons/folder";
 import FolderGit2 from "lucide-react-native/icons/folder-git-2";
 import Monitor from "lucide-react-native/icons/monitor";
@@ -66,9 +67,16 @@ const foregroundMutedColorMapping = (theme: Theme) => ({
   color: theme.colors.foregroundMuted,
 });
 
+// Outlined, unlike needs-input's filled alert, so a blocked row and a row that needs you differ in
+// shape as well as hue.
+const blockedColorMapping = (theme: Theme) => ({
+  color: getStatusDotColor({ theme, bucket: "blocked" }) ?? undefined,
+});
+
 const ThemedCheck = withUnistyles(Check);
 const ThemedCircleAlert = withUnistyles(CircleAlert);
 const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
+const ThemedCirclePause = withUnistyles(CirclePause);
 
 export function SidebarWorkspaceRowFrame({
   workspace,
@@ -473,13 +481,22 @@ function WorkspaceStatusIndicator({
     );
   }
 
-  if (bucket === "done" || bucket === "blocked") {
+  if (bucket === "blocked") {
+    // Blocked asks nothing of you, but it is not finished either, so it gets its own yellow pause
+    // glyph instead of Done's dot. Without it a blocked row reads as done wherever the group
+    // header is out of view.
+    return (
+      <View style={styles.workspaceStatusDot} testID="workspace-status-indicator-blocked">
+        <ThemedCirclePause size={STATUS_INDICATOR_ALERT_SIZE} uniProps={blockedColorMapping} />
+      </View>
+    );
+  }
+
+  if (bucket === "done") {
     // An idle row still gets a dot rather than an empty slot. Nested rows are marked as
     // workspaces by indentation alone, and with nothing in the leading slot the rail has no
     // edge to read against — a workspace carrying its own glyph starts looking like a project
     // header. The dot is muted to half opacity so it holds the rail without reporting status.
-    // Blocked asks nothing of you either, so it shares Done's dot; status grouping puts it under its
-    // own header, and the row's accessibility label names it.
     return reserveIdleSpace ? (
       <View style={styles.workspaceStatusDot} testID={`workspace-status-indicator-${bucket}`}>
         <View style={styles.idleStatusDot} />
