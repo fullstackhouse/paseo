@@ -223,6 +223,7 @@ import { useRegisterAppShellToastChrome } from "@/components/toast-host";
 import { BAR_HEIGHT, supportsDesktopPaneSplits, useIsCompactFormFactor } from "@/constants/layout";
 import { getIsElectron, isNative, isWeb } from "@/constants/platform";
 import { buildHostRootRoute, buildSettingsHostRoute } from "@/utils/host-routes";
+import { forgetRestoredWorkspaceSelection } from "@/stores/navigation-active-workspace-store";
 import { useWorkspaceTerminals } from "@/screens/workspace/terminals/use-workspace-terminals";
 import type { TerminalProfile } from "@getpaseo/protocol/messages";
 import {
@@ -1413,6 +1414,19 @@ function WorkspaceScreenContent({
     recovery: workspaceRecovery.state,
     isLookingUpArchive: archive.pending,
   });
+  // Upstream shows an archived workspace's own screen; it is just as gone for a launch.
+  const isWorkspaceMissing =
+    workspaceRouteState.kind === "missing" || workspaceRouteState.kind === "archived";
+  // The app reopens the last workspace on launch. If it was archived elsewhere, forget it so
+  // the next launch does not land on this screen again. Only the selection restored from
+  // storage qualifies: one opened this session may just not have arrived yet.
+  useEffect(() => {
+    if (!isWorkspaceMissing) return;
+    forgetRestoredWorkspaceSelection({
+      serverId: normalizedServerId,
+      workspaceId: normalizedWorkspaceId,
+    });
+  }, [isWorkspaceMissing, normalizedServerId, normalizedWorkspaceId]);
   const workspaceHeaderCheckoutState = buildWorkspaceHeaderCheckoutState({
     isCheckoutStatusLoading,
     isError: checkoutQuery.isError,
