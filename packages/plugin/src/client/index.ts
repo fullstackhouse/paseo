@@ -34,6 +34,7 @@ export type {
   PluginWorkspaceStatus,
   PluginWorkspaceBlocker,
   PluginWorkspaceSummaryEntry,
+  PluginWorkspacePullRequest,
   PluginWorkspaceSummaryEntryProps,
   PluginIcon,
   PluginProviderIconProps,
