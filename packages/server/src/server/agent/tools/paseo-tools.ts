@@ -77,6 +77,7 @@ import { inheritWorkspaceBackground } from "../create-agent/intent.js";
 import type { VoiceCallerContext, VoiceSpeakHandler } from "../../voice-types.js";
 import type { FirstAgentContext } from "../../messages.js";
 import { everyMsToFiveFieldCron } from "@getpaseo/protocol/schedule/cadence";
+import { buildAgentDeepLink } from "@getpaseo/protocol/agent-deep-link";
 import { expandUserPath, isSameOrDescendantPath, resolvePathFromBase } from "../../path-utils.js";
 import type { TerminalManager } from "../../../terminal/terminal-manager.js";
 import { encodeTerminalKeyInput } from "@getpaseo/protocol/terminal-key-input";
@@ -277,9 +278,16 @@ const WorkspaceAutomationSummarySchema = z.object({
   title: z.string().nullable(),
   background: z.boolean().optional(),
   metadata: z.record(z.string(), z.unknown()),
+  url: z
+    .string()
+    .optional()
+    .describe("Opens the workspace in Paseo. Link it when you point the user at this workspace."),
 });
 
-function toWorkspaceAutomationSummary(workspace: PersistedWorkspaceRecord) {
+function toWorkspaceAutomationSummary(
+  workspace: PersistedWorkspaceRecord,
+  serverId: string | undefined,
+) {
   return {
     workspaceId: workspace.workspaceId,
     projectId: workspace.projectId,
@@ -294,7 +302,18 @@ function toWorkspaceAutomationSummary(workspace: PersistedWorkspaceRecord) {
     background: workspace.background,
     parentWorkspaceId: workspace.parentWorkspaceId,
     metadata: workspace.metadata ?? {},
+    ...(serverId
+      ? { url: buildWorkspaceDeepLink({ serverId, workspaceId: workspace.workspaceId }) }
+      : {}),
   };
+}
+
+// Mirrors the app's workspace route segment: URL-safe ids as-is, others as base64url.
+function buildWorkspaceDeepLink(input: { serverId: string; workspaceId: string }): string {
+  const segment = /^[A-Za-z0-9._~-]+$/.test(input.workspaceId)
+    ? input.workspaceId
+    : `b64_${Buffer.from(input.workspaceId, "utf8").toString("base64url")}`;
+  return `paseo://h/${encodeURIComponent(input.serverId)}/workspace/${encodeURIComponent(segment)}`;
 }
 
 function validateWorkspaceMetadataPatch(
@@ -1828,7 +1847,9 @@ function createToolCatalog(
 
       return {
         content: [],
-        structuredContent: ensureValidJson(toWorkspaceAutomationSummary(workspace)),
+        structuredContent: ensureValidJson(
+          toWorkspaceAutomationSummary(workspace, options.serverId),
+        ),
       };
     },
   );
@@ -1984,7 +2005,11 @@ function createToolCatalog(
           .describe("Maximum number of workspaces to return (default 20, max 100)."),
       },
       outputSchema: {
-        workspaces: z.array(WorkspaceDiscoveryItemSchema),
+        workspaces: z.array(
+          WorkspaceDiscoveryItemSchema.extend({
+            url: z.string().optional().describe("Opens the workspace in Paseo."),
+          }),
+        ),
         totalCount: z.number().int().nonnegative(),
         hasMore: z.boolean(),
       },
@@ -2000,7 +2025,17 @@ function createToolCatalog(
       return {
         content: [],
         structuredContent: ensureValidJson({
-          workspaces: result.workspaces.map(toWorkspaceMcpListItem),
+          workspaces: result.workspaces.map((workspace) => ({
+            ...toWorkspaceMcpListItem(workspace),
+            ...(options.serverId
+              ? {
+                  url: buildWorkspaceDeepLink({
+                    serverId: options.serverId,
+                    workspaceId: workspace.id,
+                  }),
+                }
+              : {}),
+          })),
           totalCount: result.totalCount,
           hasMore: result.hasMore,
         }),
@@ -2126,6 +2161,10 @@ function createToolCatalog(
         detached: z.boolean().optional(),
         subscribed: z.boolean().optional(),
         guidance: z.string().optional(),
+        url: z
+          .string()
+          .optional()
+          .describe("Opens the agent in Paseo. Link it when you point the user at this agent."),
       },
     },
     async (args: unknown) => {
@@ -2195,6 +2234,14 @@ function createToolCatalog(
           availableModes: currentSnapshot.availableModes,
           detached,
           subscribed,
+          ...(options.serverId
+            ? {
+                url: buildAgentDeepLink({
+                  serverId: options.serverId,
+                  agentId: currentSnapshot.id,
+                }),
+              }
+            : {}),
           ...(guidance ? { guidance } : {}),
         }),
       };
@@ -3264,7 +3311,7 @@ function createToolCatalog(
 
       return {
         content: [],
-        structuredContent: ensureValidJson(toWorkspaceAutomationSummary(updated)),
+        structuredContent: ensureValidJson(toWorkspaceAutomationSummary(updated, options.serverId)),
       };
     },
   );

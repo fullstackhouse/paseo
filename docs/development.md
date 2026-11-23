@@ -720,6 +720,10 @@ sending a message. Use `paseo://h/<server-id>/agent/<agent-id>`, or run
 `paseo agent open <agent-id>`. The CLI reads the local daemon's server ID by
 default; pass `--server <server-id>` when targeting another server.
 
+The Paseo MCP workspace tools and `create_agent` return
+`paseo://h/<server-id>/workspace/<workspace-id>` and `…/agent/<agent-id>` links
+as `url` so agents can link the workspaces they mention.
+
 ## Agent state
 
 Agent data lives at:
