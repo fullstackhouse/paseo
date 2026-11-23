@@ -53,6 +53,7 @@ import { PluginCommandCenterActions } from "@/plugins/command-center/registratio
 import { PluginShortcuts, pluginActionOwnerOrder } from "@/plugins/shortcuts";
 import { pluginRegistry } from "@/plugins/registry";
 import { AddProjectFlowHost } from "@/components/add-project-flow-host";
+import { FailedAgentsCalloutSource } from "@/failed-agents/callout-source";
 import { InterruptedAgentsCalloutSource } from "@/interrupted-agents/callout-source";
 import { DownloadToast } from "@/components/download-toast";
 import { QuittingOverlay } from "@/components/quitting-overlay";
@@ -559,6 +560,7 @@ function AppContainer({ children, chromeEnabled: chromeEnabledOverride }: AppCon
         <UpdateCalloutSource />
         <PluginUpdateCalloutSource />
         <InterruptedAgentsCalloutSource />
+        <FailedAgentsCalloutSource />
         <LegacyAgentSkillsMigration />
         <CommandCenterRootActions />
         <CommandCenterWorkspaceActions />
