@@ -1,5 +1,8 @@
 import { useMemo } from "react";
-import { MIN_EXPLORER_SIDEBAR_WIDTH } from "@/components/explorer-sidebar-layout";
+import {
+  DEFAULT_EXPLORER_SIDEBAR_WIDTH,
+  MIN_EXPLORER_SIDEBAR_WIDTH,
+} from "@/components/explorer-sidebar-layout";
 import { useExplorerActivePanelMinWidth } from "@/screens/workspace/explorer-sidebar/active-panel-min-width";
 import { useActiveWorkspaceRef } from "@/stores/navigation-active-workspace-store";
 import {
@@ -11,7 +14,6 @@ import {
 } from "@/stores/workspace-layout-store";
 import type { WorkspaceTab } from "@/workspace-tabs/model";
 
-const DEFAULT_EXPLORER_PREFERRED_WIDTH = 320;
 const EMPTY_EXPLORER_TABS: WorkspaceTab[] = [];
 
 export interface ActiveWorkspaceExplorerIntent {
@@ -37,7 +39,7 @@ export function useActiveWorkspaceExplorerIntent(input: {
   );
   // FSH: one Explorer width for every workspace.
   const preferredWidth = useWorkspaceLayoutStore(
-    (state) => state.explorerSidebarWidth ?? DEFAULT_EXPLORER_PREFERRED_WIDTH,
+    (state) => state.explorerSidebarWidth ?? DEFAULT_EXPLORER_SIDEBAR_WIDTH,
   );
   const activeWorkspaceLayout = useWorkspaceLayoutStore((state) =>
     open && activeWorkspaceKey ? (state.layoutByWorkspace[activeWorkspaceKey] ?? null) : null,
