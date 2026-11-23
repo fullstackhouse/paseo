@@ -168,6 +168,7 @@ import {
   resolveArchivedPreviewAgentId,
   resolveWorkspaceRouteState,
   type WorkspaceRouteState,
+  shouldInspectWorkspaceRecovery,
 } from "@/screens/workspace/workspace-route-state";
 import {
   canSyncVisibleAgents,
@@ -830,16 +831,6 @@ function useResolvedWorkspaceRouteState(input: {
       input.recovery,
     ],
   );
-}
-
-function shouldInspectWorkspaceRecovery(
-  hasHydratedWorkspaces: boolean,
-  workspace: WorkspaceDescriptor | null,
-  pendingOpenTarget: WorkspaceTabTarget | null,
-  requestedFromLink: boolean,
-): boolean {
-  const explicit = pendingOpenTarget?.kind === "agent" || requestedFromLink;
-  return explicit && hasHydratedWorkspaces && workspace === null;
 }
 
 function WorkspaceScreenGateFrame({ children }: { children: ReactNode }) {
