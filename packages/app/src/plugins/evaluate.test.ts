@@ -1062,10 +1062,11 @@ describe("evaluatePluginClientBundle", () => {
         `(function(require) {
       const shared = require("@getpaseo/plugin");
       const client = require("@getpaseo/plugin/client");
-      const { AgentChat, ExternalLink, Loading, Markdown, PullRequestPanel } = require(
+      const { AgentChat, ExternalLink, Loading, Markdown, Menu, PullRequestPanel } = require(
         "@getpaseo/plugin/client/ui",
       );
       if (typeof AgentChat !== "function") throw new Error("AgentChat");
+      if (typeof Menu !== "function") throw new Error("Menu");
       if (typeof Markdown !== "function") throw new Error("Markdown");
       if (typeof PullRequestPanel !== "function") throw new Error("PullRequestPanel");
       if (typeof ExternalLink !== "function") throw new Error("ExternalLink");
