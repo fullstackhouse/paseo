@@ -54,6 +54,8 @@ Choose `baseBranch` explicitly: `origin/main` selects the remote-tracking branch
 
 **`update_workspace`** — `{ workspaceId?, title?, metadata? }`. Update a workspace's user-visible title (`null` clears it back to the derived name) and/or patch its structured metadata. Omit `workspaceId` to update your current workspace on the calling daemon (pass `workspaceId` when targeting a remote `serverId`). `metadata` is a top-level JSON patch: keys replace their values, and `null` removes a key. Common keys include `issues` (array of issue URLs or refs) and `body`/`summary`/`notes`, alongside any custom JSON keys.
 
+Workspace descriptors and `create_agent` results carry a `url` (`paseo://h/…/workspace/…` or `…/agent/…`). When you point the user at a workspace or agent other than the one they are reading, write it as a Markdown link to that `url`, for example `[Explain: search A30](paseo://h/srv_1/workspace/wks_2f10)`. Tapping it opens the workspace in Paseo, including an archived one; a bare title gives them nothing to tap.
+
 **`archive_workspace`** — `{ workspaceId }`. Archives the workspace, its agents, and its terminals. Local directories remain; Paseo removes an owned worktree only after its final active workspace reference is archived.
 
 **`rename_workspace`** — `{ workspaceId?, title }`. Rename workspace (kept for backward compatibility; prefer `update_workspace` when also updating metadata).
