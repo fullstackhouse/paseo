@@ -171,10 +171,12 @@ import type { AgentMetric } from "@getpaseo/protocol/agent-types";
 import type {
   AttachmentMetadata,
   ComposerAttachment,
+  QuoteComposerAttachment,
   UserComposerAttachment,
   WorkspaceComposerAttachment,
 } from "@/attachments/types";
 import { selectedFileFromWebFile, type SelectedFile } from "@/attachments/selected-file";
+import { ComposerQuoteList, type ComposerQuoteListHandle } from "@/composer/quote-list";
 import { resolveComposerAttachmentSubmitFormat } from "@/composer/attachments/submit";
 import { ComposerInputProvider, type ComposerInput } from "@/composer/session";
 import type { ComposerFocusOptions } from "@/composer/model";
@@ -224,6 +226,15 @@ type AttachmentListUpdater =
 
 const EMPTY_ATTACHMENT_SCOPE_KEYS: readonly string[] = [];
 const NO_PLUGIN_CLIENT_SLASH_COMMANDS: PluginClientSlashCommand[] = [];
+
+function isBackspaceAtStart(event: ComposerKeyPressEvent): boolean {
+  const { selection } = event.input;
+  return (
+    event.key === "Backspace" && !event.hasModifier && selection.start === 0 && selection.end === 0
+  );
+}
+
+const noopCallback = () => {};
 
 function resolveIsComposerLocked(
   submitBehavior: "clear" | "preserve-and-lock",
@@ -412,7 +423,8 @@ function renderAttachmentTray(args: RenderAttachmentTrayArgs): ReactElement | nu
     handleRemoveAttachment,
     labels,
   } = args;
-  if (selectedAttachments.length === 0 && pendingFiles.length === 0) return null;
+  const hasPills = selectedAttachments.some((attachment) => attachment.kind !== "quote");
+  if (!hasPills && pendingFiles.length === 0) return null;
   return (
     <ComposerCompactAttachments
       serverId={serverId}
@@ -1864,6 +1876,10 @@ function ComposerContentImpl({
   const handleCommandKeyPress = useCallback(
     (event: ComposerKeyPressEvent) => {
       if (autocompleteRef.current?.onKeyPress(event)) return true;
+      if (isBackspaceAtStart(event) && quoteListRef.current?.focusLastComment()) {
+        event.preventDefault();
+        return true;
+      }
       const recalledText = recall.handleKeyPress(event, () =>
         selectAgentSentMessages(useSessionStore.getState().sessions[serverId], agentId),
       );
@@ -2165,6 +2181,35 @@ function ComposerContentImpl({
     [isFullscreen],
   );
 
+  const quoteListRef = useRef<ComposerQuoteListHandle | null>(null);
+  const quotes = useMemo(
+    () =>
+      selectedAttachments.filter(
+        (attachment): attachment is QuoteComposerAttachment => attachment.kind === "quote",
+      ),
+    [selectedAttachments],
+  );
+  const handleChangeQuote = useCallback(
+    (id: string, update: { text?: string; comment?: string }) => {
+      setSelectedAttachments((prev) =>
+        prev.map((attachment) =>
+          attachment.kind === "quote" && attachment.id === id
+            ? { ...attachment, ...update }
+            : attachment,
+        ),
+      );
+    },
+    [setSelectedAttachments],
+  );
+  const handleRemoveQuote = useCallback(
+    (id: string) => {
+      setSelectedAttachments((prev) =>
+        prev.filter((attachment) => attachment.kind !== "quote" || attachment.id !== id),
+      );
+    },
+    [setSelectedAttachments],
+  );
+
   const attachmentTray = useMemo(
     () =>
       renderAttachmentTray({
@@ -2193,6 +2238,26 @@ function ComposerContentImpl({
       pendingFiles,
       t,
     ],
+  );
+
+  const attachmentSlot = useMemo(
+    () =>
+      quotes.length > 0 ? (
+        <View style={styles.attachmentSlot}>
+          <ComposerQuoteList
+            ref={quoteListRef}
+            quotes={quotes}
+            disabled={isComposerLocked}
+            onChangeQuote={handleChangeQuote}
+            onRemove={handleRemoveQuote}
+            onFocusMessage={focusInput}
+          />
+          {attachmentTray}
+        </View>
+      ) : (
+        attachmentTray
+      ),
+    [attachmentTray, focusInput, handleChangeQuote, handleRemoveQuote, isComposerLocked, quotes],
   );
 
   const autocompleteConfiguration = useMemo(
@@ -2357,7 +2422,7 @@ function ComposerContentImpl({
         onSelectionChange={handleSelectionChange}
         onFocusChange={handleFocusChange}
         inputWrapperStyle={inputWrapperStyle}
-        attachmentSlot={attachmentTray}
+        attachmentSlot={attachmentSlot}
         inputMode={inputMode}
         readOnly={readOnly}
         textReplacement={textReplacement}
@@ -2560,6 +2625,9 @@ const styles = StyleSheet.create((theme: Theme) => ({
   },
   discPressed: {
     opacity: 0.7,
+  },
+  attachmentSlot: {
+    gap: theme.spacing[3],
   },
   tooltipRow: {
     flexDirection: "row",

@@ -86,6 +86,7 @@ import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { capAssistantMessageForRender, getUtf8ByteLength } from "./assistant-message-render-limit";
 import { getTurnDurationLabel } from "./assistant-turn-footer-label";
 import { getCompactionMarkerLabel } from "./message-compaction-label";
+import { splitQuotedMessage } from "@/utils/message-quotes";
 import { PlanCard } from "./plan-card";
 import { ToolCallDetailsContent } from "./tool-call-details";
 import { useToolCallSheet } from "./tool-call-sheet";
@@ -304,6 +305,24 @@ const userMessageStylesheet = StyleSheet.create((theme) => ({
         }
       : {}),
   },
+  quote: {
+    borderLeftWidth: 3,
+    borderLeftColor: theme.colors.borderAccent,
+    paddingLeft: theme.spacing[3],
+  },
+  segments: {
+    gap: theme.spacing[2],
+  },
+  quoteText: {
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.content,
+    ...(isWeb
+      ? {
+          lineHeight: Math.round(theme.fontSize.content * 1.4),
+          overflowWrap: "anywhere" as const,
+        }
+      : {}),
+  },
   attachmentPreviewContainer: {
     flexDirection: "row",
   },
@@ -412,6 +431,7 @@ export const UserMessage = memo(function UserMessage({
   const handleColumnLayout = useCallback((event: LayoutChangeEvent) => {
     setAttachmentLineWidth(event.nativeEvent.layout.width);
   }, []);
+  const segments = useMemo(() => splitQuotedMessage(message), [message]);
   const showTrailingRow = !isPending && hasText && (revealsWithoutHover || isHovered);
   const formattedTimestamp = useMemo(
     () => formatMessageTimestamp(new Date(timestamp)),
@@ -469,13 +489,34 @@ export const UserMessage = memo(function UserMessage({
               availableWidth={attachmentLineWidth}
             />
             {hasText ? (
-              <AppearanceText
-                selectable
-                style={userMessageStylesheet.text}
-                dataSet={MESSAGE_TEXT_DATASET}
-              >
-                {message}
-              </AppearanceText>
+              <View style={userMessageStylesheet.segments}>
+                {segments.map((segment) =>
+                  segment.kind === "quote" ? (
+                    <View
+                      key={segment.line}
+                      style={userMessageStylesheet.quote}
+                      testID="user-message-quote"
+                    >
+                      <AppearanceText
+                        selectable
+                        style={userMessageStylesheet.quoteText}
+                        dataSet={MESSAGE_TEXT_DATASET}
+                      >
+                        {segment.text}
+                      </AppearanceText>
+                    </View>
+                  ) : (
+                    <AppearanceText
+                      key={segment.line}
+                      selectable
+                      style={userMessageStylesheet.text}
+                      dataSet={MESSAGE_TEXT_DATASET}
+                    >
+                      {segment.text}
+                    </AppearanceText>
+                  ),
+                )}
+              </View>
             ) : null}
           </MessagePreview>
         </View>

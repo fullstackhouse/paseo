@@ -110,7 +110,9 @@ function useComposerAttachmentEntries({
     const downloaded = new Map(
       restoredUploads.map((upload, i) => [upload.id, restoredMetadata[i]]),
     );
-    const drafts = attachments.map((attachment, index) => {
+    // FSH: quotes render in ComposerQuoteList, numbered and with their comments.
+    const drafts = attachments.flatMap((attachment, index) => {
+      if (attachment.kind === "quote") return [];
       const upload = restoredUploadedImage(attachment);
       return describeComposerAttachment({
         serverId,
@@ -158,7 +160,7 @@ function useComposerAttachmentEntries({
 
 interface DescribeComposerAttachmentInput {
   serverId: string;
-  attachment: ComposerAttachment;
+  attachment: Exclude<ComposerAttachment, { kind: "quote" }>;
   /** The host's copy of a restored image, once downloaded. */
   downloadedImage: AttachmentMetadata | null;
   plugins: readonly InstalledPlugin[];
