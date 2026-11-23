@@ -7,6 +7,7 @@ import {
   useSidebarListBottomInsets,
 } from "@/components/sidebar/sidebar-list-scroll";
 import { SidebarToastStage } from "@/components/sidebar/sidebar-toast-region";
+import { SidebarDraftsSection } from "@/components/sidebar/sidebar-drafts-section";
 import { useSidebarWorkspacePinController } from "@/hooks/use-sidebar-workspace-pin";
 import { registerSidebarVisibleWorkspaceKeysReader } from "@/sidebar-selection";
 import { persistRowReorder, persistSectionReorder, toggleSidebarFold } from "./actions";
@@ -111,6 +112,8 @@ export function SidebarWorkspaceList({
             testID={projection.scrollTestID}
             scrollResetKey={scrollResetVersion}
           >
+            {/* FSH: unsent New workspace drafts lead the list in every grouping mode. */}
+            <SidebarDraftsSection onDraftPress={onBeforeCreateNavigate} />
             {projection.sections.map((section) => (
               <SidebarSectionView key={section.key} section={section} callbacks={callbacks} />
             ))}
