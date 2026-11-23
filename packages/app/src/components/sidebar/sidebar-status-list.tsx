@@ -77,6 +77,7 @@ import {
 import { SidebarShowMoreLink } from "@/components/sidebar/sidebar-group-link";
 import { SidebarGroupChevron, sidebarGroupStyles } from "@/components/sidebar/sidebar-group-header";
 import { WorkspacesSectionHeader } from "@/components/sidebar/workspaces-section-header";
+import { SidebarDraftsSection } from "@/components/sidebar/sidebar-drafts-section";
 import {
   selectCollapsedRow,
   selectSidebarGroupVisibility,
@@ -350,6 +351,7 @@ export function SidebarStatusWorkspaceList({
   ) : null;
   const content = (
     <>
+      <SidebarDraftsSection onDraftPress={onWorkspacePress} />
       {pinnedWorkspaces.length > 0 ? (
         <View testID="sidebar-pinned-section">
           <SidebarSectionHeader
