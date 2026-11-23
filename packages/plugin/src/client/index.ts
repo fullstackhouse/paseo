@@ -17,6 +17,7 @@ export type {
   PluginScreenParams,
   PluginOpenScreenInput,
   PluginScreenTarget,
+  AgentTimelinePosition,
   PluginScreenLocation,
   PluginSidebarItemProps,
   PluginSidebarViewController,
