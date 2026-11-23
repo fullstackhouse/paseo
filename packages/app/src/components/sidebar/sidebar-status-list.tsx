@@ -71,6 +71,7 @@ import {
   SidebarWorkspaceContextMenu,
   SidebarWorkspaceMenu,
 } from "@/components/sidebar/sidebar-workspace-menu";
+import { SidebarDraftsSection } from "@/components/sidebar/sidebar-drafts-section";
 import { SidebarSectionHeader } from "@/components/sidebar/sidebar-section-header";
 import { SidebarGroupToggleRow } from "@/components/sidebar/sidebar-group-toggle-row";
 import { selectSidebarGroupVisibility } from "@/components/sidebar/sidebar-group-visibility";
@@ -295,6 +296,7 @@ export function SidebarStatusWorkspaceList({
   );
   const content = (
     <>
+      <SidebarDraftsSection onDraftPress={onWorkspacePress} />
       {pinnedWorkspaces.length > 0 ? (
         <View style={styles.pinnedSection} testID="sidebar-pinned-section">
           <SidebarSectionHeader
