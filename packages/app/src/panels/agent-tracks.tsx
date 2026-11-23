@@ -7,6 +7,7 @@ import { WorkspaceDiffStatPill } from "@/composer/diff-stat-pill";
 import { AgentTaskList } from "@/composer/task-list";
 import { ComposerTrackBar } from "@/composer/tracks";
 import { useIsCompactFormFactor } from "@/constants/layout";
+import { RetryFailedTurnPill } from "@/failed-agents/retry-pill";
 import { usePaneContext } from "@/panels/pane-context";
 import { useSettings } from "@/hooks/use-settings";
 import { PluginComposerPillItems, PluginComposerPills } from "@/plugins";
@@ -141,6 +142,7 @@ export const AgentTracks = memo(function AgentTracks({
         bucket={backgroundWorkBucket}
       />
       <AgentHeartbeatsTrack serverId={serverId} agentId={agentId} />
+      <RetryFailedTurnPill serverId={serverId} agentId={agentId} />
       {parentAgentId ? <ParentAgentPill serverId={serverId} parentAgentId={parentAgentId} /> : null}
       <AgentTaskList tasks={tasks} />
       <SubagentsTrack

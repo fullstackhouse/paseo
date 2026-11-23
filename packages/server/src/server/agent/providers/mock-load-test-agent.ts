@@ -271,8 +271,15 @@ function shouldEmitLongOptionsPermission(prompt: AgentPromptInput): boolean {
   );
 }
 
-function shouldEmitTurnFailure(prompt: AgentPromptInput): boolean {
-  return /emit\s+(?:a\s+)?synthetic\s+turn\s+failure/i.test(promptToText(prompt));
+const DEFAULT_TURN_FAILURE_MESSAGE = "Requested mock provider failure";
+
+/** "Emit a synthetic turn failure[: <provider error text>]" fails the turn with that text. */
+function parseTurnFailureMessage(prompt: AgentPromptInput): string | null {
+  const match = /emit\s+(?:a\s+)?synthetic\s+turn\s+failure(?::\s*(.+))?/is.exec(
+    promptToText(prompt),
+  );
+  if (!match) return null;
+  return match[1]?.trim() || DEFAULT_TURN_FAILURE_MESSAGE;
 }
 
 function parseSteeringReplayShape(prompt: AgentPromptInput): SteeringReplayShape | null {
@@ -998,9 +1005,10 @@ export class MockLoadTestAgentSession implements AgentSession {
     const steeringReplayShape = parseSteeringReplayShape(prompt);
     const heldToolCallMs = parseHeldToolCallMs(prompt);
     const backgroundShellMs = parseBackgroundShellMs(prompt);
+    const turnFailureMessage = parseTurnFailureMessage(prompt);
     const scheduleTurn = () => {
-      if (shouldEmitTurnFailure(prompt)) {
-        this.scheduleFailedTurn(turn);
+      if (turnFailureMessage !== null) {
+        this.scheduleFailedTurn(turn, turnFailureMessage);
       } else if (promptToText(prompt) === "Stream separate Thinking paragraphs.") {
         this.emitTurnStarted(turn);
         this.emitTimeline(turn.turnId, { type: "reasoning", text: "Diagnostic first paragraph." });
@@ -1309,7 +1317,7 @@ export class MockLoadTestAgentSession implements AgentSession {
     turn.timer.unref?.();
   }
 
-  private scheduleFailedTurn(turn: ActiveTurn): void {
+  private scheduleFailedTurn(turn: ActiveTurn, error: string): void {
     turn.timer = setTimeout(() => {
       if (this.activeTurn !== turn) {
         return;
@@ -1321,7 +1329,7 @@ export class MockLoadTestAgentSession implements AgentSession {
         type: "turn_failed",
         provider: this.provider,
         turnId: turn.turnId,
-        error: "Requested mock provider failure",
+        error,
       });
       turn.resolve({
         sessionId: this.id,
