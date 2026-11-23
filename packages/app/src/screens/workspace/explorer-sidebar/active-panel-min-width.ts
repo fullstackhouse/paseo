@@ -15,8 +15,8 @@ import {
   type SplitPane,
 } from "@/stores/workspace-layout-store";
 import type { WorkspaceTab, WorkspaceTabTarget } from "@/workspace-tabs/model";
+import { DEFAULT_EXPLORER_SIDEBAR_WIDTH } from "@/components/explorer-sidebar-layout";
 
-const DEFAULT_EXPLORER_PREFERRED_WIDTH = 320;
 const EMPTY_EXPLORER_TABS: WorkspaceTab[] = [];
 
 export function resolveActiveExplorerPanelMinWidth(input: {
@@ -100,7 +100,7 @@ export function useActiveWorkspaceExplorerIntent(input: {
       : false,
   );
   const preferredWidth = useWorkspaceLayoutStore(
-    (state) => state.explorerSidebarWidth ?? DEFAULT_EXPLORER_PREFERRED_WIDTH,
+    (state) => state.explorerSidebarWidth ?? DEFAULT_EXPLORER_SIDEBAR_WIDTH,
   );
   const activeWorkspaceLayout = useWorkspaceLayoutStore((state) =>
     open && activeWorkspaceKey ? (state.layoutByWorkspace[activeWorkspaceKey] ?? null) : null,
