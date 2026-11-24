@@ -152,6 +152,7 @@ export const zhCN: TranslationResources = {
       profileGroupLabel: "配置文件",
       profileSearchKeywords: "配置文件 应用配置文件 代理配置文件 预设",
       updatePaseo: "更新 Paseo",
+      checkPaseoUpdates: "检查 Paseo 更新",
       modelGroupLabel: "模型",
       modelSearchKeywords: "切换模型 更改模型 设置模型 选择模型",
       themeSearchKeywords: "主题 切换主题 更改主题 外观 颜色",
@@ -1841,6 +1842,10 @@ export const zhCN: TranslationResources = {
         installed: "App 更新已安装。需要重启。",
         failed: "App 更新失败。",
         idle: "尚未检查更新状态。",
+      },
+      check: {
+        upToDate: "Paseo 已是最新版本（{{version}}）",
+        failed: "无法检查更新",
       },
       installError: "无法安装 desktop app 更新。",
       callout: {

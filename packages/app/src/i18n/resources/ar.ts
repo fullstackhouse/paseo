@@ -152,6 +152,7 @@ export const ar: TranslationResources = {
       profileGroupLabel: "الملف الشخصي",
       profileSearchKeywords: "ملف شخصي تطبيق ملف شخصي ملف الوكيل إعداد مسبق",
       updatePaseo: "تحديث Paseo",
+      checkPaseoUpdates: "التحقق من تحديثات Paseo",
       modelGroupLabel: "النموذج",
       modelSearchKeywords: "تبديل النموذج تغيير النموذج تعيين النموذج اختيار النموذج",
       themeSearchKeywords: "سمة تغيير السمة تبديل السمة المظهر اللون",
@@ -1872,6 +1873,10 @@ export const ar: TranslationResources = {
         installed: "تم تثبيت تحديث التطبيق. إعادة التشغيل مطلوبة.",
         failed: "فشل في تحديث التطبيق.",
         idle: "لم يتم التحقق من حالة التحديث بعد.",
+      },
+      check: {
+        upToDate: "Paseo محدَّث ({{version}})",
+        failed: "تعذّر التحقق من التحديثات",
       },
       installError: "غير قادر على تثبيت تحديث تطبيق سطح المكتب.",
       callout: {

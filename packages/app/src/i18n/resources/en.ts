@@ -150,6 +150,7 @@ export const en = {
       profileGroupLabel: "Profile",
       profileSearchKeywords: "profile apply profile agent profile preset",
       updatePaseo: "Update Paseo",
+      checkPaseoUpdates: "Check for Paseo updates",
       modelGroupLabel: "Model",
       modelSearchKeywords: "switch model change model set model select model",
       themeSearchKeywords: "theme change theme switch theme appearance color",
@@ -1885,6 +1886,10 @@ export const en = {
         installed: "App update installed. Restart required.",
         failed: "Failed to update app.",
         idle: "Update status has not been checked yet.",
+      },
+      check: {
+        upToDate: "Paseo is up to date ({{version}})",
+        failed: "Couldn't check for updates",
       },
       installError: "Unable to install the desktop app update.",
       callout: {
