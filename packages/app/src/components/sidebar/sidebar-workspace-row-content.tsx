@@ -55,6 +55,8 @@ import {
   SidebarWorkspaceArchiveButton,
 } from "@/components/sidebar/sidebar-workspace-menu";
 import { useWorkspaceLabelDefinitions } from "@/workspace-labels";
+import { WorkspaceTitleIcon } from "./workspace-title-icon";
+import { workspaceLeadingVisualKind } from "./workspace-leading-visual-kind";
 
 const needsInputColorMapping = (theme: Theme) => ({
   color: theme.colors.surface0,
@@ -163,6 +165,7 @@ export type SidebarWorkspaceRowSubject = Pick<
   | "waitingOn"
   | "heartbeatCount"
   | "prHint"
+  | "appearance"
 >;
 
 // A selection checkbox while selecting, the project icon on rows that sit outside their project's
@@ -188,12 +191,35 @@ function WorkspaceRowLeadingVisual({
   isArchived: boolean;
   reserveIdleStatusIndicatorSpace: boolean;
 }) {
+  // A plugin's mark on its own workspace: the avatar takes the project icon's place, so the row
+  // stands apart without spending title width; the icon says which plugin owns it.
+  const avatar = workspace.appearance?.avatar ?? null;
+  const avatarDataUri = useMemo(
+    () => (avatar === null ? null : `data:${avatar.mimeType};base64,${avatar.data}`),
+    [avatar],
+  );
+  const leadingKind = workspaceLeadingVisualKind({ avatarDataUri, leadingProjectName });
   if (isSelectionMode) {
     return (
       <WorkspaceSelectionCheckbox checked={isBulkSelected} workspaceKey={workspace.workspaceKey} />
     );
   }
-  if (leadingProjectName && workspace.projectViewKey !== null) {
+  if (leadingKind === "avatar" && avatarDataUri !== null) {
+    return (
+      <ProjectStatusIndicator
+        iconDataUri={null}
+        avatarDataUri={avatarDataUri}
+        displayName={workspace.name}
+        projectViewKey={workspace.projectViewKey ?? workspace.workspaceKey}
+        statusBucket={workspace.statusBucket}
+        backdrop={backdrop}
+        loading={isLoading}
+        archived={isArchived}
+        testID={`sidebar-row-avatar-${workspace.workspaceKey}`}
+      />
+    );
+  }
+  if (leadingKind === "project" && leadingProjectName && workspace.projectViewKey !== null) {
     return (
       <ProjectStatusIndicator
         iconDataUri={leadingProjectIconDataUri}
@@ -278,6 +304,8 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
     isArchiving: showArchiveIndicator,
   });
 
+  const titleIcon = workspace.appearance?.titleIcon ?? null;
+
   return (
     <View style={styles.workspaceRowContent}>
       <View style={styles.workspaceRowMain}>
@@ -296,6 +324,7 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
         </View>
         <View style={styles.workspaceContentColumn}>
           <View style={styles.workspaceTitleRow}>
+            <WorkspaceTitleIcon name={titleIcon} />
             {titleEditor ? (
               <View style={styles.workspaceTitleEditorSlot}>{titleEditor}</View>
             ) : (
