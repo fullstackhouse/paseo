@@ -916,6 +916,8 @@ export const zhCN: TranslationResources = {
         pullRequest: "拉取请求",
         terminalProfilesMenu: "终端配置",
         editTerminalProfiles: "编辑配置",
+        recentlyClosed: "最近关闭",
+        untitledAgent: "未命名 agent",
       },
       explorerSidebar: {
         open: "打开侧边面板",
