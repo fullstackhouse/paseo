@@ -1623,6 +1623,8 @@ export const zhCN: TranslationResources = {
         openFolderFailed: "无法打开文件夹",
         remove: "移除项目",
         removing: "正在移除...",
+        pin: "固定 project",
+        unpin: "取消固定 project",
       },
       confirmations: {
         removeTitle: "移除项目？",
@@ -1744,6 +1746,7 @@ export const zhCN: TranslationResources = {
   newWorkspace: {
     title: "新建工作区",
     recentProjects: "最近的项目",
+    pinnedProjects: "已固定的项目",
     create: "创建",
     startAnother: "再创建一个",
     isolation: {

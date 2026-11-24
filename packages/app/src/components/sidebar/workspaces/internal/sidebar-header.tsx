@@ -10,6 +10,8 @@ import CircleX from "lucide-react-native/icons/circle-x";
 import ExternalLink from "lucide-react-native/icons/external-link";
 import Settings from "lucide-react-native/icons/settings";
 import Trash2 from "lucide-react-native/icons/trash";
+import Pin from "lucide-react-native/icons/pin";
+import PinOff from "lucide-react-native/icons/pin-off";
 import type { DraggableListDragHandleProps } from "@/components/draggable-list.types";
 import { NoProjectFolderIcon } from "@/components/icons/no-project-folder-icon";
 import { PieCircleIcon } from "@/components/icons/pie-circle-icon";
@@ -28,6 +30,7 @@ import { sectionActionSlot } from "@/components/sidebar/sidebar-metrics";
 import { getSidebarRowBackdrop } from "@/components/sidebar/sidebar-row-backdrop";
 import { SidebarSectionHeader } from "@/components/sidebar/sidebar-section-header";
 import { SnoozedBlockedCounts } from "@/components/sidebar/sidebar-snoozed-section";
+import { usePinnedProjectsStore } from "@/projects/pins/store";
 import { useLongPressDragInteraction } from "@/components/sidebar/use-long-press-drag-interaction";
 import { WaitingRingIcon } from "@/components/status-ring/waiting";
 import {
@@ -67,6 +70,8 @@ import type { CreateTarget, Fold, Header, Mark, ProjectHeaderMenu } from "./type
 
 const ThemedExternalLink = withUnistyles(ExternalLink);
 const ThemedTrash2 = withUnistyles(Trash2);
+const ThemedPin = withUnistyles(Pin);
+const ThemedPinOff = withUnistyles(PinOff);
 const ThemedSettings = withUnistyles(Settings);
 const ThemedCircleAlert = withUnistyles(CircleAlert);
 const ThemedCircleCheck = withUnistyles(CircleCheck);
@@ -103,6 +108,8 @@ const blockedGroupIconProps = densityIconProps("sm", (theme) => ({
 }));
 
 const trash2LeadingIcon = <ThemedTrash2 size={14} uniProps={foregroundMutedColorMapping} />;
+const pinLeadingIcon = <ThemedPin size={14} uniProps={foregroundMutedColorMapping} />;
+const pinOffLeadingIcon = <ThemedPinOff size={14} uniProps={foregroundMutedColorMapping} />;
 const settingsLeadingIcon = <ThemedSettings size={14} uniProps={foregroundMutedColorMapping} />;
 const openInNewWindowLeadingIcon = (
   <ThemedExternalLink size={14} uniProps={foregroundMutedColorMapping} />
@@ -671,6 +678,9 @@ function ProjectMenuItems({
     if (!settingsTarget) return;
     router.navigate(buildProjectSettingsRoute(settingsTarget.serverId, settingsTarget.projectId));
   }, [settingsTarget]);
+  const isPinned = usePinnedProjectsStore((state) => state.pinnedViewKeys.includes(projectViewKey));
+  const togglePin = usePinnedProjectsStore((state) => state.togglePin);
+  const handleTogglePin = useCallback(() => togglePin(projectViewKey), [projectViewKey, togglePin]);
   const canOpenInNewWindow = getIsElectron() && projectPath.trim().length > 0;
   const handleOpenInNewWindow = useCallback(() => {
     const trimmedPath = projectPath.trim();
@@ -703,6 +713,13 @@ function ProjectMenuItems({
           {t("sidebar.project.actions.openNewWindow")}
         </ContextMenuItem>
       ) : null}
+      <ContextMenuItem
+        testID={`sidebar-project-menu-pin-${projectViewKey}`}
+        leading={isPinned ? pinOffLeadingIcon : pinLeadingIcon}
+        onSelect={handleTogglePin}
+      >
+        {isPinned ? t("sidebar.project.actions.unpin") : t("sidebar.project.actions.pin")}
+      </ContextMenuItem>
       <ProjectCategorySubTrigger projectViewKey={projectViewKey} />
       <OpenInFileManagerMenuItem
         serverId={localDaemonServerId}
