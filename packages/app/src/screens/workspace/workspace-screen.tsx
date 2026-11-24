@@ -171,6 +171,7 @@ import {
 import { HostRefusalHeaderButton } from "@/hosts/host-refusal-sheet";
 import { useActiveRefusalHost } from "@/hosts/host-refusal-sheet-state";
 import { useArchivedWorkspace, type ArchivedWorkspaceLookup } from "@/archived-workspaces";
+import { useLeaveRemovedWorkspace } from "@/screens/workspace/use-leave-removed-workspace";
 import { ArchivedWorkspacePreview } from "@/screens/workspace/archived-workspace-preview";
 import { useWorkspaceRecovery } from "@/workspace-recovery/use-workspace-recovery";
 import type { WorkspaceRecoveryModel } from "@/workspace-recovery/model";
@@ -1337,6 +1338,14 @@ function WorkspaceScreenContent({
     hasHydratedWorkspaces,
     recovery: workspaceRecovery.state,
     isLookingUpArchive: archive.pending,
+  });
+  useLeaveRemovedWorkspace({
+    serverId: normalizedServerId,
+    workspaceId: normalizedWorkspaceId,
+    workspace: workspaceDescriptor,
+    hasHydratedWorkspaces,
+    state: workspaceRouteState,
+    isRouteFocused,
   });
   // Upstream shows an archived workspace's own screen; it is just as gone for a launch.
   const isWorkspaceMissing =
