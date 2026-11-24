@@ -833,6 +833,8 @@ export interface PluginTimelineStreamItem {
    * duration, and stats.
    */
   source?: StreamItem;
+  /** The replaced stream item started a turn, so the plugin row starts it instead. */
+  replacesTurnTrigger?: boolean;
   timelineCursor?: TimelinePosition;
   turnId?: string;
   timestamp: Date;
