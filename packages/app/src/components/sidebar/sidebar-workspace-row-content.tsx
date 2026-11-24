@@ -55,6 +55,8 @@ import {
   SidebarWorkspaceArchiveButton,
 } from "@/components/sidebar/sidebar-workspace-menu";
 import { useWorkspaceLabelDefinitions } from "@/workspace-labels";
+import { WorkspaceTitleIcon } from "./workspace-title-icon";
+import { workspaceLeadingVisualKind } from "./workspace-leading-visual-kind";
 
 const needsInputColorMapping = (theme: Theme) => ({
   color: theme.colors.surface0,
@@ -226,12 +228,36 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
     isArchiving: showArchiveIndicator,
   });
 
+  // A plugin's mark on its own workspace: the avatar takes the project icon's place, so the row
+  // stands apart without spending title width; the icon says which plugin owns it.
+  const avatar = workspace.appearance?.avatar ?? null;
+  const avatarDataUri = useMemo(
+    () => (avatar === null ? null : `data:${avatar.mimeType};base64,${avatar.data}`),
+    [avatar],
+  );
+  const titleIcon = workspace.appearance?.titleIcon ?? null;
+  const leadingKind = workspaceLeadingVisualKind({ avatarDataUri, leadingProjectName });
+
   let leadingVisual: ReactNode;
   if (isSelectionMode) {
     leadingVisual = (
       <WorkspaceSelectionCheckbox checked={isBulkSelected} workspaceKey={workspace.workspaceKey} />
     );
-  } else if (leadingProjectName) {
+  } else if (leadingKind === "avatar" && avatarDataUri !== null) {
+    leadingVisual = (
+      <ProjectStatusIndicator
+        iconDataUri={null}
+        avatarDataUri={avatarDataUri}
+        displayName={workspace.name}
+        projectViewKey={workspace.projectViewKey}
+        statusBucket={workspace.statusBucket}
+        backdrop={backdrop}
+        loading={isLoading}
+        archived={isArchived}
+        testID={`sidebar-row-avatar-${workspace.workspaceKey}`}
+      />
+    );
+  } else if (leadingKind === "project" && leadingProjectName) {
     leadingVisual = (
       <ProjectStatusIndicator
         iconDataUri={leadingProjectIconDataUri}
@@ -261,6 +287,7 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
         <View style={leadingStyle}>{leadingVisual}</View>
         <View style={styles.workspaceContentColumn}>
           <View style={styles.workspaceTitleRow}>
+            <WorkspaceTitleIcon name={titleIcon} />
             {titleEditor ? (
               <View style={styles.workspaceTitleEditorSlot}>{titleEditor}</View>
             ) : (

@@ -31,6 +31,7 @@ function workspace(overrides: Partial<SidebarWorkspaceEntry> = {}): SidebarWorks
     archiveUnpushedCommitCount: null,
     scripts: [],
     hasRunningScripts: false,
+    appearance: null,
     statusEnteredAt: null,
     waitingOn: 0,
     heartbeatCount: 0,
