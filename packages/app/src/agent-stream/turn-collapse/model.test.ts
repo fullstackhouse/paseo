@@ -196,7 +196,7 @@ describe("collapseTurns", () => {
     const widget: StreamItem = {
       kind: "plugin",
       id: "asks/ask-1",
-      sourceId: "c2",
+      source: shell("c2"),
       timestamp: at,
       pluginId: "asks",
       pluginItemId: "ask-1",
@@ -209,6 +209,56 @@ describe("collapseTurns", () => {
     expect(ids(result.tail)).toEqual(["u1", "turn-summary:u1", "asks/ask-1", "final"]);
     expect(result.hostIdByHiddenRowId.has("asks/ask-1")).toBe(false);
     expect(result.summaryRowsByHostId.has("u1")).toBe(true);
+  });
+
+  it("folds a turn whose user message a plugin redrew", () => {
+    const answer = (id: string): StreamItem => ({
+      kind: "plugin",
+      id: `asks/${id}`,
+      source: user(id),
+      timestamp: at,
+      pluginId: "asks",
+      pluginItemId: id,
+      itemKind: "answer",
+      version: 1,
+      data: {},
+    });
+    const tail = [
+      user("u1"),
+      shell("c0"),
+      reply("first"),
+      answer("u2"),
+      shell("c1"),
+      reply("early"),
+      shell("c2"),
+      reply("final"),
+    ];
+
+    const result = collapse(tail);
+
+    expect(ids(result.tail)).toEqual([
+      "u1",
+      "turn-summary:u1",
+      "first",
+      "asks/u2",
+      "turn-summary:asks/u2",
+      "final",
+    ]);
+    expect(result.summaryRowsByHostId.get("asks/u2")?.tools).toMatchObject({ commandCount: 2 });
+    expect(result.hostIdByHiddenRowId.get("early")).toBe("asks/u2");
+
+    const withTurnIds = collapse(
+      tail.map((item, index) => Object.assign(item, { turnId: index < 3 ? "t1" : "t2" })),
+    );
+    expect(ids(withTurnIds.tail)).toEqual([
+      "u1",
+      "turn-summary:u1",
+      "first",
+      "asks/u2",
+      "turn-summary:asks/u2",
+      "final",
+    ]);
+    expect(withTurnIds.summaryRowsByHostId.has("asks/u2")).toBe(true);
   });
 
   it("folds a finished turn's work into a summary row under its user message and keeps the reply", () => {
