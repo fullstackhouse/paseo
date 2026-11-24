@@ -984,6 +984,8 @@ export class AgentManager {
   private mcpBaseUrl: string | null;
   private readonly mcpAuthToken: string | null;
   private readonly pluginSessions: PluginSessionsRuntime | undefined;
+  /** Agents whose stale plugin session reopen was already logged as deferred. */
+  private readonly deferredPluginReloads = new Set<string>();
   private paseoToolsEnabled = true;
   private paseoToolCatalogFactory: PaseoToolCatalogFactory | null = null;
   private readonly paseoToolPolicies = new Map<string, ProviderPaseoToolsPolicy | undefined>();
@@ -1127,7 +1129,27 @@ export class AgentManager {
   private async needsPluginSessionReload(agentId: string): Promise<boolean> {
     const agent = this.getAgent(agentId);
     if (!agent || agent.lifecycle === "closed" || this.hasInFlightRun(agentId)) return false;
-    return (await this.refreshPluginTools(agentId)).stale;
+    if (!(await this.refreshPluginTools(agentId)).stale) return false;
+    // Reopening the session would stop work that dies with the provider process.
+    if (this.hasActiveBackgroundWork(agentId)) {
+      this.logDeferredPluginSessionReload(agentId);
+      return false;
+    }
+    this.deferredPluginReloads.delete(agentId);
+    return true;
+  }
+
+  private logDeferredPluginSessionReload(agentId: string): void {
+    if (this.deferredPluginReloads.has(agentId)) return;
+    this.deferredPluginReloads.add(agentId);
+    const backgroundWorkItemCount = this.backgroundWork.list(agentId).length;
+    const runningSubagentCount = this.providerSubagents
+      .list(agentId)
+      .filter((subagent) => subagent.status === "running").length;
+    this.logger.info(
+      { agentId, backgroundWorkItemCount, runningSubagentCount },
+      "Deferring stale plugin session reopen while background work is active",
+    );
   }
 
   getPluginTools(agentId: string): readonly AttachedAgentTool[] {
@@ -1203,6 +1225,7 @@ export class AgentManager {
 
   private detachPluginTools(agentId: string): void {
     this.pluginSessions?.closeSession(agentId);
+    this.deferredPluginReloads.delete(agentId);
   }
 
   getPaseoToolPolicy(agentId: string): ProviderPaseoToolsPolicy | undefined {
@@ -1610,6 +1633,13 @@ export class AgentManager {
 
   setDaemonBackgroundWork(input: DaemonBackgroundWorkInput): void {
     this.publishBackgroundWork(input.agentId, this.backgroundWork.setDaemonBackgroundWork(input));
+  }
+
+  /** Work that dies with the provider process, so reopening the session would stop it. */
+  private hasActiveBackgroundWork(agentId: string): boolean {
+    return (
+      this.backgroundWork.list(agentId).length > 0 || this.hasRunningProviderSubagents(agentId)
+    );
   }
 
   removeDaemonBackgroundWork(key: DaemonBackgroundWorkKey): void {
