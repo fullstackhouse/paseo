@@ -9,6 +9,7 @@ import type {
   MutableDaemonToolsConfigPatch,
 } from "@getpaseo/protocol/messages";
 import { addProjectFlow, addProjectFlowInput, expectAddProjectTab } from "./add-project-flow";
+import { NO_SKILLS_INSTALLED_CONFIG } from "./agent-skills";
 import { connectDaemonClient } from "./daemon-client-loader";
 import { buildCreateAgentPreferences, buildSeededHost } from "./daemon-registry";
 import { startIsolatedHostDaemon, type IsolatedHostDaemonOptions } from "./isolated-host-daemon";
@@ -282,6 +283,7 @@ function claudeOnlyConfig(options: { withBrokenProvider: boolean }) {
   };
   return {
     agents: {
+      ...NO_SKILLS_INSTALLED_CONFIG.agents,
       providers: {
         codex: { enabled: false },
         copilot: { enabled: false },
