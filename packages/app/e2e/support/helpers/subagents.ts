@@ -200,7 +200,7 @@ export async function expectManagedSubagentArchived(
 }
 
 export async function archiveFinishedSubagents(page: Page): Promise<void> {
-  await page.getByRole("menuitem", { name: "Archive finished subagents" }).click();
+  await page.getByTestId("subagents-track-clear-done").click();
 }
 
 export async function expectZeroArchiveProgressTicker(page: Page): Promise<void> {
@@ -216,8 +216,9 @@ export async function expectArchiveFinishedRetry(
   failed: number,
   total: number,
 ): Promise<void> {
-  await expect(page.getByText(`Retry (${failed}/${total})`, { exact: true })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Archive finished subagents" })).toBeEnabled();
+  const clear = page.getByTestId("subagents-track-clear-done");
+  await expect(clear).toHaveText(`Retry (${failed}/${total})`);
+  await expect(clear).toBeEnabled();
 }
 
 export async function holdManagedSubagentArchiveRequest(
