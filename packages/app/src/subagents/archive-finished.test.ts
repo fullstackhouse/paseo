@@ -64,6 +64,43 @@ function deferred<T>() {
 }
 
 describe("createArchiveFinishedSubagents", () => {
+  it("clears done work without the failures, and failures only when asked", async () => {
+    const current = new Map([
+      ["done", managed("done")],
+      ["failed", managed("failed", "error")],
+    ]);
+    const archived: string[] = [];
+    const providerArchived: string[] = [];
+    const archive = createArchiveFinishedSubagents(
+      [
+        paseo("done"),
+        paseo("failed", "error"),
+        provider("native-done"),
+        provider("native-failed", "failed"),
+      ],
+      {
+        parentAgentId: "parent",
+        getManagedSubagent: ({ agentId: id }) => current.get(id),
+        archiveManagedSubagentsBatch: (items) => {
+          archived.push(...items.map((item) => item.address.agentId));
+        },
+        whenManagedSubagentSettled: async () => {},
+        archiveProviderSubagents: async (ids) => {
+          providerArchived.push(...ids);
+          return { archivedIds: [...ids], skippedIds: [], dismissedIds: [], failures: [] };
+        },
+      },
+    );
+
+    await archive.archiveFinished("done");
+    expect(archived).toEqual(["done"]);
+    expect(providerArchived).toEqual(["native-done"]);
+
+    await archive.archiveFinished("failed");
+    expect(archived).toEqual(["done", "failed"]);
+    expect(providerArchived).toEqual(["native-done", "native-failed"]);
+  });
+
   it("dispatches provider and Paseo finished rows in parallel in one synchronous turn without a progress ticker", async () => {
     const settledFirst = deferred<void>();
     const settledSecond = deferred<void>();

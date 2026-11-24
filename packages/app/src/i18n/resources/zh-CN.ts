@@ -2685,6 +2685,16 @@ export const zhCN: TranslationResources = {
     archiveTooltip: "归档子智能体",
     archiveFinishedAction: "归档已完成的子智能体",
     archiveFinishedRetry: "重试 ({{failed}}/{{total}})",
+    retryAction: "重试 {{label}}",
+    clear: "清除",
+    clearDoneAction: "归档已完成的 subagent",
+    clearFailedAction: "归档失败的 subagent",
+    groups: {
+      failed: "失败 · {{count}}",
+      needsInput: "需要输入 · {{count}}",
+      working: "进行中 · {{count}}",
+      done: "已完成 · {{count}}",
+    },
   },
   panels: {
     renderError: {

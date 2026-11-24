@@ -7,12 +7,13 @@ import { toErrorMessage } from "@/utils/error-messages";
 import {
   createArchiveFinishedSubagents,
   type ArchiveFinishedOutcome,
+  type ArchiveScope,
   type ArchiveFinishedState,
   type ArchiveFinishedSubagents,
 } from "./archive-finished";
 import type { SubagentRow } from "./select";
 
-export type { ArchiveFinishedStatus } from "./archive-finished";
+export type { ArchiveFinishedStatus, ArchiveScope } from "./archive-finished";
 
 export interface UseArchiveFinishedSubagentsInput {
   serverId: string;
@@ -22,7 +23,7 @@ export interface UseArchiveFinishedSubagentsInput {
 }
 
 export interface ArchiveFinishedSubagentsCapability extends ArchiveFinishedState {
-  archiveFinished: () => Promise<ArchiveFinishedOutcome>;
+  archiveFinished: (scope?: ArchiveScope) => Promise<ArchiveFinishedOutcome>;
 }
 
 export function useArchiveFinishedSubagents({
