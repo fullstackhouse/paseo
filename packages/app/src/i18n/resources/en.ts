@@ -911,6 +911,8 @@ export const en = {
         pullRequest: "Pull request",
         terminalProfilesMenu: "Terminal profiles",
         editTerminalProfiles: "Edit profiles",
+        recentlyClosed: "Recently closed",
+        untitledAgent: "Untitled agent",
       },
       explorerSidebar: {
         open: "Open Explorer sidebar",

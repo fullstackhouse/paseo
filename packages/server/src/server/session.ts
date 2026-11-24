@@ -1283,7 +1283,11 @@ export class Session {
       getProject: (projectId) => this.projectRegistry.get(projectId),
       isDirectory: (path) => this.filesystem.isDirectory(path),
       unarchiveWorkspace: async (workspace) => {
-        await this.workspaceProvisioning.ensureWorkspaceRecordUnarchived(workspace);
+        // FSH: pass the archive's stamp so the agents it closed come back with the workspace.
+        await this.workspaceProvisioning.ensureWorkspaceRecordUnarchived(
+          workspace,
+          workspace.archivedAt,
+        );
       },
       waitForDeferredPublication: (workspaceId) =>
         this.workspaceRegistry.waitForDeferredPublication?.(workspaceId) ?? Promise.resolve(false),

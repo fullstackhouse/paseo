@@ -920,6 +920,8 @@ export const ar: TranslationResources = {
         pullRequest: "طلب السحب",
         terminalProfilesMenu: "Terminal profiles",
         editTerminalProfiles: "Edit profiles",
+        recentlyClosed: "المغلقة مؤخرًا",
+        untitledAgent: "وكيل بلا عنوان",
       },
       explorerSidebar: {
         open: "افتح اللوحة الجانبية",

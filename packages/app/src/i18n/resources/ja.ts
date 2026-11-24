@@ -919,6 +919,8 @@ export const ja: TranslationResources = {
         pullRequest: "プルリクエスト",
         terminalProfilesMenu: "ターミナルプロファイル",
         editTerminalProfiles: "プロファイルを編集",
+        recentlyClosed: "最近閉じたタブ",
+        untitledAgent: "無題のエージェント",
       },
       explorerSidebar: {
         open: "サイドパネルを開く",

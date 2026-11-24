@@ -150,6 +150,7 @@ function matchesAgentStructuralFilter(
       return false;
     }
   }
+
   return true;
 }
 
