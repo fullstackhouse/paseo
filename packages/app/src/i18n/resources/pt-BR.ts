@@ -840,6 +840,8 @@ export const ptBR: TranslationResources = {
         pullRequest: "Pull request",
         terminalProfilesMenu: "Perfis de terminal",
         editTerminalProfiles: "Editar perfis",
+        recentlyClosed: "Fechados recentemente",
+        untitledAgent: "Agente sem título",
       },
       explorerSidebar: {
         open: "Abrir painel lateral",

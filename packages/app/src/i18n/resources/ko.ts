@@ -838,6 +838,8 @@ export const ko: TranslationResources = {
         pullRequest: "풀 리퀘스트",
         terminalProfilesMenu: "터미널 프로필",
         editTerminalProfiles: "프로필 편집",
+        recentlyClosed: "최근 닫은 탭",
+        untitledAgent: "제목 없는 에이전트",
       },
       explorerSidebar: {
         open: "사이드 패널 열기",
