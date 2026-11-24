@@ -18,6 +18,7 @@ import {
   useWindowDimensions,
   type LayoutChangeEvent,
   type PointerEvent,
+  type ScrollView,
 } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import {
@@ -61,6 +62,7 @@ import {
   resolveSheetCanvasScrollContentHeight,
   resolveSheetCanvasStaticContentHeight,
 } from "./menu-sheet-layout";
+import { ScrollRevealContent } from "../reveal-in-scroll";
 import type { Alignment, Placement } from "../anchor";
 import type { KeyboardFocusScope } from "@/keyboard";
 
@@ -957,15 +959,17 @@ function MenuSheetScrollView({
     }),
     [safeAreaInsets.bottom],
   );
+  const scrollRef = useRef<ScrollView>(null);
   return (
     <BottomSheetScrollView
+      ref={scrollRef}
       dataSet={dataSet}
       contentContainerStyle={contentStyle}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
       testID={testID ? `${testID}-content` : undefined}
     >
-      {children}
+      <ScrollRevealContent scrollRef={scrollRef}>{children}</ScrollRevealContent>
     </BottomSheetScrollView>
   );
 }
