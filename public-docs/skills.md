@@ -21,7 +21,7 @@ Built-in skills pair with Paseo's [built-in tools](/docs/mcp#built-in-paseo-tool
 
 ## Installation
 
-Install skills on the host where your agents run using either method:
+A host installs all Paseo skills on its first start, unless skills are already installed. Turn them off in Settings and they stay off. To install them yourself, use either method:
 
 - **In Paseo:** open **Settings → Host → Tools & prompts → Paseo skills** and choose which skills to install on that host.
 - **From the terminal:** run `npx skills add getpaseo/paseo` on the machine where your agents run.
