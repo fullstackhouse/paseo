@@ -1,5 +1,6 @@
+import { useMemo } from "react";
 import { sidebarMetrics } from "@/components/sidebar/sidebar-metrics";
-import { ActivityIndicator, View, type ViewStyle } from "react-native";
+import { ActivityIndicator, Image, View, type ViewStyle } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
@@ -100,6 +101,7 @@ export function ProjectLeadingVisual({
 // only its contents change.
 export function ProjectStatusIndicator({
   iconDataUri,
+  avatarDataUri = null,
   displayName,
   projectViewKey,
   statusBucket,
@@ -109,6 +111,8 @@ export function ProjectStatusIndicator({
   testID,
 }: {
   iconDataUri: string | null;
+  /** A person's image drawn round in place of the project icon, carrying the same badge. */
+  avatarDataUri?: string | null;
   displayName: string;
   projectViewKey: string;
   statusBucket: SidebarStateBucket | null;
@@ -138,11 +142,15 @@ export function ProjectStatusIndicator({
     >
       <View style={styles.projectIconBox} testID="sidebar-project-icon-box">
         <View style={archived && archivedRowRecedes(backdrop) && archivedMarkStyles.receded}>
+          {avatarDataUri === null ? (
           <ProjectIcon
             iconDataUri={iconDataUri}
             placeholderInitial={placeholderInitial}
             projectViewKey={projectViewKey}
           />
+          ) : (
+            <Avatar dataUri={avatarDataUri} />
+          )}
         </View>
         {archived || badgeContent === null || badgeBucket === null ? null : (
           <ProjectStatusBadge
@@ -154,6 +162,11 @@ export function ProjectStatusIndicator({
       </View>
     </View>
   );
+}
+
+function Avatar({ dataUri }: { dataUri: string }) {
+  const source = useMemo(() => ({ uri: dataUri }), [dataUri]);
+  return <Image source={source} style={styles.avatar} accessibilityIgnoresInvertColors />;
 }
 
 function ProjectStatusBadge({
@@ -278,6 +291,11 @@ const styles = StyleSheet.create((theme) => {
     },
     projectIconFallbackText: {
       fontSize: 9,
+    },
+    avatar: {
+      width: densityIconBox("md"),
+      height: densityIconBox("md"),
+      borderRadius: theme.borderRadius.full,
     },
     // The shell the alert and dot statuses share. It straddles the icon's bottom-right corner
     // (half in, half out) so the lettered project box stays readable. The shell is a knockout:

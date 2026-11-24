@@ -467,7 +467,8 @@ function cachePath(paseoHome: string, projectId: string): string {
   return join(paseoHome, "projects", "icons", `${key}.bin`);
 }
 
-function detectMimeType(buffer: Buffer): string | null {
+/** The image type of `buffer` from its magic bytes, or null when it is not an image Paseo draws. */
+export function detectImageMimeType(buffer: Buffer): string | null {
   if (buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
     return "image/png";
   }
@@ -492,7 +493,7 @@ function validateIcon(buffer: Buffer): { bytes: Buffer; icon: ProjectIcon } {
   if (buffer.length === 0 || buffer.length > MAX_ICON_BYTES) {
     throw new InvalidProjectIconError(ICON_TOO_LARGE_ERROR);
   }
-  const detected = detectMimeType(buffer);
+  const detected = detectImageMimeType(buffer);
   if (!detected) throw new InvalidProjectIconError("Unsupported or invalid icon file");
   const { buffer: normalized, mimeType } = unwrapIcoPngFrame(buffer, detected);
   const size = getImageDimensions(normalized, mimeType);

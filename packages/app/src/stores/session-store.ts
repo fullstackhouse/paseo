@@ -44,6 +44,7 @@ import type {
   WorkspaceDescriptorPayload,
   WorkspaceProjectDescriptorPayload,
   ProjectLastAgentSetup,
+  WorkspaceAppearance,
   WorkspaceManualGroup,
 } from "@getpaseo/protocol/messages";
 import {
@@ -150,6 +151,8 @@ export interface WorkspaceDescriptor {
   snoozedUntil?: string | null;
   /** The sidebar group the user moved this idle workspace to, until a turn or a newer agent status. */
   manualGroup?: WorkspaceManualGroup | null;
+  /** How a plugin marks the workspace's sidebar row: an avatar and a title icon. */
+  appearance?: WorkspaceAppearance | null;
   labels?: string[];
   metadata?: Record<string, JsonValue>;
   status: WorkspaceDescriptorPayload["status"];
@@ -236,6 +239,8 @@ export function normalizeWorkspaceDescriptor(
     branch: payload.branch ?? null,
     pinnedAt: payload.pinnedAt ?? null,
     ...normalizeWorkspaceAttentionFields(payload),
+    // COMPAT(workspaceAppearance): hosts without plugin appearances omit it.
+    appearance: payload.appearance ?? null,
     // COMPAT(workspaceLabels): old daemons omit assignments.
     labels: payload.labels ?? [],
     metadata: payload.metadata ?? {},
