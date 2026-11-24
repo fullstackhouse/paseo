@@ -128,7 +128,7 @@ function staysVisibleWhenCollapsed(item: StreamItem): boolean {
     isTurnTrigger(item) ||
     item.kind === "compaction" ||
     item.kind === "provider_switch" ||
-    (item.kind === "plugin" && item.sourceKind !== "assistant_message")
+    (item.kind === "plugin" && item.source?.kind !== "assistant_message")
   );
 }
 
@@ -236,7 +236,10 @@ export function collapseTurns(input: CollapseTurnsInput): TurnCollapse {
   const flushRun = (runEnd: number) => {
     const host = tail[runStart - 1];
     const isClosed = runEnd < tail.length || !input.isLatestTurnOpen;
-    if (!host || (host.kind !== "user_message" && host.kind !== "tool_call")) {
+    if (
+      !host ||
+      (host.kind !== "user_message" && host.kind !== "tool_call" && !isTurnTrigger(host))
+    ) {
       output.push(...tail.slice(runStart, runEnd));
       return;
     }
