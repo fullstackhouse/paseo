@@ -282,16 +282,14 @@ test("restart recovery defaults on and persists opt-out and custom prompt", asyn
   await openSettingsHost(page, serverId);
   await openHostSection(page, serverId, "daemon");
   await expectRestartRecoveryEnabled(page, true);
-  await setRestartRecoveryEnabled(page, false);
-  await page.reload();
-  await expectRestartRecoveryEnabled(page, false);
-  await setRestartRecoveryEnabled(page, true);
   await expectRestartRecoveryPrompt(page, "Resume working.");
   await editRestartRecoveryPrompt(page, "Continue the interrupted work.");
   await setRestartRecoveryEnabled(page, false);
   await page.reload();
   await expectRestartRecoveryEnabled(page, false);
   await setRestartRecoveryEnabled(page, true);
+  await page.reload();
+  await expectRestartRecoveryEnabled(page, true);
   await expectRestartRecoveryPrompt(page, "Continue the interrupted work.");
   await editRestartRecoveryPrompt(page, "Resume working.");
 });
