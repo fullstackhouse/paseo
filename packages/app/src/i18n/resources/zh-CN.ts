@@ -4094,6 +4094,8 @@ export const zhCN: TranslationResources = {
       updateErrorTitle: "无法更新提供商",
       actions: {
         menu: "{{name}} 的操作",
+        configure: "配置",
+        configureProvider: "配置 {{name}}",
         remove: "移除提供商",
         removing: "正在移除...",
       },

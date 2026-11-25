@@ -12,6 +12,7 @@ import {
   type JsonValue,
   type McpToolIdentity,
   type ProviderOptions,
+  type ProviderSettingsScreen,
   type ProviderSwitchContextSummary,
   type ProviderSwitchTimelineItem,
   type ToolPolicy,
@@ -173,6 +174,8 @@ export interface ProviderSnapshotEntry {
   /** User-picked model IDs, in display order. Pickers show these first and fold the rest. */
   shownModels?: string[];
   supportsPlanApproval?: boolean;
+  /** Plugin settings screen that configures this provider. */
+  settingsScreen?: ProviderSettingsScreen;
 }
 
 export interface AgentCreateConfigParent {

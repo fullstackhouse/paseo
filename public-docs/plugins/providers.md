@@ -223,7 +223,10 @@ itself. Set `mcp` on a permission request for an MCP tool so the policy can matc
 For persisted host-scoped plugin settings, use the handle returned by `server.registerSettings()`.
 Read it in catalog and session callbacks, and subscribe when the provider keeps in-memory
 configuration. See [settings](/docs/reference/plugins#persisted-values) for the `read()` and `subscribe()`
-contract.
+contract. When users must set something before the provider works, such as an API key, edit it on a
+plugin settings screen and name that screen in `settingsScreen` on the registration; **Settings →
+Providers** links to it with a **Configure** button. See
+[`ProviderRegistration.settingsScreen`](/docs/reference/plugins#providers).
 
 Create the native session with the selected catalog values, then publish its effective state:
 
