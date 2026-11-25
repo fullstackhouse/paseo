@@ -1120,6 +1120,8 @@ export const AgentSnapshotPayloadSchema = z.object({
   localWaitingOn: z.number().int().nonnegative().optional(),
   activeTurn: AgentActiveTurnPayloadSchema.nullable().optional(),
   nextTurnPending: z.boolean().optional(),
+  // Time in finished turns. The open turn is activeTurn and is not in the total.
+  workedMs: z.number().optional(),
   capabilities: AgentCapabilityFlagsSchema,
   currentModeId: z.string().nullable(),
   availableModes: z.array(AgentModeSchema),
@@ -6188,6 +6190,9 @@ export const ProviderSubagentDescriptorPayloadSchema = z.object({
   subtitle: z.string().nullable().optional(),
   // COMPAT(providerSubagentArchive): added in v0.23.0, remove after 2027-06-16; null/absent = active.
   archivedAt: z.string().nullable().optional(),
+  // Time in finished runs. The open run, if any, started at runStartedAt and is not in the total.
+  workedMs: z.number().optional(),
+  runStartedAt: z.string().nullable().optional(),
 });
 
 export type ProviderSubagentDescriptorPayload = z.infer<

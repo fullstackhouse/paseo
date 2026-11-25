@@ -270,10 +270,11 @@ async function observeSubagent(
     const timestamp = normalizeProviderReplayTimestamp(entry.timestamp);
     if (!seenEntry) firstTimestamp = timestamp;
     seenEntry = true;
-    lastTimestamp = timestamp;
     Object.assign(runtime, readRuntime(entry));
     usage = readUsage(entry) ?? usage;
+    if (isPrompt(entry)) timeline.push(...observeResume(link.id, lastTimestamp, timestamp));
     childTail = readChildTail(entry, childTail);
+    lastTimestamp = readMessageTimestamp(entry, timestamp) ?? lastTimestamp;
     recordReplayToolOwners(toolOwners, entry, link.id);
     for (const item of await convertEntry(entry)) {
       timeline.push({ kind: "timeline", id: link.id, item, ...(timestamp ? { timestamp } : {}) });
@@ -305,6 +306,34 @@ async function observeSubagent(
 }
 
 /**
+ * A prompt starts a run, so the one before it ended at the child's previous message. How it ended
+ * doesn't matter: a reply, a handback, an API error and a killed process all leave the child idle
+ * until the prompt. The status is replaced at once and only closes the run.
+ */
+function observeResume(
+  id: string,
+  finishedAt: string | null,
+  resumedAt: string | null,
+): SubagentObservation[] {
+  if (!finishedAt || !resumedAt || Date.parse(resumedAt) <= Date.parse(finishedAt)) return [];
+  return [
+    { kind: "status", id, status: "completed", timestamp: finishedAt },
+    { kind: "status", id, status: "running", timestamp: resumedAt },
+  ];
+}
+
+/** Other records, such as attachments, can be written while the child is idle. */
+function readMessageTimestamp(entry: ClaudeReplayEntry, timestamp: string | null): string | null {
+  return entry.type === "user" || entry.type === "assistant" ? timestamp : null;
+}
+
+function isPrompt(entry: ClaudeReplayEntry): boolean {
+  if (entry.type !== "user") return false;
+  const texts = readUserTexts(entry);
+  return texts.length > 0 && !texts.some(isClaudeInterruptPlaceholderText);
+}
+
+/**
  * What the child's transcript ends on. `handback` is set while its last act was a
  * `SubagentHandback` call: Claude Code ends an auto-mode child's run with that call, so the last
  * assistant entry has `stop_reason: "tool_use"` and never `"end_turn"`.
@@ -325,7 +354,11 @@ function readChildTail(entry: ClaudeReplayEntry, previous: ChildTail): ChildTail
   const texts = readUserTexts(entry);
   if (texts.length === 0) return markHandbackDelivered(entry, previous);
   return {
-    status: texts.some(isClaudeInterruptPlaceholderText) ? "canceled" : null,
+    status: texts.some(isClaudeInterruptPlaceholderText)
+      ? "canceled"
+      : previous.status === "canceled"
+        ? "running"
+        : null,
     handback: null,
   };
 }
