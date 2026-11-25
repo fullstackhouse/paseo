@@ -23,6 +23,8 @@ import {
 } from "@/plugins/workspace-row-badge-items";
 import { DiffStat } from "@/components/diff-stat";
 import { CheckIndicator } from "./check-indicator";
+import { InProgressBadges } from "./in-progress-badges";
+import { selectInProgressBadges } from "./in-progress-items";
 import type { CheckSummary, CheckSummaryState } from "./check-summary";
 import { SIDEBAR_ROW_META_LINE } from "@/components/sidebar/sidebar-metrics";
 import { selectMetaRowItems, type MetaRowItem } from "./meta-items";
@@ -53,6 +55,15 @@ const EMPTY_LABELS: readonly WorkspaceLabelDefinition[] = [];
 const mutedMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
 const dangerMapping = (theme: Theme) => ({ color: theme.colors.statusDanger });
 
+/** The workspace behind a meta line, with the in-progress facts its sidebar group comes from. */
+export interface MetaLineWorkspace {
+  serverId: string;
+  workspaceId: string;
+  inProgressNotMoving?: number;
+  inProgressReason?: "working" | "blocked" | null;
+  inProgressReasonCount?: number;
+}
+
 /**
  * The line of workspace facts under a title: which host it lives on, its change request, that
  * change request's CI, any running service, and the labels someone put on it. Everything the
@@ -77,7 +88,7 @@ export function WorkspaceMetaRow({
   serviceSummary: WorkspaceServiceSummary | null;
   labels?: readonly WorkspaceLabelDefinition[];
   /** The real workspace behind the row; previews leave it out and get no plugin items. */
-  workspace?: { serverId: string; workspaceId: string } | null;
+  workspace?: MetaLineWorkspace | null;
 }) {
   const { rowItems, checksDisplay } = useSidebarMetaPreferences();
   const items = selectMetaRowItems({
@@ -109,7 +120,8 @@ export function WorkspaceMetaRow({
  * read first, and it stays the same height as the rest of the line.
  *
  * Plugin items follow everything the row knows itself. They are direct children of the line, so
- * one that renders nothing takes no space.
+ * one that renders nothing takes no space. The in-progress badges are the row's own facts, so they
+ * come before the plugin items: they say why in-progress work put the row in its group.
  */
 export function WorkspaceMetaLine({
   items,
@@ -119,17 +131,24 @@ export function WorkspaceMetaLine({
   items: readonly MetaRowItem[];
   hostBadge: HostBadgeModel | null;
   /** The real workspace behind the line; leave it out and the line gets no plugin items. */
-  workspace?: { serverId: string; workspaceId: string } | null;
+  workspace?: MetaLineWorkspace | null;
 }) {
   const pluginItems = usePluginWorkspaceRowBadgeItems(workspace?.serverId ?? null);
+  const inProgressBadges = selectInProgressBadges({
+    notMoving: workspace?.inProgressNotMoving,
+    reason: workspace?.inProgressReason,
+    reasonCount: workspace?.inProgressReasonCount,
+  });
+  const hasPluginItems = Boolean(workspace) && pluginItems.length > 0;
 
-  if (items.length === 0 && (!workspace || pluginItems.length === 0)) return null;
+  if (items.length === 0 && !hasPluginItems && inProgressBadges.length === 0) return null;
 
   return (
     <View style={styles.row}>
       {items.map((item, index) => (
         <MetaItemNode key={item.kind} item={item} hostBadge={hostBadge} leading={index === 0} />
       ))}
+      <InProgressBadges badges={inProgressBadges} />
       {workspace ? (
         <PluginWorkspaceRowBadgeItems targets={pluginItems} workspaceId={workspace.workspaceId} />
       ) : null}

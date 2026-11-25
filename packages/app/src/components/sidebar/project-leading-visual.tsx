@@ -114,6 +114,7 @@ export function ProjectStatusIndicator({
   backdrop,
   loading = false,
   archived = false,
+  still = false,
   testID,
 }: {
   iconDataUri: string | null;
@@ -127,6 +128,8 @@ export function ProjectStatusIndicator({
   loading?: boolean;
   /** An archived workspace has no status: no badge, and the icon recedes with the row. */
   archived?: boolean;
+  /** Running, but nothing of the workspace's own runs a turn: a still dot instead of the ring. */
+  still?: boolean;
   testID?: string;
 }) {
   const placeholderInitial = projectIconInitial(displayName);
@@ -163,6 +166,7 @@ export function ProjectStatusIndicator({
             content={badgeContent}
             statusBucket={badgeBucket}
             backdrop={backdrop}
+            still={still && !loading}
           />
         )}
       </View>
@@ -179,16 +183,21 @@ function ProjectStatusBadge({
   content,
   statusBucket,
   backdrop,
+  still,
 }: {
   content: ProjectStatusBadgeContent;
   statusBucket: SidebarStateBucket;
   backdrop: SidebarSurfaceBackdrop;
+  still: boolean;
 }) {
   const { t } = useTranslation();
   // Running skips the shell. The ring is wider than the 12pt shell and carries its own knockout,
   // so nesting it inside would clip it against the very thing that was meant to separate it from
   // the icon. It anchors to the same corner instead, growing around the centre the dot had.
-  if (content.kind === "dot" && (content.bucket === "running" || content.bucket === "waiting")) {
+  if (
+    content.kind === "dot" &&
+    ((content.bucket === "running" && !still) || content.bucket === "waiting")
+  ) {
     return (
       <View
         role="status"
