@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import * as ReactNative from "react-native";
 import { describe, expect, it } from "vitest";
 import { useRevealedText } from "@/hooks/use-revealed-text";
+import { openUrlOrPaseoAppLink } from "@/utils/open-paseo-app-link";
 import {
   OMITTED_REACT_NATIVE_EXPORTS,
   createPluginReactNativeRuntime,
@@ -853,6 +854,17 @@ describe("evaluatePluginClientBundle", () => {
       `),
     );
     expect(plugin.surfaces[0]?.Component).toBe(useRevealedText);
+  });
+
+  it("gives plugins an openExternalUrl that opens paseo:// app links in the app", () => {
+    const plugin = evaluatePluginClientBundle(
+      "app-links",
+      bundle(`
+        const { openExternalUrl } = require("@getpaseo/plugin/client");
+        plugin.addScreen({ id: "links", title: "Links", Component: openExternalUrl });
+      `),
+    );
+    expect(plugin.surfaces[0]?.Component).toBe(openUrlOrPaseoAppLink);
   });
 
   it("keeps shared and client runtime exports separate", () => {
