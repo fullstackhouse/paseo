@@ -152,6 +152,13 @@ export interface ProviderSnapshotEntry {
   /** User-picked model IDs, in display order. Pickers show these first and fold the rest. */
   shownModels?: string[];
   supportsPlanApproval?: boolean;
+  /** Plugin settings screen that configures this provider. */
+  settingsScreen?: ProviderSettingsScreen;
+}
+
+export interface ProviderSettingsScreen {
+  pluginId: string;
+  screenId: string;
 }
 
 export interface AgentFeatureToggle {
