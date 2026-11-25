@@ -77,8 +77,9 @@ it("sizes dock allocation synchronously on Frame 1 from ShellLayout without onLa
         </ViewportProvider>,
       );
     });
-    // Settled immediately on Frame 1 without waiting for an onLayout pass
-    expect(dockWidth()).toBe(320);
+    // Settled immediately on Frame 1 without waiting for an onLayout pass.
+    // FSH: the Explorer sidebar opens at 420px (#190).
+    expect(dockWidth()).toBe(420);
     const initialRenderCount = workspaceRenders;
     const dock = host.querySelector('[role="complementary"]');
 
