@@ -89,6 +89,8 @@ export interface Agent {
   /** Everything the agent waits on once its turn ends. Absent from older daemons. */
   waitingOn?: number;
   turn: TurnLiveness;
+  /** Time in finished turns; absent from hosts that don't record it. */
+  workedMs?: number;
   createdAt: Date;
   updatedAt: Date;
   lastUserMessageAt: Date | null;

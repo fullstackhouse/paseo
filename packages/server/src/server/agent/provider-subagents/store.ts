@@ -22,6 +22,13 @@ export interface ProviderSubagentDescriptor {
   toolCallId: string | null;
   cwd: string | null;
   subtitle: string | null;
+  /**
+   * Time in finished runs. Idle time between runs is not work. Absent on children stored before
+   * work was recorded.
+   */
+  workedMs?: number;
+  /** When the open run started, or null while the child is not running. */
+  runStartedAt?: string | null;
 }
 
 export type ProviderSubagentInputEvent =
@@ -65,6 +72,10 @@ function childScope(parentAgentId: string, subagentId: string): TimelineScope {
   return { agentId: parentAgentId, subagentId };
 }
 
+function workKey(parentAgentId: string, subagentId: string): string {
+  return `${parentAgentId}\u0000${subagentId}`;
+}
+
 /**
  * Sticky upsert semantics for a descriptor field: an omitted value preserves what is stored, an
  * explicit `null` clears it. Providers observe these fields incrementally, so a partial upsert
@@ -74,11 +85,41 @@ function stickyField<T>(next: T | undefined, previous: T | null | undefined): T 
   return next === undefined ? (previous ?? null) : next;
 }
 
+interface ProviderSubagentWork {
+  workedMs: number;
+  runStartedAt: string | null;
+}
+
+function advanceWork(
+  previous: ProviderSubagentDescriptor | undefined,
+  lastRunEndedAt: string | undefined,
+  next: Pick<ProviderSubagentDescriptor, "status" | "updatedAt">,
+): ProviderSubagentWork {
+  // Descriptors stored before work was recorded have neither field.
+  const workedMs = previous?.workedMs ?? 0;
+  const runStartedAt = previous?.runStartedAt ?? null;
+  const timestamp = next.updatedAt;
+  if (next.status === "running") {
+    if (runStartedAt !== null) return { workedMs, runStartedAt };
+    // A run that starts before the last one ended is history replayed over a finished child, so
+    // its time is already in the total.
+    const isReplay =
+      lastRunEndedAt !== undefined && Date.parse(timestamp) < Date.parse(lastRunEndedAt);
+    return { workedMs: isReplay ? 0 : workedMs, runStartedAt: timestamp };
+  }
+  if (runStartedAt === null) return { workedMs, runStartedAt };
+  const runMs = Math.max(0, Date.parse(timestamp) - Date.parse(runStartedAt));
+  return { workedMs: workedMs + runMs, runStartedAt: null };
+}
+
 /**
  * Applies provider child events to the parent's timeline, which stores each child's descriptor,
  * history and retirement next to the parent's own history.
  */
 export class ProviderSubagentStore {
+  /** When each child's last run ended, to tell a replayed run from a new one. */
+  private readonly lastRunEndedAt = new Map<string, string>();
+
   constructor(private readonly timeline: AgentTimeline) {}
 
   /** Resolves null when the event belongs to a retired child; nothing is recorded. */
@@ -90,6 +131,7 @@ export class ProviderSubagentStore {
     const scope = childScope(parentAgentId, event.id);
     if (event.type === "remove") {
       if (!(await this.timeline.removeChild(scope))) return null;
+      this.lastRunEndedAt.delete(workKey(parentAgentId, event.id));
       return { type: "remove", parentAgentId, subagentId: event.id };
     }
 
@@ -109,24 +151,36 @@ export class ProviderSubagentStore {
       };
     }
 
+    const key = workKey(parentAgentId, event.id);
+    let wasRunning = false;
     const subagent = await this.timeline.recordChild(scope, (previous) => {
+      wasRunning = Boolean(previous?.runStartedAt);
       const timestamp = event.timestamp ?? new Date().toISOString();
+      const status = event.status ?? previous?.status ?? "running";
       return {
         id: event.id,
         parentAgentId,
         provider,
         title: stickyField(event.title, previous?.title),
         description: stickyField(event.description, previous?.description),
-        status: event.status ?? previous?.status ?? "running",
+        status,
         createdAt: previous?.createdAt ?? timestamp,
         updatedAt: timestamp,
         toolCallId: stickyField(event.toolCallId, previous?.toolCallId),
         cwd: stickyField(event.cwd, previous?.cwd),
         subtitle: stickyField(event.subtitle, previous?.subtitle),
         parentSubagentId: stickyField(event.parentSubagentId, previous?.parentSubagentId),
+        ...advanceWork(previous ?? undefined, this.lastRunEndedAt.get(key), {
+          status,
+          updatedAt: timestamp,
+        }),
       };
     });
-    return subagent ? { type: "upsert", subagent } : null;
+    if (!subagent) return null;
+    if (wasRunning && subagent.runStartedAt === null) {
+      this.lastRunEndedAt.set(key, subagent.updatedAt);
+    }
+    return { type: "upsert", subagent };
   }
 
   /**
@@ -231,6 +285,7 @@ export class ProviderSubagentStore {
   async deleteParent(parentAgentId: string): Promise<ProviderSubagentStoreEvent[]> {
     const listed = await this.list(parentAgentId);
     await this.timeline.delete({ agentId: parentAgentId });
+    for (const child of listed) this.lastRunEndedAt.delete(workKey(parentAgentId, child.id));
     return listed.map((child) => ({ type: "remove", parentAgentId, subagentId: child.id }));
   }
 }

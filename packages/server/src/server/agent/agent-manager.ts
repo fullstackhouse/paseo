@@ -343,6 +343,7 @@ interface ResumeAgentOptions {
   createdAt?: Date;
   updatedAt?: Date;
   lastUserMessageAt?: Date | null;
+  workedMs?: number;
   labels?: Record<string, string>;
   metadata?: AgentMetadata;
   workspaceId?: string;
@@ -791,6 +792,10 @@ interface ManagedAgentBase {
   lastUserMessageAt: Date | null;
   activeTurnId: string | null;
   activeTurnStartedAt: Date | null;
+  /**
+   * Time in finished turns, without the open one. Absent when turns ran before this was recorded.
+   */
+  workedMs?: number;
   lastUsage?: AgentUsage;
   /** Provider-owned session metrics, replaced whole on every provider update. */
   sessionMetrics?: AgentMetric[];
@@ -1219,6 +1224,7 @@ function toResumeOptionsFromStored(storedRecord: StoredAgentRecord) {
     lastUserMessageAt: storedRecord.lastUserMessageAt
       ? new Date(storedRecord.lastUserMessageAt)
       : null,
+    workedMs: storedRecord.workedMs,
     labels: storedRecord.labels,
     metadata: storedRecord.metadata,
     workspaceId: storedRecord.workspaceId,
@@ -1311,6 +1317,13 @@ function extractSwitchSourceFromStored(storedRecord: StoredAgentRecord) {
 
 const PROVIDER_AVAILABILITY_TTL_MS = 60_000;
 const PROVIDER_AVAILABILITY_ERROR_TTL_MS = 10_000;
+
+function totalWorkedMs(
+  agent: Pick<ManagedAgentBase, "workedMs" | "activeTurnStartedAt">,
+): number | undefined {
+  if (agent.workedMs === undefined || !agent.activeTurnStartedAt) return agent.workedMs;
+  return agent.workedMs + Math.max(0, Date.now() - agent.activeTurnStartedAt.getTime());
+}
 
 export class AgentManager {
   private readonly pluginLifecycle: PluginLifecycle | undefined;
@@ -2522,6 +2535,7 @@ export class AgentManager {
     await this.requireExternalMcpSupport(session, providerLaunchConfig, launchContext);
     const agent = await this.registerSession(session, storedConfig, resolvedAgentId, {
       launchedOptions,
+      workedMs: 0,
       labels: options.labels,
       metadata: options.metadata,
       initialTitle: options.initialTitle,
@@ -3505,6 +3519,7 @@ export class AgentManager {
         createdAt: existing.createdAt,
         updatedAt: existing.updatedAt,
         lastUserMessageAt: existing.lastUserMessageAt,
+        workedMs: closedExisting?.workedMs ?? existing.workedMs,
         lastUsage: preservedLastUsage,
         sessionMetrics: preservedSessionMetrics,
         lastError: preservedLastError,
@@ -4110,6 +4125,7 @@ export class AgentManager {
         activeForegroundTurnId: null,
         activeTurnId: null,
         activeTurnStartedAt: null,
+        workedMs: record.workedMs,
         foregroundTurnWaiters: new Set(),
         finalizedForegroundTurnIds: new Set(),
         unsubscribeSession: null,
@@ -5649,6 +5665,7 @@ export class AgentManager {
   }
 
   private openActiveTurn(agent: ActiveManagedAgent, turnId: string, startedAt: Date): void {
+    agent.workedMs = totalWorkedMs(agent);
     agent.activeTurnId = turnId;
     agent.activeTurnStartedAt = startedAt;
   }
@@ -5661,6 +5678,7 @@ export class AgentManager {
     if (fromHistory) return "stale";
     if (!agent.activeTurnId) return "untracked";
     if (turnId && agent.activeTurnId !== turnId) return "stale";
+    agent.workedMs = totalWorkedMs(agent);
     agent.activeTurnId = null;
     agent.activeTurnStartedAt = null;
     return "closed_current";
@@ -6954,6 +6972,7 @@ export class AgentManager {
       createdAt?: Date;
       updatedAt?: Date;
       lastUserMessageAt?: Date | null;
+      workedMs?: number;
       labels?: Record<string, string>;
       metadata?: AgentMetadata;
       providerHistory?: readonly TimelineEntry[];
@@ -7025,6 +7044,7 @@ export class AgentManager {
         }),
         now,
         background: options?.background === true,
+        workedMs: options?.workedMs,
         options:
           timelineInit.kind === "imported" &&
           timelineInit.sessionMetrics !== undefined &&
@@ -7284,6 +7304,7 @@ export class AgentManager {
     effectiveOptions: ProviderOptions;
     now: Date;
     background: boolean;
+    workedMs: number | undefined;
     options:
       | {
           createdAt?: Date;
@@ -7303,7 +7324,7 @@ export class AgentManager {
         }
       | undefined;
   }): ActiveManagedAgent {
-    const { resolvedAgentId, session, config, effectiveOptions, now, options } = params;
+    const { resolvedAgentId, session, config, effectiveOptions, now, workedMs, options } = params;
     return {
       id: resolvedAgentId,
       provider: config.provider,
@@ -7333,6 +7354,7 @@ export class AgentManager {
       activeForegroundTurnId: null,
       activeTurnId: null,
       activeTurnStartedAt: null,
+      workedMs,
       foregroundTurnWaiters: new Set<ForegroundTurnWaiter>(),
       finalizedForegroundTurnIds: new Set<string>(),
       unsubscribeSession: null,
@@ -7379,6 +7401,7 @@ export class AgentManager {
       activeForegroundTurnId: null,
       activeTurnId: null,
       activeTurnStartedAt: null,
+      workedMs: totalWorkedMs(agent),
       pendingPermissions: new Map(),
       bufferedPermissionResolutions: new Map(),
       inFlightPermissionResponses: new Set(),
