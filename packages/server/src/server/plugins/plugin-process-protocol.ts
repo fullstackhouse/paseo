@@ -34,6 +34,7 @@ export interface PluginProviderMetadata {
   description?: string;
   iconPath?: string;
   docsUrl?: string;
+  settingsScreen?: string;
 }
 
 export interface PluginProviderInstallationMetadata {
@@ -187,6 +188,7 @@ const providerMetadataSchema = z
     description: z.string().optional(),
     iconPath: z.string().optional(),
     docsUrl: z.string().optional(),
+    settingsScreen: z.string().min(1).optional(),
     requiresConfiguration: z.boolean().optional(),
     catalogRefresh: ProviderCatalogRefreshModeSchema.optional(),
     hasCatalogCacheKey: z.boolean().optional(),

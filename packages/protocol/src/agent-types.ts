@@ -139,6 +139,13 @@ export interface ProviderSnapshotEntry {
   /** The provider can run a session behind an `agent.open.before` wrap. Absent means it cannot. */
   launchWrap?: boolean;
   supportsPlanApproval?: boolean;
+  /** Plugin settings screen that configures this provider. */
+  settingsScreen?: ProviderSettingsScreen;
+}
+
+export interface ProviderSettingsScreen {
+  pluginId: string;
+  screenId: string;
 }
 
 export interface AgentFeatureToggle {

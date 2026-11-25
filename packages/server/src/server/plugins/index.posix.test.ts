@@ -622,6 +622,7 @@ export default function contribute(server) {
   server.registerProvider({
     id: "plugin-agent",
     label: "Plugin agent",
+    settingsScreen: "agent-settings",
     async connect() { throw new Error("not opened by this test"); },
   });
   return () => {};
@@ -632,7 +633,12 @@ export default function contribute(server) {
     await service.start();
     await service.installDirectory({ path: directory });
     expect(service.getProviderRegistrations()).toMatchObject([
-      { id: "plugin-agent", label: "Plugin agent" },
+      {
+        id: "plugin-agent",
+        label: "Plugin agent",
+        pluginId: "provider-lifecycle",
+        settingsScreen: "agent-settings",
+      },
     ]);
 
     await service.disablePlugin("provider-lifecycle");

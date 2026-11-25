@@ -237,6 +237,11 @@ export function createPluginWorker(options: {
         provider.command.some((part) => typeof part !== "string" || !part.trim()))
     )
       throw new Error(`Invalid command for plugin provider ${id}`);
+    if (
+      provider.settingsScreen !== undefined &&
+      (typeof provider.settingsScreen !== "string" || !provider.settingsScreen.trim())
+    )
+      throw new Error(`Invalid settings screen for plugin provider ${id}`);
     if (providers.has(id)) throw new Error(`Duplicate plugin provider ID: ${id}`);
     providers.set(id, { ...provider, id });
   }
@@ -320,6 +325,7 @@ export function createPluginWorker(options: {
       description: provider.description,
       iconPath: provider.icon,
       docsUrl: provider.docsUrl,
+      settingsScreen: provider.settingsScreen?.trim(),
       requiresConfiguration: provider.requiresConfiguration,
       catalogRefresh: provider.catalogRefresh,
       hasCatalogCacheKey: provider.getCatalogCacheKey !== undefined,

@@ -468,6 +468,8 @@ export const ProviderSnapshotEntrySchema = z.object({
   defaultModeId: z.string().nullable().optional(),
   launchWrap: z.boolean().optional(),
   supportsPlanApproval: z.boolean().optional(),
+  /** Plugin settings screen that configures this provider. */
+  settingsScreen: z.object({ pluginId: z.string(), screenId: z.string() }).optional(),
 });
 
 export const CompactProviderSnapshotModelSchema = AgentModelDefinitionSchema.omit({
