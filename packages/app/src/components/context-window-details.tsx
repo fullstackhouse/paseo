@@ -3,6 +3,7 @@ import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import type { AgentMetric } from "@getpaseo/protocol/agent-types";
 import { AgentUsage } from "@/usage";
+import { ContextWindowExternalSession } from "./context-window-external-session";
 import { formatTokenCount } from "./context-window-meter.utils";
 import { MetricsList } from "./metrics-list";
 
@@ -19,7 +20,7 @@ interface ContextWindowDetailsProps {
   sessionMetrics: AgentMetric[];
   /** The hover card and tooltip title themselves; the sheet's header carries the title instead. */
   showTitle: boolean;
-  /** Whether the usage cards have a Refresh button; without one they show their freshness. */
+  /** Whether the surface takes presses: usage cards get Refresh, the external session Copy and Open. */
   refreshable: boolean;
 }
 
@@ -62,6 +63,11 @@ export function ContextWindowDetails({
         {sessionCost && !providerReportsCost ? (
           <Text style={styles.detail}>{t("contextWindow.sessionCost", { cost: sessionCost })}</Text>
         ) : null}
+        <ContextWindowExternalSession
+          serverId={serverId}
+          agentId={agentId}
+          interactive={refreshable}
+        />
       </View>
       {sessionMetrics.length > 0 ? <MetricsList metrics={sessionMetrics} /> : null}
       <AgentUsage serverId={serverId} agentId={agentId} refreshable={refreshable} />

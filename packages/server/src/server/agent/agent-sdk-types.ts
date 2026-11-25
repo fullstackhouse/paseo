@@ -2,6 +2,7 @@ import type { TimelineDelivery } from "./timeline-delivery.js";
 export type { TimelineDelivery } from "./timeline-delivery.js";
 import {
   AGENT_MODE_PERMISSION_TIERS,
+  type AgentExternalSession,
   type AgentMetric,
   type AgentModePermissionTier,
   type AgentOptionControl,
@@ -638,6 +639,7 @@ export interface AgentRuntimeInfo {
   thinkingOptionId?: string | null;
   modeId?: string | null;
   extra?: AgentMetadata;
+  externalSession?: AgentExternalSession | null;
 }
 
 export type AgentSlashCommandKind = "command" | "skill";
