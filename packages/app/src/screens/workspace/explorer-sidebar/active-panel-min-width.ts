@@ -15,7 +15,6 @@ import {
   type SplitPane,
 } from "@/stores/workspace-layout-store";
 import type { WorkspaceTab, WorkspaceTabTarget } from "@/workspace-tabs/model";
-import { DEFAULT_EXPLORER_SIDEBAR_WIDTH } from "@/components/explorer-sidebar-layout";
 
 const EMPTY_EXPLORER_TABS: WorkspaceTab[] = [];
 
@@ -78,7 +77,8 @@ export function useExplorerActivePanelMinWidth(input: {
 
 export interface ActiveWorkspaceExplorerIntent {
   readonly open: boolean;
-  readonly preferredWidth: number;
+  /** The width the user dragged the sidebar to, or null for the default. */
+  readonly preferredWidth: number | null;
   readonly minWidth: number;
 }
 
@@ -99,9 +99,8 @@ export function useActiveWorkspaceExplorerIntent(input: {
       ? selectIsExplorerSidebarVisible(state, activeWorkspaceKey)
       : false,
   );
-  const preferredWidth = useWorkspaceLayoutStore(
-    (state) => state.explorerSidebarWidth ?? DEFAULT_EXPLORER_SIDEBAR_WIDTH,
-  );
+  // Null until the user drags the sidebar: the default width then depends on the room left.
+  const preferredWidth = useWorkspaceLayoutStore((state) => state.explorerSidebarWidth);
   const activeWorkspaceLayout = useWorkspaceLayoutStore((state) =>
     open && activeWorkspaceKey ? (state.layoutByWorkspace[activeWorkspaceKey] ?? null) : null,
   );
