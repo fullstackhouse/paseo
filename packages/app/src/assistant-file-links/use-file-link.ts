@@ -4,8 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useStableEvent } from "@/hooks/use-stable-event";
 import type { OpenFileDisposition } from "@/workspace/file-open";
 import { shouldRouteWorkspaceUrlToProxiedBrowser } from "@/desktop/browser/proxy";
-import { openExternalUrl } from "@/utils/open-external-url";
-import { openPaseoAppLink } from "@/utils/open-paseo-app-link";
+import { openUrlOrPaseoAppLink } from "@/utils/open-paseo-app-link";
 import { parsePaseoAppLink } from "@/utils/paseo-app-link";
 import { formatFileLinkTooltipPath } from "./tooltip-path";
 import type { InlinePathTarget } from "./parse";
@@ -393,12 +392,9 @@ async function dispatchExternalUrl(input: {
   ) {
     return;
   }
-  const appLink = parsePaseoAppLink(input.url);
-  if (appLink) {
-    openPaseoAppLink(appLink);
-    return;
-  }
+  // paseo:// links open in the app, never in the proxied browser.
   if (
+    parsePaseoAppLink(input.url) === null &&
     current.onOpenBrowserUrl &&
     current.serverId &&
     shouldRouteWorkspaceUrlToProxiedBrowser({ serverId: current.serverId, url: input.url })
@@ -406,7 +402,7 @@ async function dispatchExternalUrl(input: {
     current.onOpenBrowserUrl(input.url);
     return;
   }
-  await openExternalUrl(input.url);
+  await openUrlOrPaseoAppLink(input.url);
 }
 
 async function dispatchUnresolvedError(input: {
