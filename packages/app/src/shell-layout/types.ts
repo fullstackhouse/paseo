@@ -51,7 +51,8 @@ export interface ShellIntent {
   readonly leadingWantedDocked: boolean;
   readonly leadingPreferredWidth: number;
   readonly trailingWantedOpen: boolean;
-  readonly trailingPreferredWidth: number;
+  /** The width the user set, or null for the default (FSH: it gives way to keep the tab row). */
+  readonly trailingPreferredWidth: number | null;
   readonly trailingMinWidth: number;
   /** Route-specific center minimum (e.g. split settings = 720, workspace = 0). */
   readonly centerMinWidth: number;

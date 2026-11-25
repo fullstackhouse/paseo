@@ -150,12 +150,12 @@ function resolveTrailingWidth(input: {
   canDockSidebars: boolean;
   viewportWidth: number;
   workspaceRowWidth: number;
-  requestedWidth: number;
+  requestedWidth: number | null;
   minWidth: number;
 }): number {
   if (input.placement === "dock") {
     return resolveExplorerSidebarWidth({
-      requestedWidth: input.requestedWidth,
+      requestedWidth: input.requestedWidth ?? undefined,
       containerWidth: input.workspaceRowWidth,
       minWidth: input.minWidth,
     });

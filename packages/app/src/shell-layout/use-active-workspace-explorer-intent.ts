@@ -1,8 +1,5 @@
 import { useMemo } from "react";
-import {
-  DEFAULT_EXPLORER_SIDEBAR_WIDTH,
-  MIN_EXPLORER_SIDEBAR_WIDTH,
-} from "@/components/explorer-sidebar-layout";
+import { MIN_EXPLORER_SIDEBAR_WIDTH } from "@/components/explorer-sidebar-layout";
 import { useExplorerActivePanelMinWidth } from "@/screens/workspace/explorer-sidebar/active-panel-min-width";
 import { useActiveWorkspaceRef } from "@/stores/navigation-active-workspace-store";
 import {
@@ -18,7 +15,8 @@ const EMPTY_EXPLORER_TABS: WorkspaceTab[] = [];
 
 export interface ActiveWorkspaceExplorerIntent {
   readonly open: boolean;
-  readonly preferredWidth: number;
+  /** The width the user dragged the sidebar to, or null for the default. */
+  readonly preferredWidth: number | null;
   readonly minWidth: number;
 }
 
@@ -37,10 +35,9 @@ export function useActiveWorkspaceExplorerIntent(input: {
       ? selectIsExplorerSidebarVisible(state, activeWorkspaceKey)
       : false,
   );
-  // FSH: one Explorer width for every workspace.
-  const preferredWidth = useWorkspaceLayoutStore(
-    (state) => state.explorerSidebarWidth ?? DEFAULT_EXPLORER_SIDEBAR_WIDTH,
-  );
+  // FSH: one Explorer width for every workspace. Null until the user drags the sidebar: the
+  // default width then depends on the room left.
+  const preferredWidth = useWorkspaceLayoutStore((state) => state.explorerSidebarWidth);
   const activeWorkspaceLayout = useWorkspaceLayoutStore((state) =>
     open && activeWorkspaceKey ? (state.layoutByWorkspace[activeWorkspaceKey] ?? null) : null,
   );
