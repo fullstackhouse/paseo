@@ -47,25 +47,25 @@ Paseo 只观察返回的 Promise，因此独立任务没有错误报告，也没
 
 ## 钩子一览 {#hooks}
 
-| 钩子                      | 等待 | 载荷                                                   | 可修改                                                                  |
-| ------------------------- | ---- | ------------------------------------------------------ | ----------------------------------------------------------------------- |
-| `workspace.create.before` | 是   | `{ request }`                                          | 整个创建请求                                                            |
-| `workspace.create.after`  | 否   | `{ workspace }`                                        |                                                                         |
-| `workspace.archive.after` | 否   | `{ workspace }`                                        |                                                                         |
-| `worktree.create.before`  | 是   | `{ request }`                                          | 创建选项和目标路径                                                      |
-| `worktree.create.after`   | 是   | `{ worktree }`                                         | worktree 中的文件；抛出错误中止创建                                     |
-| `agent.create.before`     | 是   | `{ request: { config, env?, metadata, workspaceId } }` | 除 `cwd` 外的已保存配置；`env`；`metadata`                              |
-| `agent.create.after`      | 否   | `{ agent }`                                            |                                                                         |
-| `agent.open.before`       | 是   | `{ request }`                                          | 仅用于启动的 `env`、`appendSystemPrompt`、`tools`、`mcpServers`、`wrap` |
-| `agent.close.after`       | 否   | `{ agent }`                                            |                                                                         |
-| `agent.archive.after`     | 否   | `{ agent, archivedAt }`                                |                                                                         |
-| `agent.turn.before`       | 否   | `{ agent, turnId }`                                    |                                                                         |
-| `agent.turn.after`        | 否   | `{ agent, turnId, outcome }`                           |                                                                         |
-| `agent.permission.before` | 否   | `{ agent, request }`                                   |                                                                         |
-| `agent.permission.after`  | 否   | `{ agent, requestId, resolution }`                     |                                                                         |
-| `terminal.create.before`  | 是   | `{ request }`                                          | `env`、`wrap`；抛出错误则拒绝                                           |
-| `command.run.before`      | 是   | `{ request }`                                          | `env`、`wrap`；抛出错误则拒绝                                           |
-| `schedule.run.finish.before` | 是   | `{ request }`                      | 仅 `attention`                            |
+| 钩子                         | 等待 | 载荷                                                   | 可修改                                                                  |
+| ---------------------------- | ---- | ------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `workspace.create.before`    | 是   | `{ request }`                                          | 整个创建请求                                                            |
+| `workspace.create.after`     | 否   | `{ workspace }`                                        |                                                                         |
+| `workspace.archive.after`    | 否   | `{ workspace }`                                        |                                                                         |
+| `worktree.create.before`     | 是   | `{ request }`                                          | 创建选项和目标路径                                                      |
+| `worktree.create.after`      | 是   | `{ worktree }`                                         | worktree 中的文件；抛出错误中止创建                                     |
+| `agent.create.before`        | 是   | `{ request: { config, env?, metadata, workspaceId } }` | 除 `cwd` 外的已保存配置；`env`；`metadata`                              |
+| `agent.create.after`         | 否   | `{ agent }`                                            |                                                                         |
+| `agent.open.before`          | 是   | `{ request }`                                          | 仅用于启动的 `env`、`appendSystemPrompt`、`tools`、`mcpServers`、`wrap` |
+| `agent.close.after`          | 否   | `{ agent }`                                            |                                                                         |
+| `agent.archive.after`        | 否   | `{ agent, archivedAt }`                                |                                                                         |
+| `agent.turn.before`          | 否   | `{ agent, turnId, origin? }`                           |                                                                         |
+| `agent.turn.after`           | 否   | `{ agent, turnId, outcome }`                           |                                                                         |
+| `agent.permission.before`    | 否   | `{ agent, request }`                                   |                                                                         |
+| `agent.permission.after`     | 否   | `{ agent, requestId, resolution }`                     |                                                                         |
+| `terminal.create.before`     | 是   | `{ request }`                                          | `env`、`wrap`；抛出错误则拒绝                                           |
+| `command.run.before`         | 是   | `{ request }`                                          | `env`、`wrap`；抛出错误则拒绝                                           |
+| `schedule.run.finish.before` | 是   | `{ request }`                                          | 仅 `attention`                                                          |
 
 ## 共享载荷 {#shared-payloads}
 
@@ -622,10 +622,22 @@ server.addHook("agent.archive.after", async ({ agent, archivedAt }) => {
 
 ## agent.turn.before {#agentturnbefore}
 
-实时轮次开始后触发，收到 `{ agent, turnId }`。历史重放不会触发。
+实时轮次开始后触发，收到 `{ agent, turnId, origin? }`。历史重放不会触发。
+
+`origin` 表示是谁发送了开启本轮次的提示。它由守护进程在提示进入时设置，插件无法冒充其他发送方：
+
+| `origin.kind` | 发送方                                                                                   |
+| ------------- | ---------------------------------------------------------------------------------------- |
+| `human`       | 通过应用或 CLI 发送的人                                                                  |
+| `agent`       | 另一个代理（`paseo send`、`send_agent_prompt`、子代理的汇报）；已知时 `agentId` 指明是谁 |
+| `plugin`      | 通过 Paseo API 发送的插件；`pluginId` 是守护进程接纳的插件                               |
+| `system`      | 守护进程本身：定时任务、重启恢复、拉取请求更新、Hub                                      |
+
+主机没有 `server_info.features.turnOrigin`，或轮次由提供方自行开启时，没有该字段。本轮次的 `user_message` 时间线条目带有相同的 `origin`。
 
 ```ts
-server.addHook("agent.turn.before", async ({ agent, turnId }) => {
+server.addHook("agent.turn.before", async ({ agent, turnId, origin }) => {
+  if (origin?.kind === "plugin") return; // 插件自己的提醒，不是回复
   console.log(agent, turnId);
 });
 ```

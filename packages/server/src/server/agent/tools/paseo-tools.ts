@@ -23,7 +23,12 @@ import type { TargetUsageReport } from "../../plugins/usage-sources/index.js";
 import { applyRecordPatch } from "../../record-patch.js";
 import type { Logger } from "pino";
 
-import type { AgentMode, AgentProvider, AgentSessionConfig } from "../agent-sdk-types.js";
+import type {
+  AgentMode,
+  AgentProvider,
+  AgentSessionConfig,
+  AgentTurnOrigin,
+} from "../agent-sdk-types.js";
 import type { AgentManager, ManagedAgent } from "../agent-manager.js";
 import {
   AgentActiveTurnBehaviorSchema,
@@ -250,6 +255,11 @@ const AGENT_ID_INPUT_SCHEMA = z
 function formatAmbiguousAgentMatches(ids: readonly string[]): string {
   const preview = ids.slice(0, 5).join(", ");
   return ids.length > 5 ? `${preview}, …` : preview;
+}
+
+/** A prompt sent through these tools comes from the calling agent, named when the daemon knows it. */
+function agentOrigin(callerAgentId: string | undefined): AgentTurnOrigin {
+  return callerAgentId ? { kind: "agent", agentId: callerAgentId } : { kind: "agent" };
 }
 
 const WorkspaceAutomationSummarySchema = z.object({
@@ -2552,6 +2562,7 @@ function createToolCatalog(
         agentId,
         prompt,
         source: undefined,
+        runOptions: { origin: agentOrigin(callerAgentId) },
         sessionMode,
         activeTurnBehavior,
         onDispatch: confirmDispatch,

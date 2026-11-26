@@ -49,25 +49,25 @@ Paseo only sees the returned promise, so detached work gets no error reporting a
 
 ## Hooks
 
-| Hook                      | Waits | Payload                                                | Handler may change                                                     |
-| ------------------------- | ----- | ------------------------------------------------------ | ---------------------------------------------------------------------- |
-| `workspace.create.before` | yes   | `{ request }`                                          | Entire create request                                                  |
-| `workspace.create.after`  | no    | `{ workspace }`                                        |                                                                        |
-| `workspace.archive.after` | no    | `{ workspace }`                                        |                                                                        |
-| `worktree.create.before`  | yes   | `{ request }`                                          | Creation options and destination                                       |
-| `worktree.create.after`   | yes   | `{ worktree }`                                         | Files in the worktree; throw to abort creation                         |
-| `agent.create.before`     | yes   | `{ request: { config, env?, metadata, workspaceId } }` | Saved config except `cwd`; `env`; `metadata`                           |
-| `agent.create.after`      | no    | `{ agent }`                                            |                                                                        |
-| `agent.open.before`       | yes   | `{ request }`                                          | Launch-only `env`, `appendSystemPrompt`, `tools`, `mcpServers`, `wrap` |
-| `agent.close.after`       | no    | `{ agent }`                                            |                                                                        |
-| `agent.archive.after`     | no    | `{ agent, archivedAt }`                                |                                                                        |
-| `agent.turn.before`       | no    | `{ agent, turnId }`                                    |                                                                        |
-| `agent.turn.after`        | no    | `{ agent, turnId, outcome }`                           |                                                                        |
-| `agent.permission.before` | no    | `{ agent, request }`                                   |                                                                        |
-| `agent.permission.after`  | no    | `{ agent, requestId, resolution }`                     |                                                                        |
-| `terminal.create.before`  | yes   | `{ request }`                                          | `env`, `wrap`; throw to refuse                                         |
-| `command.run.before`      | yes   | `{ request }`                                          | `env`, `wrap`; throw to refuse                                         |
-| `schedule.run.finish.before` | yes | `{ request }` | `attention` only |
+| Hook                         | Waits | Payload                                                | Handler may change                                                     |
+| ---------------------------- | ----- | ------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `workspace.create.before`    | yes   | `{ request }`                                          | Entire create request                                                  |
+| `workspace.create.after`     | no    | `{ workspace }`                                        |                                                                        |
+| `workspace.archive.after`    | no    | `{ workspace }`                                        |                                                                        |
+| `worktree.create.before`     | yes   | `{ request }`                                          | Creation options and destination                                       |
+| `worktree.create.after`      | yes   | `{ worktree }`                                         | Files in the worktree; throw to abort creation                         |
+| `agent.create.before`        | yes   | `{ request: { config, env?, metadata, workspaceId } }` | Saved config except `cwd`; `env`; `metadata`                           |
+| `agent.create.after`         | no    | `{ agent }`                                            |                                                                        |
+| `agent.open.before`          | yes   | `{ request }`                                          | Launch-only `env`, `appendSystemPrompt`, `tools`, `mcpServers`, `wrap` |
+| `agent.close.after`          | no    | `{ agent }`                                            |                                                                        |
+| `agent.archive.after`        | no    | `{ agent, archivedAt }`                                |                                                                        |
+| `agent.turn.before`          | no    | `{ agent, turnId, origin? }`                           |                                                                        |
+| `agent.turn.after`           | no    | `{ agent, turnId, outcome }`                           |                                                                        |
+| `agent.permission.before`    | no    | `{ agent, request }`                                   |                                                                        |
+| `agent.permission.after`     | no    | `{ agent, requestId, resolution }`                     |                                                                        |
+| `terminal.create.before`     | yes   | `{ request }`                                          | `env`, `wrap`; throw to refuse                                         |
+| `command.run.before`         | yes   | `{ request }`                                          | `env`, `wrap`; throw to refuse                                         |
+| `schedule.run.finish.before` | yes   | `{ request }`                                          | `attention` only                                                       |
 
 ## Shared payloads
 
@@ -668,10 +668,22 @@ server.addHook("agent.archive.after", async ({ agent, archivedAt }) => {
 
 ## agent.turn.before
 
-A live turn starts. Receives `{ agent, turnId }`. History replay does not fire it.
+A live turn starts. Receives `{ agent, turnId, origin? }`. History replay does not fire it.
+
+`origin` says who sent the prompt that started the turn. The daemon sets it where the prompt entered, so a plugin cannot claim another sender:
+
+| `origin.kind` | Sent by                                                                                            |
+| ------------- | -------------------------------------------------------------------------------------------------- |
+| `human`       | a person, from an app or the CLI                                                                   |
+| `agent`       | another agent (`paseo send`, `send_agent_prompt`, a child's report); `agentId` names it when known |
+| `plugin`      | a plugin through its Paseo API; `pluginId` is the plugin the daemon admitted                       |
+| `system`      | the daemon: schedules, restart recovery, pull request updates, a Hub                               |
+
+It is absent on hosts without `server_info.features.turnOrigin` and on turns a provider starts on its own. The turn's `user_message` timeline item carries the same `origin`.
 
 ```ts
-server.addHook("agent.turn.before", async ({ agent, turnId }) => {
+server.addHook("agent.turn.before", async ({ agent, turnId, origin }) => {
+  if (origin?.kind === "plugin") return; // our own nudge, not a reply
   console.log(agent, turnId);
 });
 ```

@@ -61,6 +61,7 @@ import {
   type AgentPromptInput,
   type AgentProvider,
   type AgentRunOptions,
+  type AgentTurnOrigin,
   type AgentSteerOptions,
   type AgentRunResult,
   type AgentSession,
@@ -1323,6 +1324,11 @@ function totalWorkedMs(
 ): number | undefined {
   if (agent.workedMs === undefined || !agent.activeTurnStartedAt) return agent.workedMs;
   return agent.workedMs + Math.max(0, Date.now() - agent.activeTurnStartedAt.getTime());
+}
+
+/** The turn's origin as an optional event field: absent when the prompt carried none. */
+function originField(options: AgentRunOptions | undefined): { origin?: AgentTurnOrigin } {
+  return options?.origin ? { origin: options.origin } : {};
 }
 
 export class AgentManager {
@@ -4959,6 +4965,7 @@ export class AgentManager {
       await this.recordSubmittedPrompt(agent, prompt, options.clientMessageId, "accepted", {
         uploadedImages: options.uploadedImages,
         uploadedImagesByMessageId: options.uploadedImagesByMessageId,
+        origin: options.origin,
       });
       this.emitState(agent);
     }
@@ -5155,6 +5162,7 @@ export class AgentManager {
                 messageId: options.clientMessageId,
                 uploadedImages: options.uploadedImages,
                 uploadedImagesByMessageId: options.uploadedImagesByMessageId,
+                origin: options.origin,
               },
             );
           }
@@ -5198,6 +5206,7 @@ export class AgentManager {
               messageId: options.clientMessageId,
               uploadedImages: options.uploadedImages,
               uploadedImagesByMessageId: options.uploadedImagesByMessageId,
+              origin: options.origin,
             },
           );
         }
@@ -5422,6 +5431,7 @@ export class AgentManager {
           type: "turn_started",
           provider: agent.provider,
           turnId,
+          ...originField(options),
         };
         yield acceptedTurnStartedEvent;
         for await (const event of turnStream.events(isTurnTerminalEvent)) {
@@ -5477,7 +5487,7 @@ export class AgentManager {
     } else {
       this.dispatchStream(
         agent.id,
-        { type: "turn_started", provider: agent.provider, turnId },
+        { type: "turn_started", provider: agent.provider, turnId, ...originField(options) },
         { timestamp: turnStartedAt.toISOString() },
       );
       if (options?.clientMessageId) {
@@ -5532,6 +5542,7 @@ export class AgentManager {
         uploadedImagesByMessageId: options.uploadedImagesByMessageId,
         providerMessageId: echoItem?.messageId,
         providerPromptText: echoItem ? echoItem.text : renderProviderPromptText(effectivePrompt),
+        origin: options.origin,
       },
     );
     this.trackTimelineWrite(agent.id, recordWrite);
@@ -5577,6 +5588,7 @@ export class AgentManager {
         uploadedImagesByMessageId: options.uploadedImagesByMessageId,
         providerMessageId: echoItem?.messageId,
         providerPromptText: echoItem ? echoItem.text : renderProviderPromptText(effectivePrompt),
+        origin: options.origin,
       },
     );
     this.trackTimelineWrite(agent.id, recordWrite);
@@ -5585,7 +5597,7 @@ export class AgentManager {
       .then(() => {
         this.dispatchStream(
           agent.id,
-          { type: "turn_started", provider: agent.provider, turnId },
+          { type: "turn_started", provider: agent.provider, turnId, ...originField(options) },
           { timestamp: turnStartedAt.toISOString() },
         );
         this.emitState(agent);
@@ -5721,6 +5733,7 @@ export class AgentManager {
           admission.providerMessageId,
           options?.uploadedImages,
           options?.uploadedImagesByMessageId,
+          options?.origin,
         );
       }
       return admission;
@@ -5767,6 +5780,7 @@ export class AgentManager {
               admission.providerMessageId,
               options?.uploadedImages,
               options?.uploadedImagesByMessageId,
+              options?.origin,
             );
           }
           return admission;
@@ -5957,6 +5971,7 @@ export class AgentManager {
     providerMessageId: string | undefined,
     uploadedImages?: readonly UploadedImage[],
     uploadedImagesByMessageId?: ReadonlyMap<string, readonly UploadedImage[]>,
+    origin?: AgentTurnOrigin,
   ): Promise<void> {
     if (!clientMessageId) {
       return;
@@ -5966,6 +5981,7 @@ export class AgentManager {
       turnId: expectedTurnId,
       uploadedImages,
       uploadedImagesByMessageId,
+      origin,
       ...(providerMessageId ? { providerMessageId } : {}),
     });
     this.emitState(agent);
@@ -8624,6 +8640,7 @@ export class AgentManager {
       turnId?: string;
       uploadedImages?: readonly UploadedImage[];
       uploadedImagesByMessageId?: ReadonlyMap<string, readonly UploadedImage[]>;
+      origin?: AgentTurnOrigin;
     },
   ): Promise<void> {
     const images = options?.uploadedImages ? [...options.uploadedImages] : [];
@@ -8633,6 +8650,7 @@ export class AgentManager {
       text: submittedPromptText(prompt),
       clientMessageId,
       ...(images.length > 0 && !perMessageImages ? { images } : {}),
+      ...(options?.origin ? { origin: options.origin } : {}),
     });
     const providerPromptText = options?.providerPromptText ?? renderProviderPromptText(prompt);
     const writes: Promise<void>[] = [];

@@ -1039,7 +1039,7 @@ export class VoiceAssistantWebSocketServer {
               ...send,
               replaceRunning: batch.replaceRunning,
               sessionMode: batch.sessionMode,
-              runOptions: { clientMessageId: batch.messageIds[0] },
+              runOptions: { clientMessageId: batch.messageIds[0], origin: batch.origin },
             });
         if (dispatch.disposition === "turn_started")
           await waitForQueuedRunStart(agentManager, batch.recipientId, dispatch.started);
@@ -2688,6 +2688,8 @@ export class VoiceAssistantWebSocketServer {
         workspaceManualGroup: true,
         // COMPAT(workspaceAppearance): FSH-only, added after v0.17.1, remove gate after 2027-05-23.
         workspaceAppearance: true,
+        // COMPAT(turnOrigin): FSH-only, added after v0.17.1, remove gate after 2027-05-26.
+        turnOrigin: true,
         // COMPAT(scheduleRunAttention): FSH-only, added after v0.15.4, remove gate after 2027-05-16.
         scheduleRunAttention: true,
         // COMPAT(skillManagement): added in v0.4.0, remove gate after 2027-08-16.
