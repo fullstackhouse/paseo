@@ -1410,7 +1410,8 @@
       "rules": {
         "paseo/no-raw-pressable": "error",
         "paseo/no-raw-settings-row": "error",
-        "paseo/no-raw-text-input": "error"
+        "paseo/no-raw-text-input": "error",
+        "paseo/no-to-sorted": "error"
       }
     },
     // Styled input chrome and focus rings are owned by FormTextInput / SearchField in

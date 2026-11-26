@@ -571,3 +571,24 @@ test("repository config enforces server test flake guardrails on server tests on
     assert.equal(allowed.failed, false, allowed.output);
   }
 });
+
+for (const source of [
+  "export const f = (a: number[]) => a.toSorted();",
+  'export const f = (a: number[]) => a["toSorted"]();',
+]) {
+  test(`toSorted is reported: ${source}`, () => {
+    const result = lint(source, "paseo/no-to-sorted", undefined, "probe.ts");
+    assert.equal(result.failed, true, result.output);
+    assert.match(result.output, /no Array.prototype.toSorted/);
+  });
+}
+
+test("copy-then-sort is allowed", () => {
+  const result = lint(
+    "export const f = (a: number[]) => [...a].sort();",
+    "paseo/no-to-sorted",
+    undefined,
+    "probe.ts",
+  );
+  assert.equal(result.failed, false, result.output);
+});
