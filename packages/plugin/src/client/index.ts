@@ -66,6 +66,8 @@ export type {
   PluginCommandCenterActionItem,
   PluginCommandCenterItemContribution,
   PluginClientSlashCommandContribution,
+  PluginLinkHandlerContext,
+  PluginLinkHandlerContribution,
   SettingsState,
 } from "./contracts.js";
 export type {

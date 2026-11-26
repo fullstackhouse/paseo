@@ -19,6 +19,7 @@ import type { Theme } from "@/styles/theme";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { isWeb } from "@/constants/platform";
 import { MARKDOWN_BLOCK_GAP } from "@/styles/density";
+import { usePluginLinkResolver } from "@/plugins/link-handlers";
 import { MarkdownBlockStack } from "./block-stack";
 import { LinkMenu, useLinkMenuLongPress, type LinkMenuSubject } from "./link-menu";
 import { WEB_RENDERERS } from "./renderers";
@@ -273,6 +274,7 @@ const MarkdownPart = memo(function MarkdownPart({
   );
   const { t } = useTranslation();
   const toast = useOptionalToast();
+  const pluginLinks = usePluginLinkResolver(environment.serverId);
   const [image, setImage] = useState<ImageLightboxSource | null>(null);
   // What a link is, for pressing it and for its menu alike.
   const readLink = useStableEvent(({ url, sourceType }: LinkPressEvent): ReadMarkdownLink => {
@@ -290,7 +292,11 @@ const MarkdownPart = memo(function MarkdownPart({
   });
   const pressLink = useStableEvent((event: LinkPressEvent) => {
     const link = readLink(event);
-    if (link.kind === "web") {
+    // FSH: a link a plugin opens goes to that plugin.
+    const pluginLink = link.kind === "web" && !httpsOnly ? pluginLinks.resolve(link.url) : null;
+    if (pluginLink) {
+      pluginLink.open();
+    } else if (link.kind === "web") {
       void openExternalUrl(link.url).catch((error) => {
         console.warn("[MarkdownRenderer] Failed to open external URL", error);
         toast?.error(t("workspace.linkActions.openFailed"));
@@ -309,7 +315,9 @@ const MarkdownPart = memo(function MarkdownPart({
     const describeUrl = (url: string): LinkMenuSubject | null => {
       const classified = classifyLink(url);
       if (classified.kind === "block") return null;
-      return { kind: "link", linkKind: classified.kind, url: classified.url, workspace };
+      const plugin =
+        classified.kind === "web" && !httpsOnly ? pluginLinks.resolve(classified.url) : null;
+      return { kind: "link", linkKind: classified.kind, url: classified.url, workspace, plugin };
     };
     if (link.kind === "web") return describeUrl(link.url);
     if (link.kind !== "source") return null;
@@ -361,3 +369,17 @@ const MarkdownPart = memo(function MarkdownPart({
     </MarkdownStreamingContext.Provider>
   );
 });
+
+interface TouchPoint {
+  x: number;
+  y: number;
+}
+
+/** Anchors a popover menu (wide layouts) at the long-pressed point. */
+function MenuAnchor({ point }: { point: TouchPoint | null }) {
+  const { setAnchorRect } = useContextMenu();
+  useLayoutEffect(() => {
+    if (point) setAnchorRect({ x: point.x, y: point.y, width: 0, height: 0 });
+  }, [point, setAnchorRect]);
+  return null;
+}

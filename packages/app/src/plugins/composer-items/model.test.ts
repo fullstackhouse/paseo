@@ -44,6 +44,7 @@ function installed(): InstalledPlugin {
     keybindings: [],
     commandCenterItems: [],
     clientSlashCommands: [],
+    linkHandlers: [],
     attachmentSources: [
       {
         id: "issues",

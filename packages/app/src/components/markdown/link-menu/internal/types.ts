@@ -1,3 +1,4 @@
+import type { ResolvedPluginLink } from "@/plugins/link-handlers";
 import type {
   AssistantFileLinkInspection,
   AssistantFileLinkPath,
@@ -26,7 +27,14 @@ export type LinkMenuLinkKind = "web" | "external-protocol" | "internal";
 
 /** What a link in Markdown leads to. */
 export type LinkMenuSubject =
-  | { kind: "link"; linkKind: LinkMenuLinkKind; url: string; workspace: LinkMenuWorkspace | null }
+  | {
+      kind: "link";
+      linkKind: LinkMenuLinkKind;
+      url: string;
+      workspace: LinkMenuWorkspace | null;
+      /** FSH: the plugin that opens this link inside Paseo, first in the menu. */
+      plugin?: ResolvedPluginLink | null;
+    }
   | {
       kind: "path";
       source: AssistantFileLinkSource;
