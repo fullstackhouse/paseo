@@ -75,6 +75,22 @@ const noRawPressable = {
   },
 };
 
+export const NO_TO_SORTED_MESSAGE =
+  "Hermes in the production Android app has no Array.prototype.toSorted, so this throws " +
+  '"undefined is not a function" there. Use [...array].sort(compare).';
+
+const noToSorted = {
+  create(context) {
+    return {
+      MemberExpression(node) {
+        if (node.computed && node.property.type !== "Literal") return;
+        if (propertyName(node.property) !== "toSorted") return;
+        context.report({ node: node.property, message: NO_TO_SORTED_MESSAGE });
+      },
+    };
+  },
+};
+
 const SYNC_IO_MODULES = new Set(["fs", "node:fs", "child_process", "node:child_process"]);
 const FS_MODULES = new Set(["fs", "node:fs", "fs/promises", "node:fs/promises"]);
 const ALWAYS_BANNED_TEMP_FS = new Set(["mkdtemp", "mkdtempSync", "rmdir", "rmdirSync"]);
@@ -852,5 +868,6 @@ export default {
     "no-raw-text-input": noRawTextInput,
     "no-sync-io": noSyncIo,
     "require-poll-timeout": requirePollTimeout,
+    "no-to-sorted": noToSorted,
   },
 };
