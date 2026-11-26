@@ -1260,6 +1260,7 @@ async function assemblePaseoDaemon({
         logger,
         unarchive: false,
         resumesTurn: true,
+        runOptions: { origin: { kind: "system" } },
       });
     },
     report: (agentId, err) => logger.error({ agentId, err }, "Agent restart recovery failed"),

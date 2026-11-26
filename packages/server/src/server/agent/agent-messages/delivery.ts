@@ -16,6 +16,7 @@ import type {
   AgentPromptContentBlock,
   AgentPromptInput,
   AgentTimelineItem,
+  AgentTurnOrigin,
 } from "../agent-sdk-types.js";
 import { resolveAgentPrompt, type ResolvedAgentPrompt } from "../prompt-attachments.js";
 import { envelopeMessage, prepareAgentMessage, type AgentPromptSource } from "./envelope.js";
@@ -136,6 +137,8 @@ interface DispatchRequest {
   providerSwitch?: QueuedProviderSwitch;
   clearPendingPermissions: boolean;
   unarchive: boolean;
+  /** Who the turn comes from: the first agent among the senders, else the daemon itself. */
+  origin: AgentTurnOrigin;
 }
 /** A prompt that does not wait its turn: a person's, or the daemon's own. */
 interface DirectPrompt {
@@ -646,6 +649,7 @@ export function createAgentMessageDelivery(dependencies: Dependencies): AgentMes
       providerSwitch: messages[0]?.providerSwitch,
       clearPendingPermissions: messages.some((message) => message.clearPendingPermissions),
       unarchive: messages.some((message) => message.unarchive),
+      origin: batchOrigin(messages),
     };
   }
 
@@ -1795,4 +1799,14 @@ export function createAgentMessageDelivery(dependencies: Dependencies): AgentMes
       return closing;
     },
   };
+}
+
+/** Queued messages come from agents, or from the daemon (change-request updates). */
+function batchOrigin(messages: readonly { source: AgentPromptSource }[]): AgentTurnOrigin {
+  for (const { source } of messages) {
+    if (source.kind === "agent-message" || source.kind === "agent-notification") {
+      return { kind: "agent", agentId: source.agentId };
+    }
+  }
+  return { kind: "system" };
 }
