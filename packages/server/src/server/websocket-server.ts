@@ -1,4 +1,5 @@
 import { LRUCache } from "lru-cache";
+import type { ChangeRequestReader } from "../services/change-request-reader.js";
 import {
   FrameTransport,
   FrameTransportProtocolError,
@@ -300,6 +301,8 @@ interface WebSocketServerConfig {
   suspendGapDetector?: SuspendGapDetector;
   workspaceFileObserver: FileObserver;
   projectConfigStore: ProjectConfigStore;
+  /** One-shot pull request reads for plugin servers. */
+  changeRequestReader?: ChangeRequestReader;
 }
 
 interface InflightRequestTracker {
@@ -832,6 +835,7 @@ export class VoiceAssistantWebSocketServer {
   private readonly workspaceGitService: WorkspaceGitService;
   private readonly workspaceAutoName: WorkspaceAutoName;
   private readonly downloadTokenStore: DownloadTokenStore;
+  private readonly changeRequestReader: ChangeRequestReader | undefined;
   private readonly paseoHome: string;
   private readonly connectedHosts: ConnectedHosts;
   private readonly connectedClientsNotifier = createConnectedClientsNotifier();
@@ -979,6 +983,7 @@ export class VoiceAssistantWebSocketServer {
     this.workspaceArchiveOperations = resolveWorkspaceArchiveOperations(workspaceArchiveOperations);
     this.advertiseDaemonStatusRpc = wsConfig.daemonStatusRpc !== false;
     this.advertiseRelayConfig = wsConfig.relayConfig !== false;
+    this.changeRequestReader = wsConfig.changeRequestReader;
     this.connectionLifecycle = wsConfig.startPaused === true ? "starting" : "accepting";
     this.monotonicNow = wsConfig.monotonicNow ?? (() => performance.now());
     this.suspendGapDetector = resolveSuspendGapDetector(wsConfig, this.monotonicNow);
@@ -2164,6 +2169,7 @@ export class VoiceAssistantWebSocketServer {
       },
       publishScriptStatusUpdate: (message) => this.publishScriptStatusUpdate(message),
       reportWorkspaceAttention: (input) => this.reportWorkspaceAttention(input),
+      changeRequestReader: this.changeRequestReader,
       downloadTokenStore: this.downloadTokenStore,
       createNetworkTunnelTicket: (permissions) =>
         this.networkTunnel.createTicket({
@@ -2763,6 +2769,8 @@ export class VoiceAssistantWebSocketServer {
         workspaceSnoozeWakePrompt: true,
         // COMPAT(workspaceAttentionReport): FSH-only, added after v0.15.4, remove gate after 2027-05-17.
         workspaceAttentionReport: true,
+        // COMPAT(changeRequestsRead): FSH-only, added after v0.17.1, remove gate after 2027-05-26.
+        ...(this.changeRequestReader ? { changeRequestsRead: true } : {}),
         // COMPAT(workspaceManualGroup): FSH-only, added after v0.15.4, remove gate after 2027-05-21.
         workspaceManualGroup: true,
         // COMPAT(workspaceAppearance): FSH-only, added after v0.17.1, remove gate after 2027-05-23.
