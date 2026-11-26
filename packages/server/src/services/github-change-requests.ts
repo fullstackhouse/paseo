@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ChangeRequestSnapshot } from "./change-request-source.js";
+import type { ChangeRequestDetails, ChangeRequestSnapshot } from "./change-request-source.js";
 import { parseOptionalTime } from "./forge-service.js";
 
 const PAGE_SIZE = 100;
@@ -151,15 +151,22 @@ const reviewSchema = editableActivitySchema.extend({ submittedAt: z.string().nul
 const inlineSchema = editableActivitySchema.extend({ publishedAt: z.string().nullable() });
 const mergeQueueRemovalSchema = z.object({ id: z.string(), reason: z.string().nullable() });
 const prStates = { OPEN: "open", CLOSED: "closed", MERGED: "merged" } as const;
+const detailsSchema = z.object({
+  number: z.number(),
+  title: z.string(),
+  isDraft: z.boolean(),
+  mergeable: z.string().nullable(),
+});
 const prSchema = z.object({
   state: z.enum(["OPEN", "CLOSED", "MERGED"]),
   headRefOid: z.string(),
   reviewDecision: z.string().nullable(),
   statusCheckRollup: rollupSchema.nullable(),
-  comments: pageSchema,
-  reviews: pageSchema,
-  reviewThreads: pageSchema,
-  timelineItems: z.object({ nodes: z.array(mergeQueueRemovalSchema) }),
+  comments: pageSchema.optional(),
+  reviews: pageSchema.optional(),
+  reviewThreads: pageSchema.optional(),
+  // Absent on one-shot detail reads, which skip conversation and queue history.
+  timelineItems: z.object({ nodes: z.array(mergeQueueRemovalSchema) }).optional(),
 });
 
 // Merge queue checks run on a queue branch, so their failures never reach the head commit's
@@ -211,7 +218,11 @@ interface ReadOptions {
   onChecks(url: string, headSha: string, contexts: unknown[]): void;
   isObserved(url: string): boolean;
   knownActivityRevisions(url: string): Readonly<Record<string, string>> | undefined;
+  /** One-shot reads: add `ChangeRequestDetails` and skip comments, reviews and threads. */
+  details?: boolean;
 }
+
+export type GitHubChangeRequestRead = ChangeRequestSnapshot & Partial<ChangeRequestDetails>;
 
 const pullRequestResult = z
   .object({ pullRequest: z.unknown() })
@@ -223,9 +234,17 @@ const threadFields = `id ${connection("comments", inlineFields, undefined, 10)}`
 
 export async function readGitHubChangeRequests(
   urls: string[],
-  { read, batchSize, firstBatchSize, onChecks, isObserved, knownActivityRevisions }: ReadOptions,
-): Promise<Map<string, ChangeRequestSnapshot | Error>> {
-  const snapshots = new Map<string, ChangeRequestSnapshot>();
+  {
+    read,
+    batchSize,
+    firstBatchSize,
+    onChecks,
+    isObserved,
+    knownActivityRevisions,
+    details,
+  }: ReadOptions,
+): Promise<Map<string, GitHubChangeRequestRead | Error>> {
+  const snapshots = new Map<string, GitHubChangeRequestRead>();
   const failed = new Map<string, Error>();
   const pending: PageRead[] = [];
 
@@ -274,22 +293,27 @@ export async function readGitHubChangeRequests(
         `
         state headRefOid reviewDecision
         statusCheckRollup { state ${connection("contexts", GITHUB_POLL_CHECK_CONTEXT_FIELDS)} }
-        ${conversation()}
+        ${
+          details
+            ? "number title isDraft mergeable"
+            : `${conversation()}
         ${connection("reviews", reviewFields)}
         ${connection("reviewThreads", threadFields, undefined, REVIEW_THREAD_PAGE_SIZE)}
-        ${mergeQueueRemovals}
+        ${mergeQueueRemovals}`
+        }
       `,
       ),
       accept(result) {
-        const pr = prSchema.parse(pullRequestResult.parse(result));
+        const raw = pullRequestResult.parse(result);
+        const pr = prSchema.parse(raw);
         onChecks(url, pr.headRefOid, pr.statusCheckRollup?.contexts.nodes ?? []);
-        const snapshot: ChangeRequestSnapshot = {
+        const snapshot: GitHubChangeRequestRead = {
           state: prStates[pr.state],
           headSha: pr.headRefOid,
           checksState: "neutral",
           checks: [],
           reviewDecision: pr.reviewDecision,
-          activity: pr.timelineItems.nodes
+          activity: (pr.timelineItems?.nodes ?? [])
             // The queue also records a removal when it merges the PR; the state change reports that.
             .filter(({ reason }) => reason !== "merged")
             .map(({ id, reason }) => ({
@@ -298,6 +322,7 @@ export async function readGitHubChangeRequests(
               kind: "merge queue removal",
               message: `Removed from the merge queue${reason ? ` (${reason})` : ""}.`,
             })),
+          ...(details ? detailsSchema.parse(raw) : {}),
         };
         snapshots.set(url, snapshot);
         if (pr.statusCheckRollup) {
@@ -334,6 +359,7 @@ export async function readGitHubChangeRequests(
             },
           );
         }
+        if (!pr.comments || !pr.reviews || !pr.reviewThreads) return;
         const revisions = knownActivityRevisions(url);
         let committedUpdate: string | undefined;
         schedulePages(
