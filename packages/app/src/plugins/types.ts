@@ -14,6 +14,7 @@ import type {
   PluginCommandCenterActionItem,
   PluginCommandCenterItemContribution as SDKPluginCommandCenterItemContribution,
   PluginClientSlashCommandContribution as SDKPluginClientSlashCommandContribution,
+  PluginLinkHandlerContribution as SDKPluginLinkHandlerContribution,
   PluginComposerItemContribution,
   PluginNewWorkspaceItemContribution,
   PluginComposerPillContribution as SDKPluginComposerPillContribution,
@@ -44,6 +45,7 @@ type PluginCommandCenterItemContribution =
   | SDKPluginCommandCenterItemContribution<PluginText>
   | PluginCommandCenterActionItem;
 type PluginClientSlashCommandContribution = SDKPluginClientSlashCommandContribution<PluginText>;
+type PluginLinkHandlerContribution = SDKPluginLinkHandlerContribution<PluginText>;
 type PluginComposerPillContribution = SDKPluginComposerPillContribution<PluginText>;
 type PluginComposerPillItemContribution = SDKPluginComposerPillItemContribution<PluginText>;
 type PluginSidebarContribution = SDKPluginSidebarContribution<PluginText>;
@@ -116,6 +118,7 @@ export interface EvaluatedPlugin {
   keybindings: PluginKeybindingEntry[];
   commandCenterItems: PluginCommandCenterItemContribution[];
   clientSlashCommands: PluginClientSlashCommandContribution[];
+  linkHandlers: PluginLinkHandlerContribution[];
   attachmentSources: PluginAttachmentSourceContribution[];
   themes: PluginThemeContribution[];
   chatFooterItems: PluginChatFooterItemContribution[];
@@ -146,6 +149,7 @@ export type {
   PluginAttachmentSourceContribution,
   PluginCommandCenterItemContribution,
   PluginClientSlashCommandContribution,
+  PluginLinkHandlerContribution,
   PluginComposerItemContribution,
   PluginNewWorkspaceItemContribution,
   PluginComposerPillContribution,

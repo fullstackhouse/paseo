@@ -37,6 +37,7 @@ function plugin(input: {
     keybindings: [],
     commandCenterItems: [],
     clientSlashCommands: [],
+    linkHandlers: [],
     attachmentSources: [],
     themes: [],
     timelineTransformers: [

@@ -278,6 +278,7 @@ export class PluginRegistry {
         keybindings: [],
         commandCenterItems: [],
         clientSlashCommands: [],
+        linkHandlers: [],
         attachmentSources: [],
         themes: [],
         chatFooterItems: [],
