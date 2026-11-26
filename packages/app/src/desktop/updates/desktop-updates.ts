@@ -3,6 +3,7 @@ import { listenToDesktopEvent, type DesktopEventUnlisten } from "@/desktop/elect
 import { invokeDesktopCommand } from "@/desktop/electron/invoke";
 import { isWeb } from "@/constants/platform";
 import { i18n } from "@/i18n/i18next";
+import type { FshRelease } from "@/desktop/updates/fsh-test-builds";
 
 export interface DesktopAppUpdateDownloadProgress {
   version: string | null;
@@ -173,10 +174,16 @@ export async function subscribeDesktopAppUpdateDownloadProgress(
 
 export async function installDesktopAppUpdate({
   releaseChannel,
+  fshRelease,
 }: {
   releaseChannel: DesktopReleaseChannel;
+  /** FSH fork: a test build tag, or `stable`. Absent installs the found update. */
+  fshRelease?: FshRelease;
 }): Promise<DesktopAppUpdateInstallResult> {
-  const result = await invokeDesktopCommand<unknown>("install_app_update", { releaseChannel });
+  const result = await invokeDesktopCommand<unknown>("install_app_update", {
+    releaseChannel,
+    ...(fshRelease ? { fshRelease } : {}),
+  });
   if (!isRecord(result)) {
     throw new Error("Unexpected response while installing desktop update.");
   }
