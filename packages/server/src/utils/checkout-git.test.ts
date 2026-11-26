@@ -30,6 +30,7 @@ import {
   getCheckoutDiff,
   getCheckoutShortstat,
   getPullRequestStatus,
+  getCheckoutIdentity,
   getCheckoutStatus,
   getCheckoutWorktreeState,
   checkoutResolvedBranch,
@@ -605,6 +606,41 @@ describe("checkout git utilities", () => {
 
     expect((await getCheckoutStatus(repoDir)).isDirty).toBe(true);
     expect((await getCheckoutWorktreeState(repoDir, {})).isDirty).toBe(true);
+  });
+
+  it("reads checkout identity like status without scanning the working tree", async () => {
+    setupRemoteTrackingMain(repoDir, tempDir);
+    const worktree = await createLegacyWorktreeForTest({
+      branchName: "feature/identity",
+      cwd: repoDir,
+      baseBranch: "main",
+      worktreeSlug: "identity",
+      paseoHome,
+    });
+    writeFileSync(join(worktree.worktreePath, "untracked.txt"), "untracked\n");
+
+    for (const cwd of [repoDir, worktree.worktreePath]) {
+      const status = await getCheckoutStatus(cwd, { paseoHome });
+      if (!status.isGit) throw new Error("Expected a git checkout");
+      startGitCommandMetrics();
+      const identity = await getCheckoutIdentity(cwd, { paseoHome });
+      const operations = stopGitCommandMetrics().commands.map((command) => command.args[0]);
+
+      expect(identity).toEqual({
+        isGit: true,
+        repoRoot: status.repoRoot,
+        mainRepoRoot: status.mainRepoRoot,
+        currentBranch: status.currentBranch,
+        remoteUrl: status.remoteUrl,
+        isPaseoOwnedWorktree: status.isPaseoOwnedWorktree,
+      });
+      expect(operations).not.toContain("status");
+      expect(operations).not.toContain("ls-files");
+      expect(operations).not.toContain("rev-list");
+    }
+    await expect(getCheckoutIdentity(worktree.worktreePath, { paseoHome })).resolves.toMatchObject(
+      { isPaseoOwnedWorktree: true, mainRepoRoot: repoDir },
+    );
   });
 
   it("honors commit signing configuration", async () => {

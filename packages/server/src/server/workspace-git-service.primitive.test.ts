@@ -323,6 +323,7 @@ interface CreateServiceOptions {
   subscribe?: ReturnType<typeof vi.fn>;
   getCheckoutSnapshotFacts?: ReturnType<typeof vi.fn>;
   getCheckoutStatus?: ReturnType<typeof vi.fn>;
+  getCheckoutIdentity?: ReturnType<typeof vi.fn>;
   getCheckoutShortstat?: ReturnType<typeof vi.fn>;
   getCheckoutWorktreeState?: ReturnType<typeof vi.fn>;
   getPullRequestStatus?: ReturnType<typeof vi.fn>;
@@ -352,6 +353,7 @@ function buildDefaultServiceDeps() {
       upstreamStatus: facts.upstreamStatus,
     })),
     getCheckoutStatus: vi.fn(async (cwd: string) => createCheckoutStatus(cwd)),
+    getCheckoutIdentity: vi.fn(async (cwd: string) => createCheckoutStatus(cwd)),
     getCheckoutShortstat: vi.fn(async () => ({
       additions: 1,
       deletions: 0,
@@ -435,6 +437,21 @@ describe("WorkspaceGitServiceImpl primitive refresh entrypoint", () => {
     });
 
     await expect(service.getCheckout(REPO_CWD)).rejects.toThrow("Git read failed");
+
+    service.dispose();
+  });
+
+  test("getCheckout reads identity only, never the working-tree status", async () => {
+    const getCheckoutStatus = vi.fn(async (cwd: string) => createCheckoutStatus(cwd));
+    const getCheckoutIdentity = vi.fn(async (cwd: string) => createCheckoutStatus(cwd));
+    const service = createService({ getCheckoutStatus, getCheckoutIdentity });
+
+    await expect(service.getCheckout(REPO_CWD)).resolves.toMatchObject({
+      isGit: true,
+      currentBranch: "main",
+    });
+    expect(getCheckoutIdentity).toHaveBeenCalledTimes(1);
+    expect(getCheckoutStatus).not.toHaveBeenCalled();
 
     service.dispose();
   });
