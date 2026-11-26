@@ -21,6 +21,8 @@ import { supportsDesktopPaneSplits, useIsCompactFormFactor } from "@/constants/l
 import { getIsElectron } from "@/constants/platform";
 import { useToast } from "@/contexts/toast-context";
 import { openUrlInWorkspaceBrowser } from "@/desktop/browser/open-url-in-workspace";
+import { PluginIconView } from "@/plugins/icons";
+import type { ResolvedPluginLink } from "@/plugins/link-handlers";
 import { ICON_SIZE, type Theme } from "@/styles/theme";
 import { openExternalUrl } from "@/utils/open-external-url";
 import { useWorkspaceFileActions, WorkspaceFileActionItems } from "@/workspace/file-actions";
@@ -34,6 +36,7 @@ const ThemedArrowRightToLine = withUnistyles(ArrowRightToLine);
 const ThemedGlobe = withUnistyles(Globe);
 const ThemedExternalLink = withUnistyles(ExternalLink);
 const ThemedCopy = withUnistyles(Copy);
+const ThemedPluginIcon = withUnistyles(PluginIconView);
 
 export function LinkMenuSurface({ link }: { link: OpenedLink }): ReactElement {
   return link.kind === "link" ? <UrlLinkMenu link={link} /> : <PathLinkMenu link={link} />;
@@ -68,6 +71,7 @@ function UrlLinkMenu({ link }: { link: Extract<OpenedLink, { kind: "link" }> }):
 
   return (
     <ContextMenuContent testID={TEST_ID} sheetTitle={url}>
+      {link.plugin ? <PluginLinkItem plugin={link.plugin} /> : null}
       {openInWorkspaceBrowser ? (
         <LinkItem
           icon={ThemedGlobe}
@@ -146,6 +150,20 @@ function PathLinkMenu({ link }: { link: Extract<OpenedLink, { kind: "path" }> })
         testIDBase={TEST_ID}
       />
     </ContextMenuContent>
+  );
+}
+
+/** FSH: opens the link in the plugin that claims it, named by the plugin's handler title. */
+function PluginLinkItem({ plugin }: { plugin: ResolvedPluginLink }): ReactElement {
+  const icon = plugin.icon ?? "AppWindow";
+  const leading = useMemo(
+    () => <ThemedPluginIcon icon={icon} size={ICON_SIZE.sm} uniProps={mutedIconMapping} />,
+    [icon],
+  );
+  return (
+    <ContextMenuItem leading={leading} onSelect={plugin.open} testID={`${TEST_ID}-plugin`}>
+      {plugin.title}
+    </ContextMenuItem>
   );
 }
 
