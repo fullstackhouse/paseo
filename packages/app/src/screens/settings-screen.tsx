@@ -98,6 +98,7 @@ import { IntegrationsSection } from "@/desktop/components/integrations-section";
 import { isElectronRuntime } from "@/desktop/host";
 import { useDesktopSettings, type DesktopUpdateMode } from "@/desktop/settings/desktop-settings";
 import { useDesktopAppUpdater } from "@/desktop/updates/use-desktop-app-updater";
+import { FshTestBuildRows } from "@/desktop/updates/fsh-test-build-rows";
 import { formatVersionWithPrefix } from "@/desktop/updates/desktop-updates";
 import { formatNightlyBuildDetails, resolveAppVersion } from "@/utils/app-version";
 import { openChangelog } from "@/changelog";
@@ -867,6 +868,7 @@ function DesktopAppUpdateRow() {
           </View>
         </SettingsRow>
       </View>
+      <FshTestBuildRows busy={isChecking || isInstalling} installUpdate={installUpdate} />
     </>
   );
 }
