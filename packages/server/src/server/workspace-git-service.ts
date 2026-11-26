@@ -21,6 +21,7 @@ import {
   getCheckoutSnapshotFacts,
   getCheckoutShortstat,
   getCheckoutIdentity,
+  getCheckoutShortstatForRefChange,
   getCheckoutStatus,
   getCheckoutWorktreeState,
   getPullRequestStatus,
@@ -64,6 +65,11 @@ import type { CheckoutBaseBranch } from "../utils/worktree-base-ref.js";
 import { listPaseoWorktrees, type PaseoWorktreeInfo } from "../utils/worktree.js";
 import { READ_ONLY_GIT_ENV } from "./checkout-git-utils.js";
 import { classifyGitMetadataPath, getPrunedGitMetadataPaths } from "./git-metadata-event-rules.js";
+import {
+  changedGitConfigSections,
+  readGitConfigSections,
+  type GitConfigSections,
+} from "./git-config-sections.js";
 import {
   collectWorkspaceGitRemoteRefs,
   fetchWorkspaceGitRemote,
@@ -585,6 +591,7 @@ interface WorkspaceGitServiceDependencies {
   getCheckoutIdentity: typeof getCheckoutIdentity;
   getCheckoutStatus: typeof getCheckoutStatus;
   getCheckoutShortstat: typeof getCheckoutShortstat;
+  getCheckoutShortstatForRefChange: typeof getCheckoutShortstatForRefChange;
   getCheckoutWorktreeState: typeof getCheckoutWorktreeState;
   getCheckoutDiff: typeof getCheckoutDiff;
   getPullRequestStatus: typeof getPullRequestStatus;
@@ -726,12 +733,22 @@ interface RepoGitTarget {
   packedRefsResolveInFlight: Promise<void> | null;
   packedRefsResolvePending: boolean;
   packedRefsResolvePendingRequiresRefresh: boolean;
+  /** The shared `config` as last seen, so a write can be attributed to the sections it changed. */
+  sharedConfigSections: GitConfigSections | null;
+  /** Serializes reads of the shared `config`, so a slow read never replaces a newer snapshot. */
+  sharedConfigReads: Promise<void>;
   closed: boolean;
 }
 
 interface RepoMetadataWorkspaceRefresh {
   refreshBase: boolean;
   structural: boolean;
+  /**
+   * The change can reach this checkout's working-tree state: its HEAD, index or checked-out
+   * branch moved. Otherwise only ref-derived fields are recomputed and `git status`, the diff and
+   * the untracked scan are skipped.
+   */
+  worktree: boolean;
   movedRemoteRefs: Set<string>;
   queueIfBusy: boolean;
 }
@@ -856,6 +873,7 @@ function buildDefaultWorkspaceGitServiceDeps(
     getCheckoutIdentity,
     getCheckoutStatus,
     getCheckoutShortstat,
+    getCheckoutShortstatForRefChange,
     getCheckoutWorktreeState,
     getCheckoutDiff,
     getPullRequestStatus,
@@ -2920,8 +2938,11 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
       packedRefsResolveInFlight: null,
       packedRefsResolvePending: false,
       packedRefsResolvePendingRequiresRefresh: false,
+      sharedConfigSections: null,
+      sharedConfigReads: Promise.resolve(),
       closed: false,
     };
+    repoTarget.sharedConfigReads = this.loadSharedConfigBaseline(repoTarget);
     this.repoTargets.set(repoGitRoot, repoTarget);
     const retryInMs = this.watchSetupRetryInMs(repoTarget.recovery);
     if (retryInMs > 0) {
@@ -3181,7 +3202,9 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
     const workspaceKeys = new Set<string>();
     for (const event of events) {
       const commonRelativePath = target.paths.relative(event.path)?.replaceAll("\\", "/");
-      if (commonRelativePath === "config" || commonRelativePath === "info/exclude") {
+      // A shared `config` write re-reads ignores from `routeSharedConfigChange`, and only when
+      // it touched more than branch and remote sections.
+      if (commonRelativePath === "info/exclude") {
         for (const workspaceKey of target.workspaceKeys) workspaceKeys.add(workspaceKey);
         continue;
       }
@@ -3218,6 +3241,16 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
     );
   }
 
+  private refreshWorkingTreeIgnoresForRepository(target: RepoGitTarget): void {
+    for (const workspaceKey of target.workspaceKeys) {
+      const workspaceTarget = this.workspaceTargets.get(workspaceKey);
+      const workingTreeTarget = workspaceTarget
+        ? this.getWorkingTreeWatchTargetForWorkspace(workspaceTarget)
+        : null;
+      if (workingTreeTarget) void this.refreshWorkingTreeIgnoredDirectories(workingTreeTarget);
+    }
+  }
+
   private isFetchRemoteMetadataEvent(target: RepoGitTarget, event: FileChange): boolean {
     const relativePath = target.paths.relative(event.path);
     const effect = classifyGitMetadataPath("common", relativePath ?? "");
@@ -3246,12 +3279,12 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
         return true;
       case "ref":
         if (effect.namespace === "local") {
-          this.routeLocalBranchRef(target, effect.ref, refreshes);
+          this.routeLocalBranchRef(target, effect.ref, refreshes, event.type === "delete");
         } else {
           if (event.type === "delete") {
             target.recentFetchRemoteRefChanges.delete(effect.ref);
             target.knownRemoteRefs = null;
-            return false;
+            return this.routeRemoteRefShapeChange(target, effect.ref, refreshes);
           }
           const recent = target.recentFetchRemoteRefChanges.get(effect.ref);
           if (recent && recent.expiresAtMs >= this.deps.now().getTime()) {
@@ -3269,20 +3302,143 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
             ) {
               return true;
             } else {
-              return false;
+              return this.routeRemoteRefShapeChange(target, effect.ref, refreshes);
             }
           }
         }
         return true;
       case "all":
-        if (
-          commonRelativePath === "packed-refs" ||
-          commonRelativePath?.startsWith("reftable/") === true
-        ) {
-          target.knownRemoteRefs = null;
-        }
-        return false;
+        return this.routeSharedMetadataFile(target, commonRelativePath);
     }
+  }
+
+  /**
+   * Files every checkout of the repository reads. packed-refs and reftable reach here only from
+   * paths that skip `processRepoMetadataBatch`, which resolves them ref by ref; they keep the
+   * repository-wide refresh. The shared config is attributed to the sections a write changed.
+   */
+  private routeSharedMetadataFile(
+    target: RepoGitTarget,
+    commonRelativePath: string | null,
+  ): boolean {
+    if (commonRelativePath === "config") {
+      // Reading the file is asynchronous; the change schedules its own refresh once read.
+      this.scheduleSharedConfigChange(target);
+      return true;
+    }
+    if (commonRelativePath === "packed-refs" || commonRelativePath?.startsWith("reftable/") === true) {
+      target.knownRemoteRefs = null;
+    }
+    return false;
+  }
+
+  /**
+   * A remote ref that appeared or disappeared outside a classified fetch. It can change only the
+   * checkouts that name its branch: as their current branch (upstream, `origin/<branch>` diff
+   * base) or base branch (local-vs-origin comparison), or `<remote>/HEAD` for checkouts whose
+   * base comes from the remote default branch.
+   */
+  private routeRemoteRefShapeChange(
+    target: RepoGitTarget,
+    remoteRef: string,
+    refreshes: Map<string, RepoMetadataWorkspaceRefresh>,
+  ): boolean {
+    const separator = remoteRef.indexOf("/");
+    if (separator <= 0 || separator === remoteRef.length - 1) {
+      return false;
+    }
+    const branch = remoteRef.slice(separator + 1);
+    for (const workspaceKey of target.workspaceKeys) {
+      const facts = this.workspaceTargets.get(workspaceKey)?.latestFacts;
+      if (!facts?.isGit) continue;
+      const trackedBranch = facts.branchMergeRef?.startsWith("refs/heads/")
+        ? facts.branchMergeRef.slice("refs/heads/".length)
+        : null;
+      const branchNames = [
+        facts.currentBranch,
+        trackedBranch,
+        ...[
+          facts.storedBaseRef,
+          facts.resolvedBaseRef,
+          facts.comparisonBaseRef,
+          facts.upstreamStatus ? configuredUpstreamRef(facts.upstreamStatus) : null,
+        ].map((ref) => (ref ? branchNameFromRef(ref) : null)),
+      ];
+      if (branchNames.includes(branch) || (branch === "HEAD" && facts.storedBaseRef === null)) {
+        this.addWorkspaceMetadataRefresh(refreshes, workspaceKey, true, { worktree: false });
+      }
+    }
+    return true;
+  }
+
+  private async loadSharedConfigBaseline(target: RepoGitTarget): Promise<void> {
+    target.sharedConfigSections = await readGitConfigSections(join(target.repoGitRoot, "config"));
+  }
+
+  private scheduleSharedConfigChange(target: RepoGitTarget): void {
+    target.sharedConfigReads = this.applySharedConfigChange(target, target.sharedConfigReads);
+  }
+
+  private async applySharedConfigChange(
+    target: RepoGitTarget,
+    previousRead: Promise<void>,
+  ): Promise<void> {
+    await previousRead;
+    try {
+      const next = await readGitConfigSections(join(target.repoGitRoot, "config"));
+      if (target.closed || this.repoTargets.get(target.repoGitRoot) !== target) return;
+      const refreshes = new Map<string, RepoMetadataWorkspaceRefresh>();
+      const routed = this.routeSharedConfigChange(target, next, refreshes);
+      this.scheduleRepoMetadataRefresh(
+        target,
+        "git-metadata-watch",
+        !routed,
+        routed ? refreshes : null,
+      );
+    } catch (error) {
+      this.logger.warn(
+        { err: error, repoGitRoot: target.repoGitRoot },
+        "Shared config refresh failed",
+      );
+    }
+  }
+
+  /**
+   * `git push -u`, `git branch -u` and `git remote add` write the shared config. Branch and remote
+   * sections feed only ref-derived fields (upstream, remote URL, default branch); any other
+   * section (core, status, include, ...) can change what `git status` reports, so it keeps the
+   * full refresh.
+   */
+  private routeSharedConfigChange(
+    target: RepoGitTarget,
+    next: GitConfigSections | null,
+    refreshes: Map<string, RepoMetadataWorkspaceRefresh>,
+  ): boolean {
+    const previous = target.sharedConfigSections;
+    target.sharedConfigSections = next;
+    if (!previous || !next) {
+      this.refreshWorkingTreeIgnoresForRepository(target);
+      return false;
+    }
+    const changed = changedGitConfigSections(previous, next);
+    if (changed.some((section) => section.name !== "branch" && section.name !== "remote")) {
+      this.refreshWorkingTreeIgnoresForRepository(target);
+      return false;
+    }
+    const changedBranches = new Set(
+      changed.flatMap((section) =>
+        section.name === "branch" && section.subsection ? [section.subsection] : [],
+      ),
+    );
+    const remoteChanged = changed.some((section) => section.name === "remote");
+    for (const workspaceKey of target.workspaceKeys) {
+      const facts = this.workspaceTargets.get(workspaceKey)?.latestFacts;
+      if (!facts?.isGit) continue;
+      if (remoteChanged || (facts.currentBranch && changedBranches.has(facts.currentBranch))) {
+        this.addWorkspaceMetadataRefresh(refreshes, workspaceKey, true, { worktree: false });
+      }
+    }
+    return true;
   }
 
   private routePrivateGitDirEvent(
@@ -3330,6 +3486,7 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
     target: RepoGitTarget,
     branch: string,
     refreshes: Map<string, RepoMetadataWorkspaceRefresh>,
+    looseRefDeleted = false,
   ): void {
     for (const workspaceKey of target.workspaceKeys) {
       const facts = this.workspaceTargets.get(workspaceKey)?.latestFacts;
@@ -3344,7 +3501,11 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
         (ref) => ref === branch || ref === `refs/heads/${branch}`,
       );
       if (facts.currentBranch === branch || usesBranch) {
-        this.addWorkspaceMetadataRefresh(refreshes, workspaceKey, true);
+        // Only the checkout with this branch checked out sees its HEAD move. Git refuses to
+        // delete a checked-out branch, so its loose ref disappearing means `pack-refs` moved it.
+        this.addWorkspaceMetadataRefresh(refreshes, workspaceKey, true, {
+          worktree: facts.currentBranch === branch && !looseRefDeleted,
+        });
       }
     }
   }
@@ -3383,6 +3544,7 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
       if (usesRemoteRef) {
         this.addWorkspaceMetadataRefresh(refreshes, workspaceKey, true, {
           structural: options?.narrow !== true,
+          worktree: false,
           movedRemoteRef: options?.narrow === true ? remoteRef : undefined,
           queueIfBusy: options?.queueIfBusy,
         });
@@ -3396,6 +3558,7 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
     refreshBase: boolean,
     options?: {
       structural?: boolean;
+      worktree?: boolean;
       movedRemoteRef?: string;
       queueIfBusy?: boolean;
     },
@@ -3408,11 +3571,16 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
     refreshes.set(workspaceKey, {
       refreshBase: previous?.refreshBase === true || refreshBase,
       structural: previous?.structural === true || options?.structural !== false,
+      worktree: previous?.worktree === true || options?.worktree !== false,
       movedRemoteRefs,
       queueIfBusy: (previous?.queueIfBusy ?? false) || (options?.queueIfBusy ?? true),
     });
   }
 
+  /**
+   * Routed refreshes carry their own working-tree scope. Without routing every workspace of the
+   * repository refreshes, and `refreshWorktree` decides whether that includes the working tree.
+   */
   private scheduleRepoMetadataRefresh(
     target: RepoGitTarget,
     reason: string,
@@ -3431,6 +3599,7 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
           {
             refreshBase: true,
             structural: true,
+            worktree: refreshWorktree,
             movedRemoteRefs: new Set<string>(),
             queueIfBusy: true,
           },
@@ -3439,9 +3608,11 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
     for (const [workspaceKey, refresh] of refreshes) {
       const workspaceTarget = this.workspaceTargets.get(workspaceKey);
       if (workspaceTarget) {
+        // A routed refresh says whether the change can reach this checkout's working tree.
+        const refreshesWorktree = refreshWorktree && refresh.worktree;
         let scope: ScheduledWorkspaceGitRefreshOptions["scope"] = "refs";
         if (refresh.structural) {
-          scope = refreshWorktree ? undefined : "structure";
+          scope = refreshesWorktree ? undefined : "structure";
         }
         if (refresh.refreshBase) {
           this.invalidateCheckoutDiffCache(workspaceTarget.cwd, "base");
@@ -3449,7 +3620,7 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
             this.invalidateCheckoutDiffCache(workspaceTarget.latestFacts.worktreeRoot, "base");
           }
         }
-        if (refreshWorktree && refresh.structural) {
+        if (refreshesWorktree && refresh.structural) {
           const workingTreeTarget = this.getWorkingTreeWatchTargetForWorkspace(workspaceTarget);
           if (workingTreeTarget) {
             workingTreeTargets.add(workingTreeTarget);
@@ -4266,7 +4437,20 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
       this.invalidateCheckoutDiffCache(facts.worktreeRoot, "base");
     }
     const context: CheckoutContext = { ...baseContext, facts };
-    const checkoutStatus = await this.deps.getCheckoutStatus(cwd, context);
+    const previousGit = target.latestGit?.isGit ? target.latestGit : null;
+    // A ref-only refresh keeps the working-tree fields: nothing it reacts to moved this
+    // checkout's HEAD. A branch or root that changed anyway means it did, so refresh it all.
+    const refsOnly =
+      !request.refreshWorktree &&
+      previousGit !== null &&
+      facts.isGit &&
+      previousGit.currentBranch === facts.currentBranch &&
+      previousGit.repoRoot === facts.worktreeRoot;
+    const checkoutStatus = await this.deps.getCheckoutStatus(
+      cwd,
+      context,
+      refsOnly ? { knownIsDirty: previousGit.isDirty ?? undefined } : undefined,
+    );
     if (!checkoutStatus.isGit) {
       target.latestGit = buildNotGitSnapshot(cwd).git;
       const loadedAtMs = this.deps.now().getTime();
@@ -4278,14 +4462,15 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
       return facts;
     }
 
-    const refreshWorktree = request.refreshWorktree || target.latestGit === null;
-    const diffStat = refreshWorktree
+    const diffStat = refsOnly
       ? await this.deps
+          .getCheckoutShortstatForRefChange(cwd, context)
+          .catch(() => previousGit.diffStat)
+      : await this.deps
           .getCheckoutShortstat(cwd, context, {
             force: request.force || target.latestGit !== null,
           })
-          .catch(() => null)
-      : (target.latestGit?.diffStat ?? null);
+          .catch(() => null);
 
     target.latestGit = {
       isGit: true,
@@ -4296,9 +4481,7 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
       headSha: facts.isGit ? facts.pullRequestLookupTarget?.headSha : undefined,
       remoteUrl: checkoutStatus.remoteUrl,
       isPaseoOwnedWorktree: checkoutStatus.isPaseoOwnedWorktree,
-      isDirty: refreshWorktree
-        ? checkoutStatus.isDirty
-        : (target.latestGit?.isDirty ?? checkoutStatus.isDirty),
+      isDirty: checkoutStatus.isDirty,
       baseRef: checkoutStatus.baseRef,
       baseRefExact: checkoutStatus.baseRefExact,
       comparisonBaseRef: checkoutStatus.comparisonBaseRef,
@@ -5099,7 +5282,13 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
     if (target.knownRefs === null) {
       if (!scheduledRepoWide) {
         target.knownRemoteRefs = null;
-        this.scheduleRepoMetadataRefresh(target, reason, true, null);
+        // FSH: the files backend rewrites packed-refs only to pack or delete refs, and git refuses
+        // to delete a checked-out branch, so packed-refs alone moves no HEAD. Reftable writes
+        // every ref update, so it keeps the working-tree refresh.
+        const movesHead = packedRefEvents.some(
+          (event) => target.paths.relative(event.path)?.startsWith("reftable/") === true,
+        );
+        this.scheduleRepoMetadataRefresh(target, reason, movesHead, null);
       }
       this.triggerPackedRefsResolution(target, reason, true);
       return;
@@ -5195,7 +5384,9 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
       if (effect.kind === "ref" && effect.namespace === "remote") {
         if (target.knownRemoteRefs?.has(effect.ref) && afterRemoteRefs.has(effect.ref)) {
           this.routeRemoteBranchRef(target, effect.ref, refreshes, { narrow: true });
-        } else {
+        } else if (!this.routeRemoteRefShapeChange(target, effect.ref, refreshes)) {
+          // FSH: a remote ref that appeared or went away reaches only the checkouts naming it,
+          // as for a loose ref.
           return null;
         }
       } else if (effect.kind === "ref" && effect.namespace === "local") {
