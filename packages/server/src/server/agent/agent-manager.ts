@@ -12,7 +12,7 @@ import { AgentNotFoundError, ensureAgentLoaded } from "./agent-loading.js";
 import { AgentTurnBusyError, AgentTurnChangedError } from "./agent-prompt.js";
 import { TimelineProjection } from "./timeline-projection.js";
 import { lastAssistantMessageText } from "./assistant-message.js";
-import type { PluginLifecycle } from "../plugins/lifecycle/index.js";
+import type { PluginConfigAdditions, PluginLifecycle } from "../plugins/lifecycle/index.js";
 import { describeHookAgent, publishAgentStream } from "../plugins/lifecycle/index.js";
 import { applyRecordPatch } from "../record-patch.js";
 import type {
@@ -2505,6 +2505,7 @@ export class AgentManager {
   ): Promise<ManagedAgent> {
     this.assertAcceptingAgentRegistrations();
     config = this.withConvertedOptions(config);
+    let pluginAdditions: PluginConfigAdditions | undefined;
     if (this.pluginLifecycle && !config.internal) {
       const sent = exposeFeatureValuesToHook(config);
       const request = await this.pluginLifecycle.before("agent.create.before", {
@@ -2524,15 +2525,16 @@ export class AgentManager {
         internal: config.internal,
       };
       options = { ...options, env: request.env, metadata: request.metadata ?? options.metadata };
+      pluginAdditions = request.pluginAdditions;
     }
     config = await this.withInheritedToolPolicy(config, options.labels);
     if (history === "keep") this.discardRuntimeState(resolvedAgentId);
     else await this.deleteAgentState(resolvedAgentId);
-    const { storedConfig, launchConfig, paseoToolPolicy } = await this.prepareSessionConfig(
-      config,
-      resolvedAgentId,
-      { env: options?.env },
-    );
+    const prepared = await this.prepareSessionConfig(config, resolvedAgentId, {
+      env: options?.env,
+    });
+    const { launchConfig, paseoToolPolicy } = prepared;
+    let { storedConfig } = prepared;
     this.requireEnabledProvider(storedConfig.provider);
     const client = await this.requireAvailableClient({
       provider: storedConfig.provider,
@@ -2561,7 +2563,13 @@ export class AgentManager {
     const createOptions = this.buildCreateSessionOptions(options);
     const launchedOptions = this.launchOptionsFor({ client, own: storedConfig.providerOptions });
     const session = await client.createSession(providerLaunchConfig, launchContext, createOptions);
-    await this.requireExternalMcpSupport(session, providerLaunchConfig, launchContext);
+    const droppedServers = await this.requireExternalMcpSupport(
+      session,
+      providerLaunchConfig,
+      launchContext,
+      pluginAdditions?.mcpServers,
+    );
+    storedConfig = withoutMcpServers(storedConfig, droppedServers);
     const agent = await this.registerSession(session, storedConfig, resolvedAgentId, {
       launchedOptions,
       workedMs: 0,
@@ -3647,12 +3655,9 @@ export class AgentManager {
     options?: { requireVoiceSpeak?: boolean },
   ): AgentSessionConfig {
     const providerLaunchConfig = this.resolveProviderLaunchConfig(launchConfig, launchContext);
-    const mcpServers = stripInternalPaseoMcpServer(providerLaunchConfig).mcpServers ?? {};
-    if (
-      Object.keys(mcpServers).length > 0 &&
-      existing.session.capabilities.supportsMcpServers !== true
-    ) {
-      throw this.unsupportedMcpError(providerLaunchConfig, launchContext);
+    // FSH: plugin MCP servers are left out on a session without MCP; the caller's own still fail.
+    if (existing.session.capabilities.supportsMcpServers !== true) {
+      this.dropPluginMcpServers(providerLaunchConfig, launchContext.mcpServerOwners ?? {});
     }
     this.assertVoiceSpeakSupportIfRequired(
       existing.session,
@@ -7196,25 +7201,51 @@ export class AgentManager {
     }
   }
 
+  /**
+   * MCP servers a session without MCP support can't take. Servers plugins added (at create or open)
+   * are dropped with a warning per plugin, and their names returned so the caller keeps them out of
+   * the stored config; any other server fails the open, since the caller asked for it.
+   */
   private async requireExternalMcpSupport(
     session: AgentSession,
     launchConfig: AgentSessionConfig,
     launchContext: AgentLaunchContext,
-  ): Promise<void> {
-    if (
-      Object.keys(stripInternalPaseoMcpServer(launchConfig).mcpServers ?? {}).length === 0 ||
-      session.capabilities.supportsMcpServers === true
-    ) {
-      return;
+    createAdditions?: Record<string, string>,
+  ): Promise<string[]> {
+    if (session.capabilities.supportsMcpServers === true) return [];
+    try {
+      return this.dropPluginMcpServers(launchConfig, {
+        ...createAdditions,
+        ...launchContext.mcpServerOwners,
+      });
+    } catch (error) {
+      await this.closeUnregisteredSession(session);
+      throw error;
     }
-    await this.closeUnregisteredSession(session);
-    throw this.unsupportedMcpError(launchConfig, launchContext);
   }
 
-  private unsupportedMcpError(config: AgentSessionConfig, context: AgentLaunchContext): Error {
-    const owners = [...new Set(Object.values(context.mcpServerOwners ?? {}))];
-    const source = owners.length ? ` (plugin ${owners.join(", ")})` : "";
-    return new Error(`Provider '${config.provider}' does not support MCP servers${source}`);
+  /**
+   * For a session without MCP support: throws when the caller asked for an MCP server, otherwise
+   * warns once per plugin and returns the plugin servers to leave out.
+   */
+  private dropPluginMcpServers(
+    config: AgentSessionConfig,
+    owners: Record<string, string>,
+  ): string[] {
+    const servers = Object.keys(stripInternalPaseoMcpServer(config).mcpServers ?? {});
+    const requested = servers.filter((name) => !owners[name]);
+    if (requested.length > 0) {
+      throw new Error(
+        `Provider '${config.provider}' does not support MCP servers (${requested.join(", ")})`,
+      );
+    }
+    for (const [plugin, names] of groupByOwner(servers, owners)) {
+      this.logger.warn(
+        { provider: config.provider, plugin, servers: names },
+        "Dropped plugin MCP servers: this provider session doesn't support MCP",
+      );
+    }
+    return servers;
   }
 
   private assertVoiceSpeakSupportIfRequired(
@@ -9674,4 +9705,32 @@ function withTurnMetrics(params: {
     : (agent.runtimeInfo?.model ?? agent.config.model);
   const metrics = withModelMetric(sanitizeAgentMetrics(reported), model);
   return metrics.length === 0 ? event : { ...event, metrics };
+}
+
+function groupByOwner(names: string[], owners: Record<string, string>): Map<string, string[]> {
+  const grouped = new Map<string, string[]>();
+  for (const name of names) {
+    const owner = owners[name];
+    if (!owner) continue;
+    grouped.set(owner, [...(grouped.get(owner) ?? []), name]);
+  }
+  return grouped;
+}
+
+/** The config without these MCP servers or the tool grants that point at them. */
+function withoutMcpServers(config: AgentSessionConfig, names: string[]): AgentSessionConfig {
+  if (names.length === 0 || !config.mcpServers) return config;
+  const dropped = new Set(names);
+  const mcpServers = Object.fromEntries(
+    Object.entries(config.mcpServers).filter(([name]) => !dropped.has(name)),
+  );
+  const preapproved = config.toolPolicy?.preapproved.filter((grant) => !dropped.has(grant.server));
+  return {
+    ...config,
+    mcpServers: Object.keys(mcpServers).length > 0 ? mcpServers : undefined,
+    toolPolicy:
+      config.toolPolicy && preapproved && preapproved.length > 0
+        ? { ...config.toolPolicy, preapproved }
+        : undefined,
+  };
 }

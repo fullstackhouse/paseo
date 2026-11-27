@@ -606,6 +606,13 @@ fails. The guarantee does not cover:
    unless you mark the wrap plugin as required (`required: true`). Required plugins block startup
    until they load and stop the daemon if they exit unexpectedly.
 
+The runtime records which plugin added each MCP server (`PluginConfigAdditions` from
+`agent.create.before`, `mcpServerOwners` from `agent.open.before`). Plugins attach their servers to
+every agent without knowing whether the session takes MCP, so a session that can't is no reason to
+fail the create: those servers are dropped with a warning per plugin, and only what the caller sent
+fails (FSH). Tool preapprovals need no such handling: the daemon answers them from the tool policy on
+every provider.
+
 Worktree placement is resolved before Git source planning, so a hook can change the branch and base
 without undoing fetched refs. Restores use the recorded destination and bypass creation hooks.
 Workspace records decide ownership, including explicit non-ownership after recovery. Without a record,
