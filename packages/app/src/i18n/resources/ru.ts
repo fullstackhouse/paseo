@@ -1417,6 +1417,7 @@ export const ru: TranslationResources = {
     heartbeatCount_few: "Периодических сигналов: {{count}}",
     heartbeatCount_many: "Периодических сигналов: {{count}}",
     heartbeatCount_other: "Периодических сигналов: {{count}}",
+    unsentDraftAccessibility: "Неотправленное сообщение",
     statusBucket: {
       needsInput: "Ожидает ввода",
       failed: "Ошибка",

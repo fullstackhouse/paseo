@@ -1402,6 +1402,7 @@ export const ar: TranslationResources = {
     heartbeatCount_few: "النبضات الدورية: {{count}}",
     heartbeatCount_many: "النبضات الدورية: {{count}}",
     heartbeatCount_other: "النبضات الدورية: {{count}}",
+    unsentDraftAccessibility: "رسالة غير مرسلة",
     statusBucket: {
       needsInput: "تحتاج إدخالاً",
       failed: "فشل",

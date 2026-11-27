@@ -1424,6 +1424,7 @@ export const ptBR: TranslationResources = {
     statusGroupAccessibility: "Grupo {{label}}",
     heartbeatCount_one: "{{count}} batimento",
     heartbeatCount_other: "{{count}} batimentos",
+    unsentDraftAccessibility: "Mensagem não enviada",
     statusBucket: {
       needsInput: "Precisa de resposta",
       failed: "Com falha",

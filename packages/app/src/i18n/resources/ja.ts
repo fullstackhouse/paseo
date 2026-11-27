@@ -1411,6 +1411,7 @@ export const ja: TranslationResources = {
     statusGroupAccessibility: "{{label}} グループ",
     heartbeatCount_one: "ハートビート {{count}} 件",
     heartbeatCount_other: "ハートビート {{count}} 件",
+    unsentDraftAccessibility: "未送信のメッセージ",
     statusBucket: {
       needsInput: "入力待ち",
       failed: "失敗",

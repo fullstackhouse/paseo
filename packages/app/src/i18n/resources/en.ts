@@ -1409,6 +1409,7 @@ export const en = {
     statusGroupAccessibility: "{{label}} group",
     heartbeatCount_one: "{{count}} heartbeat",
     heartbeatCount_other: "{{count}} heartbeats",
+    unsentDraftAccessibility: "Unsent message",
     statusBucket: {
       needsInput: "Needs input",
       failed: "Failed",
