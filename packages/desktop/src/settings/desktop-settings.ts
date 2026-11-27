@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import type { AppReleaseChannel } from "../features/app-update-types.js";
+import { isNotificationSoundName } from "../features/notification-sounds.js";
 
 export type DesktopUpdateMode = "automatic" | "notify" | "off";
 
@@ -13,6 +14,8 @@ export interface DesktopSettings {
   };
   notifications: {
     playSound: boolean;
+    /** A sound name from `list_notification_sounds`; null plays the system default. */
+    sound: string | null;
   };
   daemon: {
     manageBuiltInDaemon: boolean;
@@ -40,6 +43,7 @@ export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
   },
   notifications: {
     playSound: true,
+    sound: null,
   },
   daemon: {
     manageBuiltInDaemon: true,
@@ -95,6 +99,11 @@ function parseStoredSettings(raw: unknown): StoredDesktopSettings {
   const playSound =
     (rawNotifications ? coerceBoolean(rawNotifications.playSound) : null) ??
     DEFAULT_DESKTOP_SETTINGS.notifications.playSound;
+  const rawSound = rawNotifications?.sound;
+  const sound =
+    rawSound === null || (typeof rawSound === "string" && isNotificationSoundName(rawSound))
+      ? rawSound
+      : DEFAULT_DESKTOP_SETTINGS.notifications.sound;
   const manageBuiltInDaemon =
     (rawDaemon ? coerceBoolean(rawDaemon.manageBuiltInDaemon) : null) ??
     DEFAULT_DESKTOP_SETTINGS.daemon.manageBuiltInDaemon;
@@ -112,6 +121,7 @@ function parseStoredSettings(raw: unknown): StoredDesktopSettings {
     notifications: {
       ...rawNotifications,
       playSound,
+      sound,
     },
     daemon: {
       ...rawDaemon,
@@ -173,7 +183,10 @@ function toDesktopSettings(stored: StoredDesktopSettings): DesktopSettings {
   return {
     releaseChannel: stored.releaseChannel,
     updates: { mode: stored.updates.mode },
-    notifications: { playSound: stored.notifications.playSound },
+    notifications: {
+      playSound: stored.notifications.playSound,
+      sound: stored.notifications.sound,
+    },
     daemon: {
       manageBuiltInDaemon: stored.daemon.manageBuiltInDaemon,
       keepRunningAfterQuit: stored.daemon.keepRunningAfterQuit,
@@ -200,9 +213,17 @@ function coerceDesktopSettingsPatch(input: unknown): DesktopSettingsPatch {
   }
 
   if (isRecord(input.notifications)) {
+    const notificationsPatch: Partial<DesktopSettings["notifications"]> = {};
     const playSound = coerceBoolean(input.notifications.playSound);
     if (playSound !== null) {
-      patch.notifications = { playSound };
+      notificationsPatch.playSound = playSound;
+    }
+    const sound = input.notifications.sound;
+    if (sound === null || isNotificationSoundName(sound)) {
+      notificationsPatch.sound = sound;
+    }
+    if (Object.keys(notificationsPatch).length > 0) {
+      patch.notifications = notificationsPatch;
     }
   }
 
