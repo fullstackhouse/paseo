@@ -67,6 +67,7 @@ import { HostPaseoToolsRow } from "./paseo-tools-card";
 import { RestartRecoveryRow } from "./restart-recovery-card";
 import { IdleRuntimeCleanupRow } from "./idle-runtime-cleanup-card";
 import { SnoozedPermissionCard } from "./snoozed-permission-card";
+import { ChatTitlesCard } from "./chat-titles-card";
 import { restartDaemonFromSettings, updateDaemonFromSettings } from "./daemon-lifecycle";
 import { SettingsRevealText } from "@/components/settings/reveal-text";
 
@@ -261,6 +262,7 @@ export function HostToolsPage({ serverId }: { serverId: string }) {
             <SettingsCard>
               <AppendSystemPromptRow serverId={serverId} />
             </SettingsCard>
+            <ChatTitlesCard serverId={serverId} />
           </SettingsSection>
           <SettingsSection title={t("settings.host.tools.toolsTitle")}>
             <SettingsCard testID="host-page-inject-mcp-card">
