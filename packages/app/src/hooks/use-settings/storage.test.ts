@@ -676,7 +676,7 @@ describe("loadSettingsFromStorage", () => {
       settings: {
         releaseChannel: "beta",
         updates: { mode: "automatic" },
-        notifications: { playSound: true },
+        notifications: { playSound: true, sound: null },
         daemon: { manageBuiltInDaemon: false, keepRunningAfterQuit: true },
       },
     });
