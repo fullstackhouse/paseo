@@ -1487,6 +1487,7 @@ export const ko: TranslationResources = {
     statusGroupAccessibility: "{{label}} 그룹",
     heartbeatCount_one: "하트비트 {{count}}개",
     heartbeatCount_other: "하트비트 {{count}}개",
+    unsentDraftAccessibility: "보내지 않은 메시지",
     statusBucket: {
       needsInput: "입력 필요",
       failed: "실패",

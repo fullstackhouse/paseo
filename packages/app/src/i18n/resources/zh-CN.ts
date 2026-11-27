@@ -1470,6 +1470,7 @@ export const zhCN: TranslationResources = {
     statusGroupAccessibility: "{{label}} 分组",
     heartbeatCount_one: "{{count}} 个心跳",
     heartbeatCount_other: "{{count}} 个心跳",
+    unsentDraftAccessibility: "未发送的消息",
     statusBucket: {
       needsInput: "需要输入",
       failed: "失败",
