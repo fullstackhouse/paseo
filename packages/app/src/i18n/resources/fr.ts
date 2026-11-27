@@ -1515,6 +1515,7 @@ export const fr: TranslationResources = {
     statusGroupAccessibility: "Groupe {{label}}",
     heartbeatCount_one: "{{count}} battement périodique",
     heartbeatCount_other: "{{count}} battements périodiques",
+    unsentDraftAccessibility: "Message non envoyé",
     statusBucket: {
       needsInput: "Attend une réponse",
       failed: "Échec",
