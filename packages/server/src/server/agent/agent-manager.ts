@@ -5,6 +5,7 @@ import type {
   SessionOpenWireRequest,
 } from "../plugins/agent-tools.js";
 import { LaunchWrapUnsupportedError, ProviderOptionsValidationError } from "./provider-options.js";
+import { storedReplyAt } from "./stored-reply-at.js";
 import type { AgentToolResult } from "@getpaseo/plugin/server";
 import type { RuntimeCleanupCandidate } from "./idle-runtime-cleanup/index.js";
 import { AgentNotFoundError, ensureAgentLoaded } from "./agent-loading.js";
@@ -361,6 +362,7 @@ interface ResumeAgentOptions {
   createdAt?: Date;
   updatedAt?: Date;
   lastUserMessageAt?: Date | null;
+  lastReplyAt?: Date | null;
   workedMs?: number;
   labels?: Record<string, string>;
   metadata?: AgentMetadata;
@@ -849,6 +851,8 @@ interface ManagedAgentBase {
   pendingTurnClaim: "replacement" | "queued_follow_up" | null;
   persistence: AgentPersistenceHandle | null;
   lastUserMessageAt: Date | null;
+  /** Newest prompt a person or an agent sent; plugin and system prompts don't move it. */
+  lastReplyAt: Date | null;
   activeTurnId: string | null;
   activeTurnStartedAt: Date | null;
   /**
@@ -1083,6 +1087,24 @@ function agentEntityData(source?: { labels?: Record<string, string>; metadata?: 
   return { labels: source?.labels ?? {}, metadata: source?.metadata ?? {} };
 }
 
+/**
+ * Whether a prompt is someone replying to the agent: a person or another agent. Plugin nudges and
+ * Paseo's own prompts (schedules, restart recovery) aren't. A prompt without an origin came from an
+ * entry point that doesn't stamp one yet, so it counts, as every prompt did before origins existed.
+ */
+export function isReplyOrigin(origin: AgentTurnOrigin | undefined): boolean {
+  return origin === undefined || origin.kind === "human" || origin.kind === "agent";
+}
+
+function noteUserMessage(
+  agent: { lastUserMessageAt: Date | null; lastReplyAt: Date | null },
+  item: { origin?: AgentTurnOrigin },
+): void {
+  const now = new Date();
+  agent.lastUserMessageAt = now;
+  if (isReplyOrigin(item.origin)) agent.lastReplyAt = now;
+}
+
 // PASEO_WORKSPACE_ID lets an agent rename or archive its own workspace; several workspaces can
 // share one cwd, so the agent can't work it out from PASEO_AGENT_CWD.
 function agentIdentityEnv({
@@ -1284,6 +1306,7 @@ function toResumeOptionsFromStored(storedRecord: StoredAgentRecord) {
     lastUserMessageAt: storedRecord.lastUserMessageAt
       ? new Date(storedRecord.lastUserMessageAt)
       : null,
+    lastReplyAt: storedReplyAt(storedRecord),
     workedMs: storedRecord.workedMs,
     labels: storedRecord.labels,
     metadata: storedRecord.metadata,
@@ -3698,6 +3721,7 @@ export class AgentManager {
         createdAt: existing.createdAt,
         updatedAt: existing.updatedAt,
         lastUserMessageAt: existing.lastUserMessageAt,
+        lastReplyAt: existing.lastReplyAt,
         workedMs: closedExisting?.workedMs ?? existing.workedMs,
         lastUsage: preservedLastUsage,
         sessionMetrics: preservedSessionMetrics,
@@ -4423,6 +4447,7 @@ export class AgentManager {
         unsubscribeSession: null,
         persistence: record.persistence ?? null,
         lastUserMessageAt: record.lastUserMessageAt ? new Date(record.lastUserMessageAt) : null,
+        lastReplyAt: storedReplyAt(record),
         lastUsage: undefined,
         sessionMetrics: record.sessionMetrics,
         lastError: record.lastError ?? undefined,
@@ -7310,6 +7335,7 @@ export class AgentManager {
       createdAt?: Date;
       updatedAt?: Date;
       lastUserMessageAt?: Date | null;
+      lastReplyAt?: Date | null;
       workedMs?: number;
       labels?: Record<string, string>;
       metadata?: AgentMetadata;
@@ -7649,6 +7675,7 @@ export class AgentManager {
           createdAt?: Date;
           updatedAt?: Date;
           lastUserMessageAt?: Date | null;
+          lastReplyAt?: Date | null;
           labels?: Record<string, string>;
           metadata?: AgentMetadata;
           lastUsage?: AgentUsage;
@@ -7701,6 +7728,7 @@ export class AgentManager {
         config,
       ),
       lastUserMessageAt: options.lastUserMessageAt ?? null,
+      lastReplyAt: options.lastReplyAt ?? null,
       lastUsage: options.lastUsage,
       sessionMetrics: options.sessionMetrics,
       lastError: options.lastError,
@@ -8895,7 +8923,7 @@ export class AgentManager {
           if (item.type === "user_message") {
             const agent = this.agents.get(agentId);
             if (agent) {
-              agent.lastUserMessageAt = new Date();
+              noteUserMessage(agent, item);
               this.emitState(agent);
             }
           }
