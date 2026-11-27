@@ -159,6 +159,8 @@ export interface ProviderSnapshotEntry {
   defaultModeId?: string | null;
   launchWrap?: boolean;
   supportsPlanApproval?: boolean;
+  /** Whether agents on this provider can hold exact MCP tool grants (`toolPolicy.preapproved`). */
+  supportsToolPolicy?: boolean;
   /** Plugin settings screen that configures this provider. */
   settingsScreen?: ProviderSettingsScreen;
 }

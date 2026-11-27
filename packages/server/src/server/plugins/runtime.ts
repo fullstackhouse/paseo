@@ -2,6 +2,7 @@ import { validateWorktreePath } from "../../utils/worktree-path.js";
 import type { PluginHookPayload } from "@getpaseo/plugin/server";
 import type { PluginLifecycleBeforeName, PluginWireBeforeRequests } from "./lifecycle/index.js";
 import { SessionAttachments, type SessionOpenPlugin } from "./session-attachments.js";
+import type { PluginBeforeResults, PluginConfigAdditions } from "./lifecycle/index.js";
 import type { UsageScope } from "@getpaseo/plugin/server/usage";
 import {
   ProviderInspectionSchema,
@@ -757,15 +758,20 @@ export class PluginRuntime {
   async before<Name extends PluginLifecycleBeforeName>(
     name: Name,
     input: PluginWireBeforeRequests[Name],
-  ): Promise<PluginWireBeforeRequests[Name]> {
+  ): Promise<PluginBeforeResults[Name]> {
     let request = validateBeforeRequest(name, input);
     const plugins = [...this.plugins.values()].sort((left, right) => {
       return left.id.localeCompare(right.id);
     });
+    const additions: PluginConfigAdditions = { mcpServers: {}, toolGrants: {} };
     for (const loaded of plugins) {
       if (!loaded.hooks.includes(name)) {
         continue;
       }
+      const before =
+        name === "agent.create.before"
+          ? configEntries((request as PluginWireBeforeRequests["agent.create.before"]).config)
+          : null;
       try {
         const output = await this.request(loaded, {
           type: "hook",
@@ -781,11 +787,22 @@ export class PluginRuntime {
             repoPath: worktree.repoRoot,
           });
         }
+        if (before) {
+          recordAdditions(
+            additions,
+            loaded.id,
+            before,
+            configEntries((request as PluginWireBeforeRequests["agent.create.before"]).config),
+          );
+        }
       } catch (error) {
         throw new Error(`Plugin ${loaded.id} ${name} failed: ${describeError(error)}`, {
           cause: error,
         });
       }
+    }
+    if (name === "agent.create.before") {
+      return { ...request, pluginAdditions: additions } as PluginBeforeResults[Name];
     }
     return request;
   }
@@ -1762,4 +1779,34 @@ function wireEvent<Name extends keyof PluginHookEvents>(
   event: PluginHookEvents[Name],
 ): PluginHookEvents[Name] {
   return name === "agent.turn.after" ? { ...event, timeline: [] } : event;
+}
+
+/** The MCP server names and `server.tool` grants in an agent config, to diff what a create hook added. */
+function configEntries(config: PluginWireBeforeRequests["agent.create.before"]["config"]): {
+  mcpServers: Set<string>;
+  toolGrants: Set<string>;
+} {
+  return {
+    mcpServers: new Set(Object.keys(config.mcpServers ?? {})),
+    toolGrants: new Set(
+      (config.toolPolicy?.preapproved ?? []).map((grant) => `${grant.server}.${grant.tool}`),
+    ),
+  };
+}
+
+type ConfigEntries = ReturnType<typeof configEntries>;
+
+/** Credits `pluginId` with every server and grant in `after` that wasn't in `before`. */
+function recordAdditions(
+  additions: PluginConfigAdditions,
+  pluginId: string,
+  before: ConfigEntries,
+  after: ConfigEntries,
+): void {
+  for (const server of after.mcpServers) {
+    if (!before.mcpServers.has(server)) additions.mcpServers[server] = pluginId;
+  }
+  for (const grant of after.toolGrants) {
+    if (!before.toolGrants.has(grant)) additions.toolGrants[grant] = pluginId;
+  }
 }
