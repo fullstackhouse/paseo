@@ -37,6 +37,7 @@ const DEFAULT_DESKTOP: DesktopSettings = {
   },
   notifications: {
     playSound: true,
+    sound: null,
   },
   daemon: {
     manageBuiltInDaemon: true,
