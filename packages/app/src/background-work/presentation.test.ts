@@ -1,20 +1,29 @@
 import { expect, test } from "vitest";
-import { backgroundWorkCount, backgroundWorkText, listedBackgroundWork } from "./presentation";
+import {
+  backgroundWorkBucket,
+  backgroundWorkCount,
+  backgroundWorkState,
+  backgroundWorkText,
+  listedBackgroundWork,
+} from "./presentation";
 
 test("shows descriptions and commands once, with useful fallbacks", () => {
   expect(
     backgroundWorkText({ description: "Watch build", command: "tail -f build.log" }, "Monitor"),
-  ).toEqual({ title: "Watch build", command: "tail -f build.log" });
+  ).toEqual({ title: "Watch build", detailTitle: "Watch build", command: "tail -f build.log" });
   expect(backgroundWorkText({ description: null, command: "sleep 10" }, "Shell")).toEqual({
     title: "sleep 10",
+    detailTitle: "Shell",
     command: null,
   });
   expect(backgroundWorkText({ description: "sleep 10", command: "sleep 10" }, "Shell")).toEqual({
     title: "sleep 10",
+    detailTitle: "Shell",
     command: null,
   });
   expect(backgroundWorkText({ description: null }, "Shell")).toEqual({
     title: "Shell",
+    detailTitle: "Shell",
     command: null,
   });
 });
@@ -42,4 +51,21 @@ test("before the list arrives, counts only work that cannot be a heartbeat", () 
 test("keeps the pill, and so Retry, when the list fails to load", () => {
   const summary = { count: 1, runningCount: 0 };
   expect(backgroundWorkCount({ listed: null, status: "error", summary })).toBe(1);
+});
+
+test("names a task's state from the host listing and its stop request", () => {
+  expect(backgroundWorkState({ live: true })).toBe("running");
+  expect(backgroundWorkState({ live: true, stopStatus: "pending" })).toBe("stopping");
+  expect(backgroundWorkState({ live: false, stopStatus: "pending" })).toBe("stopping");
+  expect(backgroundWorkState({ live: true, stopStatus: "error" })).toBe("running");
+  expect(backgroundWorkState({ live: false, stopStatus: "error" })).toBe("notRunning");
+  expect(backgroundWorkState({ live: false })).toBe("notRunning");
+});
+
+test("marks running and stopping tasks with the ring and unconfirmed stops as failed", () => {
+  expect(backgroundWorkBucket({ state: "running" })).toBe("running");
+  expect(backgroundWorkBucket({ state: "stopping", stopStatus: "pending" })).toBe("running");
+  expect(backgroundWorkBucket({ state: "notRunning" })).toBe("done");
+  expect(backgroundWorkBucket({ state: "running", stopStatus: "error" })).toBe("failed");
+  expect(backgroundWorkBucket({ state: "notRunning", stopStatus: "error" })).toBe("failed");
 });
