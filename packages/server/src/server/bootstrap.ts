@@ -108,7 +108,7 @@ import { VoiceAssistantWebSocketServer, isDaemonOriginAllowed } from "./websocke
 import { WorkspaceSetupRuntime } from "./workspace-setup-runtime.js";
 import { createWorkspaceLabelService } from "./workspace-labels/index.js";
 import { createChangeRequestRouter } from "../services/change-request-router.js";
-import { createChangeRequestReader } from "../services/change-request-reader.js";
+import { createPullRequestService } from "../services/pull-request-service.js";
 import { createForgeService } from "../services/forge-registry.js";
 import { createForgeResolver } from "../services/forge-resolver.js";
 import { createGitHubService } from "../services/github-service.js";
@@ -1752,7 +1752,12 @@ async function assemblePaseoDaemon({
   });
 
   const changeRequestRouter = createChangeRequestRouter({ forgeResolver });
-  const changeRequestReader = createChangeRequestReader({ router: changeRequestRouter });
+  // The one owner of pull request data: plugin reads and subscriptions share its cache, and the
+  // workspace poller and watches feed it (docs/pr-service.md).
+  const pullRequestService = createPullRequestService({
+    router: changeRequestRouter,
+    logUsage: (usage) => logger.info({ usage }, "pull request usage"),
+  });
   const changeRequestWatches = createChangeRequestWatches({
     router: changeRequestRouter,
     backgroundWork: agentManager,
@@ -2367,7 +2372,8 @@ async function assemblePaseoDaemon({
                 startPaused: true,
                 workspaceFileObserver,
                 projectConfigStore,
-                changeRequestReader,
+                changeRequestReader: pullRequestService,
+                pullRequestService,
               },
               workspaceAutoName,
               workspaceRuntimeStore,
@@ -2644,6 +2650,7 @@ async function assemblePaseoDaemon({
       if (wsServer) {
         await wsServer.close();
       }
+      pullRequestService.dispose();
       forgeResolver.dispose();
       await loopbackAgentEndpoint?.stop();
       // Force-drop remaining sockets so httpServer.close() resolves promptly.
