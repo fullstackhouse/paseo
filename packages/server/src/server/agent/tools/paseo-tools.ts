@@ -3692,7 +3692,7 @@ function createToolCatalog(
       {
         title: "Watch change request",
         description:
-          "Watch a pull request or merge request for check failures, passing checks, new comments, reviews, approvals, merge queue removals, and closure. Returns the current state and sends future updates after your current turn. While active, this watch keeps your status as waiting so subscribers are not notified until your watch ends; if you need to contact your parent or another agent before the watch finishes, call send_agent_prompt explicitly or call unsubscribe_change_request.",
+          "Watch a pull request or merge request for check failures, passing checks, new comments, reviews, approvals, merge queue removals, and closure. Returns the current state and sends future updates after your current turn. Use this to wait for CI or a review instead of `gh pr checks --watch` or a sleep loop: the daemon reads each PR once for every watcher, under one rate limit, and wakes you when it changes. While active, this watch keeps your status as waiting so subscribers are not notified until your watch ends; if you need to contact your parent or another agent before the watch finishes, call send_agent_prompt explicitly or call unsubscribe_change_request.",
         inputSchema,
         outputSchema: {
           url: z.string(),
