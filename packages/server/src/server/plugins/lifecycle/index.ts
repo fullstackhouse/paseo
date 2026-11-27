@@ -43,6 +43,24 @@ export type PluginLifecycleBeforeName = Exclude<
   "agent.open.before"
 >;
 
+/** Daemon-only results; ownership never crosses the plugin process boundary. */
+export type PluginBeforeResults = PluginWireBeforeRequests & {
+  "agent.create.before": PluginWireBeforeRequests["agent.create.before"] & {
+    pluginAdditions?: PluginConfigAdditions;
+  };
+};
+
+/**
+ * What `agent.create.before` hooks added to an agent's config, by plugin id. The daemon drops these,
+ * with a warning, when the provider can't take them; anything the caller sent still fails loudly.
+ */
+export interface PluginConfigAdditions {
+  /** MCP server name → plugin id. */
+  mcpServers: Record<string, string>;
+  /** `server.tool` → plugin id. */
+  toolGrants: Record<string, string>;
+}
+
 const worktreeRequestFields = {
   repoRoot: z.string(),
   sourceCheckout: z.string(),
@@ -333,7 +351,7 @@ export interface PluginLifecycle {
   before<Name extends PluginLifecycleBeforeName>(
     name: Name,
     request: PluginWireBeforeRequests[Name],
-  ): Promise<PluginWireBeforeRequests[Name]>;
+  ): Promise<PluginBeforeResults[Name]>;
 }
 
 export function validateBeforeRequest<Name extends keyof PluginWireBeforeRequests>(
