@@ -626,6 +626,7 @@ function mergeRetainedLifecycleItem(tail: StreamItem[], retained: StreamItem): S
       status: "completed",
       trigger: retained.trigger ?? existing.trigger,
       preTokens: retained.preTokens ?? existing.preTokens,
+      ...(retained.outcome ? { outcome: retained.outcome } : {}),
     };
     return next;
   }
@@ -1021,6 +1022,7 @@ export interface CompactionItem {
   status: "loading" | "completed";
   trigger?: "auto" | "manual";
   preTokens?: number;
+  outcome?: "failed" | "canceled";
 }
 
 export interface PluginTimelineStreamItem {
@@ -1760,6 +1762,7 @@ function reduceTimelineCompaction(
         status: "completed",
         trigger: item.trigger ?? existing.trigger,
         preTokens: item.preTokens ?? existing.preTokens,
+        ...(item.outcome ? { outcome: item.outcome } : {}),
       };
       return [...state.slice(0, loadingIdx), updated, ...state.slice(loadingIdx + 1)];
     }
@@ -1775,6 +1778,7 @@ function reduceTimelineCompaction(
     status: item.status,
     trigger: item.trigger,
     preTokens: item.preTokens,
+    ...(item.outcome ? { outcome: item.outcome } : {}),
   };
   return [...state, compaction];
 }
