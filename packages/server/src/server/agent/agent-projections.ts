@@ -1,4 +1,5 @@
 import { isSameOrDescendantPath } from "../path-utils.js";
+import { storedReplyAt } from "./stored-reply-at.js";
 import type {
   AgentListItemPayload,
   AgentSnapshotPayload,
@@ -94,6 +95,7 @@ export function toStoredAgentRecord(
     updatedAt: agent.updatedAt.toISOString(),
     lastActivityAt: agent.updatedAt.toISOString(),
     lastUserMessageAt: agent.lastUserMessageAt ? agent.lastUserMessageAt.toISOString() : null,
+    lastReplyAt: agent.lastReplyAt ? agent.lastReplyAt.toISOString() : null,
     workedMs: agent.workedMs,
     title: options?.title ?? null,
     labels: agent.labels,
@@ -172,6 +174,7 @@ export function toAgentPayload(
     createdAt: agent.createdAt.toISOString(),
     updatedAt: agent.updatedAt.toISOString(),
     lastUserMessageAt: agent.lastUserMessageAt ? agent.lastUserMessageAt.toISOString() : null,
+    lastReplyAt: agent.lastReplyAt ? agent.lastReplyAt.toISOString() : null,
     ...projectAgentStatusAndTurn(agent),
     ...(agent.workedMs === undefined ? {} : { workedMs: agent.workedMs }),
     capabilities: projectCapabilities(agent),
@@ -303,6 +306,10 @@ function storedWorkedMs(record: StoredAgentRecord): { workedMs?: number } {
   return record.workedMs === undefined ? {} : { workedMs: record.workedMs };
 }
 
+function storedReplyAtIso(record: StoredAgentRecord): string | null {
+  return storedReplyAt(record)?.toISOString() ?? null;
+}
+
 export function buildStoredAgentPayload(
   record: StoredAgentRecord,
   validProviders: Iterable<AgentProvider>,
@@ -349,6 +356,7 @@ export function buildStoredAgentPayload(
     createdAt: createdAt.toISOString(),
     updatedAt: updatedAt.toISOString(),
     lastUserMessageAt: lastUserMessageAt ? lastUserMessageAt.toISOString() : null,
+    lastReplyAt: storedReplyAtIso(record),
     status: record.lastStatus,
     ...visibleStoredActivity(record, { backgroundWork, waitingOn }),
     ...storedWorkedMs(record),
