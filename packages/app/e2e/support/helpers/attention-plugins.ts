@@ -33,7 +33,7 @@ const run = promisify(execFile);
  */
 export const ATTENTION_PLUGINS = {
   "paseo-status": { commit: "8215548e8bdfbe04961ac3cac1ca49eaa4f798c0", dataDir: "status" },
-  "paseo-asks": { commit: "7e3f87b850f456de0cbbe7b86d954d780be4d65b", dataDir: "asks" },
+  "paseo-asks": { commit: "fbd702fdcce31dba8ce34666395b49e185f46b0f", dataDir: "asks" },
   "paseo-prs": { commit: "165fadc552e16d383592167f3315cb052b72b71b", dataDir: "prs" },
 } as const;
 
