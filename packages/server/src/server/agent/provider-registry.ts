@@ -694,6 +694,7 @@ function wrapClientProvider(
       ? async (handle) => await unarchiveNativeSession({ ...handle, provider: inner.provider })
       : undefined,
     isAvailable: (signal, options) => inner.isAvailable(signal, options),
+    supportsToolPolicy: inner.supportsToolPolicy?.bind(inner),
     installation: inner.installation,
   };
   rawCatalogFetchers.set(wrapped, (options, context) =>

@@ -389,6 +389,10 @@ class ProviderRuntime {
     return (await this.getConnection()).capabilities;
   }
 
+  async supportsCapability(capability: ProviderCapability): Promise<boolean> {
+    return (await this.getConnection()).capabilities.includes(capability);
+  }
+
   get isClosed(): boolean {
     return this.closed;
   }
@@ -1233,6 +1237,10 @@ class PluginAgentClient implements AgentClient {
         `Provider '${this.provider}' declares launch wrap support, but its connection does not offer session.launch_wrap`,
       );
     }
+  }
+
+  async supportsToolPolicy(): Promise<boolean> {
+    return await this.runtime.supportsCapability("permission.tool_policy");
   }
 
   async createSession(
