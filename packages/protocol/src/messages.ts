@@ -100,6 +100,8 @@ import {
   SpeechLocalModelsListResponseSchema,
   SpeechSettingsPatchSchema,
   SpeechSettingsSchema,
+  SpeechSynthesizeRequestSchema,
+  SpeechSynthesizeResponseSchema,
 } from "./speech/rpc-schemas.js";
 import {
   LoopRunRequestSchema,
@@ -4314,6 +4316,7 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   SpeechLocalModelsListRequestSchema,
   SpeechLocalModelsDownloadRequestSchema,
   SpeechLocalModelsDeleteRequestSchema,
+  SpeechSynthesizeRequestSchema,
   ScheduleInspectRequestSchema,
   ScheduleLogsRequestSchema,
   SchedulePauseRequestSchema,
@@ -4522,6 +4525,8 @@ export const ServerInfoStatusPayloadSchema = z
         chatTitles: z.boolean().optional(),
         // COMPAT(pluginChatTitles): FSH-only, added after v0.17.1, remove gate after 2027-11-27.
         pluginChatTitles: z.boolean().optional(),
+        // COMPAT(speechSynthesis): FSH-only, added after v0.17.1, remove gate after 2027-11-29.
+        speechSynthesis: z.boolean().optional(),
         usageSources: z.boolean().optional(),
         // COMPAT(providerInstallation): added in v0.17.0, remove gate after 2027-05-13.
         providerInstallation: z.boolean().optional(),
@@ -8600,6 +8605,7 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   SpeechLocalModelsListResponseSchema,
   SpeechLocalModelsDownloadResponseSchema,
   SpeechLocalModelsDeleteResponseSchema,
+  SpeechSynthesizeResponseSchema,
   ScheduleInspectResponseSchema,
   ScheduleLogsResponseSchema,
   SchedulePauseResponseSchema,

@@ -200,3 +200,26 @@ export const SpeechLocalModelsDeleteResponseSchema = z.object({
     error: z.string().nullable(),
   }),
 });
+
+// ---------------------------------------------------------------------------
+// Speech synthesis: read text aloud with the host's voice mode TTS.
+// COMPAT(speechSynthesis): FSH-only, added after v0.17.1, remove gate after 2027-11-29.
+// ---------------------------------------------------------------------------
+
+export const SPEECH_SYNTHESIS_MAX_TEXT_LENGTH = 4000;
+
+export const SpeechSynthesizeRequestSchema = z.object({
+  type: z.literal("speech.synthesize.request"),
+  requestId: z.string(),
+  text: z.string(),
+});
+
+export const SpeechSynthesizeResponseSchema = z.object({
+  type: z.literal("speech.synthesize.response"),
+  payload: z.object({
+    requestId: z.string(),
+    // A complete audio file, a WAV unless the host's TTS returns an encoded format.
+    audio: z.object({ base64: z.string(), mimeType: z.string() }).nullable(),
+    error: z.string().nullable(),
+  }),
+});

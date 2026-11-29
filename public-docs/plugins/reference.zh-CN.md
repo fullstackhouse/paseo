@@ -253,30 +253,50 @@ promise 在播放结束时 resolve，在文件无效、播放失败或插件卸�
 
 为了可移植性，请使用 PCM WAV 或 MP3 文件。其他编解码格式取决于客户端的解码器。接受 MIME 参数。请传入完整的音频文件；不支持原始 PCM 采样。浏览器要求用户交互后才允许播放声音；请处理 reject 并提供一个播放按钮。该函数在运行插件客户端的设备上播放，而不是在 daemon 上，并且不保证应用被挂起或关闭时仍能播放。
 
-### 语音模式 {#voice-mode}
+### 朗读文本 {#read-aloud}
 
-`@getpaseo/plugin/client` 中的 `useVoiceMode` 让插件屏幕与其安装所在主机上的智能体进行语音对话。它与输入框的语音按钮使用同一个语音模式：麦克风音频流式发送到主机，每段说完的话作为消息发给智能体，智能体用语音回答。
+`paseo.speech.synthesize({ text })` 使用主机语音模式的 TTS（本地 Kokoro 或 OpenAI，在**设置 → 语音**中选择）把文本转成语音，并 resolve 为 `{ audio: { base64, mimeType } }`，即一个完整的 WAV 文件。把 `audio` 传给 `client.playAudio`：
+
+```ts
+const { audio } = await client.paseo.speech.synthesize({ text: "Your build is green." });
+await client.playAudio(audio);
+```
+
+- 不需要为任何智能体开启语音模式，但主机必须打开语音模式。关闭时调用会 reject，错误信息会说明原因。
+- 文本最多 4000 个字符。
+- 主机逐句合成，所以长文本要等一段时间 promise 才会 resolve。
+- 早于 `server_info.features.speechSynthesis` 的主机会以 "Update the host to read text aloud." reject。
+- 插件拿到的每个 Paseo API 上都有它：`client.paseo`、`usePaseo()`、用于其他主机的 `getPaseoClient(serverId)`，以及服务端处理器中的 `context.paseo`，后者可以从插件 RPC 返回该文件。
+
+### 听写 {#dictation}
+
+`@getpaseo/plugin/client` 中的 `useDictation` 通过插件安装所在的主机把语音转成文本。它与输入框的麦克风按钮使用同一个听写：说话时音频流式发送到主机，主机返回转写文本。
 
 ```tsx
-import { useVoiceMode } from "@getpaseo/plugin/client";
+import { useDictation } from "@getpaseo/plugin/client";
 
-function TalkButton({ agentId }: { agentId: string }) {
-  const voice = useVoiceMode?.(agentId);
-  if (!voice) return null; // 应用版本早于此钩子。
-  if (!voice.available) return <Text>{voice.unavailableReason}</Text>;
+function DictateButton({ onText }: { onText: (text: string) => void }) {
+  const dictation = useDictation?.();
+  if (!dictation) return null; // 应用版本早于此钩子。
+  if (!dictation.available) return <Text>{dictation.unavailableReason}</Text>;
+  const recording = dictation.status === "recording";
   return (
     <Button
-      title={voice.active ? `停止（${voice.phase}）` : "说话"}
-      onPress={() => void (voice.active ? voice.stop() : voice.start())}
+      title={recording ? "完成" : "听写"}
+      onPress={async () => {
+        if (!recording) return void dictation.start();
+        const text = await dictation.stop();
+        if (text) onText(text);
+      }}
     />
   );
 }
 ```
 
-- 主机无法运行语音模式时，`available` 为 false。常见原因是在**设置 → 语音**中关闭了语音模式，`unavailableReason` 会说明原因。
-- `phase` 取值为 `off`、`starting`、`listening`、`thinking`、`speaking` 或 `stopping`。只有当前智能体处于语音模式时才不是 `off`。
-- 每个应用同一时间只有一个智能体处于语音模式。为另一个智能体开启时，会先停止前一个。
-- 开启和关闭都会重新加载智能体的会话，以切换其语音指令。重新加载会取消正在运行的回合，所以请在智能体空闲时开启语音模式。
+- 主机无法听写时 `available` 为 false：在**设置 → 语音**中关闭了听写、缺少模型，或主机离线。`unavailableReason` 会说明是哪一种。
+- `status` 取值为 `idle`、`starting`（等待麦克风）、`recording`、`transcribing`（调用 `stop` 之后）或 `error`。`error` 会保持到下一次 `start`。
+- `partialText` 是录音时的实时转写。
+- 麦克风或主机无法启动时 `start()` 会 reject。`stop()` resolve 为最终转写文本；没有听到内容或先调用了 `cancel()` 时为 `null`；转写失败时 reject。
 - 在早于此钩子的应用中，它是 undefined。调用前先检查。
 
 ### 外部链接和工作区浏览器 {#external-links-and-workspace-browsers}
