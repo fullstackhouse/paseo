@@ -151,6 +151,7 @@ function harness() {
     createRuntime(installation) {
       evaluations++;
       return {
+        serverId: installation.serverId,
         hosts: createPluginHosts(
           {
             getHosts: () => [],

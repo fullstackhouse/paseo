@@ -32,6 +32,7 @@ export function createPluginClientRuntime(
     hosts: getPluginClientApi(installation).hosts,
     lifetimeSignal: installation.lifetime.signal,
     sidebarViewStore: defaultSidebarViewSelectionStore,
+    serverId: installation.serverId,
     addComposerPill(contribution) {
       return pluginButtonStore.addComposerPill(installation, contribution);
     },
