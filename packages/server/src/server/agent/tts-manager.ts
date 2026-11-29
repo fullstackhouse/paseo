@@ -103,7 +103,8 @@ function splitOversizedFragment(fragment: string, maxChars: number): string[] {
   return parts;
 }
 
-function splitTextForTts(text: string): TtsSegment[] {
+/** Sentences of at most 260 characters, the size TTS providers handle well. */
+export function splitTextForTts(text: string): TtsSegment[] {
   const normalized = text.trim().replace(/\s+/g, " ");
   if (!normalized) {
     throw new Error("Cannot synthesize empty text");
