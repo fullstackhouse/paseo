@@ -57,6 +57,7 @@ import {
 } from "@/components/sidebar/sidebar-workspace-menu";
 import { useWorkspaceLabelDefinitions } from "@/workspace-labels";
 import { WorkspaceTitleIcon } from "./workspace-title-icon";
+import { WorkspaceTimestamp } from "./workspace-trailing";
 import { workspaceLeadingVisualKind } from "./workspace-leading-visual-kind";
 import { useWorkspaceHasUnsentDraft } from "@/composer/draft/workspace-unsent-draft";
 
@@ -272,6 +273,7 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
   showShortcutBadge = false,
   reserveIdleStatusIndicatorSpace = true,
   titleEditor = null,
+  metaTimestamp = null,
   children,
 }: {
   workspace: SidebarWorkspaceRowSubject;
@@ -297,6 +299,8 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
   reserveIdleStatusIndicatorSpace?: boolean;
   /** Takes the title's place, in a box exactly one title line tall, while renaming in place. */
   titleEditor?: ReactNode;
+  /** See `resolveMetaLineTimestamp`. */
+  metaTimestamp?: Date | null;
   children?: ReactNode;
 }) {
   const {
@@ -365,6 +369,11 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
               serviceSummary={serviceSummary}
               labels={labels}
               workspace={workspace}
+              trailing={
+                metaTimestamp ? (
+                  <WorkspaceTimestamp enteredAt={metaTimestamp} backdrop={backdrop} placement="meta" />
+                ) : null
+              }
             />
           </View>
         </View>

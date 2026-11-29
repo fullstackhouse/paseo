@@ -6,6 +6,8 @@ import { DEFAULT_SIDEBAR_CHECKS_DISPLAY } from "@/components/sidebar/display-pre
 import { DEFAULT_SIDEBAR_ROW_ITEMS } from "@/components/sidebar/display-preferences/row-items";
 import type { PrHint } from "@/git/pr-hint";
 import { openExternalUrl } from "@/utils/open-external-url";
+import { resolveMetaLineTimestamp } from "@/components/sidebar/workspace-trailing";
+import type { SidebarWorkspaceEntry } from "@/hooks/use-sidebar-workspaces-list";
 import { WorkspaceMetaRow } from "./index";
 
 vi.mock("@/utils/open-external-url", () => ({ openExternalUrl: vi.fn() }));
@@ -77,5 +79,48 @@ describe("WorkspaceMetaRow", () => {
 
     expect(onRowPress).toHaveBeenCalledTimes(1);
     expect(openExternalUrl).not.toHaveBeenCalled();
+  });
+});
+
+describe("WorkspaceMetaRow timestamp", () => {
+  it("ends the line with the time since the workspace's last status change", () => {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    act(() =>
+      root.render(
+        <WorkspaceMetaRow
+          currentBranch={null}
+          projectName={null}
+          hostBadge={null}
+          prHint={OPEN_PR}
+          serviceSummary={null}
+          timestamp={new Date(Date.now() - 12 * 60_000)}
+          backdrop="surfaceSidebar"
+        />,
+      ),
+    );
+    mounted.push({ root, container });
+
+    const timestamp = container.querySelector('[data-testid="sidebar-workspace-timestamp"]');
+    expect(timestamp?.textContent).toBe("12m");
+    expect(container.textContent).toBe("42·12m");
+  });
+});
+
+describe("resolveMetaLineTimestamp", () => {
+  const enteredAt = new Date(1_000);
+  const workspace = { statusEnteredAt: enteredAt } as SidebarWorkspaceEntry;
+
+  it("moves the timestamp to the meta line only when the kebab owns the slot on touch", () => {
+    const base = { workspace, trailing: "timestamp", hasArchiveAction: true } as const;
+    expect(resolveMetaLineTimestamp({ ...base, isTouchPlatform: true })).toBe(enteredAt);
+    expect(resolveMetaLineTimestamp({ ...base, isTouchPlatform: false })).toBeNull();
+    expect(
+      resolveMetaLineTimestamp({ ...base, hasArchiveAction: false, isTouchPlatform: true }),
+    ).toBeNull();
+    expect(
+      resolveMetaLineTimestamp({ ...base, trailing: "diff", isTouchPlatform: true }),
+    ).toBeNull();
   });
 });
