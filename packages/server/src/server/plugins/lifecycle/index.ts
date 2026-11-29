@@ -445,15 +445,7 @@ export async function validateBeforeResult<Name extends keyof PluginWireBeforeRe
     return withWrap(result, keepSelectedWrap(name, previous.wrap, next.wrap));
   }
   if (name === "schedule.run.finish.before") {
-    const previous = beforeSchemas["schedule.run.finish.before"].parse(input);
-    const next = beforeSchemas["schedule.run.finish.before"].parse(result);
-    if (
-      previous.runId !== next.runId ||
-      !isDeepStrictEqual(previous.schedule, next.schedule) ||
-      !isDeepStrictEqual(previous.agent, next.agent)
-    ) {
-      throw new Error("schedule.run.finish.before hooks can only change attention");
-    }
+    assertOnlyAttentionChanged(input, result);
   }
   if (name === "worktree.create.before") {
     const previous = beforeSchemas["worktree.create.before"].parse(input);
@@ -461,6 +453,18 @@ export async function validateBeforeResult<Name extends keyof PluginWireBeforeRe
     return validateWorktreeBeforeResult(previous, next) as PluginWireBeforeRequests[Name];
   }
   return result;
+}
+
+function assertOnlyAttentionChanged(input: unknown, result: unknown): void {
+  const previous = beforeSchemas["schedule.run.finish.before"].parse(input);
+  const next = beforeSchemas["schedule.run.finish.before"].parse(result);
+  if (
+    previous.runId !== next.runId ||
+    !isDeepStrictEqual(previous.schedule, next.schedule) ||
+    !isDeepStrictEqual(previous.agent, next.agent)
+  ) {
+    throw new Error("schedule.run.finish.before hooks can only change attention");
+  }
 }
 
 type Handler = (input: unknown, context: PluginHookContext) => unknown;

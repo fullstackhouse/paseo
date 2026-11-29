@@ -122,6 +122,22 @@ export function SidebarWorkspaceRowFrame({
   );
 }
 
+/**
+ * A plugin's mark on its own workspace: the avatar takes the project icon's place, so the row
+ * stands apart without spending title width; the icon says which plugin owns it.
+ */
+function useWorkspaceAppearance(workspace: SidebarWorkspaceEntry): {
+  avatarDataUri: string | null;
+  titleIcon: string | null;
+} {
+  const avatar = workspace.appearance?.avatar ?? null;
+  const avatarDataUri = useMemo(
+    () => (avatar === null ? null : `data:${avatar.mimeType};base64,${avatar.data}`),
+    [avatar],
+  );
+  return { avatarDataUri, titleIcon: workspace.appearance?.titleIcon ?? null };
+}
+
 export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowContent({
   workspace,
   hostBadge,
@@ -168,14 +184,7 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
   // The workspace carries label names; their colors live in its host's catalog, so the row is
   // where the two meet — the meta line is handed finished definitions.
   const labels = useWorkspaceLabelDefinitions(workspace.serverId, workspace.labels);
-  // A plugin's mark on its own workspace: the avatar takes the project icon's place, so the row
-  // stands apart without spending title width; the icon says which plugin owns it.
-  const avatar = workspace.appearance?.avatar ?? null;
-  const avatarDataUri = useMemo(
-    () => (avatar === null ? null : `data:${avatar.mimeType};base64,${avatar.data}`),
-    [avatar],
-  );
-  const titleIcon = workspace.appearance?.titleIcon ?? null;
+  const { avatarDataUri, titleIcon } = useWorkspaceAppearance(workspace);
   const workspaceBranchTextStyle = useMemo(
     () => [
       styles.workspaceBranchText,

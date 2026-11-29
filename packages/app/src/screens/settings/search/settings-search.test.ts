@@ -28,8 +28,8 @@ function buildDocs(
       overrides.withHost === false
         ? []
         : [
-            { id: "host", label: "Host" },
-            { id: "agents", label: "Agents" },
+            { id: "daemon", label: "Daemon" },
+            { id: "tools", label: "Tools" },
           ],
     appGroupLabel: "App",
     hostGroupLabel: "Host",
@@ -96,15 +96,15 @@ describe("searchSettings", () => {
 
   it("scopes host settings to the host group", () => {
     expect(searchSettings(buildDocs(), "restart daemon")[0]).toMatchObject({
-      location: "Host · Host",
-      target: { kind: "host", section: "host" },
+      location: "Host · Daemon",
+      target: { kind: "host", section: "daemon" },
     });
     expect(searchSettings(buildDocs({ withHost: false }), "restart daemon")).toEqual([]);
   });
 
   it("drops settings for sections or platforms that are not available", () => {
-    // Terminal section is not in the available app sections above.
-    expect(searchSettings(buildDocs(), "scrollback")).toEqual([]);
+    // Notifications section is not in the available app sections above.
+    expect(searchSettings(buildDocs(), "microphone")).toEqual([]);
     expect(titles(searchSettings(buildDocs(), "updates when idle"))).toEqual([]);
     expect(titles(searchSettings(buildDocs({ isDesktopApp: true }), "updates when idle"))).toEqual([
       "Install updates when idle",

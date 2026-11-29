@@ -3048,7 +3048,7 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
           facts.storedBaseRef,
           facts.resolvedBaseRef,
           facts.comparisonBaseRef,
-          facts.upstreamStatus?.ref,
+          facts.upstreamStatus ? configuredUpstreamRef(facts.upstreamStatus) : null,
         ].map((ref) => (ref ? branchNameFromRef(ref) : null)),
       ];
       if (branchNames.includes(branch) || (branch === "HEAD" && facts.storedBaseRef === null)) {
@@ -4046,6 +4046,26 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
     target.latestGitLoadedAtMs = loadedAtMs;
   }
 
+  /** A refs-only refresh re-diffs only when its base moved, and keeps the old stat on failure. */
+  private async loadRefreshDiffStat(input: {
+    target: WorkspaceGitTarget;
+    request: WorkspaceGitRefreshRequest;
+    context: CheckoutContext;
+    refsOnlyPrevious: { diffStat: WorkspaceGitRuntimeSnapshot["git"]["diffStat"] } | null;
+  }) {
+    const { target, request, context, refsOnlyPrevious } = input;
+    if (refsOnlyPrevious) {
+      return this.deps
+        .getCheckoutShortstatForRefChange(target.cwd, context)
+        .catch(() => refsOnlyPrevious.diffStat);
+    }
+    return this.deps
+      .getCheckoutShortstat(target.cwd, context, {
+        force: request.force || target.latestGit !== null,
+      })
+      .catch(() => null);
+  }
+
   private async refreshGitSnapshot(
     target: WorkspaceGitTarget,
     request: WorkspaceGitRefreshRequest,
@@ -4096,15 +4116,12 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
       return facts;
     }
 
-    const diffStat = refsOnly
-      ? await this.deps
-          .getCheckoutShortstatForRefChange(cwd, context)
-          .catch(() => previousGit.diffStat)
-      : await this.deps
-          .getCheckoutShortstat(cwd, context, {
-            force: request.force || target.latestGit !== null,
-          })
-          .catch(() => null);
+    const diffStat = await this.loadRefreshDiffStat({
+      target,
+      request,
+      context,
+      refsOnlyPrevious: refsOnly ? previousGit : null,
+    });
 
     target.latestGit = {
       isGit: true,

@@ -423,7 +423,7 @@ describe("post-restore handoff state machine", () => {
       { kind: "unreachable", hostName: "Laptop", connectionStatus: "offline", lastError: "closed" },
       { kind: "loading", hostName: "Laptop" },
       { kind: "missing", hostName: "Laptop" },
-      { kind: "recoveryUnavailable", hostName: "Laptop", message: "missing" },
+      { kind: "recoveryUnavailable", hostName: "Laptop", message: "missing", recreate: null },
       { kind: "recoveryInspectionFailed", hostName: "Laptop", error: "boom" },
       {
         kind: "archived",

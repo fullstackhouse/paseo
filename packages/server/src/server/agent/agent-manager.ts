@@ -1232,7 +1232,7 @@ export class AgentManager {
     const agent = this.requireAgent(agentId);
     return {
       workspaceId: agent.workspaceId ?? null,
-      title: await this.resolveInitialPersistedTitle(agentId, agent.config, null),
+      title: (await this.resolveInitialPersistedTitle(agentId, agent.config, null)).title,
       background: agent.background === true,
       ...agentEntityData(agent),
     };
@@ -4996,12 +4996,7 @@ export class AgentManager {
 
       // Read history before publishing the agent: a provider failure must leave the
       // session unregistered so the registration catch closes it.
-      const startupHistory: AgentStreamEvent[] = [];
-      if (session.initialTimeline?.length && !managed.historyPrimed) {
-        for await (const event of session.streamHistory()) {
-          startupHistory.push(limitAgentStreamEventContent(event));
-        }
-      }
+      const startupHistory = await readStartupHistory(session, managed.historyPrimed);
 
       this.assertAcceptingAgentRegistrations();
       this.runtimeCleanupIdentities.set(session, Object.freeze({ openedAt: Date.now() }));
@@ -5271,11 +5266,7 @@ export class AgentManager {
         config,
       ),
       historyPrimed: options?.historyPrimed ?? durableTimelineHasRows,
-      lastUserMessageAt: options?.lastUserMessageAt ?? null,
-      lastReplyAt: options?.lastReplyAt ?? null,
-      lastUsage: options?.lastUsage,
-      sessionMetrics: options?.sessionMetrics,
-      lastError: options?.lastError,
+      ...restoredActivity(options),
       attention: resolveInitialAttention(options?.attention),
       internal: config.internal ?? false,
       background: params.background,
@@ -7385,6 +7376,40 @@ function pluginPromptContext(
 async function requireLaunchWrap(client: AgentClient): Promise<void> {
   if (client.supportsLaunchWrap !== true) throw new LaunchWrapUnsupportedError(client.provider);
   await client.requireLaunchWrap?.();
+}
+
+/** What a restored agent already recorded about its prompts, usage and last error. */
+function restoredActivity(
+  options:
+    | {
+        lastUserMessageAt?: Date | null;
+        lastReplyAt?: Date | null;
+        lastUsage?: AgentUsage;
+        sessionMetrics?: AgentMetric[];
+        lastError?: string;
+      }
+    | undefined,
+) {
+  return {
+    lastUserMessageAt: options?.lastUserMessageAt ?? null,
+    lastReplyAt: options?.lastReplyAt ?? null,
+    lastUsage: options?.lastUsage,
+    sessionMetrics: options?.sessionMetrics,
+    lastError: options?.lastError,
+  };
+}
+
+/** A legacy or imported chat's provider history, read before the agent is published. */
+async function readStartupHistory(
+  session: AgentSession,
+  historyPrimed: boolean,
+): Promise<AgentStreamEvent[]> {
+  const history: AgentStreamEvent[] = [];
+  if (!session.initialTimeline?.length || historyPrimed) return history;
+  for await (const event of session.streamHistory()) {
+    history.push(limitAgentStreamEventContent(event));
+  }
+  return history;
 }
 
 function groupByOwner(names: string[], owners: Record<string, string>): Map<string, string[]> {

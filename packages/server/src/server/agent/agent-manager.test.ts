@@ -693,6 +693,28 @@ async function startAndSteerThroughManager(
   return { manager, agentId: agent.id, workdir };
 }
 
+/** Plugin sessions that report stale after `change()`, as a plugin restart does, until the next launch. */
+function changeablePluginSessions() {
+  let stale = false;
+  const sessions: PluginSessionsRuntime = {
+    openSession: async (request) => ({ ...request, tools: [], mcpServerOwners: {} }),
+    sessionLaunched: () => {
+      stale = false;
+    },
+    sessionLaunchFailed: () => {},
+    refreshSession: async () => ({ stale }),
+    sessionTools: () => [],
+    closeSession: () => {},
+    callTool: async () => ({ isError: true, text: "No plugin tools" }),
+  };
+  return {
+    sessions,
+    change: () => {
+      stale = true;
+    },
+  };
+}
+
 /** Plugin sessions whose only plugin appends the given instructions to every open. */
 function instructionPluginSessions(instructions: () => string[]): PluginSessionsRuntime {
   return {
@@ -5353,10 +5375,12 @@ test.each(Object.keys(backgroundWorkEvents))(
         return this.createSession({ provider: "codex", cwd: workdir, ...config });
       }
     }
+    const plugin = changeablePluginSessions();
     const manager = new AgentManager({
       clients: { codex: new RecordingClient() },
       registry: storage,
       logger: capturedLogger,
+      pluginSessions: plugin.sessions,
     });
     const agent = await manager.createAgent({ provider: "codex", cwd: workdir }, undefined, {
       workspaceId: undefined,
@@ -5381,7 +5405,7 @@ test.each(Object.keys(backgroundWorkEvents))(
 
     sessions[0].pushEvent(started);
     await vi.waitFor(() => expect(workIsActive()).toBe(true));
-    manager.invalidatePluginSessions();
+    plugin.change();
     await prompt("while the work runs");
 
     expect(sessions.map((session) => session.closed)).toEqual([false]);
@@ -5398,7 +5422,6 @@ test.each(Object.keys(backgroundWorkEvents))(
         agentId: agent.id,
         backgroundWorkItemCount: kind === "background shell" ? 1 : 0,
         runningSubagentCount: kind === "provider subagent" ? 1 : 0,
-        generation: 1,
       }),
     ]);
 
@@ -5431,10 +5454,12 @@ test("a plugin change reopens an agent whose only background work is a heartbeat
       return this.createSession({ provider: "codex", cwd: workdir, ...config });
     }
   }
+  const plugin = changeablePluginSessions();
   const manager = new AgentManager({
     clients: { codex: new RecordingClient() },
     registry: storage,
     logger,
+    pluginSessions: plugin.sessions,
   });
   const agent = await manager.createAgent({ provider: "codex", cwd: workdir }, undefined, {
     workspaceId: undefined,
@@ -5457,7 +5482,7 @@ test("a plugin change reopens an agent whose only background work is a heartbeat
   });
   expect(manager.listAgentBackgroundWork(agent.id)).toHaveLength(1);
 
-  manager.invalidatePluginSessions();
+  plugin.change();
   await startAgentRun(manager, agent.id, "after the plugin change", logger);
   await manager.waitForAgentEvent(agent.id);
 

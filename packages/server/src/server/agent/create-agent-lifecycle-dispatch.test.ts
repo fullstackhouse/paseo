@@ -202,11 +202,15 @@ test("first-turn auto-archive skips teardown commands for an unapproved cross-re
   events.completeTurn(agentId);
   await registration.cancel();
 
-  expect(assertWorkspaceAutomationAllowed).toHaveBeenCalledWith(
-    createdWorktree.workspace.workspaceId,
-  );
   expect(archived.has(createdWorktree.workspace.workspaceId)).toBe(true);
-  expect(existsSync(createdWorktree.worktree.worktreePath)).toBe(false);
+  // FSH: a first-turn auto-archive replies once the records are archived and removes the
+  // worktree in the background (#100), so wait for the removal rather than for cancel().
+  await vi.waitFor(() =>
+    expect(assertWorkspaceAutomationAllowed).toHaveBeenCalledWith(
+      createdWorktree.workspace.workspaceId,
+    ),
+  );
+  await vi.waitFor(() => expect(existsSync(createdWorktree.worktree.worktreePath)).toBe(false));
   expect(existsSync(marker)).toBe(false);
 });
 

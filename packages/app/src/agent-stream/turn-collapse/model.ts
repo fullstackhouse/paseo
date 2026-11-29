@@ -108,7 +108,7 @@ function staysVisibleWhenCollapsed(item: StreamItem): boolean {
   return (
     isTurnTrigger(item) ||
     item.kind === "compaction" ||
-    (item.kind === "plugin" && item.sourceKind !== "assistant_message")
+    (item.kind === "plugin" && item.source?.kind !== "assistant_message")
   );
 }
 

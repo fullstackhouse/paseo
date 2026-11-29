@@ -47,25 +47,25 @@ Paseo 只观察返回的 Promise，因此独立任务没有错误报告，也没
 
 ## 钩子一览 {#hooks}
 
-| 钩子                      | 等待 | 载荷                                                   | 可修改                                                                  |
-| ------------------------- | ---- | ------------------------------------------------------ | ----------------------------------------------------------------------- |
-| `workspace.create.before` | 是   | `{ request }`                                          | 整个创建请求                                                            |
-| `workspace.create.after`  | 否   | `{ workspace }`                                        |                                                                         |
-| `workspace.archive.after` | 否   | `{ workspace }`                                        |                                                                         |
-| `worktree.create.before`  | 是   | `{ request }`                                          | 创建选项和目标路径                                                      |
-| `worktree.create.after`   | 是   | `{ worktree }`                                         | worktree 中的文件；抛出错误中止创建                                     |
-| `agent.create.before`     | 是   | `{ request: { config, env?, metadata, workspaceId } }` | 除 `cwd` 外的已保存配置；`env`；`metadata`                              |
-| `agent.create.after`      | 否   | `{ agent }`                                            |                                                                         |
-| `agent.open.before`       | 是   | `{ request }`                                          | 仅用于启动的 `env`、`appendSystemPrompt`、`tools`、`mcpServers`、`wrap` |
-| `agent.close.after`       | 否   | `{ agent }`                                            |                                                                         |
-| `agent.archive.after`     | 否   | `{ agent, archivedAt }`                                |                                                                         |
-| `agent.turn.before`       | 否   | `{ agent, turnId, origin? }`                           |                                                                         |
-| `agent.turn.after`        | 否   | `{ agent, turnId, outcome }`                           |                                                                         |
-| `agent.permission.before` | 否   | `{ agent, request, tool? }`                            |                                                                         |
-| `agent.permission.after`  | 否   | `{ agent, requestId, resolution }`                     |                                                                         |
-| `terminal.create.before`  | 是   | `{ request }`                                          | `env`、`wrap`；抛出错误则拒绝                                           |
-| `command.run.before`      | 是   | `{ request }`                                          | `env`、`wrap`；抛出错误则拒绝                                           |
-| `schedule.run.finish.before` | 是   | `{ request }`                      | 仅 `attention`                            |
+| 钩子                         | 等待 | 载荷                                                   | 可修改                                                                  |
+| ---------------------------- | ---- | ------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `workspace.create.before`    | 是   | `{ request }`                                          | 整个创建请求                                                            |
+| `workspace.create.after`     | 否   | `{ workspace }`                                        |                                                                         |
+| `workspace.archive.after`    | 否   | `{ workspace }`                                        |                                                                         |
+| `worktree.create.before`     | 是   | `{ request }`                                          | 创建选项和目标路径                                                      |
+| `worktree.create.after`      | 是   | `{ worktree }`                                         | worktree 中的文件；抛出错误中止创建                                     |
+| `agent.create.before`        | 是   | `{ request: { config, env?, metadata, workspaceId } }` | 除 `cwd` 外的已保存配置；`env`；`metadata`                              |
+| `agent.create.after`         | 否   | `{ agent }`                                            |                                                                         |
+| `agent.open.before`          | 是   | `{ request }`                                          | 仅用于启动的 `env`、`appendSystemPrompt`、`tools`、`mcpServers`、`wrap` |
+| `agent.close.after`          | 否   | `{ agent }`                                            |                                                                         |
+| `agent.archive.after`        | 否   | `{ agent, archivedAt }`                                |                                                                         |
+| `agent.turn.before`          | 否   | `{ agent, turnId, origin? }`                           |                                                                         |
+| `agent.turn.after`           | 否   | `{ agent, turnId, outcome }`                           |                                                                         |
+| `agent.permission.before`    | 否   | `{ agent, request, tool? }`                            |                                                                         |
+| `agent.permission.after`     | 否   | `{ agent, requestId, resolution }`                     |                                                                         |
+| `terminal.create.before`     | 是   | `{ request }`                                          | `env`、`wrap`；抛出错误则拒绝                                           |
+| `command.run.before`         | 是   | `{ request }`                                          | `env`、`wrap`；抛出错误则拒绝                                           |
+| `schedule.run.finish.before` | 是   | `{ request }`                                          | 仅 `attention`                                                          |
 
 ## 共享载荷 {#shared-payloads}
 

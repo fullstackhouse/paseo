@@ -602,7 +602,9 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
     });
 
     it("stays snoozed and quiet on a permission prompt when set to badge", async () => {
-      const { server, pushNotifications } = createServer(undefined, undefined, { snoozedPermission: "badge" });
+      const { server, pushNotifications } = createServer(undefined, undefined, {
+        snoozedPermission: "badge",
+      });
       const current = useSnoozedWorkspace(server);
       connectClient(server, null);
 

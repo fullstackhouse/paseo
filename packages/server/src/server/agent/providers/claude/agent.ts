@@ -5835,10 +5835,8 @@ class ClaudeAgentSession implements AgentSession {
       })),
       actions:
         kind === "plan"
-          ? buildClaudePlanPermissionActions(
-              this.planResumeMode,
-              claudeAutoModeUnavailableOn(this.harnessEnvironment) === null,
-            )
+          ? // Auto mode is available on every Claude host since upstream #6904.
+            buildClaudePlanPermissionActions(this.planResumeMode, true)
           : undefined,
       metadata: Object.keys(metadata).length ? metadata : undefined,
     };

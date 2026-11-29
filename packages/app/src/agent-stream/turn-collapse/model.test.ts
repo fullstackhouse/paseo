@@ -194,7 +194,6 @@ describe("collapseTurns", () => {
     const widget: StreamItem = {
       kind: "plugin",
       id: "asks/ask-1",
-      sourceId: "c2",
       timestamp: at,
       pluginId: "asks",
       pluginItemId: "ask-1",

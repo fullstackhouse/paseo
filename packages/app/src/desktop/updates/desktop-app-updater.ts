@@ -356,6 +356,8 @@ export function createDesktopAppUpdater(deps: DesktopAppUpdaterDeps): DesktopApp
     const requestVersion = state.requestVersion + 1;
     const { status: statusBefore, errorMessage: errorBefore } = state;
     // A failed check is not a failed update, so a quiet one must not raise "Update failed".
+    const quiet = quietErrors || silent;
+    const checkedAt = () => (intent === "manual" ? deps.now() : state.lastCheckedAt);
     const failQuietly = (message: string) => {
       if (quietErrors) commit({ ...state, status: statusBefore, errorMessage: errorBefore });
       else console.warn("[DesktopUpdater] Silent update check failed", message);
@@ -374,9 +376,9 @@ export function createDesktopAppUpdater(deps: DesktopAppUpdaterDeps): DesktopApp
         return result;
       }
 
-      const nextLastCheckedAt = intent === "manual" ? deps.now() : state.lastCheckedAt;
+      const nextLastCheckedAt = checkedAt();
       if (result.errorMessage) {
-        if ((quietErrors || silent) && !result.hasUpdate) {
+        if (quiet && !result.hasUpdate) {
           failQuietly(result.errorMessage);
           return result;
         }
@@ -412,7 +414,7 @@ export function createDesktopAppUpdater(deps: DesktopAppUpdaterDeps): DesktopApp
       }
 
       const message = getErrorMessage(error);
-      if (quietErrors || silent) {
+      if (quiet) {
         failQuietly(message);
       } else {
         commit({
@@ -420,7 +422,7 @@ export function createDesktopAppUpdater(deps: DesktopAppUpdaterDeps): DesktopApp
           status: "error",
           downloadProgress: null,
           errorMessage: message,
-          lastCheckedAt: intent === "manual" ? deps.now() : state.lastCheckedAt,
+          lastCheckedAt: checkedAt(),
         });
       }
       return null;

@@ -1744,7 +1744,9 @@ export function NewWorkspaceScreen({
   const handleSelectRecentProject = useCallback(
     (recent: RecentProjectChoice) => {
       handleSelectProjectOption(recent.optionId);
-      if (recent.agentSetup) chatComposerState?.applyAgentSetup(recent.agentSetup);
+      // A recent setup carries no system prompt; leave the composer's unset.
+      if (recent.agentSetup)
+        chatComposerState?.applyAgentSetup({ ...recent.agentSetup, systemPrompt: "" });
     },
     [chatComposerState, handleSelectProjectOption],
   );

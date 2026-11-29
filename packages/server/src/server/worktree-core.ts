@@ -87,6 +87,18 @@ async function createWorktreeCoreWithPriority(
   );
 }
 
+// A caller-supplied resolveDefaultBranch is a base someone chose (legacy baseBranch, an agent's
+// base), so it is used verbatim. Only the repository's own default gets qualified.
+function defaultBaseRefResolver(deps: CreateWorktreeCoreDeps): {
+  resolveDefaultBaseRef?: (root: string) => Promise<string>;
+} {
+  if (deps.resolveDefaultBranch) return {};
+  return {
+    resolveDefaultBaseRef: async (root: string) =>
+      resolveDefaultBranchBaseRef(root, await resolveDefaultBranch(root, deps)),
+  };
+}
+
 async function createWorktreeAtRepositoryRoot(
   input: CreateWorktreeCoreInput,
   deps: CreateWorktreeCoreDeps,
@@ -137,14 +149,7 @@ async function createWorktreeAtRepositoryRoot(
     resolveDefaultBranch: (root) => resolveDefaultBranch(root, deps),
     fetchRef: ({ repoRoot: cwd, sources, destination }) =>
       fetchFirstAvailableRef({ cwd, sources, destination }),
-    // A caller-supplied resolveDefaultBranch is a base someone chose (legacy baseBranch, an
-    // agent's base), so it is used verbatim. Only the repository's own default gets qualified.
-    ...(deps.resolveDefaultBranch
-      ? {}
-      : {
-          resolveDefaultBaseRef: async (root: string) =>
-            resolveDefaultBranchBaseRef(root, await resolveDefaultBranch(root, deps)),
-        }),
+    ...defaultBaseRefResolver(deps),
   });
   let normalizedSlug: string;
 

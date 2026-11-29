@@ -627,31 +627,40 @@ function deserializeBuiltinTimelineItem(
         ...(item.preTokens !== undefined ? { preTokens: item.preTokens } : {}),
         ...(item.outcome ? { outcome: item.outcome } : {}),
       };
-    case "tool_call": {
-      const tool = item.item;
-      if (tool.type !== "tool_call") {
-        throw new Error("Stored tool call contains a non-tool timeline item");
-      }
-      return {
-        ...base,
-        kind: item.kind,
-        ...(item.turnMetrics ? { turnMetrics: item.turnMetrics } : {}),
-        payload: {
-          source: "agent",
-          data: {
-            provider: item.provider,
-            callId: tool.callId,
-            name: tool.name,
-            status: tool.status,
-            error: tool.error,
-            detail: tool.detail,
-            ...(tool.metadata ? { metadata: tool.metadata } : {}),
-            ...(tool.agentMessage ? { agentMessage: tool.agentMessage } : {}),
-          },
-        },
-      };
-    }
+    case "tool_call":
+      return deserializeStoredToolCall(item, base);
   }
+}
+
+function deserializeStoredToolCall(
+  item: Extract<StoredTimelineItem, { kind: "tool_call" }>,
+  base: Pick<
+    Extract<StreamItem, { kind: "tool_call" }>,
+    "id" | "timelineCursor" | "turnId" | "timestamp"
+  >,
+): StreamItem {
+  const tool = item.item;
+  if (tool.type !== "tool_call") {
+    throw new Error("Stored tool call contains a non-tool timeline item");
+  }
+  return {
+    ...base,
+    kind: item.kind,
+    ...(item.turnMetrics ? { turnMetrics: item.turnMetrics } : {}),
+    payload: {
+      source: "agent",
+      data: {
+        provider: item.provider,
+        callId: tool.callId,
+        name: tool.name,
+        status: tool.status,
+        error: tool.error,
+        detail: tool.detail,
+        ...(tool.metadata ? { metadata: tool.metadata } : {}),
+        ...(tool.agentMessage ? { agentMessage: tool.agentMessage } : {}),
+      },
+    },
+  };
 }
 
 function serializeProjectPlacement(agent: Agent): StoredAgent["projectPlacement"] {

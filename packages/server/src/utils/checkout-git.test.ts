@@ -639,9 +639,10 @@ describe("checkout git utilities", () => {
       expect(operations).not.toContain("ls-files");
       expect(operations).not.toContain("rev-list");
     }
-    await expect(getCheckoutIdentity(worktree.worktreePath, { paseoHome })).resolves.toMatchObject(
-      { isPaseoOwnedWorktree: true, mainRepoRoot: repoDir },
-    );
+    await expect(getCheckoutIdentity(worktree.worktreePath, { paseoHome })).resolves.toMatchObject({
+      isPaseoOwnedWorktree: true,
+      mainRepoRoot: repoDir,
+    });
   });
 
   it("honors commit signing configuration", async () => {

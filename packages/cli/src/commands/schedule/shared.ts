@@ -119,7 +119,6 @@ function resolveScheduleTarget(args: {
       code: "INVALID_TARGET",
       message:
         "--provider/--mode/--thinking/--isolation/--archive-on-finish can only be used with a new-agent target",
-        "--provider/--mode/--thinking/--archive-on-finish can only be used with a new-agent target",
       details: "Use --target new-agent or omit --target to create a new agent schedule",
     } satisfies CommandError;
   }
@@ -196,12 +195,7 @@ export function parseScheduleCreateInput(options: {
     } satisfies CommandError;
   }
   const isolation = parseIsolationFlag(options.isolation);
-  const hasExplicitNewAgentOption =
-    options.provider !== undefined ||
-    options.mode !== undefined ||
-    options.thinking !== undefined ||
-    isolation !== undefined ||
-    options.archiveOnFinish !== undefined;
+  const hasExplicitNewAgentOption = hasNewAgentOption({ ...options, isolation });
   const createNewAgentTarget = (): ScheduleTarget => {
     const resolvedProviderModel = resolveProviderAndModel({
       provider: options.provider,
@@ -243,6 +237,22 @@ export function parseScheduleCreateInput(options: {
     ...(maxRuns !== undefined ? { maxRuns } : {}),
     ...(expiresAt ? { expiresAt } : {}),
   };
+}
+
+function hasNewAgentOption(options: {
+  provider?: string;
+  mode?: string;
+  thinking?: string;
+  isolation?: ScheduleIsolation;
+  archiveOnFinish?: boolean;
+}): boolean {
+  return [
+    options.provider,
+    options.mode,
+    options.thinking,
+    options.isolation,
+    options.archiveOnFinish,
+  ].some((value) => value !== undefined);
 }
 
 function resolveRunOnCreate(

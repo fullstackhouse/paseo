@@ -165,6 +165,8 @@ export function createFshUpdater(deps: FshUpdaterDeps): FshUpdater {
       Partial<AppUpdateCheckResult>,
   ): AppUpdateCheckResult => ({
     readyToInstall: fields.hasUpdate,
+    // FSH builds install through install-fsh.sh; nothing downloads in the background.
+    downloading: false,
     currentVersion: deps.buildVersion,
     body: null,
     date: null,

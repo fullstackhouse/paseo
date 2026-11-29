@@ -42,13 +42,13 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   ...app("general", [["settings.general.setup.label", "settings.general.setup.description"]], {
     webOnly: true,
   }),
-  ...app("general", [
+  ...app("chat", [
     ["settings.general.sending"],
     ["settings.general.defaultSend.label"],
     ["settings.general.sendShortcut.label"],
   ]),
   ...app(
-    "general",
+    "chat",
     [
       ["settings.layout.openInSidePane.title"],
       ["settings.layout.openInSidePane.sources.explorerOnWorkspaceEnter.label"],
@@ -80,31 +80,30 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
     ],
     ["settings.appearance.chatOutline.title", "settings.appearance.chatOutline.description"],
   ]),
-  ...app("terminal", [
+  ...app("chat", [
     [
       "settings.general.terminalScrollback.label",
       "settings.general.terminalScrollback.description",
     ],
   ]),
-  ...app("browser", [
+  ...app("chat", [
     ["settings.general.browserData.siteData", "settings.general.browserData.description"],
   ]),
-  ...app("editor", [["settings.editor.vimKeybindings", "settings.editor.vimHint"]]),
-  ...app("integrations", [["settings.integrations.commandLine.title"]]),
+  ...app("chat", [["settings.editor.vimKeybindings", "settings.editor.vimHint"]]),
+  ...app("general", [["settings.integrations.commandLine.title"]]),
   ...app("notifications", [
     ["settings.notifications.permission"],
     ["settings.notifications.playSound", "settings.notifications.playSoundHint"],
     ["settings.notifications.test", "settings.notifications.testHint"],
   ]),
-  ...app("permissions", [["settings.permissions.microphone"]]),
-  ...app("diagnostics", [
+  ...app("notifications", [["settings.permissions.microphone"]]),
+  ...app("about", [
     ["settings.diagnostics.app.rowTitle", "settings.diagnostics.app.rowHint"],
     ["settings.diagnostics.testAudio"],
   ]),
   ...app("about", [
     ["settings.about.appVersion"],
     ["changelog.title", "settings.about.whatsNewHint"],
-    ["settings.about.connectedHosts"],
   ]),
   ...app(
     "about",
@@ -114,31 +113,34 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
     ],
     { desktopOnly: true },
   ),
-  ...host("host", [
+  // Upstream moved a host's name, color, badge, connections and removal to Settings → Hosts.
+  ...app("hosts", [
     ["settings.host.appearance.name.label"],
     ["settings.host.appearance.color.label"],
     ["settings.host.appearance.badge.label"],
-    ["settings.host.daemon.restart.title"],
-    ["settings.host.daemon.update.title"],
+    ["settings.host.connections.title"],
     ["settings.host.daemon.remove.title"],
   ]),
-  ...host("connections", [["settings.host.connections.title"]]),
-  ...host("pair-device", [["settings.host.pairDevices.rowTitle"]]),
-  ...host("agents", [
-    ["settings.host.orchestration.enableTools.title"],
-    [{ text: "Browser tools" }],
-    ["settings.host.orchestration.systemPrompt.title"],
-    ["settings.host.agents.chatTitles.title"],
+  ...host("daemon", [
+    ["settings.host.daemon.restart.title"],
+    ["settings.host.daemon.update.title"],
     ["settings.host.agents.resumeOnStartup.title", "settings.host.agents.resumeOnStartup.info"],
     [
       "settings.host.agents.idleRuntimeCleanup.title",
       "settings.host.agents.idleRuntimeCleanup.info",
     ],
+  ]),
+  ...host("devices", [["settings.host.pairDevices.rowTitle"]]),
+  ...host("tools", [
+    ["settings.host.orchestration.enableTools.title"],
+    [{ text: "Browser tools" }],
+    ["settings.host.orchestration.systemPrompt.title"],
+    ["settings.host.agents.chatTitles.title"],
     ["settings.host.planApprovalMode.title"],
     ["settings.host.skills.sectionTitle"],
-    ["settings.host.agentProfiles.sectionTitle"],
   ]),
-  ...host("metadata", [
+  ...host("agent-profiles", [["settings.host.agentProfiles.sectionTitle"]]),
+  ...host("workspaces", [
     ["settings.metadataGeneration.title"],
     ["settings.metadataGeneration.selection"],
     ["settings.metadataGeneration.model"],

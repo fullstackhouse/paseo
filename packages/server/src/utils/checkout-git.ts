@@ -1842,8 +1842,12 @@ export async function resolveDefaultBranchBaseRef(
 ): Promise<string> {
   const localRef = `refs/heads/${defaultBranch}`;
   if (await doesGitRefExist(repoRoot, localRef, context)) {
-    const upstream = await getUpstreamStatus(repoRoot, defaultBranch, context);
-    if (upstream && (await doesGitRefExist(repoRoot, upstream.ref, context))) {
+    const upstream = await readUpstreamTracking(repoRoot, defaultBranch, context);
+    if (
+      upstream?.ref &&
+      upstream.track !== "gone" &&
+      (await doesGitRefExist(repoRoot, upstream.ref, context))
+    ) {
       return upstream.ref;
     }
   }

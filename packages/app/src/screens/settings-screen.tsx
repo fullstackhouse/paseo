@@ -649,6 +649,7 @@ function DesktopAppUpdateRow() {
     [t],
   );
 
+  const busy = isChecking || isInstalling;
   const isUpdateReady = availableUpdate?.readyToInstall === true;
   const isUpdateActionable = status === "available" && availableUpdate?.hasUpdate === true;
   const readyUpdateVersion = isUpdateReady ? availableUpdate?.latestVersion : null;
@@ -733,17 +734,13 @@ function DesktopAppUpdateRow() {
           {errorMessage ? <Text style={styles.aboutErrorText}>{errorMessage}</Text> : null}
         </View>
         <View style={styles.aboutUpdateActions}>
-          <Button
-            variant="outline"
-            onPress={handleCheckForUpdates}
-            disabled={isChecking || isInstalling}
-          >
+          <Button variant="outline" onPress={handleCheckForUpdates} disabled={busy}>
             {isChecking ? t("settings.about.updates.checking") : t("settings.about.updates.check")}
           </Button>
           <Button
             variant="default"
             onPress={handleInstallUpdate}
-            disabled={isChecking || isInstalling || !isUpdateActionable}
+            disabled={busy || !isUpdateActionable}
           >
             {getUpdateButtonLabel(t, {
               isInstalling,
@@ -755,7 +752,7 @@ function DesktopAppUpdateRow() {
           </Button>
         </View>
       </View>
-      <FshTestBuildRows busy={isChecking || isInstalling} installUpdate={installUpdate} />
+      <FshTestBuildRows busy={busy} installUpdate={installUpdate} />
     </>
   );
 }
