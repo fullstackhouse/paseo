@@ -130,6 +130,7 @@ import {
 import { selectWorkspaceServiceSummary } from "@/components/sidebar/workspace-meta-row";
 import {
   SidebarWorkspaceTrailingContent,
+  resolveMetaLineTimestamp,
   useSidebarWorkspaceTrailing,
 } from "@/components/sidebar/workspace-trailing";
 import { DensityIcon } from "@/components/ui/density-icon";
@@ -1123,6 +1124,7 @@ function WorkspaceRowInner({
   const isCompact = useIsCompactFormFactor();
   const [isHighlighted, setIsHighlighted] = useState(false);
   const isTouchPlatform = platformIsNative || isCompact;
+  const trailing = useSidebarWorkspaceTrailing();
   const interaction = useLongPressDragInteraction({
     drag,
     menuController,
@@ -1210,6 +1212,12 @@ function WorkspaceRowInner({
                 showShortcutBadge={showShortcutBadge}
                 reserveIdleStatusIndicatorSpace={reserveIdleStatusIndicatorSpace}
                 titleEditor={titleEditor}
+                metaTimestamp={resolveMetaLineTimestamp({
+                  workspace,
+                  trailing,
+                  hasArchiveAction: Boolean(onArchive),
+                  isTouchPlatform,
+                })}
               >
                 <WorkspaceRowRightGroup
                   workspace={workspace}

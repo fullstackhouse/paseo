@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Text, View } from "react-native";
+import { Text, View, type StyleProp, type TextStyle } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { Folder, GitBranch, Globe } from "lucide-react-native";
 import {
@@ -20,6 +20,7 @@ import {
   PluginWorkspaceRowBadgeItems,
   usePluginWorkspaceRowBadgeItems,
 } from "@/plugins/workspace-row-badge-items";
+import { WorkspaceTimestamp } from "@/components/sidebar/workspace-trailing";
 import { CheckIndicator } from "./check-indicator";
 import { InProgressBadges } from "./in-progress-badges";
 import { selectInProgressBadges } from "./in-progress-items";
@@ -77,6 +78,7 @@ export function WorkspaceMetaRow({
   serviceSummary,
   labels = EMPTY_LABELS,
   workspace = null,
+  timestamp = null,
   backdrop,
 }: {
   currentBranch: string | null;
@@ -93,6 +95,8 @@ export function WorkspaceMetaRow({
     inProgressReason?: "working" | "blocked" | null;
     inProgressReasonCount?: number;
   } | null;
+  /** Last status change, shown last on the line when the trailing slot can't hold it (touch). */
+  timestamp?: Date | null;
   backdrop: SidebarSurfaceBackdrop;
 }) {
   const { rowItems, checksDisplay } = useSidebarMetaPreferences();
@@ -119,7 +123,14 @@ export function WorkspaceMetaRow({
     backdrop === "surfaceSidebarSelected" && styles.separatorSelected,
   ];
 
-  if (items.length === 0 && !hasPluginItems && inProgressBadges.length === 0) return null;
+  if (
+    items.length === 0 &&
+    !hasPluginItems &&
+    inProgressBadges.length === 0 &&
+    timestamp === null
+  ) {
+    return null;
+  }
 
   return (
     <View style={styles.row}>
@@ -137,7 +148,34 @@ export function WorkspaceMetaRow({
       {workspace ? (
         <PluginWorkspaceRowBadgeItems targets={pluginItems} workspaceId={workspace.workspaceId} />
       ) : null}
+      {timestamp ? (
+        <MetaTimestamp
+          timestamp={timestamp}
+          separated={items.length > 0 || inProgressBadges.length > 0 || hasPluginItems}
+          separatorStyle={separatorStyle}
+          backdrop={backdrop}
+        />
+      ) : null}
     </View>
+  );
+}
+
+function MetaTimestamp({
+  timestamp,
+  separated,
+  separatorStyle,
+  backdrop,
+}: {
+  timestamp: Date;
+  separated: boolean;
+  separatorStyle: StyleProp<TextStyle>;
+  backdrop: SidebarSurfaceBackdrop;
+}) {
+  return (
+    <>
+      {separated ? <Text style={separatorStyle}>·</Text> : null}
+      <WorkspaceTimestamp enteredAt={timestamp} backdrop={backdrop} placement="meta" />
+    </>
   );
 }
 
