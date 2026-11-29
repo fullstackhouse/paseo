@@ -1,3 +1,4 @@
+import { waitForPendingWorktreeRemoval } from "../../utils/worktree-removal-queue.js";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -211,6 +212,8 @@ test("first-turn auto-archive skips teardown commands for an unapproved cross-re
     ),
   );
   await vi.waitFor(() => expect(existsSync(createdWorktree.worktree.worktreePath)).toBe(false));
+  // Let the removal finish its git work in the repository before the test cleans it up.
+  await waitForPendingWorktreeRemoval(createdWorktree.worktree.worktreePath);
   expect(existsSync(marker)).toBe(false);
 });
 

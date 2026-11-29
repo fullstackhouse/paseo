@@ -429,8 +429,9 @@ function getPrimaryActionId(input: BuildGitActionsInput): GitActionId | null {
     return "commit";
   }
   if (canPull(input)) {
-    // A diverged branch would otherwise hide its unpushed commits behind a plain Pull.
-    return (input.aheadOfOrigin ?? 0) > 0 ? "pull-and-push" : "pull";
+    // A diverged branch would otherwise hide its unpushed commits behind a plain Pull. A branch
+    // with nowhere to push keeps Pull.
+    return (input.aheadOfOrigin ?? 0) > 0 && input.hasPushRemote ? "pull-and-push" : "pull";
   }
   if (canPush(input)) {
     return "push";

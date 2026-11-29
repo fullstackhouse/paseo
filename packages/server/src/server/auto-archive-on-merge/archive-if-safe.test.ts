@@ -1,3 +1,4 @@
+import { waitForPendingWorktreeRemoval } from "../../utils/worktree-removal-queue.js";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -731,6 +732,8 @@ describe("archiveIfSafe", () => {
       expect(assertWorkspaceAutomationAllowed).toHaveBeenCalledWith(workspaceId),
     );
     await vi.waitFor(() => expect(existsSync(worktree.worktreePath)).toBe(false));
+    // Let the removal finish its git work in the repository before the test cleans it up.
+    await waitForPendingWorktreeRemoval(worktree.worktreePath);
     expect(existsSync(marker)).toBe(false);
   });
 });

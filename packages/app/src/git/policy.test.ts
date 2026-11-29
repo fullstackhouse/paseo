@@ -518,12 +518,13 @@ describe("git-actions-policy", () => {
       expect(actions.primary).toMatchObject({ id: "pull", label: "Pull" });
     });
 
-    it("offers Pull first and Pull and push when the branch is ahead and behind", () => {
+    // FSH: a branch both ahead and behind offers Pull and push first.
+    it("offers Pull and push first when the branch is ahead and behind", () => {
       const actions = buildGitActions(
         createInput({ ...tracksDorasMono, aheadOfOrigin: 1, behindOfOrigin: 2 }),
       );
 
-      expect(actions.primary).toMatchObject({ id: "pull", label: "Pull" });
+      expect(actions.primary).toMatchObject({ id: "pull-and-push" });
       expect(pullAndPushActionOf(actions)).toMatchObject({
         disabled: false,
         unavailableMessage: undefined,

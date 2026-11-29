@@ -9,6 +9,8 @@ export type LucideIcon = ComponentType<{
 const StubIcon: LucideIcon = () => null;
 
 export const Activity = StubIcon;
+export const AlarmClock = StubIcon;
+export const AlarmClockOff = StubIcon;
 export const AlertTriangle = StubIcon;
 export const AppWindow = StubIcon;
 export const Archive = StubIcon;
@@ -17,6 +19,7 @@ export const ArrowDownUp = StubIcon;
 export const ArrowLeft = StubIcon;
 export const ArrowLeftToLine = StubIcon;
 export const ArrowRight = StubIcon;
+export const ArrowRightLeft = StubIcon;
 export const ArrowUp = StubIcon;
 export const ArrowUpRight = StubIcon;
 export const AudioLines = StubIcon;
