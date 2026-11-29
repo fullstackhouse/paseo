@@ -111,7 +111,12 @@ if (queryArg && queryArg.includes("PaseoChangeRequestRead") && queryArg.includes
         number: Number(number),
         title: pr.title,
         isDraft: pr.isDraft ?? false,
-        mergeable: pr.mergeable ?? "MERGEABLE"
+        mergeable: pr.mergeable ?? "MERGEABLE",
+        // Reads for subscriptions that include deployments (paseo-asks follows PR asks so) ask for
+        // the head commit's deployments; the fixture PRs have none.
+        ...(queryArg.includes("deployments(")
+          ? { commits: { nodes: [{ commit: { deployments: { nodes: [] } } }] } }
+          : {})
       }
     };
   }
