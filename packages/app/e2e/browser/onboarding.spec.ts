@@ -477,7 +477,7 @@ test("on a host that installed skills by default, turning skills off asks before
     await goToSetupStep(page, "Orchestration");
     await expectSetupStep(page, "Let agents use Paseo");
     const skillsSwitch = setupModal(page).getByRole("switch", {
-      name: "Orchestration skills",
+      name: "Paseo skills",
       exact: true,
     });
     await expect(skillsSwitch).toBeChecked();

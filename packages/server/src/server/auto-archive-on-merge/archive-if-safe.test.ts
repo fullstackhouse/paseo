@@ -724,9 +724,13 @@ describe("archiveIfSafe", () => {
       log: harness.log,
     });
 
-    expect(assertWorkspaceAutomationAllowed).toHaveBeenCalledWith(workspaceId);
     expect(archivedWorkspaceIds.has(workspaceId)).toBe(true);
-    expect(existsSync(worktree.worktreePath)).toBe(false);
+    // FSH: the archive returns once its records are archived and removes the worktree in the
+    // background (#100), so wait for the removal.
+    await vi.waitFor(() =>
+      expect(assertWorkspaceAutomationAllowed).toHaveBeenCalledWith(workspaceId),
+    );
+    await vi.waitFor(() => expect(existsSync(worktree.worktreePath)).toBe(false));
     expect(existsSync(marker)).toBe(false);
   });
 });

@@ -884,6 +884,21 @@ function WorkspacePanelSurface({
   );
 }
 
+// Unarchiving consumes the pending agent open before upstream's post-restore handoff stops showing
+// the archived state, so keep the previewed agent until that state ends; dropping it swaps the
+// banner for the full-screen gate and remounts the recovery button mid-restore.
+function useArchivedPreviewAgentId(
+  state: WorkspaceRouteState,
+  pendingOpenTarget: Parameters<typeof resolveArchivedPreviewAgentId>[1],
+): string | null {
+  const resolved = resolveArchivedPreviewAgentId(state, pendingOpenTarget);
+  const lastRef = useRef<string | null>(null);
+  const showsArchived = state.kind === "archived" || state.kind === "recoveryUnavailable";
+  if (resolved !== null) lastRef.current = resolved;
+  else if (!showsArchived) lastRef.current = null;
+  return resolved ?? (showsArchived ? lastRef.current : null);
+}
+
 // An archived workspace opened on one of its agents (from History) shows that agent's
 // conversation read-only, with the recovery actions in a banner above it.
 function renderWorkspaceGate(input: {
@@ -3356,6 +3371,10 @@ function WorkspaceScreenContent({
 
   const containerStyle = [styles.container, styles.containerWorkspaceBackground];
 
+  const archivedPreviewAgentId = useArchivedPreviewAgentId(
+    displayedWorkspaceRouteState,
+    pendingOpenTarget,
+  );
   const workspaceRouteGateActions = {
     onRetryHost: handleRetryHost,
     onManageHost: handleManageHost,
@@ -3371,7 +3390,7 @@ function WorkspaceScreenContent({
     actions: workspaceRouteGateActions,
     serverId: normalizedServerId,
     workspaceId: normalizedWorkspaceId,
-    previewAgentId: resolveArchivedPreviewAgentId(displayedWorkspaceRouteState, pendingOpenTarget),
+    previewAgentId: archivedPreviewAgentId,
   });
   const gatedWorkspaceScreen = renderWorkspaceScreenGateShell({
     gate: workspaceScreenGate,
