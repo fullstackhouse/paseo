@@ -4,6 +4,7 @@ import { openExternalUrl } from "@/utils/open-external-url";
 import * as pluginUiRuntime from "./react-native/ui";
 import { useRevealedText } from "@/hooks/use-revealed-text";
 import { useSettings } from "./settings/use-settings";
+import { usePluginVoiceMode } from "./voice-mode";
 import * as pluginSharedRuntime from "@getpaseo/plugin";
 import * as pluginClientRuntime from "@getpaseo/plugin/client";
 import * as React from "react";
@@ -159,6 +160,8 @@ export type PluginClientRuntime = Pick<
   hosts: ReturnType<typeof createPluginHosts>;
   sidebarViewStore?: SidebarViewSelectionStore;
   lifetimeSignal?: AbortSignal;
+  /** The installation's host, which `useVoiceMode` talks to. */
+  serverId: string;
 };
 
 // COMPAT(pluginReactNativeEntrypoint): added in v0.13.0, remove after 2027-04-20
@@ -1008,6 +1011,7 @@ export function runPluginClientBundle(
         useActionHandler: shortcutRuntime.useActionHandler,
         openExternalUrl,
         getPaseoClient: (serverId: string) => runtime.hosts.getPaseoClient(serverId),
+        useVoiceMode: (agentId: string) => usePluginVoiceMode(runtime.serverId, agentId),
         useHosts: () =>
           React.useSyncExternalStore(
             runtime.hosts.subscribe,
