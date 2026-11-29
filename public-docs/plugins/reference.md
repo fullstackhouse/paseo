@@ -299,30 +299,50 @@ Browsers require user interaction before allowing sound; handle rejection and of
 play button. The function plays on the device running the plugin client, not on the daemon,
 and does not promise delivery while the app is suspended or closed.
 
-### Voice mode {#voice-mode}
+### Read text aloud {#read-aloud}
 
-`useVoiceMode` from `@getpaseo/plugin/client` lets a plugin screen hold a spoken conversation with an agent on its installation's host. It uses the same voice mode as the composer's voice button: the microphone streams to the host, each finished utterance reaches the agent as a message, and the agent answers out loud.
+`paseo.speech.synthesize({ text })` turns text into speech with the host's voice mode TTS (local Kokoro or OpenAI, as set in **Settings → Voice**) and resolves `{ audio: { base64, mimeType } }`, a complete WAV file. Pass `audio` to `client.playAudio`:
+
+```ts
+const { audio } = await client.paseo.speech.synthesize({ text: "Your build is green." });
+await client.playAudio(audio);
+```
+
+- It works without starting voice mode for any agent, but voice mode must be on for the host. While it is off, the call rejects with an error that says so.
+- Text is at most 4000 characters.
+- The host reads it one sentence at a time, so a long text takes a while before the promise resolves.
+- Hosts older than `server_info.features.speechSynthesis` reject with "Update the host to read text aloud."
+- It is on every Paseo API a plugin gets: `client.paseo`, `usePaseo()`, `getPaseoClient(serverId)` for another host, and `context.paseo` in a server handler, which can return the file from a plugin RPC.
+
+### Dictation {#dictation}
+
+`useDictation` from `@getpaseo/plugin/client` turns speech into text through the installation's host. It is the same dictation as the composer's microphone button: audio streams to the host while you speak, and the host returns the transcript.
 
 ```tsx
-import { useVoiceMode } from "@getpaseo/plugin/client";
+import { useDictation } from "@getpaseo/plugin/client";
 
-function TalkButton({ agentId }: { agentId: string }) {
-  const voice = useVoiceMode?.(agentId);
-  if (!voice) return null; // App older than the hook.
-  if (!voice.available) return <Text>{voice.unavailableReason}</Text>;
+function DictateButton({ onText }: { onText: (text: string) => void }) {
+  const dictation = useDictation?.();
+  if (!dictation) return null; // App older than the hook.
+  if (!dictation.available) return <Text>{dictation.unavailableReason}</Text>;
+  const recording = dictation.status === "recording";
   return (
     <Button
-      title={voice.active ? `Stop (${voice.phase})` : "Talk"}
-      onPress={() => void (voice.active ? voice.stop() : voice.start())}
+      title={recording ? "Done" : "Dictate"}
+      onPress={async () => {
+        if (!recording) return void dictation.start();
+        const text = await dictation.stop();
+        if (text) onText(text);
+      }}
     />
   );
 }
 ```
 
-- `available` is false while the host can't run voice mode. The usual reason is that voice mode is off in **Settings → Voice**, and `unavailableReason` says so.
-- `phase` is one of `off`, `starting`, `listening`, `thinking`, `speaking` and `stopping`. It is `off` unless this agent holds voice mode.
-- One agent holds voice mode per app. Starting it for another agent stops the first one.
-- Starting and stopping reload the agent's session to switch its voice instructions on and off. A reload cancels a running turn, so start voice mode while the agent is idle.
+- `available` is false while the host can't dictate: dictation is off in **Settings → Voice**, its models are missing, or the host is offline. `unavailableReason` says which.
+- `status` is one of `idle`, `starting` (waiting for the microphone), `recording`, `transcribing` (after `stop`) and `error`. `error` lasts until the next `start`.
+- `partialText` is the live transcript while recording.
+- `start()` rejects when the microphone or the host can't start. `stop()` resolves the final transcript, or `null` when nothing was heard or `cancel()` ran first, and rejects when transcription fails.
 - The hook is undefined in apps older than it. Check it before calling.
 
 ### External links and workspace browsers

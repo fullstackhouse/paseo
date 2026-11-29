@@ -4505,6 +4505,57 @@ test("sets an automatic chat title only on hosts that advertise pluginChatTitles
   await expect(result).resolves.toEqual({ applied: false });
 });
 
+test("reads text aloud only on hosts that advertise speechSynthesis", async () => {
+  const openClient = async (features: Record<string, boolean>) => {
+    const mock = createMockTransport();
+    const client = new DaemonClient({
+      url: "ws://test",
+      clientId: "clsk_unit_test",
+      logger: createMockLogger(),
+      reconnect: { enabled: false },
+      transportFactory: () => mock.transport,
+    });
+    clients.push(client);
+    const connectPromise = client.connect();
+    mock.triggerOpen({ features });
+    await connectPromise;
+    return { client, mock };
+  };
+
+  const old = await openClient({});
+  await expect(old.client.synthesizeSpeech("Hello.")).rejects.toThrow(
+    "Update the host to read text aloud.",
+  );
+  expect(old.mock.sent).toHaveLength(0);
+
+  const { client, mock } = await openClient({ speechSynthesis: true });
+  const result = client.synthesizeSpeech("Hello.");
+  const request = parseSentFrame(mock.sent[0]);
+  expect(request).toMatchObject({ type: "speech.synthesize.request", text: "Hello." });
+  const audio = { base64: "UklGRg==", mimeType: "audio/wav" };
+  mock.triggerMessage(
+    wrapSessionMessage({
+      type: "speech.synthesize.response",
+      payload: { requestId: request.requestId, audio, error: null },
+    }),
+  );
+  await expect(result).resolves.toEqual({ audio });
+
+  const off = client.synthesizeSpeech("Hello.");
+  const offRequest = parseSentFrame(mock.sent[1]);
+  mock.triggerMessage(
+    wrapSessionMessage({
+      type: "speech.synthesize.response",
+      payload: {
+        requestId: offRequest.requestId,
+        audio: null,
+        error: "Reading aloud needs voice mode.",
+      },
+    }),
+  );
+  await expect(off).rejects.toThrow("Reading aloud needs voice mode.");
+});
+
 test("sends internal workspace creation and internal listings only to hosts that support them", async () => {
   const logger = createMockLogger();
   const mock = createMockTransport();

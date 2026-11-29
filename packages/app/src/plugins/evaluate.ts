@@ -4,7 +4,7 @@ import { openUrlOrPaseoAppLink } from "@/utils/open-paseo-app-link";
 import * as pluginUiRuntime from "./react-native/ui";
 import { useRevealedText } from "@/hooks/use-revealed-text";
 import { useSettings } from "./settings/use-settings";
-import { usePluginVoiceMode } from "./voice-mode";
+import { usePluginDictation } from "./dictation";
 import * as pluginSharedRuntime from "@getpaseo/plugin";
 import * as pluginClientRuntime from "@getpaseo/plugin/client";
 import * as React from "react";
@@ -120,7 +120,7 @@ export type PluginClientRuntime = Pick<
   | "addWorkspaceSummaryItem"
 > & {
   hosts: ReturnType<typeof createPluginHosts>;
-  /** The installation's host, which `useVoiceMode` talks to. */
+  /** The installation's host, which `useDictation` talks to. */
   serverId: string;
 };
 
@@ -623,7 +623,7 @@ export function runPluginClientBundle(
           useSettings(definition, id),
         openExternalUrl: openUrlOrPaseoAppLink,
         getPaseoClient: (serverId: string) => runtime.hosts.getPaseoClient(serverId),
-        useVoiceMode: (agentId: string) => usePluginVoiceMode(runtime.serverId, agentId),
+        useDictation: () => usePluginDictation(runtime.serverId),
         useHosts: () =>
           React.useSyncExternalStore(
             runtime.hosts.subscribe,

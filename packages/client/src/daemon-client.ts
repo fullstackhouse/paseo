@@ -6675,6 +6675,26 @@ export class DaemonClient {
     return payload.models;
   }
 
+  /**
+   * Reads text aloud with the host's voice mode TTS and returns one audio file, a WAV unless the
+   * host's TTS is set to an encoded format. At most 4000 characters. Rejects when voice mode is off.
+   */
+  async synthesizeSpeech(
+    text: string,
+    requestId?: string,
+  ): Promise<{ audio: { base64: string; mimeType: string } }> {
+    // COMPAT(speechSynthesis): FSH-only, added after v0.17.1, remove gate after 2027-11-29.
+    if (this.lastServerInfoMessage?.features?.speechSynthesis !== true) {
+      throw new Error("Update the host to read text aloud.");
+    }
+    const payload = await this.sendNamespacedCorrelatedSessionRequest<"speech.synthesize.response">(
+      { requestId, message: { type: "speech.synthesize.request", text } },
+    );
+    if (payload.error !== null) throw new Error(payload.error);
+    if (payload.audio === null) throw new Error("The host returned no audio");
+    return { audio: payload.audio };
+  }
+
   async downloadLocalSpeechModel(modelId: string, requestId?: string): Promise<void> {
     const payload = await this.sendCorrelatedSessionRequest({
       requestId,
