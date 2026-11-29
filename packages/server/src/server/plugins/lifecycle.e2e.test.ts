@@ -8,6 +8,7 @@ import { createPaseoClient } from "@getpaseo/client";
 import { DaemonClient } from "../test-utils/daemon-client.js";
 import { createTestPaseoDaemon } from "../test-utils/paseo-daemon.js";
 import { resolveDaemonVersion } from "../daemon-version.js";
+import { waitForPendingWorktreeRemoval } from "../../utils/worktree-removal-queue.js";
 import { BuiltinPluginLoader } from "./builtin/index.js";
 import { createPaseoApi } from "@getpaseo/client";
 
@@ -768,6 +769,19 @@ export default function contribute(server) {
         timeout: 30_000,
       })
       .toBe("teardown:teardown-hooked:teardown");
+    // FSH: the archive replies before the worktree is removed (#100); let the removal finish so
+    // its git commands don't hold the repository while the test cleans up.
+    await expect
+      .poll(
+        () =>
+          stat(worktree).then(
+            () => true,
+            () => false,
+          ),
+        { timeout: 30_000 },
+      )
+      .toBe(false);
+    await waitForPendingWorktreeRemoval(worktree);
 
     const readJsonLines = async (file: string) =>
       (await readFile(file, "utf8"))
