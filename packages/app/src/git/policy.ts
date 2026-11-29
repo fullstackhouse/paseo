@@ -421,6 +421,12 @@ export function actionsWithoutPrimary(gitActions: GitActions): GitAction[] {
   );
 }
 
+// A diverged branch would otherwise hide its unpushed commits behind a plain Pull. A branch with
+// nowhere to push keeps Pull.
+function getPullPrimaryActionId(input: BuildGitActionsInput): GitActionId {
+  return (input.aheadOfOrigin ?? 0) > 0 && input.hasPushRemote ? "pull-and-push" : "pull";
+}
+
 function getPrimaryActionId(input: BuildGitActionsInput): GitActionId | null {
   if (input.shouldPromoteArchive) {
     return "archive-workspace";
@@ -429,9 +435,7 @@ function getPrimaryActionId(input: BuildGitActionsInput): GitActionId | null {
     return "commit";
   }
   if (canPull(input)) {
-    // A diverged branch would otherwise hide its unpushed commits behind a plain Pull. A branch
-    // with nowhere to push keeps Pull.
-    return (input.aheadOfOrigin ?? 0) > 0 && input.hasPushRemote ? "pull-and-push" : "pull";
+    return getPullPrimaryActionId(input);
   }
   if (canPush(input)) {
     return "push";

@@ -1,4 +1,3 @@
-import { waitForPendingWorktreeRemoval } from "../../utils/worktree-removal-queue.js";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
