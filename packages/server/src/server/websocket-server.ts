@@ -2576,6 +2576,8 @@ export class VoiceAssistantWebSocketServer {
         chatTitles: true,
         // COMPAT(pluginChatTitles): FSH-only, added after v0.17.1, remove gate after 2027-11-27.
         pluginChatTitles: true,
+        // COMPAT(speechSynthesis): FSH-only, added after v0.17.1, remove gate after 2027-11-29.
+        speechSynthesis: true,
         usageSources: true,
         // COMPAT(daemonToolsConfig): added in v0.18.2, remove gate after 2027-06-01.
         daemonToolsConfig: true,

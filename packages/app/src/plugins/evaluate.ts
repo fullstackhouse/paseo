@@ -4,7 +4,7 @@ import { openExternalUrl } from "@/utils/open-external-url";
 import * as pluginUiRuntime from "./react-native/ui";
 import { useRevealedText } from "@/hooks/use-revealed-text";
 import { useSettings } from "./settings/use-settings";
-import { usePluginVoiceMode } from "./voice-mode";
+import { usePluginDictation } from "./dictation";
 import * as pluginSharedRuntime from "@getpaseo/plugin";
 import * as pluginClientRuntime from "@getpaseo/plugin/client";
 import * as React from "react";
@@ -160,7 +160,7 @@ export type PluginClientRuntime = Pick<
   hosts: ReturnType<typeof createPluginHosts>;
   sidebarViewStore?: SidebarViewSelectionStore;
   lifetimeSignal?: AbortSignal;
-  /** The installation's host, which `useVoiceMode` talks to. */
+  /** The installation's host, which `useVoiceMode` and `useDictation` talk to. */
   serverId: string;
 };
 
@@ -1011,7 +1011,7 @@ export function runPluginClientBundle(
         useActionHandler: shortcutRuntime.useActionHandler,
         openExternalUrl,
         getPaseoClient: (serverId: string) => runtime.hosts.getPaseoClient(serverId),
-        useVoiceMode: (agentId: string) => usePluginVoiceMode(runtime.serverId, agentId),
+        useDictation: () => usePluginDictation(runtime.serverId),
         useHosts: () =>
           React.useSyncExternalStore(
             runtime.hosts.subscribe,

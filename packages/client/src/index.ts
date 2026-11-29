@@ -811,6 +811,18 @@ export interface PaseoChangeRequestActions {
   ): Promise<ChangeRequestList>;
 }
 
+export interface PaseoSpeechActions {
+  /**
+   * Reads text aloud with the host's voice mode TTS: one audio file (a WAV by default) to pass to
+   * a plugin client's `playAudio`. At most 4000 characters. Rejects while voice mode is off on the
+   * host. Needs `server_info.features.speechSynthesis`.
+   */
+  synthesize(
+    input: { text: string },
+    options?: { requestId?: string },
+  ): Promise<{ audio: { base64: string; mimeType: string } }>;
+}
+
 export interface PaseoApi {
   readonly hosts: PaseoHostActions;
   dispose(): Promise<void>;
@@ -822,6 +834,7 @@ export interface PaseoApi {
   readonly providers: PaseoProviderActions;
   readonly config: PaseoConfigActions;
   readonly changeRequests: PaseoChangeRequestActions;
+  readonly speech: PaseoSpeechActions;
 }
 
 export interface PaseoClient extends PaseoApi {
@@ -1136,6 +1149,9 @@ export function createPaseoApi(
         daemonClient.subscribeChangeRequests(target, onUpdate, options),
       usage: (options) => daemonClient.getChangeRequestUsage(options),
       listOpen: (repo, options) => daemonClient.listOpenChangeRequests(repo, options),
+    },
+    speech: {
+      synthesize: (input, options) => daemonClient.synthesizeSpeech(input.text, options?.requestId),
     },
   };
 }
