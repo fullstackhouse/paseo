@@ -24,6 +24,7 @@ import { useOpenKebabMenuVisibility } from "@/components/sidebar/use-open-kebab-
 import { selectWorkspaceServiceSummary } from "@/components/sidebar/workspace-meta-row";
 import {
   SidebarWorkspaceTrailingContent,
+  resolveMetaLineTimestamp,
   useSidebarWorkspaceTrailing,
   type SidebarWorkspaceTrailing,
 } from "@/components/sidebar/workspace-trailing";
@@ -433,6 +434,12 @@ function SidebarWorkspaceRowInner({
                 showShortcutBadge={showShortcutBadge}
                 reserveIdleStatusIndicatorSpace={reserveIdleStatusIndicatorSpace}
                 titleEditor={titleEditor}
+                metaTimestamp={resolveMetaLineTimestamp({
+                  workspace,
+                  trailing,
+                  hasArchiveAction: Boolean(onArchive),
+                  isTouchPlatform,
+                })}
               >
                 {renderSlot ? (
                   <SidebarWorkspaceActionSlot
