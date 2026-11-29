@@ -299,6 +299,32 @@ Browsers require user interaction before allowing sound; handle rejection and of
 play button. The function plays on the device running the plugin client, not on the daemon,
 and does not promise delivery while the app is suspended or closed.
 
+### Voice mode {#voice-mode}
+
+`useVoiceMode` from `@getpaseo/plugin/client` lets a plugin screen hold a spoken conversation with an agent on its installation's host. It uses the same voice mode as the composer's voice button: the microphone streams to the host, each finished utterance reaches the agent as a message, and the agent answers out loud.
+
+```tsx
+import { useVoiceMode } from "@getpaseo/plugin/client";
+
+function TalkButton({ agentId }: { agentId: string }) {
+  const voice = useVoiceMode?.(agentId);
+  if (!voice) return null; // App older than the hook.
+  if (!voice.available) return <Text>{voice.unavailableReason}</Text>;
+  return (
+    <Button
+      title={voice.active ? `Stop (${voice.phase})` : "Talk"}
+      onPress={() => void (voice.active ? voice.stop() : voice.start())}
+    />
+  );
+}
+```
+
+- `available` is false while the host can't run voice mode. The usual reason is that voice mode is off in **Settings → Voice**, and `unavailableReason` says so.
+- `phase` is one of `off`, `starting`, `listening`, `thinking`, `speaking` and `stopping`. It is `off` unless this agent holds voice mode.
+- One agent holds voice mode per app. Starting it for another agent stops the first one.
+- Starting and stopping reload the agent's session to switch its voice instructions on and off. A reload cancels a running turn, so start voice mode while the agent is idle.
+- The hook is undefined in apps older than it. Check it before calling.
+
 ### External links and workspace browsers
 
 Use `ExternalLink` to open documentation outside Paseo:

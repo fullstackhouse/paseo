@@ -253,6 +253,32 @@ promise 在播放结束时 resolve，在文件无效、播放失败或插件卸�
 
 为了可移植性，请使用 PCM WAV 或 MP3 文件。其他编解码格式取决于客户端的解码器。接受 MIME 参数。请传入完整的音频文件；不支持原始 PCM 采样。浏览器要求用户交互后才允许播放声音；请处理 reject 并提供一个播放按钮。该函数在运行插件客户端的设备上播放，而不是在 daemon 上，并且不保证应用被挂起或关闭时仍能播放。
 
+### 语音模式 {#voice-mode}
+
+`@getpaseo/plugin/client` 中的 `useVoiceMode` 让插件屏幕与其安装所在主机上的智能体进行语音对话。它与输入框的语音按钮使用同一个语音模式：麦克风音频流式发送到主机，每段说完的话作为消息发给智能体，智能体用语音回答。
+
+```tsx
+import { useVoiceMode } from "@getpaseo/plugin/client";
+
+function TalkButton({ agentId }: { agentId: string }) {
+  const voice = useVoiceMode?.(agentId);
+  if (!voice) return null; // 应用版本早于此钩子。
+  if (!voice.available) return <Text>{voice.unavailableReason}</Text>;
+  return (
+    <Button
+      title={voice.active ? `停止（${voice.phase}）` : "说话"}
+      onPress={() => void (voice.active ? voice.stop() : voice.start())}
+    />
+  );
+}
+```
+
+- 主机无法运行语音模式时，`available` 为 false。常见原因是在**设置 → 语音**中关闭了语音模式，`unavailableReason` 会说明原因。
+- `phase` 取值为 `off`、`starting`、`listening`、`thinking`、`speaking` 或 `stopping`。只有当前智能体处于语音模式时才不是 `off`。
+- 每个应用同一时间只有一个智能体处于语音模式。为另一个智能体开启时，会先停止前一个。
+- 开启和关闭都会重新加载智能体的会话，以切换其语音指令。重新加载会取消正在运行的回合，所以请在智能体空闲时开启语音模式。
+- 在早于此钩子的应用中，它是 undefined。调用前先检查。
+
 ### 外部链接和工作区浏览器 {#external-links-and-workspace-browsers}
 
 使用 `ExternalLink` 在 Paseo 之外打开文档：
