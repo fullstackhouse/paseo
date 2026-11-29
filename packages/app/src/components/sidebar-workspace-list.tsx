@@ -146,6 +146,7 @@ import {
 import { selectWorkspaceServiceSummary } from "@/components/sidebar/workspace-meta-row";
 import {
   SidebarWorkspaceTrailingContent,
+  resolveMetaLineTimestamp,
   useSidebarWorkspaceTrailing,
 } from "@/components/sidebar/workspace-trailing";
 import { PressHighlight } from "@/components/ui/press-highlight";
@@ -1037,6 +1038,7 @@ function WorkspaceRowInner({
   // Service status is row metadata, not a hover control: it follows the layout, not the pointer.
   const isCompact = useIsCompactFormFactor();
   const showsServiceStatus = showsSidebarServiceStatus && !isCompact;
+  const trailing = useSidebarWorkspaceTrailing();
   const interaction = useLongPressDragInteraction({
     drag,
     menuController,
@@ -1159,6 +1161,12 @@ function WorkspaceRowInner({
                 showShortcutBadge={showShortcutBadge}
                 reserveIdleStatusIndicatorSpace={reserveIdleStatusIndicatorSpace}
                 titleEditor={titleEditor}
+                metaTimestamp={resolveMetaLineTimestamp({
+                  workspace,
+                  trailing,
+                  hasArchiveAction: Boolean(onArchive),
+                  isTouchPlatform,
+                })}
               >
                 <WorkspaceRowRightGroup
                   workspace={workspace}

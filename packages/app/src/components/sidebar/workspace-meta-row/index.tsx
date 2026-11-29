@@ -80,6 +80,7 @@ export function WorkspaceMetaRow({
   serviceSummary,
   labels = EMPTY_LABELS,
   workspace = null,
+  trailing = null,
 }: {
   currentBranch: string | null;
   projectName: string | null;
@@ -89,6 +90,8 @@ export function WorkspaceMetaRow({
   labels?: readonly WorkspaceLabelDefinition[];
   /** The real workspace behind the row; previews leave it out and get no plugin items. */
   workspace?: MetaLineWorkspace | null;
+  /** Drawn last on the line: the last status change on touch, where the kebab owns the title row. */
+  trailing?: ReactNode;
 }) {
   const { rowItems, checksDisplay } = useSidebarMetaPreferences();
   const items = selectMetaRowItems({
@@ -101,7 +104,14 @@ export function WorkspaceMetaRow({
     visible: rowItems,
     checksDisplay,
   });
-  return <WorkspaceMetaLine items={items} hostBadge={hostBadge} workspace={workspace} />;
+  return (
+    <WorkspaceMetaLine
+      items={items}
+      hostBadge={hostBadge}
+      workspace={workspace}
+      trailing={trailing}
+    />
+  );
 }
 
 /**
@@ -127,11 +137,14 @@ export function WorkspaceMetaLine({
   items,
   hostBadge,
   workspace = null,
+  trailing = null,
 }: {
   items: readonly MetaRowItem[];
   hostBadge: HostBadgeModel | null;
   /** The real workspace behind the line; leave it out and the line gets no plugin items. */
   workspace?: MetaLineWorkspace | null;
+  /** Drawn after everything else on the line. */
+  trailing?: ReactNode;
 }) {
   const pluginItems = usePluginWorkspaceRowBadgeItems(workspace?.serverId ?? null);
   const inProgressBadges = selectInProgressBadges({
@@ -141,7 +154,14 @@ export function WorkspaceMetaLine({
   });
   const hasPluginItems = Boolean(workspace) && pluginItems.length > 0;
 
-  if (items.length === 0 && !hasPluginItems && inProgressBadges.length === 0) return null;
+  if (
+    items.length === 0 &&
+    !hasPluginItems &&
+    inProgressBadges.length === 0 &&
+    trailing === null
+  ) {
+    return null;
+  }
 
   return (
     <View style={styles.row}>
@@ -152,6 +172,7 @@ export function WorkspaceMetaLine({
       {workspace ? (
         <PluginWorkspaceRowBadgeItems targets={pluginItems} workspaceId={workspace.workspaceId} />
       ) : null}
+      {trailing}
     </View>
   );
 }
