@@ -37,6 +37,25 @@ export function hasSidebarWorkspaceTrailing({
   return false;
 }
 
+/**
+ * On touch the kebab takes the trailing slot for good (see `resolveTrailingActionVisibility`), so
+ * a timestamp the user asked for moves to the end of the meta line instead of disappearing.
+ */
+export function resolveMetaLineTimestamp({
+  workspace,
+  trailing,
+  hasArchiveAction,
+  isTouchPlatform,
+}: {
+  workspace: SidebarWorkspaceEntry;
+  trailing: SidebarWorkspaceTrailing;
+  hasArchiveAction: boolean;
+  isTouchPlatform: boolean;
+}): Date | null {
+  if (trailing !== "timestamp" || !hasArchiveAction || !isTouchPlatform) return null;
+  return workspace.statusEnteredAt;
+}
+
 export function SidebarWorkspaceTrailingContent({
   workspace,
   trailing,
@@ -62,18 +81,22 @@ export function SidebarWorkspaceTrailingContent({
  * re-renders the component that owns it — keeping that component down to a single `<Text>` is
  * what stops a minute tick from reaching the row, the list, or the diff stat next door.
  */
-function WorkspaceTimestamp({
+export function WorkspaceTimestamp({
   enteredAt,
   backdrop,
+  placement = "trailing",
 }: {
   enteredAt: Date;
   backdrop: SidebarSurfaceBackdrop;
+  /** "meta" sits on the subtitle line and takes that line's height. */
+  placement?: "trailing" | "meta";
 }) {
   const label = useCompactTimeAgo(enteredAt);
   return (
     <Text
       style={[
         styles.timestamp,
+        placement === "meta" && styles.meta,
         backdrop === "surfaceSidebarHover" && styles.hovered,
         backdrop === "surfaceSidebarSelected" && styles.selected,
       ]}
@@ -97,6 +120,7 @@ const styles = StyleSheet.create((theme) => ({
     fontWeight: theme.fontWeight.normal,
     flexShrink: 0,
   },
+  meta: { height: 16, lineHeight: 16 },
   hovered: { color: theme.colors.foregroundSidebarHover },
   selected: { color: theme.colors.foregroundSidebarSelected },
 }));

@@ -120,6 +120,7 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
   showShortcutBadge = false,
   reserveIdleStatusIndicatorSpace = true,
   titleEditor = null,
+  metaTimestamp = null,
   children,
 }: {
   workspace: SidebarWorkspaceEntry;
@@ -139,6 +140,8 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
   reserveIdleStatusIndicatorSpace?: boolean;
   /** Takes the title's place, in a box exactly one title line tall, while renaming in place. */
   titleEditor?: ReactNode;
+  /** See `resolveMetaLineTimestamp`. */
+  metaTimestamp?: Date | null;
   children?: ReactNode;
 }) {
   const {
@@ -203,6 +206,7 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
             serviceSummary={serviceSummary}
             labels={labels}
             workspace={workspace}
+            timestamp={metaTimestamp}
           />
         </View>
       </View>
