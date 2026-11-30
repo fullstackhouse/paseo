@@ -49,17 +49,17 @@ interface ProjectDraft {
   workspaces: WorkspaceSortItem[];
 }
 
-/** The single app boundary that turns host-local projects into grouped display projects. */
-export function buildWorkspaceStructureProjects(input: {
-  sessions: WorkspaceStructureSession[];
-  workspaceSort?: WorkspaceSort;
-}): WorkspaceStructureProject[] {
-  const byProject = new Map<string, ProjectDraft>();
+/**
+ * The view key of every project, by server id then project id. A project with a `projectKey`
+ * unique on its host shares that key with its equivalents on other hosts; any other project gets
+ * a placement key. Sidebar order, pins, filters and categories are all stored by view key.
+ */
+export function resolveProjectViewKeys(
+  sessions: readonly { serverId: string; projects: Iterable<ProjectDescriptor> }[],
+): Map<string, Map<string, string>> {
   const projectEntries: Array<{ serverId: string; project: ProjectDescriptor }> = [];
   const keyCountsByServer = new Map<string, Map<string, number>>();
-  const viewKeyByServerProjectId = new Map<string, Map<string, string>>();
-
-  for (const session of input.sessions) {
+  for (const session of sessions) {
     for (const project of session.projects) {
       projectEntries.push({ serverId: session.serverId, project });
       const sharedKey = project.projectKey ?? null;
@@ -73,22 +73,39 @@ export function buildWorkspaceStructureProjects(input: {
   const allocatedViewKeys = new Set(
     projectEntries.flatMap(({ project }) => (project.projectKey ? [project.projectKey] : [])),
   );
-
+  const viewKeys = new Map<string, Map<string, string>>();
   for (const { serverId, project } of projectEntries) {
-    const viewKey = addProjectToView({
-      byProject,
-      keyCountsByServer,
-      allocatedViewKeys,
-      serverId,
-      project,
-    });
-    getOrCreate(viewKeyByServerProjectId, serverId, () => new Map()).set(
-      project.projectId,
-      viewKey,
-    );
+    const sharedKey = project.projectKey ?? null;
+    const canUseSharedKey =
+      sharedKey !== null && keyCountsByServer.get(serverId)?.get(sharedKey) === 1;
+    const viewKey = canUseSharedKey
+      ? createProjectViewKey({ kind: "equivalence", projectKey: sharedKey })
+      : allocatePlacementViewKey(allocatedViewKeys, serverId, project.projectId);
+    getOrCreate(viewKeys, serverId, () => new Map()).set(project.projectId, viewKey);
+  }
+  return viewKeys;
+}
+
+/** The single app boundary that turns host-local projects into grouped display projects. */
+export function buildWorkspaceStructureProjects(input: {
+  sessions: WorkspaceStructureSession[];
+  workspaceSort?: WorkspaceSort;
+}): WorkspaceStructureProject[] {
+  const byProject = new Map<string, ProjectDraft>();
+  const sessions = input.sessions.map((session) => ({
+    ...session,
+    projects: Array.from(session.projects),
+  }));
+  const viewKeyByServerProjectId = resolveProjectViewKeys(sessions);
+
+  for (const session of sessions) {
+    for (const project of session.projects) {
+      const viewKey = viewKeyByServerProjectId.get(session.serverId)?.get(project.projectId);
+      if (viewKey) addProjectToView({ byProject, viewKey, serverId: session.serverId, project });
+    }
   }
 
-  for (const session of input.sessions) {
+  for (const session of sessions) {
     for (const workspace of session.workspaces) {
       const viewKey = viewKeyByServerProjectId.get(session.serverId)?.get(workspace.projectId);
       if (!viewKey) continue;
@@ -152,18 +169,12 @@ function allocatePlacementViewKey(
 
 function addProjectToView(input: {
   byProject: Map<string, ProjectDraft>;
-  keyCountsByServer: Map<string, Map<string, number>>;
-  allocatedViewKeys: Set<string>;
+  viewKey: string;
   serverId: string;
   project: ProjectDescriptor;
-}): string {
-  const { byProject, keyCountsByServer, serverId, project } = input;
+}): void {
+  const { byProject, viewKey, serverId, project } = input;
   const sharedKey = project.projectKey ?? null;
-  const canUseSharedKey =
-    sharedKey !== null && keyCountsByServer.get(serverId)?.get(sharedKey) === 1;
-  const viewKey = canUseSharedKey
-    ? createProjectViewKey({ kind: "equivalence", projectKey: sharedKey })
-    : allocatePlacementViewKey(input.allocatedViewKeys, serverId, project.projectId);
   const placement: WorkspaceStructureHostPlacement = {
     serverId,
     projectId: project.projectId,
@@ -194,7 +205,6 @@ function addProjectToView(input: {
     }
     draft.hosts.set(serverId, placement);
   }
-  return viewKey;
 }
 
 function getOrCreate<K, V>(map: Map<K, V>, key: K, create: () => V): V {

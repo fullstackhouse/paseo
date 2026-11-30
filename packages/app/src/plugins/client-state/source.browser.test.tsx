@@ -13,12 +13,21 @@ import {
   useWorkspaces,
   useWorkspace,
   useAgent,
+  useProject,
+  useProjectCategories,
+  useProjects,
   type WorkspaceRef,
   type AgentRef,
+  type ProjectRef,
 } from "@getpaseo/plugin/client";
+import { EMPTY_PROJECT_CATEGORIES_STATE } from "@/projects/categories/model";
+import { useProjectCategoriesStore } from "@/projects/categories/store";
+import { createProjectViewKey } from "@/projects/workspace-structure";
 import { useSessionStore, type Agent } from "@/stores/session-store";
 import { createPluginClientStateSource, type PluginConnectedHostsSource } from "./source";
 import { agent, workspace } from "./fixtures";
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 let root: Root | null = null;
 let container: HTMLDivElement | null = null;
@@ -79,6 +88,37 @@ function Agents() {
       <AgentSection section="running" />
       <AgentSection section="waiting" />
       <AgentSection section="idle" />
+    </div>
+  );
+}
+function ProjectRow({ reference }: { reference: ProjectRef }) {
+  const project = useProject(reference, (item) => ({
+    rootPath: item.rootPath,
+    category: item.category?.name ?? "none",
+  }));
+  return (
+    <li>
+      {project?.rootPath}={project?.category}
+    </li>
+  );
+}
+function CategoryFilteredProjects() {
+  const { categories, selection } = useProjectCategories();
+  const projects = useProjects({
+    where: (project) =>
+      selection === null ||
+      (selection === "uncategorized"
+        ? project.category === null
+        : project.category?.id === selection),
+  });
+  return (
+    <div>
+      <p>{categories.map((category) => category.name).join(",")}</p>
+      <ul>
+        {projects.map((reference) => (
+          <ProjectRow key={reference.key} reference={reference} />
+        ))}
+      </ul>
     </div>
   );
 }
@@ -254,6 +294,7 @@ afterEach(() => {
   container = null;
   useSessionStore.getState().clearSession("host-1");
   useSessionStore.getState().clearSession("host-2");
+  useProjectCategoriesStore.setState(EMPTY_PROJECT_CATEGORIES_STATE);
   renders.clear();
 });
 
@@ -363,6 +404,62 @@ describe("sidebar data hooks through the app store and plugin provider", () => {
         await i18n.changeLanguage(previousLanguage);
       });
     }
+  });
+  it("follows sidebar categories, assignments and the selected category live", () => {
+    seedHost("host-1");
+    useSessionStore.getState().setProjects("host-1", [
+      {
+        projectId: "empty",
+        projectDisplayName: "Empty project",
+        projectCustomName: null,
+        projectRootPath: "/empty",
+        projectKind: "git",
+      },
+      {
+        projectId: "shared",
+        projectKey: "remote:example/shared",
+        projectDisplayName: "Shared",
+        projectCustomName: null,
+        projectRootPath: "/shared",
+        projectKind: "git",
+      },
+    ]);
+    const source = mount(<CategoryFilteredProjects />);
+    expect(container?.textContent).toBe("/empty=none/shared=none");
+    expect(source.getProjectCategories()).toEqual({ categories: [], selection: null });
+
+    const categories = useProjectCategoriesStore.getState();
+    let work = "";
+    act(() => {
+      work = categories.createCategory("Work") ?? "";
+      categories.assignProject(
+        createProjectViewKey({ kind: "placement", serverId: "host-1", projectId: "empty" }),
+        work,
+      );
+      categories.assignProject("remote:example/shared", work);
+    });
+    expect(container?.textContent).toBe("Work/empty=Work/shared=Work");
+
+    act(() => {
+      categories.createCategory("Home");
+      categories.assignProject("remote:example/shared", null);
+      categories.select(work);
+    });
+    expect(container?.textContent).toBe("Work,Home/empty=Work");
+    expect(source.getProjectCategories().selection).toBe(work);
+    expect(source.getProjectCategories()).toBe(source.getProjectCategories());
+    expect(Object.isFrozen(source.getProjectCategories().categories[0])).toBe(true);
+
+    act(() => {
+      categories.renameCategory(work, "Clients");
+    });
+    expect(container?.textContent).toBe("Clients,Home/empty=Clients");
+
+    act(() => {
+      categories.deleteCategory(work);
+    });
+    expect(source.getProjectCategories().selection).toBeNull();
+    expect(container?.textContent).toBe("Home/empty=none/shared=none");
   });
   it("adds a newly connected host and exposes projects with no workspaces", () => {
     seedHost("host-1");

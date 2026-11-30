@@ -591,6 +591,45 @@ describe("sidebar data SDK boundary", () => {
   });
 });
 
+describe("project categories SDK boundary", () => {
+  it("reads categories and a project's category, and offers no way to change them", () => {
+    expect(
+      typeErrors(`
+      import { useProjectCategories, useProject, useProjects, type ProjectRef, type Group } from "@getpaseo/plugin/client";
+      import type { PluginProjectCategoriesSnapshot, PluginProjectCategory, PluginProjectCategorySelection, PluginProjectRemote } from "@getpaseo/plugin";
+      function Filter() {
+        const all: PluginProjectCategoriesSnapshot = useProjectCategories();
+        const names: readonly string[] = useProjectCategories(state => state.categories.map(c => c.name));
+        const selection: PluginProjectCategorySelection = useProjectCategories(state => state.selection, Object.is);
+        const refs: readonly ProjectRef[] = useProjects({
+          where: project => selection === null || project.category?.id === selection,
+        });
+        const groups: readonly Group<ProjectRef>[] = useProjects({
+          groupBy: project => project.category ? { key: project.category.id, title: project.category.name } : "uncategorized",
+        });
+        const category: PluginProjectCategory | null | undefined = refs[0] ? useProject(refs[0], p => p.category) : undefined;
+        const roots = refs[0] ? useProject(refs[0], p => ({ rootPath: p.rootPath, category: p.category })) : null;
+        const remote: PluginProjectRemote | null | undefined = refs[0] ? useProject(refs[0], p => p.remote) : undefined;
+        const repo: string | undefined = remote ? \`\${remote.host}/\${remote.path}\` : undefined;
+        void all; void names; void groups; void category; void roots; void repo;
+        return null;
+      }
+    `),
+    ).toEqual([]);
+    expect(
+      typeErrors(`
+      import { useProjectCategories } from "@getpaseo/plugin/client";
+      function Mutate() {
+        const state = useProjectCategories();
+        state.categories.push({ id: "cat_x", name: "X" });
+        state.selection = null;
+        return null;
+      }
+    `),
+    ).toHaveLength(2);
+  });
+});
+
 describe("worktree manager SDK boundary", () => {
   it("types create, remove, and restore handlers with discriminated results and cleanup", () => {
     expect(

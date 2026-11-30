@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vitest";
 import type { ProjectDescriptor, WorkspaceDescriptor } from "@/stores/session-store";
-import { buildWorkspaceStructureProjects, createProjectViewKey } from "./workspace-structure";
+import {
+  buildWorkspaceStructureProjects,
+  createProjectViewKey,
+  resolveProjectViewKeys,
+} from "./workspace-structure";
 
 function project(input: {
   id: string;
@@ -223,4 +227,39 @@ test("time ties use workspace identity so renaming cannot move Created rows", ()
   expect(
     buildWorkspaceStructureProjects({ sessions, workspaceSort: "created" })[0].workspaceKeys,
   ).toEqual(["h:a", "h:b"]);
+});
+
+describe("resolveProjectViewKeys", () => {
+  test("gives every project the view key its sidebar project row uses", () => {
+    const sessions = [
+      {
+        serverId: "host-a",
+        projects: [
+          project({ id: "prj_shared", key: "remote:acme/app", root: "/repos/app" }),
+          project({ id: "prj_dup_1", key: "remote:acme/dup", root: "/repos/dup-1" }),
+          project({ id: "prj_dup_2", key: "remote:acme/dup", root: "/repos/dup-2" }),
+          project({ id: "prj_local", key: null, root: "/repos/local" }),
+        ],
+        workspaces: [],
+      },
+      {
+        serverId: "host-b",
+        projects: [project({ id: "prj_other", key: "remote:acme/app", root: "/srv/app" })],
+        workspaces: [],
+      },
+    ];
+    const keys = resolveProjectViewKeys(sessions);
+    const rows = buildWorkspaceStructureProjects({ sessions });
+
+    expect(keys.get("host-a")?.get("prj_shared")).toBe("remote:acme/app");
+    expect(keys.get("host-b")?.get("prj_other")).toBe("remote:acme/app");
+    expect(keys.get("host-a")?.get("prj_local")).toBe(
+      createProjectViewKey({ kind: "placement", serverId: "host-a", projectId: "prj_local" }),
+    );
+    for (const row of rows) {
+      for (const host of row.hosts) {
+        expect(keys.get(host.serverId)?.get(host.projectId)).toBe(row.viewKey);
+      }
+    }
+  });
 });

@@ -140,11 +140,56 @@ describe("sidebar entity snapshots", () => {
       projectRootPath: "/empty",
       projectKind: "git" as const,
     };
-    const snapshot = createPluginProjectSnapshot(project, "host-1");
-    expect(createPluginProjectSnapshot(project, "host-1")).toBe(snapshot);
+    const snapshot = createPluginProjectSnapshot(project, "host-1", null);
+    expect(createPluginProjectSnapshot(project, "host-1", null)).toBe(snapshot);
     expect(snapshot.displayName).toBe("Empty");
     expect(snapshot.ref.id).toBe("empty");
+    expect(snapshot.category).toBeNull();
+    expect(snapshot.remote).toBeNull();
     expect(Object.isFrozen(snapshot)).toBe(true);
+  });
+
+  it("publishes the project's category and keeps the snapshot while it is unchanged", () => {
+    const project = {
+      projectId: "filed",
+      projectDisplayName: "Filed",
+      projectCustomName: null,
+      projectRootPath: "/filed",
+      projectKind: "git" as const,
+    };
+    const work = { id: "cat_work", name: "Work" };
+    const filed = createPluginProjectSnapshot(project, "host-1", work);
+    expect(filed.category).toEqual({ id: "cat_work", name: "Work" });
+    expect(Object.isFrozen(filed.category)).toBe(true);
+    expect(createPluginProjectSnapshot(project, "host-1", work)).toBe(filed);
+
+    const renamed = createPluginProjectSnapshot(project, "host-1", { ...work, name: "Clients" });
+    expect(renamed).not.toBe(filed);
+    expect(renamed.category).toEqual({ id: "cat_work", name: "Clients" });
+    expect(createPluginProjectSnapshot(project, "host-1", null).category).toBeNull();
+  });
+
+  it("publishes the git remote from the project key", () => {
+    const base = {
+      projectDisplayName: "Shared",
+      projectCustomName: null,
+      projectRootPath: "/code/shared",
+      projectKind: "git" as const,
+    };
+    const remote = createPluginProjectSnapshot(
+      { ...base, projectId: "remote", projectKey: "remote:github.com/example/shared#subdir:web" },
+      "host-1",
+      null,
+    );
+    expect(remote.remote).toEqual({ host: "github.com", path: "example/shared" });
+    expect(Object.isFrozen(remote.remote)).toBe(true);
+
+    const local = createPluginProjectSnapshot(
+      { ...base, projectId: "local", projectKey: "/code/shared" },
+      "host-1",
+      null,
+    );
+    expect(local.remote).toBeNull();
   });
 });
 

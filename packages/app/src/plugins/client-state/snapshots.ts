@@ -5,6 +5,8 @@ import type {
   PluginWorkspaceSnapshot,
   PluginProjectSnapshot,
 } from "@getpaseo/plugin";
+import type { ProjectCategory } from "@/projects/categories/model";
+import { parseProjectKeyRemote } from "@/projects/project-key-remote";
 import type { Agent, WorkspaceDescriptor, ProjectDescriptor } from "@/stores/session-store";
 import { cloneAndFreeze } from "../freeze";
 
@@ -120,14 +122,20 @@ const indicatorLabelKeys = {
   attention: "sidebar.statusBucket.readyToReview",
   done: "sidebar.statusBucket.done",
 } as const;
-const projectSnapshots = new WeakMap<ProjectDescriptor, Map<string, PluginProjectSnapshot>>();
+interface CachedProject {
+  category: ProjectCategory | null;
+  snapshot: PluginProjectSnapshot;
+}
+const projectSnapshots = new WeakMap<ProjectDescriptor, Map<string, CachedProject>>();
 
+/** `category` is the store's own object, so an unchanged category keeps the snapshot. */
 export function createPluginProjectSnapshot(
   project: ProjectDescriptor,
   hostId: string,
+  category: ProjectCategory | null,
 ): PluginProjectSnapshot {
   const cached = projectSnapshots.get(project)?.get(hostId);
-  if (cached) return cached;
+  if (cached && cached.category === category) return cached.snapshot;
   const snapshot = Object.freeze({
     ref: entityRefs.project(hostId, project.projectId),
     hostId,
@@ -135,11 +143,17 @@ export function createPluginProjectSnapshot(
     rootPath: project.projectRootPath,
     kind: project.projectKind,
     iconRevision: project.projectCustomIconRevision ?? project.projectIconRevision ?? null,
+    category: category ? Object.freeze({ id: category.id, name: category.name }) : null,
+    remote: freezeRemote(parseProjectKeyRemote(project.projectKey)),
   });
-  const byHost = projectSnapshots.get(project) ?? new Map<string, PluginProjectSnapshot>();
-  byHost.set(hostId, snapshot);
+  const byHost = projectSnapshots.get(project) ?? new Map<string, CachedProject>();
+  byHost.set(hostId, { category, snapshot });
   projectSnapshots.set(project, byHost);
   return snapshot;
+}
+
+function freezeRemote(remote: ReturnType<typeof parseProjectKeyRemote>) {
+  return remote ? Object.freeze({ host: remote.host, path: remote.path }) : null;
 }
 
 function serializeTimestamp(value: Date | null): string | null {
