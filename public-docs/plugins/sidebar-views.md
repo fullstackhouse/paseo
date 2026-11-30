@@ -124,7 +124,8 @@ return null for it. Nest dispatched workspaces with
 `indicator` and the localized `indicatorLabel` to display the status Paseo shows. `status` remains the raw daemon
 status. Agent snapshots include their workspace and parent refs, `background`, and
 `backgroundWork.count`. Project snapshots provide
-`displayName`, `rootPath`, `kind` and `iconRevision`.
+`displayName`, `rootPath`, `kind`, `iconRevision`, the sidebar `category` and the git `remote`; see
+[Project categories](reference.md#project-categories) and [Project remote](reference.md#project-remote).
 
 ## List terminals
 

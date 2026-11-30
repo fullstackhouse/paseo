@@ -5,6 +5,7 @@ import type {
   PluginAgentSnapshot,
   PluginWorkspaceSnapshot,
   PluginProjectSnapshot,
+  PluginProjectCategoriesSnapshot,
   PluginTerminalSnapshot,
 } from "../contracts.js";
 import { createCollectionQuery, type Query, type Group } from "./query.js";
@@ -17,6 +18,8 @@ export interface PluginClientStateSource {
   getProject(ref: ProjectRef): PluginProjectSnapshot | null;
   getTerminal(ref: TerminalRef): PluginTerminalSnapshot | null;
   getSnapshot(): PluginClientSnapshot;
+  /** Keeps its identity until the categories or the sidebar's selection change. */
+  getProjectCategories(): PluginProjectCategoriesSnapshot;
 }
 
 export interface PluginClientSnapshot {
@@ -139,6 +142,29 @@ export const useTerminals = createCollectionHook<PluginTerminalSnapshot>((source
   }
   return snapshot.terminals;
 }, true);
+
+/** The sidebar's project categories and which of them it shows. Read-only. */
+export function useProjectCategories(
+  selector?: undefined,
+  equals?: Equality<PluginProjectCategoriesSnapshot>,
+): PluginProjectCategoriesSnapshot;
+export function useProjectCategories<Selection>(
+  selector: (categories: PluginProjectCategoriesSnapshot) => Selection,
+  equals?: Equality<Selection>,
+): Selection;
+export function useProjectCategories<Selection>(
+  selector?: (categories: PluginProjectCategoriesSnapshot) => Selection,
+  equals?: Equality<PluginProjectCategoriesSnapshot | Selection>,
+): PluginProjectCategoriesSnapshot | Selection {
+  const source = useStateSource(false);
+  function select(
+    categories: PluginProjectCategoriesSnapshot,
+  ): PluginProjectCategoriesSnapshot | Selection {
+    return selector ? selector(categories) : categories;
+  }
+  const equality = equals ?? (selector ? shallowEqual : Object.is);
+  return usePaseoSelector(source, () => source.getProjectCategories(), select, equality);
+}
 
 export function PluginClientStateProvider({
   children,
