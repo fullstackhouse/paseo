@@ -1,0 +1,21 @@
+# FSH-only (DP3 contract, fsh-monorepo docs/security/dependabot-autofix.md): group Dependabot
+# security updates into one PR per ecosystem; dependabot-security-automerge.yml merges it when CI
+# is green and nothing moves a major version. No version-update PRs.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories: ["/", "/plugin-examples/markdown-panel"]
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 0
+    groups:
+      security-updates:
+        applies-to: security-updates
+        patterns: ["*"]
+  - package-ecosystem: bundler
+    directories: ["/packages/app"]
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 0
+    groups:
+      security-updates:
+        applies-to: security-updates
+        patterns: ["*"]
