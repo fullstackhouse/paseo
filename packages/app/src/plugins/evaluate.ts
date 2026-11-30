@@ -4,6 +4,7 @@ import { openExternalUrl } from "@/utils/open-external-url";
 import * as pluginUiRuntime from "./react-native/ui";
 import { useRevealedText } from "@/hooks/use-revealed-text";
 import { useSettings } from "./settings/use-settings";
+import { useBlockMobilePanelOpenGestures } from "@/mobile-panels/provider";
 import { usePluginDictation } from "./dictation";
 import * as pluginSharedRuntime from "@getpaseo/plugin";
 import * as pluginClientRuntime from "@getpaseo/plugin/client";
@@ -1011,6 +1012,7 @@ export function runPluginClientBundle(
         useActionHandler: shortcutRuntime.useActionHandler,
         openExternalUrl,
         getPaseoClient: (serverId: string) => runtime.hosts.getPaseoClient(serverId),
+        useBlockPanelSwipes: useBlockMobilePanelOpenGestures,
         useDictation: () => usePluginDictation(runtime.serverId),
         useHosts: () =>
           React.useSyncExternalStore(
