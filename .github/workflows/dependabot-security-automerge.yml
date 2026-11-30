@@ -4,7 +4,8 @@ name: Dependabot security auto-merge
 # Approves and squash-merges a grouped Dependabot *security* update once every other check
 # on the PR is green, if no package moves a major version. Anything else stays for a human.
 # The org ruleset requires one approval but no status checks, so this job waits for the
-# checks itself; with no other checks at all it refuses.
+# checks itself. It refuses when no other check ran, or when none of them actually
+# succeeded (skipped-by-path and third-party scanners like Socket don't count).
 # Needs repo settings "Allow auto-merge" and "Allow GitHub Actions to create and approve
 # pull requests".
 
@@ -22,7 +23,7 @@ jobs:
   automerge:
     # Both: Dependabot triggered this run (no human push) and authored the PR.
     if: github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest # github-runner: a few gh/jq calls, no build
     timeout-minutes: 60
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -63,6 +64,12 @@ jobs:
             fi
             if jq -e 'length > 0 and all(.[]; .bucket != "pending")' <<<"$checks" >/dev/null; then
               jq -r '.[] | "\(.bucket)\t\(.workflow) / \(.name)"' <<<"$checks"
+              # At least one of the repo's own CI jobs must have run and passed.
+              if ! jq -e 'any(.[]; .bucket == "pass" and (.workflow // "") != ""
+                    and ((.workflow + " " + .name) | test("socket|dependabot"; "i") | not))' <<<"$checks" >/dev/null; then
+                echo "::error::No CI job of the repo itself passed (all skipped or external); leaving it for a human."
+                exit 1
+              fi
               exit 0
             fi
             sleep 30
