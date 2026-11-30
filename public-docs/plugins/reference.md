@@ -971,12 +971,12 @@ A project on two hosts is two project snapshots with the same `category`.
 
 ### Project remote
 
-**Requires Paseo 0.18.** Each project snapshot carries `remote`: the git remote the sidebar groups
-the project by, as `{ host, path }`, or `null` for a project grouped by its local path (no git
-remote, or a host older than 0.2.4). `host` keeps a non-default port, such as
-`git.example.test:2222`. `path` is the repository path without `.git`; on GitHub it is lower-case,
-so compare case-insensitively. A project in a subdirectory of a repository reports that
-repository's remote.
+**Requires Paseo 0.18.** Each project snapshot carries `remote`: the project's git remote as
+`{ host, path }`, or `null` when it has none or its host is older than 0.2.4. `host` keeps a
+non-default port, such as `git.example.test:2222`. `path` is the repository path without `.git`;
+on GitHub it is lower-case, so compare case-insensitively. A project in a subdirectory of a
+repository reports that repository's remote, and two clones of one repository on the same host are
+two projects with the same `remote`.
 
 Match an item from a forge to its project by remote:
 

@@ -145,7 +145,7 @@ export interface PluginProjectSnapshot {
   readonly iconRevision: string | null;
   /** The sidebar category this device files the project under, or `null` for none. */
   readonly category: PluginProjectCategory | null;
-  /** The git remote the project is grouped by, or `null` for projects grouped by local path. */
+  /** The project's git remote, or `null` when it has none or its host predates project keys. */
   readonly remote: PluginProjectRemote | null;
 }
 

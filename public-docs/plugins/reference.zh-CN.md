@@ -760,7 +760,7 @@ function ProjectRow({ reference }: { reference: ProjectRef }) {
 
 ### 项目远程仓库 {#project-remote}
 
-**需要 Paseo 0.18。** 每个项目快照都带有 `remote`：侧边栏用来归组该项目的 git 远程仓库，形如 `{ host, path }`；按本地路径归组的项目（没有 git 远程仓库，或主机早于 0.2.4）为 `null`。`host` 保留非默认端口，例如 `git.example.test:2222`。`path` 是不带 `.git` 的仓库路径；在 GitHub 上为小写，因此比较时请忽略大小写。位于仓库子目录中的项目报告该仓库的远程仓库。
+**需要 Paseo 0.18。** 每个项目快照都带有 `remote`：该项目的 git 远程仓库，形如 `{ host, path }`；项目没有远程仓库或主机早于 0.2.4 时为 `null`。`host` 保留非默认端口，例如 `git.example.test:2222`。`path` 是不带 `.git` 的仓库路径；在 GitHub 上为小写，因此比较时请忽略大小写。位于仓库子目录中的项目报告该仓库的远程仓库；同一主机上同一仓库的两个克隆是两个 `remote` 相同的项目。
 
 按远程仓库把来自代码托管平台的条目匹配到项目：
 
