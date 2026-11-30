@@ -21,6 +21,7 @@ import { useIsCompactFormFactor } from "@/constants/layout";
 import { isWeb } from "@/constants/platform";
 import { AlertTriangle, CheckCircle2, Info } from "lucide-react-native";
 import { getOverlayRoot, OVERLAY_Z } from "@/lib/overlay-root";
+import { ToastSwipe } from "@/components/toast-swipe";
 import {
   HEADER_INNER_HEIGHT,
   HEADER_INNER_HEIGHT_MOBILE,
@@ -168,7 +169,7 @@ export function ToastViewport({
   onBottomCoverageChange,
 }: {
   toast: ToastState | null;
-  /** Called with the ID of the toast that timed out. */
+  /** Called with the ID of the toast that timed out or was swiped away. */
   onDismiss: (id: number) => void;
   placement?: ToastViewportPlacement;
   /** Sidebar placement: reports the distance from the region's bottom edge to the toast's top. */
@@ -223,6 +224,9 @@ export function ToastViewport({
   }, [scheduleDismiss, toast]);
 
   const toastId = toast?.id;
+  const dismissShown = useCallback(() => {
+    if (toastId !== undefined) onDismiss(toastId);
+  }, [onDismiss, toastId]);
   const durationMs = toast?.durationMs ?? null;
   useEffect(() => {
     if (toastId === undefined) return;
@@ -270,7 +274,15 @@ export function ToastViewport({
           testID={toast.testID ?? "app-toast"}
           accessibilityRole="alert"
         >
-          <ToastCard toast={toast} onPointerEnter={pauseDismiss} onPointerLeave={resumeDismiss} />
+          <ToastSwipe
+            key={toast.id}
+            edge={placement === "sidebar" ? "bottom" : "top"}
+            onDismiss={dismissShown}
+            onPause={pauseDismiss}
+            onResume={resumeDismiss}
+          >
+            <ToastCard toast={toast} onPointerEnter={pauseDismiss} onPointerLeave={resumeDismiss} />
+          </ToastSwipe>
         </View>
       </View>
     </Animated.View>
