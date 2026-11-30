@@ -43,6 +43,7 @@ import CheckCircle2 from "lucide-react-native/icons/circle-check";
 import Info from "lucide-react-native/icons/info";
 import { useViewportSnapshot } from "@/shell-layout/viewport-context";
 import { getOverlayRoot, OVERLAY_Z } from "@/lib/overlay-root";
+import { ToastSwipe } from "@/components/toast-swipe";
 import {
   HEADER_INNER_HEIGHT,
   compactHeaderInnerHeight,
@@ -339,14 +340,17 @@ export function ToastViewport({
   persistentToast = null,
   onDismiss,
   placement = "app-shell",
+  swipeable = true,
   onBottomCoverageChange,
 }: {
   toast: ToastState | null;
   /** Sidebar placement: persistent bar (such as select mode) that stays visible below transient toasts. */
   persistentToast?: ToastState | null;
-  /** Called with the ID of the toast that timed out. */
+  /** Called with the ID of the toast that timed out or was swiped away. */
   onDismiss: (id: number) => void;
   placement?: ToastViewportPlacement;
+  /** Off for a toast its owner keeps on screen whatever `onDismiss` does, like a sync status. */
+  swipeable?: boolean;
   /** Sidebar placement: reports the distance from the region's bottom edge to the toast's top. */
   onBottomCoverageChange?: (coverage: number) => void;
 }) {
@@ -400,6 +404,13 @@ export function ToastViewport({
   }, [scheduleDismiss, toast]);
 
   const toastId = toast?.id;
+  const dismissShown = useCallback(() => {
+    if (toastId !== undefined) onDismiss(toastId);
+  }, [onDismiss, toastId]);
+  const swipeHandlers = useMemo(
+    () => ({ onDismiss: dismissShown, onPause: pauseDismiss, onResume: resumeDismiss }),
+    [dismissShown, pauseDismiss, resumeDismiss],
+  );
   const durationMs = toast?.durationMs ?? null;
   useEffect(() => {
     if (toastId === undefined) return;
@@ -454,6 +465,7 @@ export function ToastViewport({
           style={animatedStyles.sidebarWidthBoundary}
           onPointerEnter={pauseDismiss}
           onPointerLeave={resumeDismiss}
+          swipe={swipeable ? { edge: "bottom", ...swipeHandlers } : null}
         />
         <FadingToastSlot
           toast={persistentToast}
@@ -472,6 +484,7 @@ export function ToastViewport({
       boundaryStyle={styles.widthBoundary}
       onPointerEnter={pauseDismiss}
       onPointerLeave={resumeDismiss}
+      swipe={swipeable ? { edge: "top", ...swipeHandlers } : null}
     />
   );
 
@@ -490,12 +503,21 @@ export function ToastViewport({
  * and iOS Fabric still paint the retained child, and keeps web and native on the same retention
  * path instead of web's DOM-clone exit shim.
  */
+/** FSH: a toast that can be swiped away toward `edge` or sideways. */
+interface ToastSwipeOptions {
+  edge: "top" | "bottom";
+  onDismiss: () => void;
+  onPause: () => void;
+  onResume: () => void;
+}
+
 function FadingToastSlot({
   toast,
   style,
   boundaryStyle,
   onPointerEnter,
   onPointerLeave,
+  swipe = null,
 }: {
   toast: ToastState | null;
   /** Plain RN / `NativeStyleSheet` style for the animated wrapper (never Unistyles). */
@@ -503,6 +525,7 @@ function FadingToastSlot({
   boundaryStyle?: StyleProp<ViewStyle>;
   onPointerEnter: () => void;
   onPointerLeave: () => void;
+  swipe?: ToastSwipeOptions | null;
 }) {
   const [renderedToast, setRenderedToast] = useState<ToastState | null>(toast);
   if (toast !== null && renderedToast !== toast) {
@@ -524,6 +547,7 @@ function FadingToastSlot({
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
       onExited={clearRendered}
+      swipe={swipe}
     />
   );
 }
@@ -541,6 +565,7 @@ function FadingToastSurface({
   onPointerEnter,
   onPointerLeave,
   onExited,
+  swipe,
 }: {
   toast: ToastState;
   visible: boolean;
@@ -549,6 +574,7 @@ function FadingToastSurface({
   onPointerEnter: () => void;
   onPointerLeave: () => void;
   onExited: () => void;
+  swipe: ToastSwipeOptions | null;
 }) {
   const opacity = useSharedValue(0);
   const exitTokenRef = useRef(0);
@@ -592,11 +618,20 @@ function FadingToastSurface({
       testID={toast.testID ?? "app-toast"}
       accessibilityRole="alert"
     >
-      <ToastCard
-        toast={toast}
-        onPointerEnter={isExiting ? noopDismiss : onPointerEnter}
-        onPointerLeave={isExiting ? noopDismiss : onPointerLeave}
-      />
+      <ToastSwipe
+        key={toast.id}
+        enabled={swipe !== null && !isExiting}
+        edge={swipe?.edge ?? "top"}
+        onDismiss={swipe?.onDismiss ?? noopDismiss}
+        onPause={swipe?.onPause ?? noopDismiss}
+        onResume={swipe?.onResume ?? noopDismiss}
+      >
+        <ToastCard
+          toast={toast}
+          onPointerEnter={isExiting ? noopDismiss : onPointerEnter}
+          onPointerLeave={isExiting ? noopDismiss : onPointerLeave}
+        />
+      </ToastSwipe>
     </View>
   );
 
