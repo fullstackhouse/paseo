@@ -166,12 +166,15 @@ export function ToastViewport({
   toast,
   onDismiss,
   placement = "app-shell",
+  swipeable = true,
   onBottomCoverageChange,
 }: {
   toast: ToastState | null;
   /** Called with the ID of the toast that timed out or was swiped away. */
   onDismiss: (id: number) => void;
   placement?: ToastViewportPlacement;
+  /** Off for a toast its owner keeps on screen whatever `onDismiss` does, like a sync status. */
+  swipeable?: boolean;
   /** Sidebar placement: reports the distance from the region's bottom edge to the toast's top. */
   onBottomCoverageChange?: (coverage: number) => void;
 }) {
@@ -276,6 +279,7 @@ export function ToastViewport({
         >
           <ToastSwipe
             key={toast.id}
+            enabled={swipeable}
             edge={placement === "sidebar" ? "bottom" : "top"}
             onDismiss={dismissShown}
             onPause={pauseDismiss}

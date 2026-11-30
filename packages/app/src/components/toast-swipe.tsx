@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from "react";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { Gesture, GestureDetector, PointerType } from "react-native-gesture-handler";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -19,15 +19,19 @@ const SETTLE_MS = 160;
 
 /**
  * Lets the user throw a toast away: sideways, or toward the edge it is anchored to. Pauses the
- * auto-dismiss timer while the finger is down and resumes it if the toast springs back.
+ * auto-dismiss timer while the finger is down and resumes it if the toast springs back. A mouse
+ * leaves resuming to hover, since the cursor is still over the toast when the drag ends.
  */
 export function ToastSwipe({
+  enabled,
   edge,
   onDismiss,
   onPause,
   onResume,
   children,
 }: {
+  /** Off for a toast its owner keeps on screen whatever `onDismiss` does. */
+  enabled: boolean;
   /** The screen edge the toast sits against; swiping toward it dismisses. */
   edge: "top" | "bottom";
   onDismiss: () => void;
@@ -41,6 +45,7 @@ export function ToastSwipe({
   const gesture = useMemo(() => {
     const towardEdge = edge === "top" ? -1 : 1;
     return Gesture.Pan()
+      .enabled(enabled)
       .activeOffsetX([-ACTIVATION_OFFSET, ACTIVATION_OFFSET])
       .activeOffsetY(edge === "top" ? -ACTIVATION_OFFSET : ACTIVATION_OFFSET)
       .onStart(() => {
@@ -70,9 +75,9 @@ export function ToastSwipe({
         }
         translateX.value = withTiming(0, { duration: SETTLE_MS });
         translateY.value = withTiming(0, { duration: SETTLE_MS });
-        scheduleOnRN(onResume);
+        if (event.pointerType !== PointerType.MOUSE) scheduleOnRN(onResume);
       });
-  }, [edge, onDismiss, onPause, onResume, translateX, translateY]);
+  }, [enabled, edge, onDismiss, onPause, onResume, translateX, translateY]);
 
   const animatedStyle = useAnimatedStyle(() => {
     const distance = Math.max(Math.abs(translateX.value), Math.abs(translateY.value));
