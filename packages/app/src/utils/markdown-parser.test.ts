@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createMarkdownParser } from "./markdown-parser";
 
-// Every string markdown-it's typographer would rewrite, with the character it
+// Every string markdown-it 14's typographer would rewrite, with the character it
 // would rewrite it to. Sourced from markdown-it/lib/rules_core/replacements.js
 // and smartquotes.js. `--flag` is deliberately absent: the en-dash rules need
 // whitespace or a word character on both sides, so a CLI flag after a space is
@@ -13,8 +13,6 @@ const REWRITTEN_BY_TYPOGRAPHER = [
   "(R)",
   "(tm)",
   "(TM)",
-  "(p)",
-  "(P)",
   "+-",
   "two dots .. here",
   "wait for it...",
