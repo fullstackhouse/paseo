@@ -3,6 +3,7 @@ import type { ProjectDescriptor, WorkspaceDescriptor } from "@/stores/session-st
 import {
   buildWorkspaceStructure,
   createProjectViewKey,
+  resolveProjectViewKeys,
   type WorkspaceSort,
 } from "./workspace-structure";
 
@@ -282,5 +283,40 @@ describe("workspaces with no project", () => {
     expect(
       buildWorkspaceStructure({ sessions, workspaceSort: "created" }).unownedWorkspaceKeys,
     ).toEqual(["h:newer", "h:older"]);
+  });
+});
+
+describe("resolveProjectViewKeys", () => {
+  test("gives every project the view key its sidebar project row uses", () => {
+    const sessions = [
+      {
+        serverId: "host-a",
+        projects: [
+          project({ id: "prj_shared", key: "remote:acme/app", root: "/repos/app" }),
+          project({ id: "prj_dup_1", key: "remote:acme/dup", root: "/repos/dup-1" }),
+          project({ id: "prj_dup_2", key: "remote:acme/dup", root: "/repos/dup-2" }),
+          project({ id: "prj_local", key: null, root: "/repos/local" }),
+        ],
+        workspaces: [],
+      },
+      {
+        serverId: "host-b",
+        projects: [project({ id: "prj_other", key: "remote:acme/app", root: "/srv/app" })],
+        workspaces: [],
+      },
+    ];
+    const keys = resolveProjectViewKeys(sessions);
+    const rows = buildWorkspaceStructureProjects({ sessions });
+
+    expect(keys.get("host-a")?.get("prj_shared")).toBe("remote:acme/app");
+    expect(keys.get("host-b")?.get("prj_other")).toBe("remote:acme/app");
+    expect(keys.get("host-a")?.get("prj_local")).toBe(
+      createProjectViewKey({ kind: "placement", serverId: "host-a", projectId: "prj_local" }),
+    );
+    for (const row of rows) {
+      for (const host of row.hosts) {
+        expect(keys.get(host.serverId)?.get(host.projectId)).toBe(row.viewKey);
+      }
+    }
   });
 });

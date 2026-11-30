@@ -140,6 +140,44 @@ export function buildWorkspaceStructure(input: {
   };
 }
 
+/**
+ * The view key of every project, by server id then project id. A project with a `projectKey`
+ * unique on its host shares that key with its equivalents on other hosts; any other project gets
+ * a placement key. Sidebar order, pins, filters and categories are all stored by view key. Matches
+ * what `buildWorkspaceStructure` assigns, since both walk the projects in the same order.
+ */
+export function resolveProjectViewKeys(
+  sessions: readonly { serverId: string; projects: Iterable<ProjectDescriptor> }[],
+): Map<string, Map<string, string>> {
+  const projectEntries: Array<{ serverId: string; project: ProjectDescriptor }> = [];
+  const keyCountsByServer = new Map<string, Map<string, number>>();
+  for (const session of sessions) {
+    for (const project of session.projects) {
+      projectEntries.push({ serverId: session.serverId, project });
+      const sharedKey = project.projectKey ?? null;
+      if (sharedKey) {
+        const counts = getOrCreate(keyCountsByServer, session.serverId, () => new Map());
+        counts.set(sharedKey, (counts.get(sharedKey) ?? 0) + 1);
+      }
+    }
+  }
+
+  const allocatedViewKeys = new Set(
+    projectEntries.flatMap(({ project }) => (project.projectKey ? [project.projectKey] : [])),
+  );
+  const viewKeys = new Map<string, Map<string, string>>();
+  for (const { serverId, project } of projectEntries) {
+    const sharedKey = project.projectKey ?? null;
+    const canUseSharedKey =
+      sharedKey !== null && keyCountsByServer.get(serverId)?.get(sharedKey) === 1;
+    const viewKey = canUseSharedKey
+      ? createProjectViewKey({ kind: "equivalence", projectKey: sharedKey })
+      : allocatePlacementViewKey(allocatedViewKeys, serverId, project.projectId);
+    getOrCreate(viewKeys, serverId, () => new Map()).set(project.projectId, viewKey);
+  }
+  return viewKeys;
+}
+
 export function createProjectViewKey(
   identity:
     | { kind: "equivalence"; projectKey: string }

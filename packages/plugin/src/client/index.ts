@@ -114,6 +114,7 @@ export {
   useAgents,
   useProjects,
   useTerminals,
+  useProjectCategories,
 } from "./client-state.js";
 export { useComposer, useComposers } from "./composer.js";
 export type {

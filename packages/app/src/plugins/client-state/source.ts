@@ -1,6 +1,9 @@
 import { i18n } from "@/i18n/i18next";
 import type { PluginClientSnapshot, PluginClientStateSource } from "@getpaseo/plugin/client/host";
-import type { PluginTerminalSnapshot } from "@getpaseo/plugin";
+import type { PluginProjectCategoriesSnapshot, PluginTerminalSnapshot } from "@getpaseo/plugin";
+import { projectCategoryOf, resolveProjectCategorySelection } from "@/projects/categories/model";
+import { useProjectCategoriesStore } from "@/projects/categories/store";
+import { resolveProjectViewKeys } from "@/projects/workspace-structure";
 import { useCreateFlowStore } from "@/stores/create-flow-store";
 import { useSessionStore, type SessionState } from "@/stores/session-store";
 import { normalizeWorkspaceOpaqueId } from "@/utils/workspace-identity";
@@ -42,10 +45,12 @@ function subscribeStores(listener: () => void): () => void {
       notify();
     });
     const releaseCreate = useCreateFlowStore.subscribe(notify);
+    const releaseCategories = useProjectCategoriesStore.subscribe(notify);
     releaseStores = () => {
       i18n.off("languageChanged", notify);
       releaseSession();
       releaseCreate();
+      releaseCategories();
     };
   }
   listeners.add(listener);
@@ -55,6 +60,7 @@ function subscribeStores(listener: () => void): () => void {
       releaseStores();
       releaseStores = null;
       hostProjections.clear();
+      viewKeysCache = null;
     }
   };
 }
@@ -66,12 +72,67 @@ interface HostProjection {
   projects: SessionState["projects"];
   activity: SessionState["workspaceAgentActivity"];
   pending: ReturnType<typeof useCreateFlowStore.getState>["pendingByDraftId"];
+  viewKeys: ReadonlyMap<string, string> | undefined;
+  categories: CategoryAssignments;
   snapshot: Omit<PluginClientSnapshot, "terminals">;
   workspaceById: Map<string, PluginClientSnapshot["workspaces"][number]>;
   agentById: Map<string, PluginClientSnapshot["agents"][number]>;
   projectById: Map<string, PluginClientSnapshot["projects"][number]>;
 }
 const hostProjections = new Map<string, HostProjection>();
+
+type CategoryAssignments = Pick<
+  ReturnType<typeof useProjectCategoriesStore.getState>,
+  "categories" | "assignments"
+>;
+
+let viewKeysCache: {
+  projects: readonly SessionState["projects"][];
+  byHost: Map<string, Map<string, string>>;
+} | null = null;
+
+/**
+ * Categories are stored by sidebar view key, which can depend on every host's projects, so the
+ * keys are resolved across all sessions the way the sidebar resolves them.
+ */
+function projectViewKeys(hostId: string): ReadonlyMap<string, string> | undefined {
+  const sessions = Object.entries(useSessionStore.getState().sessions).map(
+    ([serverId, session]) => ({ serverId, projects: session.projects }),
+  );
+  const projects = sessions.map((session) => session.projects);
+  if (!viewKeysCache || !sameSequence(viewKeysCache.projects, projects)) {
+    viewKeysCache = {
+      projects,
+      byHost: resolveProjectViewKeys(
+        sessions.map(({ serverId, projects: map }) => ({ serverId, projects: map.values() })),
+      ),
+    };
+  }
+  return viewKeysCache.byHost.get(hostId);
+}
+
+let categoriesSnapshot: {
+  source: ReturnType<typeof useProjectCategoriesStore.getState>["categories"];
+  snapshot: PluginProjectCategoriesSnapshot;
+} | null = null;
+
+function readProjectCategories(): PluginProjectCategoriesSnapshot {
+  const state = useProjectCategoriesStore.getState();
+  const selection = resolveProjectCategorySelection(state);
+  if (
+    categoriesSnapshot?.source === state.categories &&
+    categoriesSnapshot.snapshot.selection === selection
+  )
+    return categoriesSnapshot.snapshot;
+  const snapshot = Object.freeze({
+    categories: Object.freeze(
+      state.categories.map((category) => Object.freeze({ id: category.id, name: category.name })),
+    ),
+    selection,
+  });
+  categoriesSnapshot = { source: state.categories, snapshot };
+  return snapshot;
+}
 
 function projectHost(hostId: string): HostProjection | null {
   const session = useSessionStore.getState().sessions[hostId];
@@ -80,6 +141,8 @@ function projectHost(hostId: string): HostProjection | null {
     return null;
   }
   const pending = useCreateFlowStore.getState().pendingByDraftId;
+  const viewKeys = projectViewKeys(hostId);
+  const categoriesState = useProjectCategoriesStore.getState();
   const previous = hostProjections.get(hostId);
   const unchanged =
     previous &&
@@ -88,7 +151,10 @@ function projectHost(hostId: string): HostProjection | null {
     previous.agents === session.agents &&
     previous.projects === session.projects &&
     previous.activity === session.workspaceAgentActivity &&
-    previous.pending === pending;
+    previous.pending === pending &&
+    previous.viewKeys === viewKeys &&
+    previous.categories.categories === categoriesState.categories &&
+    previous.categories.assignments === categoriesState.assignments;
   if (unchanged) return previous;
   const workspaces = Array.from(session.workspaces.values(), (workspace) => {
     const activity = session.workspaceAgentActivity.get(workspace.id);
@@ -105,9 +171,11 @@ function projectHost(hostId: string): HostProjection | null {
     if (!workspaceId || agent.archivedAt) continue;
     agents.push(createPluginAgentSnapshot(agent, workspaceId));
   }
-  const projects = Array.from(session.projects.values(), (project) =>
-    createPluginProjectSnapshot(project, hostId),
-  );
+  const projects = Array.from(session.projects.values(), (project) => {
+    const viewKey = viewKeys?.get(project.projectId);
+    const category = viewKey ? projectCategoryOf(categoriesState, viewKey) : null;
+    return createPluginProjectSnapshot(project, hostId, category);
+  });
   const projection: HostProjection = {
     language: i18n.language,
     workspaces: session.workspaces,
@@ -115,6 +183,11 @@ function projectHost(hostId: string): HostProjection | null {
     projects: session.projects,
     activity: session.workspaceAgentActivity,
     pending,
+    viewKeys,
+    categories: {
+      categories: categoriesState.categories,
+      assignments: categoriesState.assignments,
+    },
     snapshot: {
       workspaces: Object.freeze(workspaces),
       agents: Object.freeze(agents),
@@ -239,6 +312,7 @@ export function createPluginClientStateSource(
       return detail && workspaceId ? createPluginAgentSnapshot(detail, workspaceId) : null;
     },
     getProject: (ref) => projectHost(ref.hostId)?.projectById.get(ref.id) ?? null,
+    getProjectCategories: readProjectCategories,
     getTerminal(ref) {
       const error = terminals.getErrors?.().get(ref.hostId);
       if (error) throw error;
