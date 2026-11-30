@@ -21,6 +21,7 @@ import { useIsCompactFormFactor } from "@/constants/layout";
 import { isWeb } from "@/constants/platform";
 import { AlertTriangle, CheckCircle2, Info } from "lucide-react-native";
 import { getOverlayRoot, OVERLAY_Z } from "@/lib/overlay-root";
+import { ToastSwipe } from "@/components/toast-swipe";
 import {
   HEADER_INNER_HEIGHT,
   HEADER_INNER_HEIGHT_MOBILE,
@@ -165,12 +166,15 @@ export function ToastViewport({
   toast,
   onDismiss,
   placement = "app-shell",
+  swipeable = true,
   onBottomCoverageChange,
 }: {
   toast: ToastState | null;
-  /** Called with the ID of the toast that timed out. */
+  /** Called with the ID of the toast that timed out or was swiped away. */
   onDismiss: (id: number) => void;
   placement?: ToastViewportPlacement;
+  /** Off for a toast its owner keeps on screen whatever `onDismiss` does, like a sync status. */
+  swipeable?: boolean;
   /** Sidebar placement: reports the distance from the region's bottom edge to the toast's top. */
   onBottomCoverageChange?: (coverage: number) => void;
 }) {
@@ -223,6 +227,9 @@ export function ToastViewport({
   }, [scheduleDismiss, toast]);
 
   const toastId = toast?.id;
+  const dismissShown = useCallback(() => {
+    if (toastId !== undefined) onDismiss(toastId);
+  }, [onDismiss, toastId]);
   const durationMs = toast?.durationMs ?? null;
   useEffect(() => {
     if (toastId === undefined) return;
@@ -270,7 +277,16 @@ export function ToastViewport({
           testID={toast.testID ?? "app-toast"}
           accessibilityRole="alert"
         >
-          <ToastCard toast={toast} onPointerEnter={pauseDismiss} onPointerLeave={resumeDismiss} />
+          <ToastSwipe
+            key={toast.id}
+            enabled={swipeable}
+            edge={placement === "sidebar" ? "bottom" : "top"}
+            onDismiss={dismissShown}
+            onPause={pauseDismiss}
+            onResume={resumeDismiss}
+          >
+            <ToastCard toast={toast} onPointerEnter={pauseDismiss} onPointerLeave={resumeDismiss} />
+          </ToastSwipe>
         </View>
       </View>
     </Animated.View>
