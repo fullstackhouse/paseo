@@ -299,6 +299,21 @@ function DictateButton({ onText }: { onText: (text: string) => void }) {
 - 麦克风或主机无法启动时 `start()` 会 reject。`stop()` resolve 为最终转写文本；没有听到内容或先调用了 `cancel()` 时为 `null`；转写失败时 reject。
 - 在早于此钩子的应用中，它是 undefined。调用前先检查。
 
+### 面板滑动 {#panel-swipes}
+
+在手机上，水平滑动会打开应用的侧边栏或侧面板。带有自己水平手势的界面（例如可滑动的卡片）在显示期间可用 `@getpaseo/plugin/client` 中的 `useBlockPanelSwipes` 关闭这一行为：
+
+```tsx
+import { useBlockPanelSwipes } from "@getpaseo/plugin/client";
+
+function Deck() {
+  useBlockPanelSwipes?.(true);
+  // …
+}
+```
+
+关闭已打开面板的滑动仍然有效。组件卸载或传入 `false` 时解除阻止。在早于此钩子的应用中，它是 undefined。
+
 ### 外部链接和工作区浏览器 {#external-links-and-workspace-browsers}
 
 使用 `ExternalLink` 在 Paseo 之外打开文档：

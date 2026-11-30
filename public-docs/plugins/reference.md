@@ -345,6 +345,21 @@ function DictateButton({ onText }: { onText: (text: string) => void }) {
 - `start()` rejects when the microphone or the host can't start. `stop()` resolves the final transcript, or `null` when nothing was heard or `cancel()` ran first, and rejects when transcription fails.
 - The hook is undefined in apps older than it. Check it before calling.
 
+### Panel swipes {#panel-swipes}
+
+On a phone, a horizontal swipe opens the app's sidebar or side panel. A surface with its own horizontal gestures, such as swipeable cards, turns that off while it is shown with `useBlockPanelSwipes` from `@getpaseo/plugin/client`:
+
+```tsx
+import { useBlockPanelSwipes } from "@getpaseo/plugin/client";
+
+function Deck() {
+  useBlockPanelSwipes?.(true);
+  // …
+}
+```
+
+Swipes that close an open panel still work. The block ends when the component unmounts or passes `false`. The hook is undefined in apps older than it.
+
 ### External links and workspace browsers
 
 Use `ExternalLink` to open documentation outside Paseo:

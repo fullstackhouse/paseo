@@ -162,6 +162,13 @@ export interface PluginDictation {
  */
 export declare const useDictation: (() => PluginDictation) | undefined;
 
+/**
+ * While `blocked` is true, swipes on a phone no longer open the app's sidebar or side panel; a swipe that closes an
+ * open one still works. For a surface with its own horizontal gestures, such as swipeable cards. Undefined on apps
+ * older than the export.
+ */
+export declare const useBlockPanelSwipes: ((blocked: boolean) => void) | undefined;
+
 /** Open an absolute HTTP(S) URL using the client platform’s external opener, or a `paseo://h/<server>/workspace/<id>` or `…/agent/<id>` link inside the app. */
 export declare function openExternalUrl(url: string): Promise<void>;
 
