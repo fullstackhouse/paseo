@@ -944,6 +944,30 @@ test.describe("CodeMirror workspace file editing", () => {
     await page.screenshot({ path: test.info().outputPath("fragment-after-click.png") });
   });
 
+  test("previews an HTML page larger than Chromium's 2 MB URL limit", async ({
+    page,
+    withWorkspace,
+  }) => {
+    const workspace = await withWorkspace({ prefix: "html-large-" });
+    const filler = "<p>Zmiana I · 06:00–14:00</p>\n".repeat(90_000);
+    const html = `<!doctype html><html><body>
+<h1>Large atlas</h1>
+<a href="#last">Jump to the end</a>
+${filler}
+<h2 id="last">Last section</h2>
+</body></html>`;
+    expect(Buffer.byteLength(html)).toBeGreaterThan(2 * 1024 * 1024);
+    await writeFile(path.join(workspace.repoPath, "large.html"), html, "utf8");
+    await workspace.navigateTo();
+    await openWorkspaceFile(page, "large.html");
+
+    const preview = htmlPreview(page);
+    await expect(preview.document.getByRole("heading", { name: "Large atlas" })).toBeVisible();
+    await preview.document.getByRole("link", { name: "Jump to the end" }).click();
+    await expect(preview.document.getByRole("heading", { name: "Last section" })).toBeInViewport();
+    await page.screenshot({ path: test.info().outputPath("large-html-preview.png") });
+  });
+
   test("lets an HTML page prevent fragment navigation", async ({ page, withWorkspace }) => {
     const workspace = await withWorkspace({ prefix: "html-fragment-handler-" });
     await writeFile(

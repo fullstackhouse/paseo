@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { withPreviewCsp } from "./html-preview-csp";
 
@@ -23,23 +23,54 @@ const iframeStyle = {
   backgroundColor: "white",
 } as const;
 
+// The frame loads a small bootstrap page as a data URL, then receives the file by message
+// and writes it into itself. A data URL of the whole file would be simpler, but Chromium
+// refuses URLs over 2 MB and leaves the frame blank, which large generated pages (design
+// atlases) exceed. A blob URL has no size limit, but Chromium blocks every fragment link
+// inside a sandboxed blob document. document.write keeps the bootstrap's data URL, so
+// fragment links still resolve within the preview.
+//
+// The bootstrap asks for the document instead of the app posting on load, so the written
+// page never receives the message itself. If the page navigates its frame elsewhere and that
+// page asks too, it gets only the document the frame already held (see html-preview-csp.ts).
+const READY = "paseo-html-preview-ready";
+const BOOTSTRAP_URL = `data:text/html;charset=utf-8,${encodeURIComponent(
+  withPreviewCsp(
+    `<script>addEventListener("message",function(e){if(e.source!==parent||typeof e.data!=="string")return;document.open();document.write(e.data);document.close()},{once:true});parent.postMessage(${JSON.stringify(READY)},"*")</script>`,
+  ),
+)}`;
+
+let nextFrameKey = 0;
+
 export function FileHtmlPreview({ html, testID }: { html: string; testID?: string }) {
   const { t } = useTranslation();
-  // A document URL lets the browser resolve fragment links within the preview.
-  // srcDoc would inherit the app URL and navigate the frame back into Paseo.
-  const source = useMemo(
-    () => `data:text/html;charset=utf-8,${encodeURIComponent(withPreviewCsp(html))}`,
-    [html],
-  );
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const frameKey = useMemo(() => {
+    nextFrameKey += 1;
+    return `${nextFrameKey}:${html.length}`;
+  }, [html]);
+
+  useEffect(() => {
+    const document = withPreviewCsp(html);
+    const deliver = (event: MessageEvent) => {
+      const frame = frameRef.current?.contentWindow;
+      if (!frame || event.source !== frame || event.data !== READY) return;
+      frame.postMessage(document, "*");
+    };
+    window.addEventListener("message", deliver);
+    return () => window.removeEventListener("message", deliver);
+  }, [html]);
+
   return (
     // Each document loads in a new frame. The Source view keeps this preview mounted and hidden,
     // and it gets a changed document in the same render that shows it again. Chromium can leave a
     // reused frame blank when it navigates at that moment.
     <iframe
-      key={source}
+      key={frameKey}
+      ref={frameRef}
       data-testid={testID}
       title={t("panels.file.filePanels.builtin.html")}
-      src={source}
+      src={BOOTSTRAP_URL}
       sandbox={SANDBOX}
       referrerPolicy="no-referrer"
       style={iframeStyle}
