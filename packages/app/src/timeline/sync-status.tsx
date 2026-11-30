@@ -44,6 +44,7 @@ export function TimelineSyncStatus({
       toast={toast ?? syncToast}
       onDismiss={toast ? onDismiss : keepUntilSynchronized}
       placement="panel"
+      swipeable={toast !== null}
     />
   );
 }
