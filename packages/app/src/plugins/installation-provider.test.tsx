@@ -127,6 +127,7 @@ it("lets a surface read the state source its host passes", async () => {
     getProject: () => null,
     getTerminal: () => null,
     getSnapshot: () => ({ workspaces: [], agents: [], projects: [], terminals: [] }),
+    getProjectCategories: () => ({ categories: [], selection: null }),
   };
   function Surface() {
     return <span>{useWorkspace("ws-on-another-host")?.id}</span>;

@@ -916,6 +916,78 @@ sidebar content region. It returns cleanup. The user selects one view in Setting
 registration does not activate it. See [Build a sidebar view](sidebar-views.md) for the props,
 ref-based queries and actions, device state and theme tokens.
 
+### Project categories
+
+**Requires Paseo 0.18.** Read the categories the user files sidebar projects under with
+`useProjectCategories(selector?, equals?)` from `@getpaseo/plugin/client`. It returns
+`{ categories, selection }` and re-renders when a category is added, renamed or deleted, or the
+sidebar switches category. Each project snapshot carries its own `category` (`{ id, name }` or
+`null`), which follows reassignment live.
+
+| Field        | Type                                                                                        |
+| ------------ | ------------------------------------------------------------------------------------------- |
+| `categories` | `readonly { id: string; name: string }[]`, in the switcher's order                          |
+| `selection`  | `null` for every project, `"uncategorized"` for projects in no category, or a category `id` |
+
+`selection` is the filter the sidebar applies: a selection naming a deleted category reads `null`.
+Categories are per device and read-only. A plugin cannot create, rename, assign or select one.
+
+Combine the hook with `useProjects` and `useProject` to show the sidebar's projects, or to match an
+item to a project by `rootPath`:
+
+```tsx
+import {
+  type ProjectRef,
+  useProject,
+  useProjectCategories,
+  useProjects,
+} from "@getpaseo/plugin/client";
+import { Text } from "react-native";
+
+function CategoryProjects() {
+  const selection = useProjectCategories((state) => state.selection);
+  const projects = useProjects({
+    where: (project) =>
+      selection === null ||
+      (selection === "uncategorized"
+        ? project.category === null
+        : project.category?.id === selection),
+    orderBy: "displayName",
+  });
+  return projects.map((ref) => <ProjectRow key={ref.key} reference={ref} />);
+}
+
+function ProjectRow({ reference }: { reference: ProjectRef }) {
+  const project = useProject(reference, (item) => ({
+    name: item.displayName,
+    rootPath: item.rootPath,
+    category: item.category?.name ?? null,
+  }));
+  return project ? <Text>{project.name}</Text> : null;
+}
+```
+
+A project on two hosts is two project snapshots with the same `category`.
+
+### Project remote
+
+**Requires Paseo 0.18.** Each project snapshot carries `remote`: the project's git remote as
+`{ host, path }`, or `null` when it has none or its host is older than 0.2.4. `host` keeps a
+non-default port, such as `git.example.test:2222`. `path` is the repository path without `.git`;
+on GitHub it is lower-case, so compare case-insensitively. A project in a subdirectory of a
+repository reports that repository's remote, and two clones of one repository on the same host are
+two projects with the same `remote`.
+
+Match an item from a forge to its project by remote:
+
+```tsx
+const refs = useProjects({
+  where: (project) =>
+    project.remote?.host === "github.com" &&
+    project.remote.path === pullRequest.repository.toLowerCase(),
+});
+```
+
 ## Screens and sidebar items
 
 A screen is a full page of plugin UI. A sidebar item is a component Paseo renders in the sidebar

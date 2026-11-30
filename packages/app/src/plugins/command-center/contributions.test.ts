@@ -164,6 +164,9 @@ function stateSource() {
     getProject() {
       return null;
     },
+    getProjectCategories() {
+      return { categories: [], selection: null };
+    },
     getTerminal() {
       return null;
     },

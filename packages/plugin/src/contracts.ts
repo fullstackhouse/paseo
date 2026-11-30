@@ -143,6 +143,37 @@ export interface PluginProjectSnapshot {
   readonly rootPath: string;
   readonly kind: PluginWorkspaceSnapshot["projectKind"];
   readonly iconRevision: string | null;
+  /** The sidebar category this device files the project under, or `null` for none. */
+  readonly category: PluginProjectCategory | null;
+  /** The project's git remote, or `null` when it has none or its host predates project keys. */
+  readonly remote: PluginProjectRemote | null;
+}
+
+/**
+ * A project's git remote. `host` keeps a non-default port (`git.example.test:2222`); `path` is the
+ * repository path without `.git`, lower-cased on GitHub.
+ */
+export interface PluginProjectRemote {
+  readonly host: string;
+  readonly path: string;
+}
+
+/** A sidebar project category. Categories are per device and read-only to plugins. */
+export interface PluginProjectCategory {
+  readonly id: string;
+  readonly name: string;
+}
+
+/**
+ * Which projects the sidebar shows: `null` for every project, `"uncategorized"` for projects in no
+ * category, or a category id.
+ */
+export type PluginProjectCategorySelection = string | null;
+
+export interface PluginProjectCategoriesSnapshot {
+  /** In the order the sidebar's category switcher lists them. */
+  readonly categories: readonly PluginProjectCategory[];
+  readonly selection: PluginProjectCategorySelection;
 }
 
 export interface PluginTerminalSnapshot {

@@ -711,6 +711,67 @@ export default function contribute(client: PluginClientContext) {
 
 `addSidebarView({ id, title, description?, Component })` 注册可替换侧边栏内容区域的视图，并返回清理函数。用户在设置的侧边栏页面中选择视图；注册不会激活它。视图属性、基于引用的查询与操作、设备状态和主题令牌见[构建侧边栏视图](sidebar-views.md)。
 
+### 项目分类 {#project-categories}
+
+**需要 Paseo 0.18。** 使用 `@getpaseo/plugin/client` 中的 `useProjectCategories(selector?, equals?)` 读取用户用来归类侧边栏项目的分类。它返回 `{ categories, selection }`，并在分类被添加、重命名或删除，或侧边栏切换分类时重新渲染。每个项目快照都带有自己的 `category`（`{ id, name }` 或 `null`），重新分配时实时更新。
+
+| 字段         | 类型                                                                     |
+| ------------ | ------------------------------------------------------------------------ |
+| `categories` | `readonly { id: string; name: string }[]`，顺序与切换器一致              |
+| `selection`  | `null` 表示所有项目，`"uncategorized"` 表示未分类的项目，或某个分类 `id` |
+
+`selection` 是侧边栏实际应用的筛选：指向已删除分类的选择读作 `null`。分类按设备保存且只读。插件不能创建、重命名、分配或选择分类。
+
+把这个 hook 与 `useProjects` 和 `useProject` 结合使用，可以显示侧边栏中的项目，或按 `rootPath` 把条目匹配到项目：
+
+```tsx
+import {
+  type ProjectRef,
+  useProject,
+  useProjectCategories,
+  useProjects,
+} from "@getpaseo/plugin/client";
+import { Text } from "react-native";
+
+function CategoryProjects() {
+  const selection = useProjectCategories((state) => state.selection);
+  const projects = useProjects({
+    where: (project) =>
+      selection === null ||
+      (selection === "uncategorized"
+        ? project.category === null
+        : project.category?.id === selection),
+    orderBy: "displayName",
+  });
+  return projects.map((ref) => <ProjectRow key={ref.key} reference={ref} />);
+}
+
+function ProjectRow({ reference }: { reference: ProjectRef }) {
+  const project = useProject(reference, (item) => ({
+    name: item.displayName,
+    rootPath: item.rootPath,
+    category: item.category?.name ?? null,
+  }));
+  return project ? <Text>{project.name}</Text> : null;
+}
+```
+
+同一项目位于两台主机上时，是两个 `category` 相同的项目快照。
+
+### 项目远程仓库 {#project-remote}
+
+**需要 Paseo 0.18。** 每个项目快照都带有 `remote`：该项目的 git 远程仓库，形如 `{ host, path }`；项目没有远程仓库或主机早于 0.2.4 时为 `null`。`host` 保留非默认端口，例如 `git.example.test:2222`。`path` 是不带 `.git` 的仓库路径；在 GitHub 上为小写，因此比较时请忽略大小写。位于仓库子目录中的项目报告该仓库的远程仓库；同一主机上同一仓库的两个克隆是两个 `remote` 相同的项目。
+
+按远程仓库把来自代码托管平台的条目匹配到项目：
+
+```tsx
+const refs = useProjects({
+  where: (project) =>
+    project.remote?.host === "github.com" &&
+    project.remote.path === pullRequest.repository.toLowerCase(),
+});
+```
+
 ## 界面和侧边栏项 {#screens-and-sidebar-items}
 
 界面是一整页的插件 UI。侧边栏项是 Paseo 在侧边栏顶部或底部渲染的组件；按下它时做什么由它决定。先注册界面，再注册一个打开它的项：
