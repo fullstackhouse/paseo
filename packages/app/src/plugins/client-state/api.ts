@@ -20,7 +20,10 @@ export function getPluginClientApi(plugin: InstalledPlugin): InstallationApi {
   const cached = apis.get(plugin.lifetime.signal);
   if (cached) return cached;
   const state = createPluginClientStateSource();
-  const hosts = createPluginHosts(getHostRuntimeStore(), plugin.lifetime.signal);
+  const hosts = createPluginHosts(getHostRuntimeStore(), plugin.lifetime.signal, {
+    pluginId: plugin.id,
+    isRunningOnHost: plugin.isRunningOnHost,
+  });
   const paseo = createPluginReferenceApi({
     paseo: plugin.paseo,
     resolveHost: hosts.getPaseoClient,

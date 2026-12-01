@@ -107,6 +107,9 @@ export function subscribePluginRpc<InputSchema extends ZodType, EventSchema exte
   input: PluginWireInput<ZodInput<InputSchema>>,
   onEvent: (event: ZodOutput<EventSchema>) => void,
   options: PluginSubscribeOptions = {},
+  /** Builds the error an invalid event closes the subscription with; a host-targeted caller names the host. */
+  invalidEvent: (cause: unknown) => Error = () =>
+    new Error(`Plugin subscription ${contract.name} sent an invalid event`),
 ): PluginSubscriptionHandle {
   // The plugin parses the input into the schema's output, so it receives the input as given.
   contract.input.parse(input);
@@ -122,7 +125,7 @@ export function subscribePluginRpc<InputSchema extends ZodType, EventSchema exte
       const parsed = contract.event.safeParse(event);
       if (parsed.success) return onEvent(parsed.data);
       handle();
-      close(new Error(`Plugin subscription ${contract.name} sent an invalid event`));
+      close(invalidEvent(parsed.error));
     },
     closed: close,
   });

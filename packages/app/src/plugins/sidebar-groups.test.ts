@@ -24,6 +24,7 @@ function installed(
     id: pluginId,
     cleanup: () => undefined,
     serverId,
+    isRunningOnHost: () => true,
     clientBundle: serverId,
     lifetime: new AbortController(),
     locale: "en",

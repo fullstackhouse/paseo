@@ -130,6 +130,38 @@ export function parsePluginOpenScreenInput(
   };
 }
 
+/** The header's host picker shows when several hosts have the screen, unless the screen shows every host itself. */
+export function shouldShowPluginHostPicker(
+  surface: InstalledPlugin["surfaces"][number] | null,
+  hostCount: number,
+): boolean {
+  return hostCount > 1 && surface?.hostPicker !== false;
+}
+
+/**
+ * Another online host to open a screen through when the route's host cannot render it, for a screen that left out
+ * the host picker and so offers no way to switch. A host that still renders the screen keeps it, even offline, so
+ * a mounted screen keeps its state. Null keeps the route.
+ */
+export function resolvePluginScreenFallbackHost(input: {
+  installations: readonly InstalledPlugin[];
+  pluginId: string;
+  identity: PluginSurfaceContributionIdentity;
+  serverId: string;
+  canRender: boolean;
+  statuses: ReadonlyMap<string, HostRuntimeConnectionStatus>;
+}): string | null {
+  if (input.canRender) return null;
+  const fallback = input.installations.find((installation) => {
+    if (installation.id !== input.pluginId || installation.serverId === input.serverId)
+      return false;
+    if (input.statuses.get(installation.serverId) !== "online") return false;
+    const { surface } = resolvePluginSurfaceContribution(installation, input.identity);
+    return surface?.hostPicker === false;
+  });
+  return fallback?.serverId ?? null;
+}
+
 export function getPluginSurfaceContributionServerIds(
   installations: readonly InstalledPlugin[],
   pluginId: string,

@@ -32,6 +32,8 @@ export class PluginRegistry {
   /** Server-anchored transport per host; outlives DaemonClient disconnects and swaps. */
   private readonly channels = new Map<string, ServerChannel>();
   private readonly directChannels = new Map<string, MutableServerChannel>();
+  /** The IDs in each host's last catalog: the plugins running there, with or without a client bundle. */
+  private readonly catalogIdsByHost = new Map<string, ReadonlySet<string>>();
 
   constructor(
     private readonly dependencies: {
@@ -71,6 +73,16 @@ export class PluginRegistry {
 
   getEvaluationError(serverId: string, pluginId: string): string | undefined {
     return this.evaluationErrors.get(`${serverId}/${pluginId}`);
+  }
+
+  /**
+   * Null unless the host's catalog was fetched and is current (not loading, not failed), so callers send and let
+   * the host answer.
+   */
+  isPluginRunning(serverId: string, pluginId: string): boolean | null {
+    const ids = this.catalogIdsByHost.get(serverId);
+    if (!ids || this.catalogStatuses.get(serverId) !== "ready") return null;
+    return ids.has(pluginId);
   }
 
   getCatalogStatus(serverId: string): PluginCatalogStatus {
@@ -118,6 +130,7 @@ export class PluginRegistry {
     },
   ): boolean {
     const previous = this.byHost.get(serverId) ?? [];
+    this.catalogIdsByHost.set(serverId, new Set(catalog.map((entry) => entry.id)));
     const previousErrors = this.hostEvaluationErrors(serverId);
     const channel = this.resolveHostChannel(serverId, options);
     const previousTimelineBundles = previous
@@ -190,6 +203,7 @@ export class PluginRegistry {
 
   removeHost(serverId: string): void {
     const hadCatalog = this.catalogStatuses.delete(serverId);
+    this.catalogIdsByHost.delete(serverId);
     const installed = this.byHost.get(serverId);
     if (!installed) {
       this.directChannels.get(serverId)?.dispose();
@@ -257,6 +271,7 @@ export class PluginRegistry {
           pluginId: entry.id,
           lifetime: lifetime.signal,
         }),
+        isRunningOnHost: (targetServerId) => this.isPluginRunning(targetServerId, entry.id),
         id: entry.id,
         serverId,
         clientBundle: entry.clientBundle,

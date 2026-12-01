@@ -25,14 +25,23 @@ type PluginSubscribeSource =
  * Active subscriptions detach silently across `DaemonClient` swaps (`C1 -> null -> C2`, `C1 -> C2`)
  * and re-subscribe on the new client while the installation's lifetime stays active.
  */
-export function createPluginSubscribe(input: PluginSubscribeSource): PluginSubscribe {
-  const { pluginId, lifetime } = input;
+export function createPluginSubscribe(
+  input: PluginSubscribeSource & {
+    /** The error open subscriptions close with when the lifetime ends; null ends them silently. */
+    closedBy?: (reason: unknown) => Error | null;
+  },
+): PluginSubscribe {
+  const { pluginId, lifetime, closedBy } = input;
   const channel: Pick<ServerChannel, "getClient" | "subscribe"> =
     input.channel ?? createMutableServerChannel(pluginId, input.client as unknown as DaemonClient);
 
   return (method, subscriptionInput, observer) => {
     const controller = new AbortController();
-    const abort = () => controller.abort();
+    const abort = () => {
+      const error = closedBy?.(lifetime.reason);
+      if (error) observer.closed(error);
+      controller.abort();
+    };
     lifetime.addEventListener("abort", abort, { once: true });
     controller.signal.addEventListener(
       "abort",

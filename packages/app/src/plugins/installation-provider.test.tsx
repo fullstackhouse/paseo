@@ -35,6 +35,7 @@ function installation(invoked: string[]): InstalledPlugin {
   return {
     id: "deploys",
     serverId: "host",
+    isRunningOnHost: () => true,
     clientBundle: "",
     lifetime: new AbortController(),
     locale: "en",
