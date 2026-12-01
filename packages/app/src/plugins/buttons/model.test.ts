@@ -13,6 +13,7 @@ function installation(): InstalledPlugin {
     i18n: new PluginTranslationRuntime({ getLocale: () => "en", subscribe: () => () => {} }),
     id: "review",
     serverId: "host-a",
+    isRunningOnHost: () => true,
     clientBundle: "bundle",
     queryClient: new QueryClient(),
     paseo: {} as InstalledPlugin["paseo"],

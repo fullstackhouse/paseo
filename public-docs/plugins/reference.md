@@ -1074,6 +1074,14 @@ display text. The function runs again when params or language change. Invalid or
 titles are rejected. A title function that throws or resolves to an empty string shows the screen
 ID instead; the screen still renders.
 
+When several hosts have the screen, Paseo adds a host picker to its header. Pass `hostPicker: false`
+for a screen that shows every host itself, such as a list that
+[calls your plugin on each host](#call-your-plugin-on-another-host). Paseo then leaves the picker
+out. When the screen's host can't render it, because the host was removed, the plugin stopped
+there, or the connection failed, Paseo opens the screen through another online host that has it. A
+host that only drops its connection keeps the screen open with its state. Older apps ignore the
+field and show the picker.
+
 When the title depends on data the screen loads, such as a pull request a `runId` param points at,
 call the `setTitle({ label, tooltip? })` prop from the screen. It replaces the registered title in
 the screen header and in its workspace tab, where `tooltip` shows on hover. A tab remembers it
@@ -3202,6 +3210,56 @@ Plugins are trusted app code; cross-host access is intentional. Summaries contai
 URLs or credentials, and borrowed APIs provide no connection lifecycle controls. See the
 [host agents example](https://github.com/getpaseo/paseo/tree/main/plugin-examples/hosts).
 
+#### Call your plugin on another host
+
+Plugins are installed per daemon, so your plugin can run on several hosts. `getPluginRpc(serverId)`
+calls your plugin's [RPCs](#add-plugin-specific-backend-behavior) and [subscriptions](#subscriptions)
+on the host you name. Use it in a surface that covers every host, such as a list of items from all
+hosts where each answer goes back to its item's host:
+
+```ts
+import { getPluginRpc } from "@getpaseo/plugin/client";
+import { answerAsk, asksWatch } from "../shared/asks";
+
+export async function answer(ask: { serverId: string; id: string }, choice: string) {
+  if (getPluginRpc === undefined) throw new Error("Update Paseo to answer asks on other hosts");
+  return getPluginRpc(ask.serverId).rpc(answerAsk, { askId: ask.id, choice });
+}
+
+export function watch(serverId: string, onAsks: (asks: unknown) => void) {
+  return getPluginRpc?.(serverId).subscribe(asksWatch, {}, onAsks, { onClosed: console.warn });
+}
+```
+
+The plugin ID is always your own; you can't name another plugin. A call goes to the host you name
+and never moves to another one. `rpc` parses the output with your contract, like `useRpc`.
+`subscribe` takes the same arguments and options as `client.subscribe` and returns the same handle.
+Paseo never retries a call.
+
+`getPluginRpc` is undefined in apps older than it. A bundle that imports it still loads there, so
+check `getPluginRpc !== undefined` before calling it.
+
+Errors carry a `code` (`PluginHostErrorCode`) and the `serverId`:
+
+| Condition                                                                               | Result                                                                                                                                                                              |
+| --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unknown or removed host ID                                                              | `host_unknown`, `Unknown Paseo host: <id>`. `getPluginRpc` throws it; calls through a handle you kept reject with it.                                                               |
+| Host is not online                                                                      | `host_disconnected`, `Paseo host is disconnected: <id>`. A kept handle works again when the same connection comes back.                                                             |
+| The host's plugin catalog has no running plugin with your ID: missing, disabled, failed | `plugin_unavailable`, before anything is sent.                                                                                                                                      |
+| The catalog is still loading, or the plugin stopped since it loaded                     | The daemon's `code: "handler_error"`, the same code as a handler that throws. The daemon's reply doesn't say which.                                                                 |
+| The answer or an event doesn't match your contract, such as an older plugin version     | `invalid_response`, with the validation error as `cause`. A subscription closes with it through `onClosed`. Other hosts are unaffected.                                             |
+| The connection drops after the call was sent                                            | `DaemonConnectionError` with `code: "DAEMON_CONNECTION_LOST"`, `outcome: "unknown"` and `serverId`. The host may have run the call; check before calling again.                     |
+| The connection drops before the call was sent                                           | The same error without `outcome`. Nothing ran.                                                                                                                                      |
+| The connection is replaced (direct to relay, say) or the host is removed                | Open subscriptions close through `onClosed` with `connection_changed`. Calls through the old handle reject with it, or with `host_unknown` once removed. Call `getPluginRpc` again. |
+| Your plugin is disabled, reloaded or removed                                            | Every subscription it opened, on every host, ends without `onClosed`. `getPluginRpc` throws `plugin_stopped`.                                                                       |
+
+`getPaseoClient` throws the same `host_unknown`, `host_disconnected` and `plugin_stopped` codes. A
+connection that drops and reconnects keeps the handle and its subscriptions, which Paseo subscribes
+again; their handlers start over. Hosts reached through another daemon work the same way.
+
+A plugin with your ID on another host can be another version, or different code from a different
+source: plugin IDs are only unique within one daemon. Treat what it returns as data from that host.
+
 ## Add plugin-specific backend behavior
 
 Use plugin RPC only for work that is not a normal Paseo operation: reading a vendor API, accessing daemon-local resources, or keeping credentials off the client.
@@ -3547,7 +3605,7 @@ Paseo owns the composer menu, search picker, selected pill, draft state, and sub
 
 ## Hosts and lifecycle
 
-Plugins are installed per daemon. When the same contribution exists on several connected hosts, Paseo shows one sidebar item and adds a host picker. The selected host supplies the bundle, Paseo API, RPC transport, and query cache. Calls never fall through to another host when the selected host is offline.
+Plugins are installed per daemon. When the same contribution exists on several connected hosts, Paseo shows one sidebar item and adds a host picker. The selected host supplies the bundle, Paseo API, RPC transport, and query cache. Calls never fall through to another host when the selected host is offline. A screen that shows every host itself leaves out the picker with [`hostPicker: false`](#screens-and-sidebar-items) and reaches the others with [`getPluginRpc`](#call-your-plugin-on-another-host).
 
 Attachment sources remain scoped to each composer's host.
 

@@ -568,6 +568,12 @@ export interface PluginScreenContribution<Text extends PluginText = string> {
   id: string;
   title: PluginScreenTitle<Text>;
   Component: ComponentType<PluginScreenProps>;
+  /**
+   * `false` for a screen that shows every host itself. When several hosts have the plugin, Paseo then leaves the
+   * host picker out of the header and opens the screen through any host that has it, preferring an online one.
+   * Older apps ignore it and keep the picker. Defaults to `true`.
+   */
+  hostPicker?: boolean;
 }
 
 export interface PluginSurfaceContribution {

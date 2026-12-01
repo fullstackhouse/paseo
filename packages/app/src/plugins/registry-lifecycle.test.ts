@@ -51,6 +51,7 @@ function registry(
             subscribeHostList: () => () => {},
           },
           installation.lifetime.signal,
+          { pluginId: installation.id, isRunningOnHost: installation.isRunningOnHost },
         ),
         paseo: getPluginClientApi(installation).paseo,
         i18n: installation.i18n,

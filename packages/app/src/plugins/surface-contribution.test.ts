@@ -9,6 +9,8 @@ import {
   resolvePluginScreenTitle,
   resolvePluginSurfaceContribution,
   resolvePluginSurfacePlaceholder,
+  resolvePluginScreenFallbackHost,
+  shouldShowPluginHostPicker,
 } from "./surface-contribution";
 
 it("shows loading instead of unavailable while the host catalog is pending", () => {
@@ -43,6 +45,7 @@ function installation(
     queryClient: new QueryClient(),
     paseo: {} as InstalledPlugin["paseo"],
     invoke: async () => undefined,
+    isRunningOnHost: () => true,
     subscribe: () => {
       throw new Error("Subscriptions are not used here");
     },
@@ -287,5 +290,75 @@ describe("resolvePluginScreenTitle", () => {
     expect(
       resolvePluginScreenTitle({ id: "main", title: "main", Component }, legacy, {}, resolve),
     ).toBe("Legacy entry");
+  });
+});
+
+describe("screens that show every host", () => {
+  function allHosts(serverId: string, hostPicker: boolean): InstalledPlugin {
+    const plugin = installation(serverId, ["asks"]);
+    // eslint-disable-next-line no-map-spread
+    plugin.surfaces = plugin.surfaces.map((surface) => ({ ...surface, hostPicker }));
+    return plugin;
+  }
+  const identity = { kind: "surface", id: "asks" } as const;
+  const online = new Map([
+    ["a", "online"],
+    ["b", "online"],
+    ["c", "offline"],
+  ] as const);
+
+  it("keeps the host picker by default and leaves it out when the screen opts out", () => {
+    const [byDefault] = allHosts("a", true).surfaces;
+    const [optedOut] = allHosts("a", false).surfaces;
+    expect(shouldShowPluginHostPicker(byDefault ?? null, 2)).toBe(true);
+    expect(shouldShowPluginHostPicker({ ...byDefault!, hostPicker: undefined }, 2)).toBe(true);
+    expect(shouldShowPluginHostPicker(byDefault ?? null, 1)).toBe(false);
+    expect(shouldShowPluginHostPicker(optedOut ?? null, 2)).toBe(false);
+  });
+
+  it("opens an opted-out screen through another online host when its own host cannot render it", () => {
+    const installations = [allHosts("b", false), allHosts("c", false)];
+    expect(
+      resolvePluginScreenFallbackHost({
+        installations,
+        pluginId: "review",
+        identity,
+        serverId: "a",
+        canRender: false,
+        statuses: online,
+      }),
+    ).toBe("b");
+  });
+
+  it("stays on a host that still renders the screen, so a mounted screen keeps its state", () => {
+    expect(
+      resolvePluginScreenFallbackHost({
+        installations: [allHosts("a", false), allHosts("b", false)],
+        pluginId: "review",
+        identity,
+        serverId: "a",
+        canRender: true,
+        statuses: new Map([
+          ["a", "offline"],
+          ["b", "online"],
+        ]),
+      }),
+    ).toBeNull();
+  });
+
+  it("never moves a default screen or moves to an offline host", () => {
+    const input = {
+      pluginId: "review",
+      identity,
+      serverId: "a",
+      canRender: false,
+      statuses: online,
+    } as const;
+    expect(
+      resolvePluginScreenFallbackHost({ ...input, installations: [allHosts("b", true)] }),
+    ).toBeNull();
+    expect(
+      resolvePluginScreenFallbackHost({ ...input, installations: [allHosts("c", false)] }),
+    ).toBeNull();
   });
 });

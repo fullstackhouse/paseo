@@ -1,6 +1,32 @@
 import { createPaseoApi, type PaseoApi } from "@getpaseo/client";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
-import type { PluginHostSummary } from "@getpaseo/plugin/client";
+import type {
+  PluginHostErrorCode,
+  PluginHostSummary,
+  PluginRpcClient,
+} from "@getpaseo/plugin/client";
+import { subscribePluginRpc } from "@getpaseo/plugin/client/host";
+import { createPluginSubscribe } from "../subscriptions";
+
+/** Plugins read `code` and `serverId`; they cannot import this class, which older apps lack. */
+export class PluginHostError extends Error {
+  constructor(
+    readonly code: PluginHostErrorCode,
+    readonly serverId: string,
+    message: string,
+    options?: { cause?: unknown },
+  ) {
+    super(message, options);
+    this.name = "PluginHostError";
+  }
+}
+
+/** The installation that owns these host APIs. */
+export interface PluginHostsOwner {
+  pluginId: string;
+  /** Whether the host's loaded catalog has this plugin running; null while the catalog is not loaded. */
+  isRunningOnHost(serverId: string): boolean | null;
+}
 
 export interface PluginHostsSource {
   getHosts(): readonly { serverId: string; label: string }[];
@@ -13,10 +39,18 @@ export interface PluginHostsSource {
 }
 
 /** Each evaluated installation owns its borrowed APIs and registry subscriptions. */
-export function createPluginHosts(source: PluginHostsSource, signal: AbortSignal) {
+export function createPluginHosts(
+  source: PluginHostsSource,
+  signal: AbortSignal,
+  owner: PluginHostsOwner,
+) {
   const clients = new Map<
     string,
     { client: DaemonClient; api: PaseoApi; lifetime: AbortController }
+  >();
+  const rpcClients = new Map<
+    string,
+    { client: DaemonClient; rpc: PluginRpcClient; lifetime: AbortController }
   >();
   const listeners = new Set<() => void>();
   let snapshot: readonly PluginHostSummary[] = [];
@@ -28,24 +62,45 @@ export function createPluginHosts(source: PluginHostsSource, signal: AbortSignal
     }));
   }
   function resolve(serverId: string): DaemonClient {
-    if (signal.aborted) throw new Error("Plugin has stopped");
+    if (signal.aborted) throw new PluginHostError("plugin_stopped", serverId, "Plugin has stopped");
     if (!source.getHosts().some((host) => host.serverId === serverId)) {
-      throw new Error(`Unknown Paseo host: ${serverId}`);
+      throw new PluginHostError("host_unknown", serverId, `Unknown Paseo host: ${serverId}`);
     }
     const host = source.getSnapshot(serverId);
     if (host?.connectionStatus !== "online" || !host.client) {
-      throw new Error(`Paseo host is disconnected: ${serverId}`);
+      throw new PluginHostError(
+        "host_disconnected",
+        serverId,
+        `Paseo host is disconnected: ${serverId}`,
+      );
     }
     return host.client;
   }
+  function connectionChanged(serverId: string): PluginHostError {
+    return new PluginHostError(
+      "connection_changed",
+      serverId,
+      `Paseo connection changed; call getPluginRpc again: ${serverId}`,
+    );
+  }
+  function isCurrent(serverId: string, client: DaemonClient): boolean {
+    return (
+      source.getHosts().some((host) => host.serverId === serverId) &&
+      source.getSnapshot(serverId)?.client === client
+    );
+  }
   function refresh() {
     for (const [serverId, entry] of clients) {
-      if (
-        !source.getHosts().some((host) => host.serverId === serverId) ||
-        source.getSnapshot(serverId)?.client !== entry.client
-      ) {
+      if (!isCurrent(serverId, entry.client)) {
         entry.lifetime.abort();
         clients.delete(serverId);
+      }
+    }
+    for (const [serverId, entry] of rpcClients) {
+      if (!isCurrent(serverId, entry.client)) {
+        // The reason reaches open subscriptions' onClosed; an unloading plugin aborts without one.
+        entry.lifetime.abort(connectionChanged(serverId));
+        rpcClients.delete(serverId);
       }
     }
     const next = readHosts();
@@ -62,6 +117,52 @@ export function createPluginHosts(source: PluginHostsSource, signal: AbortSignal
     listeners.clear();
     for (const entry of clients.values()) entry.lifetime.abort();
     clients.clear();
+    for (const entry of rpcClients.values()) entry.lifetime.abort();
+    rpcClients.clear();
+  }
+  function createRpcClient(serverId: string, client: DaemonClient, lifetime: AbortSignal) {
+    const subscribe = createPluginSubscribe({
+      client,
+      pluginId: owner.pluginId,
+      lifetime,
+      closedBy: (reason) => (reason instanceof PluginHostError ? reason : null),
+    });
+    // Checked on every call: a retained handle never reaches another host or a replaced connection.
+    function requireTarget(): void {
+      if (resolve(serverId) !== client || lifetime.aborted) throw connectionChanged(serverId);
+      if (owner.isRunningOnHost(serverId) === false) {
+        throw new PluginHostError(
+          "plugin_unavailable",
+          serverId,
+          `Plugin ${owner.pluginId} is not running on Paseo host ${serverId}`,
+        );
+      }
+    }
+    function invalidResponse(kind: string, name: string, cause: unknown): PluginHostError {
+      return new PluginHostError(
+        "invalid_response",
+        serverId,
+        `Plugin ${kind} ${name} on Paseo host ${serverId} returned a value that does not match its contract`,
+        { cause },
+      );
+    }
+    const rpcClient: PluginRpcClient = {
+      serverId,
+      async rpc(contract, input) {
+        requireTarget();
+        const output = await client.invokePluginRpc(owner.pluginId, contract.name, input);
+        const parsed = await contract.output.safeParseAsync(output);
+        if (!parsed.success) throw invalidResponse("RPC", contract.name, parsed.error);
+        return parsed.data;
+      },
+      subscribe(contract, input, onEvent, options) {
+        requireTarget();
+        return subscribePluginRpc(contract, subscribe, input, onEvent, options, (cause) =>
+          invalidResponse("subscription", contract.name, cause),
+        );
+      },
+    };
+    return Object.freeze(rpcClient);
   }
   if (signal.aborted) stop();
   else signal.addEventListener("abort", stop, { once: true });
@@ -73,6 +174,17 @@ export function createPluginHosts(source: PluginHostsSource, signal: AbortSignal
       return () => {
         listeners.delete(listener);
       };
+    },
+    /** This plugin's RPCs on the named host; nothing is retried or sent to another host. */
+    getPluginRpc(serverId: string): PluginRpcClient {
+      const client = resolve(serverId);
+      const existing = rpcClients.get(serverId);
+      if (existing?.client === client) return existing.rpc;
+      existing?.lifetime.abort(connectionChanged(serverId));
+      const lifetime = new AbortController();
+      const rpc = createRpcClient(serverId, client, lifetime.signal);
+      rpcClients.set(serverId, { client, rpc, lifetime });
+      return rpc;
     },
     getPaseoClient(serverId: string): PaseoApi {
       const client = resolve(serverId);

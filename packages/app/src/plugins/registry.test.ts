@@ -76,6 +76,24 @@ afterEach(() => {
 });
 
 describe("PluginRegistry", () => {
+  it("answers whether a plugin runs on a host only from that host's current catalog", () => {
+    pluginRegistry.installCatalog("host-a", [{ id: "example", clientBundle: bundle("a") }]);
+    const [installation] = pluginRegistry.getSnapshot();
+    // Not fetched yet, or loading again after a catalog change: unknown, so the call goes to the host.
+    expect(installation?.isRunningOnHost("host-b")).toBeNull();
+    registry.setCatalogStatus("host-a", "ready");
+    expect(installation?.isRunningOnHost("host-a")).toBe(true);
+    pluginRegistry.installCatalog("host-b", [{ id: "other", clientBundle: bundle("b") }]);
+    registry.setCatalogStatus("host-b", "ready");
+    // Missing, disabled and failed plugins are all absent from the daemon's catalog.
+    expect(installation?.isRunningOnHost("host-b")).toBe(false);
+    registry.setCatalogStatus("host-b", "loading");
+    expect(installation?.isRunningOnHost("host-b")).toBeNull();
+    registry.setCatalogStatus("host-b", "ready");
+    pluginRegistry.removeHost("host-b");
+    expect(installation?.isRunningOnHost("host-b")).toBeNull();
+  });
+
   it("publishes synchronous setup once after storing the installation", () => {
     const snapshots: string[][] = [];
     const unsubscribe = pluginRegistry.subscribe(() => {

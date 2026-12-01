@@ -582,6 +582,109 @@ export default function contribute(server) {
   expect((await direct.paseo.workspaces.list()).entries).toHaveLength(1);
 });
 
+async function writeSameIdPlugin(instance: TestPaseoDaemon, label: string): Promise<string> {
+  const directory = join(instance.staticDir, "same-id-plugin");
+  await mkdir(directory);
+  await writeFile(
+    join(directory, "paseo-plugin.json"),
+    JSON.stringify({
+      id: "same-id",
+      requirements: { paseo: `>=${resolveDaemonVersion(import.meta.url)}` },
+    }),
+  );
+  await writeFile(
+    join(directory, "index.server.ts"),
+    `
+import { defineRpc, defineSubscription } from "@getpaseo/plugin";
+import { writeFile } from "node:fs/promises";
+import { z } from "zod";
+const whoami = defineRpc({ name: "whoami", input: z.object({ itemId: z.string() }), output: z.object({ host: z.string(), itemId: z.string() }) });
+const hang = defineRpc({ name: "hang", input: z.object({}), output: z.null() });
+const ticks = defineSubscription({ name: "ticks", input: z.object({}), event: z.object({ host: z.string() }) });
+export default function contribute(server) {
+  server.handle(whoami, ({ itemId }) => ({ host: ${JSON.stringify(label)}, itemId }));
+  server.handle(hang, async () => {
+    await writeFile(${JSON.stringify(join(directory, "hang-received"))}, "");
+    return new Promise(() => {});
+  });
+  server.handle(ticks, (_input, { push }) => { void push({ host: ${JSON.stringify(label)} }); });
+  return () => {};
+}`,
+  );
+  return directory;
+}
+
+test("plugin RPC through a routed host reaches that host's copy of the same plugin ID", async () => {
+  const b = await daemon();
+  const a = await daemon();
+  const { paseo, client } = await api(a);
+  await paseo.hosts.add({ connection: `127.0.0.1:${b.port}` });
+  const serverId = (await online(paseo)).hosts[0]!.serverId!;
+  const direct = await api(b);
+  for (const [instance, owner, label] of [
+    [a, client, "a"],
+    [b, direct.client, "b"],
+  ] as const) {
+    const directory = await writeSameIdPlugin(instance, label);
+    await owner.patchDaemonConfig({ pluginsEnabled: true });
+    await owner.installDirectoryPlugin(directory);
+  }
+  // The app's routed connection: a DaemonClient over a host channel through the origin's link.
+  const routed = new DaemonClient({
+    url: "ws://routed-host/ws",
+    clientId: crypto.randomUUID(),
+    reconnect: { enabled: false },
+    transportFactory: createHostChannelTransport(client, serverId, crypto.randomUUID(), null),
+  });
+  cleanup.push(() => routed.close());
+  await routed.connect();
+  // Same plugin ID and item ID on both hosts; each answers from its own copy.
+  expect(await routed.invokePluginRpc("same-id", "whoami", { itemId: "item-1" })).toEqual({
+    host: "b",
+    itemId: "item-1",
+  });
+  expect(await client.invokePluginRpc("same-id", "whoami", { itemId: "item-1" })).toEqual({
+    host: "a",
+    itemId: "item-1",
+  });
+
+  const events: unknown[] = [];
+  const subscription = routed.observePluginRpc("same-id", "ticks", {});
+  subscription.subscribe({
+    snapshot() {},
+    update(message) {
+      if (message.type === "plugin.rpc.event") events.push(message.payload.event);
+    },
+  });
+  await subscription.ready;
+  await expect.poll(() => events).toEqual([{ host: "b" }]);
+  await subscription.release();
+
+  // A disabled plugin gets the same code as a failing handler; only the catalog tells them apart.
+  await direct.client.disablePlugin("same-id");
+  await expect(
+    routed.invokePluginRpc("same-id", "whoami", { itemId: "item-1" }),
+  ).rejects.toMatchObject({ code: "handler_error", serverId });
+  expect((await routed.getPluginCatalog()).map((plugin) => plugin.id)).not.toContain("same-id");
+  await direct.client.enablePlugin("same-id");
+
+  const pending = routed.invokePluginRpc("same-id", "hang", {}).catch((error: unknown) => error);
+  await expect
+    .poll(() =>
+      stat(join(b.staticDir, "same-id-plugin", "hang-received")).then(
+        () => true,
+        () => false,
+      ),
+    )
+    .toBe(true);
+  await client.close();
+  expect(await pending).toMatchObject({
+    code: "DAEMON_CONNECTION_LOST",
+    outcome: "unknown",
+    serverId,
+  });
+});
+
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";

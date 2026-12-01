@@ -284,10 +284,14 @@ export function runPluginClientBundle(
       if (!isComponentType(contribution.Component)) {
         throw new Error(`Screen ${normalizedId} is not a component`);
       }
+      const hostPicker: unknown = contribution.hostPicker ?? true;
+      if (typeof hostPicker !== "boolean") {
+        throw new Error(`Screen ${normalizedId} hostPicker must be a boolean`);
+      }
       surfaceIds.add(normalizedId);
       return register(
         collector.surfaces,
-        { id: normalizedId, title, Component: contribution.Component },
+        { id: normalizedId, title, Component: contribution.Component, hostPicker },
         () => surfaceIds.delete(normalizedId),
       );
     },
@@ -624,6 +628,7 @@ export function runPluginClientBundle(
           useSettings(definition, id),
         openExternalUrl: openUrlOrPaseoAppLink,
         getPaseoClient: (serverId: string) => runtime.hosts.getPaseoClient(serverId),
+        getPluginRpc: (serverId: string) => runtime.hosts.getPluginRpc(serverId),
         useBlockPanelSwipes: useBlockMobilePanelOpenGestures,
         useDictation: () => usePluginDictation(runtime.serverId),
         useHosts: () =>

@@ -435,6 +435,21 @@ bindings supplied by the bundle loader. Bind the imperative getter to that insta
 resolve ownership through a mutable current-plugin global. Keep observation ownership in this module
 and transport ownership in the app host runtime. See the [public host API contract](../public-docs/plugins/reference.md#discover-hosts-and-target-another-host).
 
+`getPluginRpc` lives in the same module and shares `getPaseoClient`'s host resolution, so both throw
+`PluginHostError` with the same codes. Plugins can't import that class (an older app has no such
+export), so the contract is `code` and `serverId`. `plugin_unavailable` comes from the registry's copy
+of the target host's catalog (`InstalledPlugin.isRunningOnHost`), never from error text: the daemon
+answers a missing plugin and a throwing handler with the same `handler_error`. Until a host's catalog
+is fetched, or while it reloads, the call goes out and the daemon's answer passes through. The
+subscriptions a handle opens end with its lifetime; a replaced connection or removed host aborts that
+lifetime with the `connection_changed` reason, which reaches `onClosed`, while a plugin unload aborts
+it without one.
+
+A new `@getpaseo/plugin/client` export reads as `undefined` in an older app instead of failing the
+load: the compiler emits CommonJS that reads named imports as properties at call time, and it checks
+import paths, not named imports. Declare such exports `| undefined` (`useDictation`, `getPluginRpc`)
+so authors check for them; `compiler.test.ts` evaluates a bundle against a module without the export.
+
 Each subprocess gets an exclusively owned `plugin:<id>` session. That identity is reserved from
 normal clients, never resumes another session, and is cleaned immediately on exit without reconnect
 grace. During daemon startup, plugin sessions may connect while application WebSockets remain
@@ -453,6 +468,11 @@ in-memory bundles usable, and a later catalog retries persistence.
 When the same plugin contribution exists on multiple hosts, Paseo shows it once in the sidebar and
 adds a host picker to the screen header. The selected host supplies the bundle, RPC transport, and
 query cache. Explicit SDK targets follow the [host API contract](../public-docs/plugins/reference.md#discover-hosts-and-target-another-host).
+A screen registered with `hostPicker: false` has no picker, so `resolvePluginScreenFallbackHost`
+(`plugins/surface-contribution.ts`) moves its route to another online host when the route's host
+can't render it. It moves only then: an installation outlives a dropped socket on the same client,
+so a screen on a host that went offline stays mounted with its state and still reaches other hosts
+through `getPluginRpc`. Moving swaps the installation, and with it the query cache and React state.
 
 Workspace panels, Command Center items, and client slash commands are client contributions. The
 daemon transports their compiled bundle without interpreting placement or callbacks. Panel props

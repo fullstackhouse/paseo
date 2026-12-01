@@ -55,6 +55,7 @@ function installed(serverId: string, themes: PluginThemeContribution[]): Install
     id: "catppuccin",
     cleanup: () => undefined,
     serverId,
+    isRunningOnHost: () => true,
     clientBundle: serverId,
     lifetime: new AbortController(),
     locale: "en",
