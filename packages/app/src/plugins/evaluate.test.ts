@@ -285,13 +285,15 @@ describe("evaluatePluginClientBundle", () => {
         const Item = require("react").memo(function Item() { return null; });
         plugin.addScreen({ id: "main", title: " Main ", Component: Screen });
         plugin.addScreen({ id: "bot", title: (params) => params.botId, Component: Screen });
+        plugin.addScreen({ id: "all", title: "All hosts", Component: Screen, hostPicker: false });
         plugin.addSidebarHeaderItem({ id: "main", title: " Example ", Component: Item });
         plugin.addSidebarFooterItem({ id: "main", title: "Status", Component: Item });
       `),
     );
 
     expect(plugin.id).toBe("example");
-    expect(plugin.surfaces.map((surface) => surface.id)).toEqual(["main", "bot"]);
+    expect(plugin.surfaces.map((surface) => surface.id)).toEqual(["main", "bot", "all"]);
+    expect(plugin.surfaces.map((surface) => surface.hostPicker)).toEqual([true, true, false]);
     expect(plugin.surfaces[0]?.title).toBe("Main");
     expect(plugin.surfaces[1]?.title).toBeTypeOf("function");
     expect(plugin.sidebarItems.header.map(({ id, title }) => ({ id, title }))).toEqual([
@@ -317,6 +319,10 @@ describe("evaluatePluginClientBundle", () => {
     [
       `plugin.addScreen({ id: "main", title: "Main", Component: "Main" });`,
       "Screen main is not a component",
+    ],
+    [
+      `plugin.addScreen({ id: "main", title: "Main", Component: Screen, hostPicker: "no" });`,
+      "Screen main hostPicker must be a boolean",
     ],
   ])("rejects a malformed screen: %s", (call, message) => {
     expect(() =>
@@ -907,7 +913,7 @@ describe("evaluatePluginClientBundle", () => {
       if (typeof PullRequestPanel !== "function") throw new Error("PullRequestPanel");
       if (typeof ExternalLink !== "function") throw new Error("ExternalLink");
       if (typeof Loading !== "function") throw new Error("Loading");
-      for (const name of ["usePaseo", "useRpc", "useSettings", "useAgent", "useWorkspace", "openExternalUrl", "useBlockPanelSwipes", "useDictation", "useFileText", "useFileBytes", "useFileUrl", "PluginFileConflictError", "PluginFileDeletedError"]) {
+      for (const name of ["usePaseo", "useRpc", "useSettings", "useAgent", "useWorkspace", "openExternalUrl", "getPaseoClient", "getPluginRpc", "useBlockPanelSwipes", "useDictation", "useFileText", "useFileBytes", "useFileUrl", "PluginFileConflictError", "PluginFileDeletedError"]) {
         if (name in shared || typeof client[name] !== "function") throw new Error(name);
       }
       if ("Icon" in shared || typeof shared.PluginAttachmentItemSchema.parse !== "function") throw new Error("shared exports");
@@ -998,14 +1004,22 @@ it("binds imported getters to each originating installation across delayed callb
         calls.push(`${installation}/${serverId}`);
         return runtime.paseo;
       },
+      getPluginRpc(serverId) {
+        calls.push(`${installation}/rpc/${serverId}`);
+        return { serverId } as ReturnType<PluginClientRuntime["hosts"]["getPluginRpc"]>;
+      },
     },
   });
   const source = bundle(`
-    const { getPaseoClient } = require("@getpaseo/plugin/client");
+    const { getPaseoClient, getPluginRpc } = require("@getpaseo/plugin/client");
     getPaseoClient("entry-host");
     plugin.addCommandCenterItem({
       id: "read", title: "Read", icon: "Server", context: "global",
-      onSelect: async () => { await Promise.resolve(); getPaseoClient("target-host"); },
+      onSelect: async () => {
+        await Promise.resolve();
+        getPaseoClient("target-host");
+        getPluginRpc("rpc-host");
+      },
     });
   `);
   const first = runPluginClientBundle("same-id", source, hostRuntime("first"));
@@ -1017,7 +1031,9 @@ it("binds imported getters to each originating installation across delayed callb
     "first/entry-host",
     "second/entry-host",
     "first/target-host",
+    "first/rpc/rpc-host",
     "second/target-host",
+    "second/rpc/rpc-host",
   ]);
   await first.cleanup();
   await second.cleanup();

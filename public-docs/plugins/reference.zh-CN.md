@@ -843,6 +843,12 @@ export default function contribute(client: PluginClientContext) {
 
 `addScreen({ id, title, Component })` 注册一个界面。`title` 是界面标题栏的[显示文本](#runtime-translations)，也可以是接收界面参数并返回显示文本的函数。参数或语言变化时，该函数会再次运行。无效标题和空字符串标题会被拒绝。如果标题函数抛出错误或解析为空字符串，会改为显示界面 ID；界面仍然会渲染。
 
+当多台主机都有这个界面时，Paseo 会在它的标题栏中添加主机选择器。如果界面自己展示所有主机，例如一个
+[在每台主机上调用你的插件](#call-your-plugin-on-another-host)的列表，请传入 `hostPicker: false`。Paseo
+随后不再显示选择器。当界面所在的主机无法渲染它时（插件在该主机上停止或连接失败），Paseo
+会通过另一台拥有该界面的在线主机打开它。主机只是连接断开时，界面保持打开并保留其状态。移除主机时，会像该主机上的其他路由一样离开它的界面。旧版应用会忽略该
+字段并显示选择器。
+
 当标题取决于界面加载的数据（例如 `runId` 参数指向的拉取请求）时，在界面中调用 `setTitle({ label, tooltip? })` 属性。它会替换界面标题栏和对应工作区标签页中的注册标题，`tooltip` 在悬停时显示。标签页会在重新加载后保留该标题；`setTitle(null)` 恢复注册标题。旧版主机不提供 `setTitle`，因此请写成 `setTitle?.(…)`。
 
 `openScreen({ screenId, params })` 以参数打开一个界面，例如机器人界面要显示的那个机器人。参数保存在界面 URL 的查询字符串中，因此重新加载、前进后退以及指向该界面的链接都会保留它们。任何字符串键都可以；值必须是字符串，其他类型会抛出错误。用其他参数打开同一个界面会显示新的参数。
@@ -2575,6 +2581,54 @@ export function HostAgents({ theme }: Pick<PluginSurfaceProps, "theme">): ReactE
 插件是受信任的应用代码；跨主机访问是有意设计的。摘要中不包含连接 URL 或凭据，借用的 API 也不提供连接
 生命周期控制。请参阅[主机 Agent 示例](https://github.com/getpaseo/paseo/tree/main/plugin-examples/hosts)。
 
+#### 在另一台主机上调用你的插件 {#call-your-plugin-on-another-host}
+
+插件按 daemon 安装，所以你的插件可以在多台主机上运行。`getPluginRpc(serverId)` 在你指定的主机上调用你
+的插件的 [RPC](#add-plugin-specific-backend-behavior) 和[订阅](#subscriptions)。请在覆盖所有主机的界面中
+使用它，例如一个汇总所有主机条目的列表，每个回答都发回条目所在的主机：
+
+```ts
+import { getPluginRpc } from "@getpaseo/plugin/client";
+import { answerAsk, asksWatch } from "../shared/asks";
+
+export async function answer(ask: { serverId: string; id: string }, choice: string) {
+  if (getPluginRpc === undefined) throw new Error("Update Paseo to answer asks on other hosts");
+  return getPluginRpc(ask.serverId).rpc(answerAsk, { askId: ask.id, choice });
+}
+
+export function watch(serverId: string, onAsks: (asks: unknown) => void) {
+  return getPluginRpc?.(serverId).subscribe(asksWatch, {}, onAsks, { onClosed: console.warn });
+}
+```
+
+插件 ID 始终是你自己的；你无法指定其他插件。调用会发往你指定的主机，永远不会转到另一台主机。`rpc` 会用
+你的契约解析输出，与 `useRpc` 相同。`subscribe` 接受与 `client.subscribe` 相同的参数和选项，并返回相同的
+句柄。Paseo 从不自动重试调用。
+
+在比它更旧的应用中，`getPluginRpc` 为 undefined。导入它的插件包在那里仍然可以加载，所以请在调用前检查
+`getPluginRpc !== undefined`。
+
+错误带有 `code`（`PluginHostErrorCode`）和 `serverId`：
+
+| 条件                                                             | 结果                                                                                                                                                        |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 未知或已移除的主机 ID                                            | `host_unknown`，`Unknown Paseo host: <id>`。`getPluginRpc` 会抛出它；通过保留的句柄发起的调用会以它拒绝。                                                   |
+| 主机不在线                                                       | `host_disconnected`，`Paseo host is disconnected: <id>`。同一连接恢复后，保留的句柄可以再次使用。                                                           |
+| 主机的插件目录中没有正在运行的同 ID 插件：缺失、已停用或启动失败 | `plugin_unavailable`，不会发送任何内容。                                                                                                                    |
+| 插件目录仍在加载，或插件在目录加载后停止                         | daemon 的 `code: "handler_error"`，与处理函数抛出错误时的代码相同。daemon 的回复无法区分这两种情况。                                                        |
+| 回答或事件与你的契约不符，例如该主机上是旧版本的插件             | `invalid_response`，校验错误放在 `cause` 中。订阅会通过 `onClosed` 以它关闭。其他主机不受影响。                                                             |
+| 调用发出后连接断开                                               | `DaemonConnectionError`，带有 `code: "DAEMON_CONNECTION_LOST"`、`outcome: "unknown"` 和 `serverId`。主机可能已经执行了该调用；再次调用前请先检查。          |
+| 调用发出前连接断开                                               | 同样的错误，但没有 `outcome`。没有任何操作被执行。                                                                                                          |
+| 连接被替换（例如从直连切换到中继）或主机被移除                   | 打开的订阅会通过 `onClosed` 以 `connection_changed` 关闭。通过旧句柄发起的调用会以它拒绝，主机被移除后则以 `host_unknown` 拒绝。请再次调用 `getPluginRpc`。 |
+| 你的插件被停用、重新加载或移除                                   | 它在所有主机上打开的订阅都会结束，不会调用 `onClosed`。`getPluginRpc` 抛出 `plugin_stopped`。                                                               |
+
+`getPaseoClient` 会抛出相同的 `host_unknown`、`host_disconnected` 和 `plugin_stopped` 代码。连接断开后
+重新连接时，句柄及其订阅会保留，Paseo 会重新订阅它们；它们的处理函数会从头开始。通过另一个 daemon 访问
+的主机行为相同。
+
+另一台主机上与你同 ID 的插件可能是其他版本，或者来自其他来源的不同代码：插件 ID 只在同一个 daemon 内唯一。
+请把它返回的内容视为来自该主机的数据。
+
 ## 添加插件特有的后端行为 {#add-plugin-specific-backend-behavior}
 
 插件 RPC 只用于不属于普通 Paseo 操作的工作：读取厂商 API、访问 daemon 本地资源，或者让凭据不经过客户端。
@@ -2890,7 +2944,7 @@ Composer 菜单、搜索选择器、选中后的胶囊、草稿状态和提交�
 
 ## 主机与生命周期 {#hosts-and-lifecycle}
 
-插件按 daemon 安装。当同一个贡献存在于多台已连接的主机上时，Paseo 只显示一个侧边栏项，并添加一个主机选择器。所选的主机提供插件包、Paseo API、RPC 传输以及查询缓存。当所选主机离线时，调用永远不会转到另一台主机。
+插件按 daemon 安装。当同一个贡献存在于多台已连接的主机上时，Paseo 只显示一个侧边栏项，并添加一个主机选择器。所选的主机提供插件包、Paseo API、RPC 传输以及查询缓存。当所选主机离线时，调用永远不会转到另一台主机。自己展示所有主机的界面可以用 [`hostPicker: false`](#screens-and-sidebar-items) 去掉选择器，并用 [`getPluginRpc`](#call-your-plugin-on-another-host) 访问其他主机。
 
 附件来源仍然限定在各个 Composer 所在的主机上。
 

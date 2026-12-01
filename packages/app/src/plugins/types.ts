@@ -86,6 +86,8 @@ export interface InstalledPlugin extends EvaluatedPlugin {
   invoke(method: string, input: unknown): Promise<unknown>;
   /** Subscribes to one of the plugin's server subscriptions; released with the lifetime. */
   subscribe: import("@getpaseo/plugin/client/host").PluginSubscribe;
+  /** Whether this plugin is running on a host, from that host's loaded catalog; null until it loads. */
+  isRunningOnHost(serverId: string): boolean | null;
   serverId: string;
   requirements?: PluginRequirements;
   clientBundle: string;

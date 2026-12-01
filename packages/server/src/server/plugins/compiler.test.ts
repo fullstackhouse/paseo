@@ -693,6 +693,28 @@ export default function contribute() { return [host.first, host.second]; }`,
     expect(exports.default()).toEqual(["first export", "second export"]);
   });
 
+  it("evaluates a bundle that imports an SDK export the app lacks, which reads as undefined", async () => {
+    const entries = await createSplitPlugin();
+    await writeFile(
+      entries.client,
+      `import { getPluginRpc } from "@getpaseo/plugin/client";
+export default function contribute() {
+  return getPluginRpc !== undefined ? getPluginRpc("srv_b").serverId : "unsupported";
+}`,
+    );
+    const { clientBundle } = await compilePlugin({ client: entries.client, server: null });
+    const factory = new Function(`return ${clientBundle}`)() as (
+      require: (specifier: string) => object,
+    ) => { default: () => unknown };
+    const evaluateWith = (client: object) =>
+      factory((specifier) => {
+        expect(specifier).toBe("@getpaseo/plugin/client");
+        return client;
+      }).default();
+    expect(evaluateWith({ usePaseo() {} })).toBe("unsupported");
+    expect(evaluateWith({ getPluginRpc: (serverId: string) => ({ serverId }) })).toBe("srv_b");
+  });
+
   it("rejects node imports from the client entry", async () => {
     const entries = await createSplitPlugin();
     await writeFile(

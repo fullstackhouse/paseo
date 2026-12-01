@@ -9,11 +9,17 @@ export function createPluginSubscribe(input: {
   client: Pick<DaemonClient, "observePluginRpc">;
   pluginId: string;
   lifetime: AbortSignal;
+  /** The error open subscriptions close with when the lifetime ends; null ends them silently. */
+  closedBy?: (reason: unknown) => Error | null;
 }): PluginSubscribe {
-  const { client, pluginId, lifetime } = input;
+  const { client, pluginId, lifetime, closedBy } = input;
   return (method, subscriptionInput, observer) => {
     const controller = new AbortController();
-    const abort = () => controller.abort();
+    const abort = () => {
+      const error = closedBy?.(lifetime.reason);
+      if (error) observer.closed(error);
+      controller.abort();
+    };
     lifetime.addEventListener("abort", abort, { once: true });
     controller.signal.addEventListener(
       "abort",

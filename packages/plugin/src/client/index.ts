@@ -124,7 +124,14 @@ export type {
 } from "../rpc.js";
 import type { SettingsDefinition } from "../settings.js";
 import type { SettingsState } from "./contracts.js";
-import type { ZodType } from "zod";
+import type { ZodType, input as ZodInput, output as ZodOutput } from "zod";
+import type {
+  PluginRpcContract,
+  PluginSubscribeOptions,
+  PluginSubscriptionContract,
+  PluginSubscriptionHandle,
+  PluginWireInput,
+} from "../rpc.js";
 export declare function useSettings<Schema extends ZodType>(
   definition: SettingsDefinition<Schema>,
 ): SettingsState<Schema>;
@@ -139,6 +146,49 @@ export interface PluginHostSummary {
 export declare function useHosts(): readonly PluginHostSummary[];
 /** Borrow an online host's API under this installation's lifetime. */
 export declare function getPaseoClient(serverId: string): import("@getpaseo/client").PaseoApi;
+
+/**
+ * `code` on errors from `getPaseoClient`, `getPluginRpc` and its calls. Errors from the host itself pass through
+ * unchanged: a handler failure has `code: "handler_error"`, a lost connection is `DaemonConnectionError` with
+ * `code: "DAEMON_CONNECTION_LOST"` and, when the request was already sent, `outcome: "unknown"`.
+ */
+export type PluginHostErrorCode =
+  /** No configured host has this ID, including one that was removed. */
+  | "host_unknown"
+  /** The host is configured but not online. */
+  | "host_disconnected"
+  /** The host's connection was replaced or removed after the handle was taken; take a new one. */
+  | "connection_changed"
+  /** The calling plugin was disabled, reloaded or removed. */
+  | "plugin_stopped"
+  /** The host's plugin catalog has no running plugin with the caller's ID (missing, disabled or failed). */
+  | "plugin_unavailable"
+  /** The host answered with a value that does not match the caller's contract. */
+  | "invalid_response";
+
+/** This plugin's RPCs and subscriptions on one named host. */
+export interface PluginRpcClient {
+  readonly serverId: string;
+  /** Calls the RPC on this host. The output is parsed with the contract, like `useRpc`. */
+  rpc<InputSchema extends ZodType, OutputSchema extends ZodType>(
+    contract: PluginRpcContract<InputSchema, OutputSchema>,
+    input: PluginWireInput<ZodInput<InputSchema>>,
+  ): Promise<ZodOutput<OutputSchema>>;
+  /** Subscribes on this host, like `client.subscribe`. */
+  subscribe<InputSchema extends ZodType, EventSchema extends ZodType>(
+    contract: PluginSubscriptionContract<InputSchema, EventSchema>,
+    input: PluginWireInput<ZodInput<InputSchema>>,
+    onEvent: (event: ZodOutput<EventSchema>) => void,
+    options?: PluginSubscribeOptions,
+  ): PluginSubscriptionHandle;
+}
+
+/**
+ * This plugin's RPCs and subscriptions on a host you name, for a surface that covers every host. The plugin ID is
+ * always the calling plugin's own. Throws like `getPaseoClient` for an unknown or offline host. Undefined on apps
+ * older than the export; check `getPluginRpc !== undefined` before calling it.
+ */
+export declare const getPluginRpc: ((serverId: string) => PluginRpcClient) | undefined;
 /** What dictation is doing: asking for the microphone, recording, waiting for the final transcript, or failed. */
 export type PluginDictationStatus = "idle" | "starting" | "recording" | "transcribing" | "error";
 
