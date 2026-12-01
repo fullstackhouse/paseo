@@ -449,6 +449,30 @@ turn's finish is the one announced. If no wake turn starts within 5 s of the las
 settling, the held-back finish is announced then, for providers that don't wake the agent.
 Background shells and `Monitor` watches don't hold a finish back, since they can run indefinitely.
 
+### Quiet turns
+
+An agent can answer an automated message that changes nothing with exactly `[no update]`
+(`NO_UPDATE_REPLY`, FSH-only). The app folds that whole turn into one line, in every chat display,
+and the previous answer stays the agent's last message for notifications, waits and parent agents.
+The turn sends no notification.
+
+`findQuietTurns` in `packages/protocol/src/quiet-turn.ts` is the only rule, and both the daemon and
+the app use it. It reads nothing but the timeline, because a restarted daemon rebuilds chats from
+provider history, which has no turn IDs, origins or flags of ours.
+
+- **Automated** means a change-request update, a background task notification, or a plugin message
+  sent with `automated: true` (`features.quietTurns`). `origin` can't tell: paseo-asks sends both
+  your button clicks and its own reminders. The daemon accepts the flag only from a plugin session,
+  and keeps it in the `plugin-message` envelope so it survives a restart. Never set it on something
+  a person did.
+- **Ask changes** are matched by tool name (`ask_create`, `ask_update`, `ask_resolve`), the one part
+  of the call every provider's history keeps. `ask_list` doesn't count.
+- **The instruction** travels inside the envelope, so it reaches every provider. Background task
+  notifications come from Claude Code itself, so their rule is in Claude's system prompt.
+- **Unread state** is put back when the turn ends, because starting a prompted turn clears it. A
+  quiet turn is announced normally when it took over a finish held back for subagents, or cleared an
+  unread failure: nobody has heard about those.
+
 Loading an agent's runtime is
 neither, so resuming carries the stored attention and the stored last-activity time through
 untouched. Forging either makes a background resume look like the user read a workspace and like the

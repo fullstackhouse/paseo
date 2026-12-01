@@ -57,7 +57,9 @@ function blocksQuiet(item: QuietTurnItem): boolean {
     case "notification":
       return item.level === "error";
     case "tool_call":
-      return ASK_CHANGE.test(item.name ?? "") || isTimelineTurnTrigger({ ...item, name: item.name });
+      return (
+        ASK_CHANGE.test(item.name ?? "") || isTimelineTurnTrigger({ ...item, name: item.name })
+      );
     case "user_message":
       return item.automated !== true;
     default:
@@ -138,7 +140,7 @@ export function findQuietTurns(rows: readonly QuietTurnRow[]): TurnRange[] {
 
 export function isLatestTurnQuiet(rows: readonly QuietTurnRow[]): boolean {
   const turn = splitTurns(rows).at(-1);
-  return turn !== undefined && turn.end > turn.start && isQuiet(rows, turn);
+  return turn !== undefined && isQuiet(rows, turn);
 }
 
 /**
@@ -148,11 +150,11 @@ export function isLatestTurnQuiet(rows: readonly QuietTurnRow[]): boolean {
  */
 export function withoutNoUpdates<Row extends QuietTurnRow>(rows: readonly Row[]): Row[] {
   return splitTurns(rows).flatMap((turn) => {
-    if (turn.end === turn.start || isQuiet(rows, turn)) return [];
+    if (isQuiet(rows, turn)) return [];
     const reply = lastReply(rows, turn);
     const turnRows = rows.slice(turn.start, turn.end);
     if (!isNoUpdate(rows, reply)) return turnRows;
     if (!lastReply(rows, { start: turn.start, end: reply.start })) return turnRows;
-    return [...rows.slice(turn.start, reply.start), ...rows.slice(reply.end, turn.end)];
+    return rows.slice(turn.start, reply.start).concat(rows.slice(reply.end, turn.end));
   });
 }

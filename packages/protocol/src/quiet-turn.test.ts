@@ -48,7 +48,9 @@ describe("quiet turns", () => {
       { start: 2, end: 5 },
       { start: 5, end: 7 },
     ]);
-    expect(findQuietTurns(replayed(turns([human, say("Done.")], [prUpdate, quiet], [prUpdate, quiet])))).toHaveLength(2);
+    expect(
+      findQuietTurns(replayed(turns([human, say("Done.")], [prUpdate, quiet], [prUpdate, quiet]))),
+    ).toHaveLength(2);
   });
 
   it("reads a reply streamed in several rows", () => {
@@ -60,7 +62,10 @@ describe("quiet turns", () => {
     ["a typed message or ask click", [human, quiet]],
     ["a person joining an automated turn", [prUpdate, human, quiet]],
     ["an automated message joining a person's turn", [human, prUpdate, quiet]],
-    ["another agent's message", [prUpdate, { type: "tool_call", name: "agent_message", agentMessage: {} }, quiet]],
+    [
+      "another agent's message",
+      [prUpdate, { type: "tool_call", name: "agent_message", agentMessage: {} }, quiet],
+    ],
     ["a heartbeat", [{ type: "tool_call", name: "heartbeat" }, quiet]],
     ["no prompt row, as after a permission answer", [shell, quiet]],
     ["an ask created", [prUpdate, { type: "tool_call", name: "mcp__asks__ask_create" }, quiet]],
@@ -68,7 +73,10 @@ describe("quiet turns", () => {
     ["an ask resolved", [prUpdate, { type: "tool_call", name: "ask_resolve" }, quiet]],
     ["an error", [prUpdate, quiet, { type: "error", message: "x" } as QuietTurnItem]],
     ["an error notice", [prUpdate, quiet, { type: "notification", level: "error" }]],
-    ["a system error after the reply", [prUpdate, quiet, say("[System Error] Provider run failed")]],
+    [
+      "a system error after the reply",
+      [prUpdate, quiet, say("[System Error] Provider run failed")],
+    ],
     ["news before the marker", [prUpdate, say(`CI failed. ${NO_UPDATE_REPLY}`)]],
     ["a real reply", [prUpdate, say("CI failed.")]],
     ["no reply", [prUpdate, shell]],
