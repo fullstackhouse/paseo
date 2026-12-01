@@ -22,6 +22,7 @@ function plugin(): InstalledPlugin {
   return {
     id: "review",
     serverId,
+    isRunningOnHost: () => true,
     clientBundle: "bundle",
     lifetime: new AbortController(),
     locale: "en",

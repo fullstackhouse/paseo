@@ -9,8 +9,15 @@ import type {
   SettingsSectionProps,
 } from "./ui.js";
 import { z } from "zod";
-import { defineAttachmentSource, defineRpc, type RpcInput, type RpcOutput } from "../index.js";
+import {
+  defineAttachmentSource,
+  defineRpc,
+  defineSubscription,
+  type RpcInput,
+  type RpcOutput,
+} from "../index.js";
 import { callPluginRpc, searchPluginAttachments } from "./host.js";
+import type * as pluginClient from "./index.js";
 
 const contract = defineRpc({
   name: "increment",
@@ -129,5 +136,45 @@ describe("plugin UI contracts", () => {
     expectTypeOf<ComponentProps<typeof Modal>>().toEqualTypeOf<ModalProps>();
     expectTypeOf<ComponentProps<typeof SettingsSection>>().toEqualTypeOf<SettingsSectionProps>();
     expectTypeOf<StreamedTextProps["phase"]>().toEqualTypeOf<"streaming" | "complete">();
+  });
+});
+
+describe("host-targeted plugin RPC types", () => {
+  type GetPluginRpc = typeof pluginClient.getPluginRpc;
+  const watch = defineSubscription({
+    name: "watch",
+    input: z.object({ workspaceId: z.string() }),
+    event: z.object({ count: z.number() }),
+  });
+
+  it("is undefined on apps without it, so callers check before calling", () => {
+    expectTypeOf<undefined>().toExtend<GetPluginRpc>();
+    expectTypeOf<NonNullable<GetPluginRpc>>().parameters.toEqualTypeOf<[serverId: string]>();
+  });
+
+  it("types calls from the caller's contract and takes no plugin ID", () => {
+    type Client = pluginClient.PluginRpcClient;
+    expectTypeOf<Client["serverId"]>().toEqualTypeOf<string>();
+    expectTypeOf<ReturnType<Client["rpc"]>>().toEqualTypeOf<Promise<unknown>>();
+    const client = {} as Client;
+    const call = () => client.rpc(contract, { value: 1 });
+    expectTypeOf(call).returns.toEqualTypeOf<Promise<{ value: number }>>();
+    expectTypeOf(client.subscribe<typeof watch.input, typeof watch.event>)
+      .parameter(2)
+      .toEqualTypeOf<(event: { count: number }) => void>();
+    expectTypeOf(client.subscribe).returns.toEqualTypeOf<pluginClient.PluginSubscriptionHandle>();
+    // @ts-expect-error the plugin ID is fixed to the caller's own; there is no parameter for one
+    void (() => client.rpc("other-plugin", contract, { value: 1 }));
+  });
+
+  it("lists the error codes callers branch on", () => {
+    expectTypeOf<pluginClient.PluginHostErrorCode>().toEqualTypeOf<
+      | "host_unknown"
+      | "host_disconnected"
+      | "connection_changed"
+      | "plugin_stopped"
+      | "plugin_unavailable"
+      | "invalid_response"
+    >();
   });
 });

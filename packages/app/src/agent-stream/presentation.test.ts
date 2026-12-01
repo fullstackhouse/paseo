@@ -66,6 +66,7 @@ function installProbe(
   return {
     ...evaluated,
     serverId: "host-1",
+    isRunningOnHost: () => true,
     clientBundle,
     lifetime: new AbortController(),
     locale: "en",
