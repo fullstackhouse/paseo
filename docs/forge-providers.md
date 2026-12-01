@@ -125,17 +125,21 @@ parsing `origin` itself.
   a cloud SSH host such as `ssh.github.com` resolve to the cloud host; self-hosted
   hosts pass through.
 - `referenceRepository` is the repository that owns issue and change-request
-  numbers: the parent when `origin` is a fork. `#123` links there; `owner/repo#123`
-  keeps the repository you wrote.
+  numbers: on GitHub the repository chosen with `gh repo set-default`, else the
+  parent when `origin` is a fork. `#123` links there; `owner/repo#123` keeps the
+  repository you wrote. A long-lived fork that keeps its own PRs and issues runs
+  `gh repo set-default <fork>` once; a contributor fork leaves it unset.
 - Branch and file links stay on the `origin` repository. A feature branch usually
   exists only on the fork.
 
 An adapter opts into `referenceRepository` with the optional
 `ForgeService.getReferenceRepository`. GitHub reads `parent` from `gh repo view`,
 GitLab reads `forked_from_project` from `glab api`, and the Gitea family reads
-`parent` from `tea api`. The lookup always names the `origin` repository
-explicitly, so it does not depend on `gh`'s default-repository choice, and it
-rejects on any CLI failure. `packages/server/src/server/forge-web.ts` keeps a
+`parent` from `tea api`. GitHub first reads `remote.<name>.gh-resolved` from git
+config, where `gh repo set-default` records its choice (`base` means that remote's
+repository). Otherwise the lookup names the `origin` repository explicitly, so a
+default `gh` guessed but never recorded does not count, and it rejects on any CLI
+failure. `packages/server/src/server/forge-web.ts` keeps a
 successful answer for as long as the remote stays the same. The first snapshot
 publishes `{ host }` immediately and the reference repository follows in a later
 update, so a slow or signed-out forge CLI never holds back the checkout's git
