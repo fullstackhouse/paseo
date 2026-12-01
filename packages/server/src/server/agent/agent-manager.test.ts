@@ -10866,6 +10866,171 @@ test("turns an agent starts on its own keep its finish unread until it is read",
   expect(attention[3]?.attentionTimestamp).not.toBe(unreadFinish);
 });
 
+async function startAgentForQuietTurns() {
+  const workdir = mkdtempSync(join(tmpdir(), "agent-manager-quiet-turn-"));
+  const session = new TestAgentSession({ provider: "codex", cwd: workdir });
+  class QuietClient extends TestAgentClient {
+    override async createSession(): Promise<AgentSession> {
+      return session;
+    }
+  }
+  const attentionEvents: string[] = [];
+  const manager = new AgentManager({
+    clients: { codex: new QuietClient() },
+    registry: new AgentStorage(join(workdir, "agents"), logger),
+    logger,
+    subagentWakeGraceMs: 60_000,
+    onAgentAttention: ({ reason }) => attentionEvents.push(reason),
+  });
+  const agent = await manager.createAgent({ provider: "codex", cwd: workdir }, undefined, {
+    workspaceId: undefined,
+  });
+  onTestFinished(async () => {
+    await manager.closeAgent(agent.id);
+    await manager.flush();
+    rmSync(workdir, { recursive: true, force: true });
+  });
+
+  let turns = 0;
+  async function wake(
+    items: AgentTimelineItem[],
+    end: "turn_completed" | "turn_failed" = "turn_completed",
+  ): Promise<void> {
+    const turnId = `wake-${++turns}`;
+    const running = waitForAgentLifecycle(manager, agent.id, "running");
+    session.pushEvent({ type: "turn_started", provider: "codex", turnId });
+    await running;
+    for (const item of items) {
+      session.pushEvent({ type: "timeline", provider: "codex", turnId, item });
+    }
+    const settled = waitForAgentLifecycle(
+      manager,
+      agent.id,
+      end === "turn_failed" ? "error" : "idle",
+    );
+    session.pushEvent(
+      end === "turn_failed"
+        ? { type: end, provider: "codex", turnId, error: "Provider run failed" }
+        : { type: end, provider: "codex", turnId },
+    );
+    await settled;
+  }
+  return { manager, session, agentId: agent.id, attentionEvents, wake };
+}
+
+const taskNotification: AgentTimelineItem = {
+  type: "tool_call",
+  callId: "task-done",
+  name: "task_notification",
+  status: "completed",
+  error: null,
+  detail: { type: "plain_text", text: "Background command completed" },
+};
+const noUpdate: AgentTimelineItem = { type: "assistant_message", text: "[no update]" };
+
+test("a quiet turn announces nothing and keeps the previous answer as the last message", async () => {
+  const { manager, agentId, attentionEvents, wake } = await startAgentForQuietTurns();
+  await wake([taskNotification, { type: "assistant_message", text: "The build passes." }]);
+  await manager.clearAgentAttention(agentId);
+  expect(attentionEvents).toEqual(["finished"]);
+
+  await wake([taskNotification, noUpdate]);
+
+  expect(attentionEvents).toEqual(["finished"]);
+  expect(manager.getAgent(agentId)?.attention).toEqual({ requiresAttention: false });
+  expect(await manager.getLastAssistantMessage(agentId)).toBe("The build passes.");
+});
+
+test("a quiet turn leaves an unread answer unread without announcing it again", async () => {
+  const { manager, session, agentId, attentionEvents, wake } = await startAgentForQuietTurns();
+  await wake([taskNotification, { type: "assistant_message", text: "The build passes." }]);
+  const unread = manager.getAgent(agentId)?.attention;
+  expect(unread).toMatchObject({ requiresAttention: true, attentionReason: "finished" });
+
+  // A prompt clears the attention as its turn starts, unlike a turn the agent starts on its own.
+  session.startTurn = async () => {
+    const turnId = "reminder-turn";
+    setTimeout(() => {
+      session.pushEvent({ type: "timeline", provider: "codex", turnId, item: noUpdate });
+      session.pushEvent({ type: "turn_completed", provider: "codex", turnId });
+    }, 0);
+    return { turnId };
+  };
+  await manager.runAgent(
+    agentId,
+    formatAgentMessage({
+      id: "reminder",
+      source: { kind: "plugin-message", pluginId: "paseo-asks" },
+      text: "[asks] Your turn ended with A1 in progress.",
+    }),
+    { clientMessageId: "reminder" },
+  );
+
+  expect(manager.getAgent(agentId)?.attention).toEqual(unread);
+  expect(attentionEvents).toEqual(["finished"]);
+  expect(await manager.getLastAssistantMessage(agentId)).toBe("The build passes.");
+});
+
+test("the same reply to a person's message is announced and stays the last message", async () => {
+  const { manager, session, agentId, attentionEvents } = await startAgentForQuietTurns();
+  session.startTurn = async () => {
+    const turnId = "click-turn";
+    setTimeout(() => {
+      session.pushEvent({ type: "timeline", provider: "codex", turnId, item: noUpdate });
+      session.pushEvent({ type: "turn_completed", provider: "codex", turnId });
+    }, 0);
+    return { turnId };
+  };
+
+  // An ask click comes from the plugin too, but is not marked automated.
+  await manager.runAgent(agentId, '[asks] A1 (Merge?) "Merge": Merge it.', {
+    clientMessageId: "click",
+    origin: { kind: "plugin", pluginId: "paseo-asks" },
+  });
+
+  expect(attentionEvents).toEqual(["finished"]);
+  expect(await manager.getLastAssistantMessage(agentId)).toBe("[no update]");
+});
+
+test("a failed turn is announced even when the agent replied with no update", async () => {
+  const { manager, agentId, attentionEvents, wake } = await startAgentForQuietTurns();
+  await wake([taskNotification, noUpdate], "turn_failed");
+
+  expect(attentionEvents).toEqual(["error"]);
+  expect(manager.getAgent(agentId)?.attention).toMatchObject({ attentionReason: "error" });
+});
+
+test("a quiet turn after an unread failure is announced, because it cleared the failure", async () => {
+  const { attentionEvents, wake } = await startAgentForQuietTurns();
+  await wake([taskNotification], "turn_failed");
+  await wake([taskNotification, noUpdate]);
+
+  expect(attentionEvents).toEqual(["error", "finished"]);
+});
+
+test("a quiet wake turn still announces the finish that waited for background subagents", async () => {
+  const { manager, session, agentId, attentionEvents, wake } = await startAgentForQuietTurns();
+  const subagent = (status: "running" | "completed") =>
+    session.pushEvent({
+      type: "provider_subagent",
+      provider: "codex",
+      event: { type: "upsert", id: "research", title: "Research", status },
+    });
+  subagent("running");
+  await vi.waitFor(() => expect(manager.listProviderSubagents(agentId)).toHaveLength(1));
+  await wake([{ type: "assistant_message", text: "I started the research." }]);
+  expect(attentionEvents).toEqual([]);
+  subagent("completed");
+  await vi.waitFor(() =>
+    expect(manager.listProviderSubagents(agentId)[0]?.status).toBe("completed"),
+  );
+
+  await wake([taskNotification, noUpdate]);
+
+  expect(attentionEvents).toEqual(["finished"]);
+  expect(await manager.getLastAssistantMessage(agentId)).toBe("I started the research.");
+});
+
 test("streamAgent clears pending run when startTurn fails before a turn id exists", async () => {
   const workdir = mkdtempSync(join(tmpdir(), "agent-manager-start-turn-failure-"));
   const storagePath = join(workdir, "agents");

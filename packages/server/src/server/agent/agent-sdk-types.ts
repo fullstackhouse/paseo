@@ -430,6 +430,8 @@ export type AgentTimelineItem =
       messageId?: string;
       clientMessageId?: string;
       origin?: AgentTurnOrigin;
+      /** A plugin sent it on its own, not for a person; see `quiet-turn.ts`. */
+      automated?: boolean;
     }
   | { type: "assistant_message"; text: string; messageId?: string }
   | { type: "reasoning"; text: string }

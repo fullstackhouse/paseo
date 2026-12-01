@@ -10,6 +10,7 @@ import {
   type ToolCallDetailProjection,
 } from "@/tool-calls/detail-level/projection";
 import type { StreamItem, UserMessageItem } from "@/types/stream";
+import { createQuietTurnFold } from "./quiet-turns/model";
 import { collapseTurns, type TurnCollapse } from "./turn-collapse/model";
 import type { ReadingRowReplacements } from "./reading-anchor";
 
@@ -53,6 +54,24 @@ const NO_COLLAPSED_TURNS: StreamPresentation["turns"] = collapseTurns({
   previousSummaryRowsByHostId: new Map(),
 });
 
+/** Whether the newest retained turn may still grow. */
+function isNewestTurnOpen(
+  tail: readonly StreamItem[],
+  head: readonly StreamItem[],
+  input: Pick<PresentationInput, "activeTurnId" | "isTurnActive">,
+): boolean {
+  const last = tail.at(-1) ?? null;
+  const first = head[0] ?? null;
+  const activeTurnIsAnother = Boolean(
+    input.activeTurnId && last?.turnId && input.activeTurnId !== last.turnId,
+  );
+  // Without head rows, the latest retained turn is live only while the active run is that
+  // turn. A run that has not opened yet carries no id and belongs to the next turn.
+  return first
+    ? !isTurnBoundary(last, first) && !activeTurnIsAnother
+    : input.isTurnActive && (last?.turnId === undefined || input.activeTurnId === last.turnId);
+}
+
 /** Source messages reach plugins before display projection. */
 export function createStreamPresentation() {
   const userMessageCache = new WeakMap<UserMessageItem, UserMessageItem>();
@@ -72,6 +91,7 @@ export function createStreamPresentation() {
     return projected;
   }
 
+  const foldQuietTurns = createQuietTurnFold();
   let historySource: StreamItem[] | undefined;
   let historyTransform: TimelineItemTransform | undefined;
   let historyRows: StreamItem[] = [];
@@ -114,16 +134,7 @@ export function createStreamPresentation() {
     }
     // Live text updates reach the head only, so the folded history is reused until the
     // retained rows, the latest turn's liveness, or the reader's expanded turns change.
-    const last = projection.tail.at(-1) ?? null;
-    const first = projection.head[0] ?? null;
-    const activeTurnIsAnother = Boolean(
-      input.activeTurnId && last?.turnId && input.activeTurnId !== last.turnId,
-    );
-    // Without head rows, the latest retained turn is live only while the active run is that
-    // turn. A run that has not opened yet carries no id and belongs to the next turn.
-    const isLatestTurnOpen = first
-      ? !isTurnBoundary(last, first) && !activeTurnIsAnother
-      : input.isTurnActive && (last?.turnId === undefined || input.activeTurnId === last.turnId);
+    const isLatestTurnOpen = isNewestTurnOpen(projection.tail, projection.head, input);
     if (
       !collapsed ||
       collapsedSource !== projection.tail ||
@@ -161,12 +172,19 @@ export function createStreamPresentation() {
 
   return (input: PresentationInput): StreamPresentation => {
     const level: ToolCallDetailLevel = input.display === "full" ? "detailed" : "overview";
+    // Quiet turns fold in every display, and before plugins and tool groups replace the source
+    // rows that say what started the turn and what it did.
+    const quiet = foldQuietTurns({
+      tail: input.tail,
+      isLatestTurnOpen: isNewestTurnOpen(input.tail, input.head, input),
+      expandedHostIds: input.expandedTurnHostIds,
+    });
     // Retained history is not reprojected or regrouped on each live text update.
-    if (historySource !== input.tail || historyTransform !== input.transform) {
-      historyRows = projectPluginTimelineItems(input.tail, input.transform).flatMap<StreamItem>(
+    if (historySource !== quiet.tail || historyTransform !== input.transform) {
+      historyRows = projectPluginTimelineItems(quiet.tail, input.transform).flatMap<StreamItem>(
         (item) => presentRows(item),
       );
-      historySource = input.tail;
+      historySource = quiet.tail;
       historyTransform = input.transform;
     }
     const head: StreamItem[] = [];
@@ -194,7 +212,20 @@ export function createStreamPresentation() {
       preparedHistory,
       isTurnActive: input.isTurnActive,
     });
-    const result = collapse(projection, input);
+    const collapsedResult = collapse(projection, input);
+    const result =
+      quiet.hostIdByFoldedMessageId.size === 0
+        ? collapsedResult
+        : {
+            ...collapsedResult,
+            turns: {
+              ...collapsedResult.turns,
+              hostIdByFoldedMessageId: new Map([
+                ...collapsedResult.turns.hostIdByFoldedMessageId,
+                ...quiet.hostIdByFoldedMessageId,
+              ]),
+            },
+          };
     // Only the trailing retained group can absorb head rows. Reuse the retained
     // index across streaming updates rather than walking the full history again.
     const last = projection.tail.at(-1);
@@ -208,6 +239,8 @@ export function createStreamPresentation() {
       readingRowReplacements: {
         get(id) {
           if (result.turns.nestedItemIds.has(id)) return undefined;
+          const quietRowId = quiet.rowIdByHiddenItemId.get(id);
+          if (quietRowId) return { id: quietRowId, folds: true };
           const groupHost = liveGroupHosts.get(id) ?? retainedGroupHosts.get(id) ?? id;
           const turnHost =
             result.turns.hostIdByHiddenRowId.get(id) ??

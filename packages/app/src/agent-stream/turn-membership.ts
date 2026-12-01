@@ -39,6 +39,8 @@ export function belongsToTurn(item: StreamItem, turnId: string | null): boolean 
 export function isTurnTrigger(item: StreamItem): boolean {
   // A plugin may redraw the row that started a turn, as Asks does for a clicked answer.
   if (item.kind === "plugin") return item.replacesTurnTrigger === true;
+  // A folded quiet turn starts a turn, so in history without turn IDs it stays out of the one above.
+  if (item.kind === "turn_summary") return item.quiet === true;
   return isTimelineTurnTrigger(
     item.kind === "tool_call" && item.payload.source === "agent"
       ? { type: item.kind, ...item.payload.data }

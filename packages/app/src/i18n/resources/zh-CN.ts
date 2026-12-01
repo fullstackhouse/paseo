@@ -2470,6 +2470,7 @@ export const zhCN: TranslationResources = {
   },
   turnSummary: {
     details: "查看轮次详情",
+    noUpdate: "自动更新，没有新内容",
     sentBy: "由 {{name}} 发送",
     showMore: "展开",
     showLess: "收起",
