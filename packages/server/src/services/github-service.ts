@@ -1009,6 +1009,10 @@ interface GitHubServiceDependencies {
   runner: GitHubCommandRunner;
   resolveGhPath: CachedCliPathResolver;
   now: () => number;
+  /**
+   * owner/name chosen with `gh repo set-default`, or null when none is set.
+   */
+  resolveDefaultRepository: (cwd: string) => Promise<string | null>;
 }
 
 export interface GitHubCommandRunnerOptions {
@@ -1104,6 +1108,7 @@ interface CreateGitHubServiceOptions {
   resolveRepoSlug?: (cwd: string) => Promise<string | null>;
   resolveOriginRepository?: (cwd: string) => Promise<string | null>;
   metadataReader?: GitMetadataReader;
+  resolveDefaultRepository?: (cwd: string) => Promise<string | null>;
 }
 
 type PullRequestCheckRunNode = z.infer<typeof PullRequestCheckRunNodeSchema>;
@@ -1310,6 +1315,7 @@ export function createGitHubService(options: CreateGitHubServiceOptions = {}): G
     runner: options.runner ?? runGhCommand,
     resolveGhPath: createForgeCliPathResolver("gh", options.resolveGhPath),
     now: options.now ?? Date.now,
+    resolveDefaultRepository: options.resolveDefaultRepository ?? resolveGhDefaultRepository,
   };
   const metadataReader = options.metadataReader ?? createGitMetadataReader();
   const ownedMetadataReader = options.metadataReader ? null : metadataReader;
@@ -3730,6 +3736,12 @@ export function createGitHubService(options: CreateGitHubServiceOptions = {}): G
         args: {},
         readOptions: input,
         load: async () => {
+          // The repository picked with `gh repo set-default` wins: a long-lived fork that keeps
+          // its own PRs and issues sets itself, a contributor fork keeps the parent below.
+          const defaultRepo = await deps.resolveDefaultRepository(input.cwd);
+          if (defaultRepo) {
+            return defaultRepo;
+          }
           const repo = await resolveOriginRepositoryCached(input.cwd);
           if (!repo) {
             return null;
@@ -4581,6 +4593,45 @@ async function listRemotesForRepository(cwd: string, repo: string): Promise<stri
     }
   }
   return remoteNames;
+}
+
+/**
+ * Reads the default repository `gh repo set-default` records as
+ * `remote.<name>.gh-resolved`: `base` means that remote's own repository, and
+ * older `gh` versions wrote an owner/name instead.
+ */
+async function resolveGhDefaultRepository(cwd: string): Promise<string | null> {
+  const env = { ...process.env, GIT_OPTIONAL_LOCKS: "0" };
+  let stdout: string;
+  try {
+    ({ stdout } = await runGitCommand(
+      ["config", "--get-regexp", String.raw`^remote\..*\.gh-resolved$`],
+      { cwd, env, timeout: GIT_ORIGIN_URL_READ_TIMEOUT_MS },
+    ));
+  } catch {
+    // git exits 1 when no remote carries the key.
+    return null;
+  }
+  const entry = /^remote\.(.+)\.gh-resolved\s+(\S+)\s*$/m.exec(stdout);
+  if (!entry) {
+    return null;
+  }
+  const [, remoteName, resolution] = entry;
+  if (resolution !== "base") {
+    return parseGitHubRemoteIdentity(resolution)?.repo ?? null;
+  }
+  let remoteUrl: string;
+  try {
+    ({ stdout: remoteUrl } = await runGitCommand(["config", "--get", `remote.${remoteName}.url`], {
+      cwd,
+      env,
+      timeout: GIT_ORIGIN_URL_READ_TIMEOUT_MS,
+    }));
+  } catch {
+    return null;
+  }
+  const location = parseGitRemoteLocation(remoteUrl.trim());
+  return location ? (parseGitHubRemoteIdentity(location.path)?.repo ?? null) : null;
 }
 
 interface GitHubRepoViewOptions {
