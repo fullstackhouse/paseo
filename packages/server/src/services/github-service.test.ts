@@ -571,6 +571,7 @@ describe("ForgeService", () => {
         },
         resolveRepoHost: async () => null,
         resolveOriginRepository: async () => "fork-owner/repo",
+        resolveDefaultRepository: async () => null,
       });
 
       await expect(service.getReferenceRepository?.({ cwd: "/tmp/repo" })).rejects.toBeInstanceOf(
@@ -682,6 +683,7 @@ describe("ForgeService", () => {
         runner: runner.runner,
         resolveRepoHost: async () => null,
         resolveOriginRepository: async () => "acme/repo",
+        resolveDefaultRepository: async () => null,
       });
 
       await expect(service.getReferenceRepository?.({ cwd: "/tmp/repo" })).resolves.toBeNull();
