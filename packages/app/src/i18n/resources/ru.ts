@@ -2979,6 +2979,7 @@ export const ru: TranslationResources = {
   },
   turnSummary: {
     details: "Показать подробности хода",
+    noUpdate: "Автоматическое обновление, ничего нового",
     sentBy: "Отправлено агентом {{name}}",
     showMore: "Показать больше",
     showLess: "Свернуть",

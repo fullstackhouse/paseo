@@ -165,6 +165,8 @@ export interface UserMessageItem {
   timestamp: Date;
   images?: UserMessageImageAttachment[];
   attachments?: AgentAttachment[];
+  /** A plugin sent it on its own, so a no-update reply to it folds. */
+  automated?: boolean;
 }
 
 export interface UserMessageInput {
@@ -177,6 +179,8 @@ export interface UserMessageInput {
   timestamp: Date;
   images?: UserMessageImageAttachment[];
   attachments?: AgentAttachment[];
+  /** A plugin sent it on its own, so a no-update reply to it folds. */
+  automated?: boolean;
 }
 
 export function createUserMessage(input: UserMessageInput): UserMessageItem {
@@ -197,6 +201,7 @@ export function createUserMessage(input: UserMessageInput): UserMessageItem {
     ...(input.attachments && input.attachments.length > 0
       ? { attachments: input.attachments }
       : {}),
+    ...(input.automated ? { automated: true } : {}),
   };
 }
 
@@ -308,6 +313,7 @@ interface UserMessageProductionResult {
 function areUserMessagesEqual(existing: UserMessageItem, merged: UserMessageItem): boolean {
   return (
     existing.id === merged.id &&
+    existing.automated === merged.automated &&
     existing.clientMessageId === merged.clientMessageId &&
     existing.messageId === merged.messageId &&
     existing.turnId === merged.turnId &&
@@ -354,6 +360,7 @@ function produceUserMessage(
     messageId: incoming.messageId ?? existing.messageId,
     turnId: incoming.turnId ?? existing.turnId,
     ...advanceTimelinePosition(existing.timelineCursor, incoming.timelineCursor),
+    automated: incoming.automated ?? existing.automated,
   });
   if (areUserMessagesEqual(existing, merged)) {
     return { items, index, message: existing, matched: true };
@@ -1061,6 +1068,8 @@ export interface TurnSummaryItem {
   hostId: string;
   expanded: boolean;
   tools: OverviewSummary;
+  /** Stands in for a whole quiet turn, its prompt and reply included. */
+  quiet?: true;
 }
 
 export interface TodoEntry {
@@ -1142,6 +1151,7 @@ function appendUserMessage(
   timelineCursor?: TimelinePosition,
   turnId?: string,
   images?: UserMessageImageAttachment[],
+  automated?: boolean,
 ): StreamItem[] {
   const { chunk, hasContent } = normalizeChunk(text);
   const hasImages = Boolean(images && images.length > 0);
@@ -1151,6 +1161,7 @@ function appendUserMessage(
 
   const chunkSeed = chunk.trim() || chunk || images?.[0]?.id || "image";
   const nextItem = createUserMessage({
+    automated,
     id: clientMessageId || messageId || createUniqueTimelineId(state, "user", chunkSeed, timestamp),
     clientMessageId,
     messageId,
@@ -1888,6 +1899,7 @@ function reduceTimelineEvent(
         timelineCursor,
         event.turnId,
         toDaemonUploadedImageAttachments(item.images),
+        item.automated,
       );
     case "assistant_message":
       return appendAssistantMessage(

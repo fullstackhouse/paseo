@@ -41,6 +41,7 @@ import {
   DETACHED_FROM_SERVER_ID_LABEL,
 } from "@getpaseo/protocol/agent-labels";
 import type { Logger } from "pino";
+import { isLatestTurnQuiet, type QuietTurnRow } from "@getpaseo/protocol/quiet-turn";
 import type { ProviderPaseoToolsPolicy } from "@getpaseo/protocol/provider-config";
 import { z } from "zod";
 import type { TerminalManager } from "../../terminal/terminal-manager.js";
@@ -774,6 +775,15 @@ export type AttentionState =
     };
 
 /** Private helpers and background agents report to their creator, never to the user. */
+/** Enough rows to hold one turn; a longer one is not quiet. */
+const RECENT_ROWS_LIMIT = 200;
+
+/** What the turn that just ended found when it started. */
+interface AttentionBeforeTurn {
+  cleared: AttentionState | undefined;
+  inheritedFinish: boolean;
+}
+
 function raisesAttention(agent: Pick<ManagedAgent, "internal" | "background">): boolean {
   return !agent.internal && !agent.background;
 }
@@ -1475,6 +1485,15 @@ export class AgentManager {
   private readonly previousStatuses = new Map<string, AgentLifecycleStatus>();
   /** Finished turns held back while background subagents ran, with their wake grace timer. */
   private readonly deferredFinishes = new Map<string, ReturnType<typeof setTimeout> | null>();
+  /** Agents whose running turn took over a held-back finish nobody was told about. */
+  private readonly inheritedFinishes = new Set<string>();
+  /**
+   * FSH: each agent's newest timeline rows, for telling whether the turn that just ended was quiet.
+   * The timeline itself is durable and read asynchronously; the turn-end check is synchronous.
+   */
+  private readonly recentRows = new Map<string, QuietTurnRow[]>();
+  /** Unread attention the running turn cleared. A turn that turns out quiet puts it back. */
+  private readonly clearedAttention = new Map<string, AttentionState>();
   private readonly subagentWakeGraceMs: number | undefined;
   private readonly backgroundTasks = new Set<Promise<void>>();
   private readonly agentRegistrationTasks = new Set<Promise<void>>();
@@ -4953,6 +4972,7 @@ export class AgentManager {
   }
 
   private async clearAgentAttentionUnlocked(agentId: string): Promise<void> {
+    this.clearedAttention.delete(agentId);
     const agent = this.agents.get(agentId);
     if (agent) {
       if (agent.attention.requiresAttention) {
@@ -5786,7 +5806,7 @@ export class AgentManager {
       const turnStartedAt = new Date();
       agent.activeForegroundTurnId = turnId;
       this.openActiveTurn(agent, turnId, turnStartedAt);
-      agent.attention = { requiresAttention: false };
+      this.clearAttentionForTurn(agent);
       agent.lifecycle = "running";
       this.touchUpdatedAt(agent);
       const submittedPromptReady = this.publishAcceptedForegroundStart({
@@ -7799,6 +7819,9 @@ export class AgentManager {
     this.agents.delete(agent.id);
     this.timeline.forgetResidentSizes(agent.id);
     this.previousStatuses.delete(agent.id);
+    this.inheritedFinishes.delete(agent.id);
+    this.recentRows.delete(agent.id);
+    this.clearedAttention.delete(agent.id);
     this.cancelDeferredFinish(agent.id);
     if (agent.unsubscribeSession) {
       agent.unsubscribeSession();
@@ -8844,7 +8867,7 @@ export class AgentManager {
     // Nobody read the agent, so an unread finish stays unread. Clearing it would make every
     // turn the agent starts on its own, such as a reaction to background output, notify again.
     if (agent.attention.requiresAttention && agent.attention.attentionReason === "error") {
-      agent.attention = { requiresAttention: false };
+      this.clearAttentionForTurn(agent);
     }
     agent.lifecycle = "running";
     this.emitState(agent);
@@ -9021,6 +9044,7 @@ export class AgentManager {
       {
         publish: (commit) => {
           options?.onRecorded?.();
+          this.rememberRecentRow(agentId, item, turnId);
           this.publishTimelineEvent(agentId, event, commit);
           if (options?.notifyWaiters) this.notifyForegroundTurnWaiters(agentId, event);
           if (item.type === "user_message") {
@@ -9327,8 +9351,11 @@ export class AgentManager {
     // Track the new status
     this.previousStatuses.set(agent.id, currentStatus);
     if (currentStatus !== "idle") {
+      if (this.deferredFinishes.has(agent.id)) this.inheritedFinishes.add(agent.id);
       this.cancelDeferredFinish(agent.id);
     }
+    const turnEnded = previousStatus === "running" && currentStatus !== "running";
+    const before = turnEnded ? this.takeAttentionBeforeTurn(agent.id) : null;
 
     if (!raisesAttention(agent)) {
       return;
@@ -9340,6 +9367,9 @@ export class AgentManager {
     }
 
     const finished = previousStatus === "running" && currentStatus === "idle";
+    if (finished && before && this.endsQuietly(agent, before)) {
+      return;
+    }
     // A turn that ends while background subagents still run is an interim update. Claude wakes
     // the agent with their results and that turn is the one worth announcing; armDeferredFinish
     // covers providers that don't wake it.
@@ -9363,6 +9393,39 @@ export class AgentManager {
       };
       this.broadcastAgentAttention(agent, "finished", finishedTurnId);
     }
+  }
+
+  private rememberRecentRow(agentId: string, item: AgentTimelineItem, turnId?: string): void {
+    const rows = this.recentRows.get(agentId) ?? [];
+    rows.push({ ...(turnId !== undefined ? { turnId } : {}), item });
+    if (rows.length > RECENT_ROWS_LIMIT) rows.splice(0, rows.length - RECENT_ROWS_LIMIT);
+    this.recentRows.set(agentId, rows);
+  }
+
+  private clearAttentionForTurn(agent: ManagedAgent): void {
+    // A turn that replaces another finds nothing left to clear; what the first one cleared counts.
+    if (agent.attention.requiresAttention) this.clearedAttention.set(agent.id, agent.attention);
+    agent.attention = { requiresAttention: false };
+  }
+
+  private takeAttentionBeforeTurn(agentId: string): AttentionBeforeTurn {
+    const cleared = this.clearedAttention.get(agentId);
+    this.clearedAttention.delete(agentId);
+    return { cleared, inheritedFinish: this.inheritedFinishes.delete(agentId) };
+  }
+
+  /**
+   * A quiet turn announces nothing and leaves the agent as unread as it was. It can't stand in for
+   * news nobody heard, so one that took over a held-back finish or cleared an unread failure is
+   * announced like any other turn.
+   */
+  private endsQuietly(agent: ManagedAgent, before: AttentionBeforeTurn): boolean {
+    const { cleared, inheritedFinish } = before;
+    if (inheritedFinish) return false;
+    if (cleared?.requiresAttention && cleared.attentionReason === "error") return false;
+    if (!isLatestTurnQuiet(this.recentRows.get(agent.id) ?? [])) return false;
+    if (cleared && !agent.attention.requiresAttention) agent.attention = cleared;
+    return true;
   }
 
   // The failed state is only shown while error attention is unread, so every new failure raises

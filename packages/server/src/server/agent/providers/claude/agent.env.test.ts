@@ -1,3 +1,4 @@
+import { NO_UPDATE_TASK_INSTRUCTION } from "@getpaseo/protocol/quiet-turn";
 import { once } from "node:events";
 import type { Query } from "@anthropic-ai/claude-agent-sdk";
 import { describe, expect, test, vi } from "vitest";
@@ -205,8 +206,17 @@ describe("Claude SDK env", () => {
     try {
       await resumed.run("after disable");
       expect(prompts).toEqual([
-        { type: "preset", preset: "claude_code", append: "Plugin instructions" },
-        { type: "preset", preset: "claude_code", append: "", snapshot: false },
+        {
+          type: "preset",
+          preset: "claude_code",
+          append: `Plugin instructions\n\n${NO_UPDATE_TASK_INSTRUCTION}`,
+        },
+        {
+          type: "preset",
+          preset: "claude_code",
+          append: NO_UPDATE_TASK_INSTRUCTION,
+          snapshot: false,
+        },
       ]);
     } finally {
       await resumed.close();

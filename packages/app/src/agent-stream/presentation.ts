@@ -20,6 +20,7 @@ import {
   type UserMessageItem,
 } from "@/types/stream";
 import { collapseTurns, type TurnCollapse } from "./turn-collapse/model";
+import { createQuietTurnFold } from "./quiet-turns/model";
 import type { ReadingRowReplacements } from "./reading-anchor";
 
 interface PresentationInput {
@@ -132,6 +133,7 @@ export function createStreamPresentation() {
     return presented;
   }
 
+  const foldQuietTurns = createQuietTurnFold();
   let historySource: StreamItem[] | undefined;
   let historyThought: StreamItem | undefined;
   let historyTransform: TimelineItemTransform | undefined;
@@ -224,13 +226,25 @@ export function createStreamPresentation() {
     const level: ToolCallDetailLevel = input.display === "full" ? "detailed" : "overview";
     const head: StreamItem[] = [];
     const { active, streaming, activeHistoryThought } = resolveThoughtActivity(input);
-    const historyChanged = historySource !== input.tail || historyTransform !== input.transform;
+    // Quiet turns fold in every display, and before plugins and tool groups replace the source
+    // rows that say what started the turn and what it did.
+    const quiet = foldQuietTurns({
+      tail: input.tail,
+      isLatestTurnOpen: isLatestTurnOpenInStream(
+        input.tail,
+        input.head,
+        input.isTurnActive,
+        input.activeTurnId,
+      ),
+      expandedHostIds: input.expandedTurnHostIds,
+    });
+    const historyChanged = historySource !== quiet.tail || historyTransform !== input.transform;
     if (historyChanged || historyThought !== activeHistoryThought) {
-      const history = finalizeActiveThoughts(input.tail, activeHistoryThought);
+      const history = finalizeActiveThoughts(quiet.tail, activeHistoryThought);
       historyRows = projectPluginTimelineItems(history, input.transform).flatMap<StreamItem>(
         (item) => presentRows(item),
       );
-      historySource = input.tail;
+      historySource = quiet.tail;
       historyTransform = input.transform;
       historyThought = activeHistoryThought;
     }
@@ -260,7 +274,20 @@ export function createStreamPresentation() {
       preparedHistory,
       isTurnActive: active,
     });
-    const result = collapse(projection, input);
+    const collapsedResult = collapse(projection, input);
+    const result =
+      quiet.hostIdByFoldedMessageId.size === 0
+        ? collapsedResult
+        : {
+            ...collapsedResult,
+            turns: {
+              ...collapsedResult.turns,
+              hostIdByFoldedMessageId: new Map([
+                ...collapsedResult.turns.hostIdByFoldedMessageId,
+                ...quiet.hostIdByFoldedMessageId,
+              ]),
+            },
+          };
     // Only the trailing retained group can absorb head rows. Reuse the retained
     // index across streaming updates rather than walking the full history again.
     const last = projection.tail.at(-1);
@@ -274,6 +301,8 @@ export function createStreamPresentation() {
       readingRowReplacements: {
         get(id) {
           if (result.turns.nestedItemIds.has(id)) return undefined;
+          const quietRowId = quiet.rowIdByHiddenItemId.get(id);
+          if (quietRowId) return { id: quietRowId, folds: true };
           const groupHost = liveGroupHosts.get(id) ?? retainedGroupHosts.get(id) ?? id;
           return (
             result.turns.hostIdByHiddenRowId.get(id) ??

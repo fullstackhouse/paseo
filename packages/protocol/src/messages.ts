@@ -936,6 +936,7 @@ export const AgentTimelineItemPayloadSchema: z.ZodType<AgentTimelineItem, unknow
     clientMessageId: z.string().optional(),
     images: z.array(UploadedImageSchema).optional(),
     origin: AgentTurnOriginSchema.optional(),
+    automated: z.boolean().optional(),
   }),
   z.object({
     type: z.literal("assistant_message"),
@@ -1961,6 +1962,8 @@ export const SendAgentMessageRequestSchema = z.object({
   attachments: AgentAttachmentsSchema,
   /** The caller asks not to end a snooze: the human isn't back (a bulk resume). Older daemons ignore it. */
   keepSnoozed: z.boolean().optional(),
+  /** A plugin's own message, which the agent may answer with no update. Other senders can't set it. */
+  automated: z.boolean().optional(),
 });
 
 export const WaitForFinishRequestSchema = z.object({
@@ -5147,6 +5150,8 @@ export const ServerInfoStatusPayloadSchema = z
         workspaceAppearance: z.boolean().optional(),
         // COMPAT(turnOrigin): FSH-only, added after v0.17.1, remove gate after 2027-05-26.
         turnOrigin: z.boolean().optional(),
+        // COMPAT(quietTurns): FSH-only, added after v0.17.1, remove gate after 2027-06-01.
+        quietTurns: z.boolean().optional(),
         // COMPAT(scheduleRunAttention): FSH-only, added after v0.15.4, remove gate after 2027-05-16.
         scheduleRunAttention: z.boolean().optional(),
         // COMPAT(skillManagement): added in v0.4.0, remove gate after 2027-08-16.

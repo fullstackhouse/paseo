@@ -64,6 +64,8 @@ export function turnSource(item: StreamItem): StreamItem {
 }
 
 export function isTurnTrigger(item: StreamItem): boolean {
+  // A folded quiet turn starts a turn, so in history without turn IDs it stays out of the one above.
+  if (item.kind === "turn_summary") return item.quiet === true;
   const source = turnSource(item);
   return isTimelineTurnTrigger(
     isAgentToolCallItem(source)
