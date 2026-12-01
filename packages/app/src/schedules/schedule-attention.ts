@@ -3,7 +3,7 @@ import { resolveScheduleTitle } from "@/utils/schedule-format";
 import { formatMessageTimestamp } from "@/utils/time";
 import type { AggregatedSchedule } from "./aggregated-schedules";
 
-/** A finished scheduled run that is waiting on you, ready for the Needs you list. */
+/** A scheduled run, finished or stopped on a permission prompt, that is waiting on you, ready for the Needs you list. */
 export interface ScheduleAttentionItem {
   key: string;
   serverId: string;
