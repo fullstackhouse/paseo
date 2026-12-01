@@ -1275,6 +1275,16 @@ export class AgentManager {
     return (this.agents.get(agentId)?.pendingPermissions.size ?? 0) > 0;
   }
 
+  /** Whether the agent has an open permission prompt and no answer to one being submitted. */
+  isWaitingForPermission(agentId: string): boolean {
+    const agent = this.agents.get(agentId);
+    return (
+      agent !== undefined &&
+      agent.pendingPermissions.size > 0 &&
+      agent.inFlightPermissionResponses.size === 0
+    );
+  }
+
   hasInFlightRun(agentId: string): boolean {
     const agent = this.agents.get(agentId);
     if (!agent) {

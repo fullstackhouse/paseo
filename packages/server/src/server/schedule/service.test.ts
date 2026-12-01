@@ -6,6 +6,8 @@ import { deriveAgentStateBucket } from "@getpaseo/protocol/agent-state-bucket";
 import { AgentManager } from "../agent/agent-manager.js";
 import { AgentStorage } from "../agent/agent-storage.js";
 import { createAgentCommand } from "../agent/create-agent/create.js";
+import { startAgentRun } from "../agent/agent-prompt.js";
+import { archiveAgentCommand } from "../agent/lifecycle-command.js";
 import type {
   AgentCapabilityFlags,
   AgentClient,
@@ -319,6 +321,166 @@ function buildAgentRecord(params: {
     internal: false,
     archivedAt: params.archivedAt ?? null,
   };
+}
+
+/** A turn that stays open while the test raises prompts, answers them and ends it. */
+class PromptingScheduleSession implements AgentSession {
+  readonly provider = "claude";
+  readonly capabilities = SCHEDULE_TEST_CAPABILITIES;
+  private readonly subscribers = new Set<(event: AgentStreamEvent) => void>();
+  private readonly pending = new Map<string, AgentPermissionRequest>();
+  private turnId: string | null = null;
+  private turnCount = 0;
+  /** Holds back what the manager reads after an answer, so a test can look in between. */
+  modesReady: Promise<void> = Promise.resolve();
+
+  constructor(
+    readonly id: string,
+    private readonly onTurnStarted: () => void,
+  ) {}
+
+  async run(): Promise<AgentRunResult> {
+    throw new Error("Scheduled runs start turns through startTurn");
+  }
+
+  async startTurn(): Promise<{ turnId: string }> {
+    const turnId = `${this.id}-turn-${++this.turnCount}`;
+    this.turnId = turnId;
+    setImmediate(() => {
+      this.emit({ type: "turn_started", provider: this.provider, turnId });
+      this.onTurnStarted();
+    });
+    return { turnId };
+  }
+
+  ask(id: string, title: string): void {
+    const request: AgentPermissionRequest = {
+      id,
+      provider: this.provider,
+      name: "Bash",
+      kind: "tool",
+      title,
+    };
+    this.pending.set(id, request);
+    this.emit({
+      type: "permission_requested",
+      provider: this.provider,
+      request,
+      turnId: this.currentTurnId(),
+    });
+  }
+
+  complete(text: string): void {
+    const turnId = this.currentTurnId();
+    this.emit({
+      type: "timeline",
+      provider: this.provider,
+      turnId,
+      item: { type: "assistant_message", text },
+    });
+    this.emit({ type: "turn_completed", provider: this.provider, turnId });
+  }
+
+  async respondToPermission(requestId: string, response: AgentPermissionResponse): Promise<void> {
+    this.pending.delete(requestId);
+    this.emit({
+      type: "permission_resolved",
+      provider: this.provider,
+      requestId,
+      resolution: response,
+      turnId: this.currentTurnId(),
+    });
+  }
+
+  subscribe(callback: (event: AgentStreamEvent) => void): () => void {
+    this.subscribers.add(callback);
+    return () => {
+      this.subscribers.delete(callback);
+    };
+  }
+
+  async *streamHistory(): AsyncGenerator<AgentStreamEvent> {}
+
+  async getRuntimeInfo() {
+    return { provider: this.provider, sessionId: this.id, model: null, modeId: null };
+  }
+
+  async getAvailableModes(): Promise<AgentMode[]> {
+    await this.modesReady;
+    return [];
+  }
+
+  async getCurrentMode(): Promise<string | null> {
+    return null;
+  }
+
+  async setMode(): Promise<void> {}
+
+  getPendingPermissions(): AgentPermissionRequest[] {
+    return Array.from(this.pending.values());
+  }
+
+  describePersistence(): AgentPersistenceHandle {
+    return { provider: this.provider, sessionId: this.id };
+  }
+
+  /** Like Codex, drops an open prompt without reporting it resolved. */
+  async interrupt(): Promise<void> {
+    this.pending.clear();
+    this.emit({
+      type: "turn_canceled",
+      provider: this.provider,
+      reason: "interrupted",
+      turnId: this.currentTurnId(),
+    });
+  }
+
+  async close(): Promise<void> {}
+
+  private currentTurnId(): string {
+    if (!this.turnId) throw new Error(`${this.id} has no turn`);
+    return this.turnId;
+  }
+
+  private emit(event: AgentStreamEvent): void {
+    for (const subscriber of this.subscribers) subscriber(event);
+  }
+}
+
+/** Hands out one prompting session per run, in the order the runs start. */
+class PromptingScheduleClient implements AgentClient {
+  readonly provider = "claude";
+  readonly capabilities = SCHEDULE_TEST_CAPABILITIES;
+  readonly started: PromptingScheduleSession[] = [];
+  private sessionCount = 0;
+
+  async createSession(): Promise<AgentSession> {
+    const session: PromptingScheduleSession = new PromptingScheduleSession(
+      `prompting-session-${++this.sessionCount}`,
+      () => this.started.push(session),
+    );
+    return session;
+  }
+
+  async resumeSession(): Promise<AgentSession> {
+    return this.createSession();
+  }
+
+  async fetchCatalog(): Promise<{ models: AgentModelDefinition[]; modes: AgentMode[] }> {
+    return { models: [], modes: [] };
+  }
+
+  async isAvailable(): Promise<boolean> {
+    return true;
+  }
+
+  async turn(index: number): Promise<PromptingScheduleSession> {
+    return vi.waitFor(() => {
+      const session = this.started[index];
+      if (!session) throw new Error(`Run ${index + 1} has not started its turn`);
+      return session;
+    });
+  }
 }
 
 describe("ScheduleService", () => {
@@ -1214,59 +1376,379 @@ describe("ScheduleService", () => {
     );
   });
 
-  test("a run that stops on a permission prompt needs you instead of failing", async () => {
-    const manager = new AgentManager({
-      logger: createTestLogger(),
-      clients: createTestAgentClients(),
-      registry: agentStorage,
-    });
-    const permission = {
-      id: "perm-1",
-      provider: "claude",
-      name: "Bash",
-      kind: "tool",
-      title: "Run gh pr merge",
-    } as AgentPermissionRequest;
-    // Like a real turn, the run doesn't settle while the prompt is pending.
-    manager.runAgent = () => new Promise(() => {});
-    manager.subscribe = (callback) => {
-      setImmediate(() =>
-        callback({
-          type: "agent_state",
-          agent: { pendingPermissions: new Map([[permission.id, permission]]) },
-        } as never),
-      );
-      return () => {};
-    };
-    manager.waitForAgentEvent = async () => ({ status: "running", permission, lastMessage: null });
-    const archived: string[] = [];
-    const service = createScheduleService({
-      paseoHome: tempDir,
-      logger: createTestLogger(),
-      agentManager: manager,
-      agentStorage,
-      providerSnapshotManager: NO_UNATTENDED_SCHEDULE_POLICY,
-      archiveWorkspace: async (workspaceId) => {
-        archived.push(workspaceId);
-      },
-      now: () => now,
-    });
-    const created = await service.create({
-      prompt: "ask for permission",
-      cadence: { type: "every", everyMs: 60_000 },
-      target: { type: "new-agent", config: { provider: "claude", cwd: tempDir } },
-      maxRuns: 1,
-    });
-    await service.tick();
+  describe("a run that stops on a permission prompt", () => {
+    const ALLOW: AgentPermissionResponse = { behavior: "allow" };
 
-    const run = (await service.inspect(created.id)).runs[0]!;
-    expect(run.status).toBe("succeeded");
-    expect(run.attention).toEqual({
-      reason: "permission",
-      message: "Waiting for permission: Run gh pr merge",
-      resolvedAt: null,
+    async function createPromptingSchedule(
+      options: {
+        maxRuns?: number;
+        resolveRunAttention?: ScheduleServiceOptions["resolveRunAttention"];
+        createDirectoryWorkspace?: ScheduleServiceOptions["createDirectoryWorkspace"];
+      } = {},
+    ) {
+      const client = new PromptingScheduleClient();
+      const manager = new AgentManager({
+        logger: createTestLogger(),
+        clients: { claude: client },
+        registry: agentStorage,
+      });
+      const archived: string[] = [];
+      const service = createScheduleService({
+        paseoHome: tempDir,
+        logger: createTestLogger(),
+        agentManager: manager,
+        agentStorage,
+        providerSnapshotManager: NO_UNATTENDED_SCHEDULE_POLICY,
+        resolveRunAttention: options.resolveRunAttention,
+        createDirectoryWorkspace: options.createDirectoryWorkspace,
+        archiveWorkspace: async (workspaceId) => {
+          archived.push(workspaceId);
+        },
+        now: () => now,
+      });
+      const { id } = await service.create({
+        prompt: "ask for permission",
+        cadence: { type: "every", everyMs: 60_000 },
+        target: {
+          type: "new-agent",
+          config: { provider: "claude", model: "test-model", cwd: tempDir },
+        },
+        maxRuns: options.maxRuns,
+      });
+      const runs = async () => (await service.inspect(id)).runs;
+      /** Starts the due run and returns once it waits on its first prompt. */
+      const startBlockedRun = async (index: number) => {
+        const tick = service.tick();
+        const session = await client.turn(index);
+        session.ask(`perm-${index}`, `Prompt ${index}`);
+        await tick;
+        const run = (await runs())[index]!;
+        return { session, runId: run.id, agentId: run.agentId!, workspaceId: run.workspaceId! };
+      };
+      const waitForRun = (index: number, expected: object) =>
+        vi.waitFor(async () => expect((await runs())[index]).toMatchObject(expected));
+      return { client, manager, service, id, archived, runs, startBlockedRun, waitForRun };
+    }
+
+    test("needs you and stays running until its turn ends, then is archived", async () => {
+      const finishInputs: ScheduleRunFinishInput[] = [];
+      const t = await createPromptingSchedule({
+        resolveRunAttention: async (input) => {
+          finishInputs.push(input);
+          return input.attention;
+        },
+      });
+      const run = await t.startBlockedRun(0);
+
+      expect((await t.runs())[0]).toMatchObject({
+        status: "running",
+        endedAt: null,
+        output: null,
+        attention: {
+          reason: "permission",
+          message: "Waiting for permission: Prompt 0",
+          resolvedAt: null,
+        },
+      });
+      expect(finishInputs).toEqual([]);
+      expect(t.archived).toEqual([]);
+
+      now = new Date("2026-01-01T00:00:20.000Z");
+      await t.manager.respondToPermission(run.agentId, "perm-0", ALLOW);
+      await t.waitForRun(0, {
+        status: "running",
+        attention: { reason: "permission", resolvedAt: "2026-01-01T00:00:20.000Z" },
+      });
+
+      now = new Date("2026-01-01T00:00:40.000Z");
+      run.session.complete("all done");
+      await t.waitForRun(0, {
+        status: "succeeded",
+        endedAt: "2026-01-01T00:00:40.000Z",
+        output: "all done",
+        attention: null,
+      });
+      expect(finishInputs).toEqual([
+        expect.objectContaining({ runId: run.runId, agentId: run.agentId, attention: null }),
+      ]);
+      expect(t.archived).toEqual([run.workspaceId]);
     });
-    expect(archived).toEqual([]);
+
+    test("doesn't block later runs until it is answered, then does until its turn ends", async () => {
+      const t = await createPromptingSchedule();
+      const first = await t.startBlockedRun(0);
+
+      now = new Date("2026-01-01T00:01:00.000Z");
+      const second = await t.startBlockedRun(1);
+      expect(await t.runs()).toHaveLength(2);
+
+      await t.manager.respondToPermission(first.agentId, "perm-0", ALLOW);
+      now = new Date("2026-01-01T00:02:00.000Z");
+      await t.service.tick();
+      await expect(t.service.runOnce(t.id)).rejects.toThrow("already running");
+      expect(await t.runs()).toHaveLength(2);
+
+      first.session.complete("first done");
+      await t.waitForRun(0, { status: "succeeded", output: "first done" });
+      await t.waitForRun(1, { status: "running" });
+
+      now = new Date("2026-01-01T00:03:00.000Z");
+      await t.startBlockedRun(2);
+      expect(await t.runs()).toMatchObject([
+        { status: "succeeded" },
+        { id: second.runId, status: "running" },
+        { status: "running" },
+      ]);
+    });
+
+    test("an old run that ends doesn't let a third run start beside a newer one", async () => {
+      const t = await createPromptingSchedule();
+      const first = await t.startBlockedRun(0);
+
+      now = new Date("2026-01-01T00:01:00.000Z");
+      const secondTick = t.service.tick();
+      const second = await t.client.turn(1);
+      await t.manager.respondToPermission(first.agentId, "perm-0", ALLOW);
+      first.session.complete("first done");
+      await t.waitForRun(0, { status: "succeeded" });
+
+      await expect(t.service.runOnce(t.id)).rejects.toThrow("already running");
+
+      second.complete("second done");
+      await secondTick;
+      await t.waitForRun(1, { status: "succeeded", output: "second done" });
+    });
+
+    test("a newer run that ends doesn't let a third run start beside an answered one", async () => {
+      const t = await createPromptingSchedule();
+      const first = await t.startBlockedRun(0);
+
+      now = new Date("2026-01-01T00:01:00.000Z");
+      const secondTick = t.service.tick();
+      const second = await t.client.turn(1);
+      await t.manager.respondToPermission(first.agentId, "perm-0", ALLOW);
+      second.complete("second done");
+      await secondTick;
+
+      await expect(t.service.runOnce(t.id)).rejects.toThrow("already running");
+
+      first.session.complete("first done");
+      await t.waitForRun(0, { status: "succeeded", output: "first done" });
+    });
+
+    test("needs you again for each prompt, and shows the one still open", async () => {
+      const t = await createPromptingSchedule();
+      const run = await t.startBlockedRun(0);
+      run.session.ask("perm-parallel", "Parallel prompt");
+      await t.manager.respondToPermission(run.agentId, "perm-0", ALLOW);
+      await t.waitForRun(0, {
+        attention: { message: "Waiting for permission: Parallel prompt", resolvedAt: null },
+      });
+
+      await t.manager.respondToPermission(run.agentId, "perm-parallel", ALLOW);
+      await t.waitForRun(0, { attention: { resolvedAt: now.toISOString() } });
+      await expect(t.service.runOnce(t.id)).rejects.toThrow("already running");
+
+      run.session.ask("perm-later", "Later prompt");
+      await t.waitForRun(0, {
+        status: "running",
+        attention: { message: "Waiting for permission: Later prompt", resolvedAt: null },
+      });
+
+      now = new Date("2026-01-01T00:01:00.000Z");
+      await t.startBlockedRun(1);
+      expect(await t.runs()).toHaveLength(2);
+    });
+
+    test("keeps running after a denied prompt until its turn ends", async () => {
+      const t = await createPromptingSchedule();
+      const run = await t.startBlockedRun(0);
+
+      await t.manager.respondToPermission(run.agentId, "perm-0", { behavior: "deny" });
+      await expect(t.service.runOnce(t.id)).rejects.toThrow("already running");
+
+      run.session.complete("worked around it");
+      await t.waitForRun(0, {
+        status: "succeeded",
+        output: "worked around it",
+        attention: null,
+      });
+    });
+
+    test("fails without needing you when its workspace is archived while it waits", async () => {
+      const { createDirectoryWorkspace, createArchiveWorkspace } =
+        await createRegistryBackedScheduleWorkspaceDeps(tempDir);
+      const t = await createPromptingSchedule({ createDirectoryWorkspace });
+      const run = await t.startBlockedRun(0);
+
+      await createArchiveWorkspace({ agentManager: t.manager, agentStorage })(run.workspaceId);
+
+      await t.waitForRun(0, {
+        status: "failed",
+        error: "Archived before the scheduled run finished",
+        attention: null,
+      });
+      now = new Date("2026-01-01T00:01:00.000Z");
+      await t.startBlockedRun(1);
+      expect(await t.runs()).toHaveLength(2);
+    });
+
+    test("fails like any canceled run when only its agent is archived while it waits", async () => {
+      const t = await createPromptingSchedule();
+      const run = await t.startBlockedRun(0);
+
+      await archiveAgentCommand(
+        { agentManager: t.manager, agentStorage, logger: createTestLogger() },
+        run.agentId,
+      );
+
+      await t.waitForRun(0, { status: "failed", attention: { reason: "failed" } });
+      expect(t.archived).toEqual([]);
+      now = new Date("2026-01-01T00:01:00.000Z");
+      await t.startBlockedRun(1);
+      expect(await t.runs()).toHaveLength(2);
+    });
+
+    test("blocks later runs as soon as an answer is submitted", async () => {
+      const t = await createPromptingSchedule();
+      const run = await t.startBlockedRun(0);
+      let releaseModes = () => {};
+      run.session.modesReady = new Promise((resolve) => {
+        releaseModes = resolve;
+      });
+
+      const answered = t.manager.respondToPermission(run.agentId, "perm-0", ALLOW);
+      now = new Date("2026-01-01T00:01:00.000Z");
+      try {
+        await expect(t.service.runOnce(t.id)).rejects.toThrow("already running");
+        expect(run.session.getPendingPermissions()).toEqual([]);
+        await expect(t.service.runOnce(t.id)).rejects.toThrow("already running");
+      } finally {
+        releaseModes();
+      }
+      await answered;
+      run.session.complete("done");
+      await t.waitForRun(0, { status: "succeeded" });
+    });
+
+    test("blocks later runs while a message that replaced its prompt is worked on", async () => {
+      const t = await createPromptingSchedule();
+      const run = await t.startBlockedRun(0);
+
+      await startAgentRun(t.manager, run.agentId, "do it another way", createTestLogger(), {
+        replaceRunning: true,
+        activeTurnBehavior: "interrupt",
+      });
+      await t.client.turn(1);
+      await t.waitForRun(0, { status: "running", attention: { resolvedAt: now.toISOString() } });
+      now = new Date("2026-01-01T00:01:00.000Z");
+      await t.service.tick();
+      await expect(t.service.runOnce(t.id)).rejects.toThrow("already running");
+      expect(await t.runs()).toHaveLength(1);
+
+      run.session.complete("did it another way");
+      await t.waitForRun(0, { status: "failed" });
+    });
+
+    test("counts towards maxRuns while it waits", async () => {
+      const t = await createPromptingSchedule({ maxRuns: 2 });
+      const first = await t.startBlockedRun(0);
+
+      now = new Date("2026-01-01T00:01:00.000Z");
+      const secondTick = t.service.tick();
+      (await t.client.turn(1)).complete("second done");
+      await secondTick;
+      expect(await t.service.inspect(t.id)).toMatchObject({ status: "active", nextRunAt: null });
+
+      now = new Date("2026-01-01T00:05:00.000Z");
+      await t.service.tick();
+      expect(await t.runs()).toHaveLength(2);
+
+      await t.manager.respondToPermission(first.agentId, "perm-0", ALLOW);
+      first.session.complete("first done");
+      await t.waitForRun(0, { status: "succeeded" });
+      expect((await t.service.inspect(t.id)).status).toBe("completed");
+    });
+
+    test("can't be run by hand past maxRuns while it waits", async () => {
+      const t = await createPromptingSchedule({ maxRuns: 1 });
+      await t.startBlockedRun(0);
+
+      await expect(t.service.runOnce(t.id)).rejects.toThrow("has started all its runs");
+      expect(await t.runs()).toHaveLength(1);
+    });
+
+    test("completes its schedule when a manual run is the last to end", async () => {
+      const t = await createPromptingSchedule({ maxRuns: 2 });
+      const manual = t.service.runOnce(t.id);
+      const first = await t.client.turn(0);
+      first.ask("perm-manual", "Manual prompt");
+      await manual;
+      const { agentId } = (await t.runs())[0]!;
+
+      const tick = t.service.tick();
+      (await t.client.turn(1)).complete("scheduled done");
+      await tick;
+      expect((await t.service.inspect(t.id)).status).toBe("active");
+
+      await t.manager.respondToPermission(agentId!, "perm-manual", ALLOW);
+      first.complete("manual done");
+      await t.waitForRun(0, { status: "succeeded" });
+      expect(await t.service.inspect(t.id)).toMatchObject({
+        status: "completed",
+        nextRunAt: null,
+      });
+    });
+
+    test.each([5, null])("starts later runs once maxRuns becomes %s", async (maxRuns) => {
+      const t = await createPromptingSchedule({ maxRuns: 1 });
+      await t.startBlockedRun(0);
+      expect((await t.service.inspect(t.id)).nextRunAt).toBeNull();
+
+      const updated = await t.service.update({ id: t.id, maxRuns });
+      expect(updated.nextRunAt).toBe("2026-01-01T00:01:00.000Z");
+
+      now = new Date("2026-01-01T00:01:00.000Z");
+      await t.startBlockedRun(1);
+      expect(await t.runs()).toHaveLength(2);
+    });
+
+    test.each([
+      ["waiting", false],
+      ["answered", true],
+    ])("fails but keeps its workspace when the daemon restarts (%s)", async (_state, answered) => {
+      const t = await createPromptingSchedule();
+      const first = await t.startBlockedRun(0);
+      now = new Date("2026-01-01T00:01:00.000Z");
+      await t.startBlockedRun(1);
+      if (answered) {
+        await t.manager.respondToPermission(first.agentId, "perm-0", ALLOW);
+        await t.waitForRun(0, { attention: { resolvedAt: now.toISOString() } });
+      }
+
+      const archived: string[] = [];
+      const restarted = createScheduleService({
+        paseoHome: tempDir,
+        logger: createTestLogger(),
+        agentManager: new AgentManager({ logger: createTestLogger() }),
+        agentStorage,
+        providerSnapshotManager: NO_UNATTENDED_SCHEDULE_POLICY,
+        archiveWorkspace: async (workspaceId) => {
+          archived.push(workspaceId);
+        },
+        now: () => now,
+      });
+      await restarted.start();
+      await restarted.stop();
+
+      const interrupted = {
+        status: "failed",
+        error: "Daemon restarted before the scheduled run completed",
+        attention: { reason: "failed", resolvedAt: null },
+      };
+      expect((await restarted.inspect(t.id)).runs).toMatchObject([interrupted, interrupted]);
+      expect(archived).toEqual([]);
+    });
   });
 
   test("a run that finishes with nothing open is archived and needs nothing", async () => {

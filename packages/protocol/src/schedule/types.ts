@@ -44,7 +44,8 @@ export const ScheduleTargetSchema = z.discriminatedUnion("type", [
 export type ScheduleTarget = z.infer<typeof ScheduleTargetSchema>;
 
 // COMPAT(scheduleRunAttention): FSH-only, added after v0.15.4, remove gate after 2027-05-16.
-// A finished run that needs a human. `reason` stays a string so new reasons don't break old
+// A run that needs a human: a finished one, or a running one that waits on a permission prompt
+// (resolved once the prompt is answered). `reason` stays a string so new reasons don't break old
 // parsers; known values are in SCHEDULE_RUN_ATTENTION_REASONS. `resolvedAt` is set once the
 // human dismisses it or archives the run's workspace.
 export const ScheduleRunAttentionSchema = z.object({
@@ -71,7 +72,7 @@ export const ScheduleRunSchema = z.object({
 });
 export type ScheduleRun = z.infer<typeof ScheduleRunSchema>;
 
-/** A finished run whose attention nobody has resolved yet. */
+/** A run, finished or waiting on a permission prompt, whose attention is unresolved. */
 export function isScheduleRunAwaitingAttention(run: ScheduleRun): boolean {
   return run.attention != null && run.attention.resolvedAt === null;
 }
