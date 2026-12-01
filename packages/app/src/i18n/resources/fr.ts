@@ -3009,6 +3009,7 @@ export const fr: TranslationResources = {
   },
   turnSummary: {
     details: "Voir les détails du tour",
+    noUpdate: "Mise à jour automatique, rien de nouveau",
     sentBy: "Envoyé par {{name}}",
     showMore: "Afficher plus",
     showLess: "Afficher moins",

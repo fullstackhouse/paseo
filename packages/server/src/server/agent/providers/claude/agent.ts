@@ -191,6 +191,7 @@ import { composeSystemPromptParts } from "../../system-prompt.js";
 import { createPaseoMcpServer } from "../../mcp-server.js";
 import { PASEO_MCP_SERVER_NAME } from "../../runtime-mcp-config.js";
 import type { PaseoToolCatalog } from "../../tools/types.js";
+import { NO_UPDATE_TASK_INSTRUCTION } from "@getpaseo/protocol/quiet-turn";
 
 const fsPromises = promises;
 const CLAUDE_SETTING_SOURCES: NonNullable<ClaudeOptions["settingSources"]> = [
@@ -4565,6 +4566,7 @@ class ClaudeAgentSession implements AgentSession {
         this.config.systemPrompt,
         this.config.daemonAppendSystemPrompt,
         ...(this.config.pluginAppendSystemPrompt ?? []),
+        NO_UPDATE_TASK_INSTRUCTION,
       ) ?? ""
     );
   }

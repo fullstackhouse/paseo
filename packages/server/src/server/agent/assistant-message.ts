@@ -1,5 +1,6 @@
 import type { AgentTimelineItem } from "./agent-sdk-types.js";
 import type { AgentTimelineRow } from "./agent-timeline-store-types.js";
+import { withoutNoUpdates } from "@getpaseo/protocol/quiet-turn";
 
 type MessageRow = Pick<AgentTimelineRow, "item" | "turnId">;
 type AssistantMessage = Extract<AgentTimelineItem, { type: "assistant_message" }>;
@@ -15,9 +16,12 @@ export function continuesAssistantMessage(previous: MessageRow, next: MessageRow
 }
 
 export function lastAssistantMessageText(
-  rows: readonly MessageRow[],
+  allRows: readonly MessageRow[],
   turnId?: string,
 ): string | null {
+  // FSH: a quiet turn's "[no update]" is not an answer; an agent whose every reply is one keeps it.
+  const answered = withoutNoUpdates(allRows);
+  const rows = answered.some(({ item }) => item.type === "assistant_message") ? answered : allRows;
   function* newestFirst() {
     const start =
       turnId === undefined

@@ -1,5 +1,6 @@
 import { renderPromptAttachmentAsText } from "../prompt-attachments.js";
 import { createHash, randomUUID } from "node:crypto";
+import { NO_UPDATE_INSTRUCTION } from "@getpaseo/protocol/quiet-turn";
 import { z } from "zod";
 import type {
   AgentPromptContentBlock,
@@ -11,6 +12,11 @@ const agentIdSchema = z.string().min(1);
 const changeRequestSourceSchema = z.object({
   kind: z.literal("change-request-update"),
   url: z.url({ protocol: /^https?$/ }),
+});
+// FSH: a plugin's own message. The marker keeps it automated in provider history.
+const pluginMessageSourceSchema = z.object({
+  kind: z.literal("plugin-message"),
+  pluginId: z.string().min(1),
 });
 const agentMessageSourceSchema = z.object({
   kind: z.literal("agent-message"),
@@ -28,11 +34,13 @@ const agentNotificationSourceSchema = z.object({
 /** Senders a delivery names. A schedule fire is marked by the schedule module alone. */
 export const agentPromptSourceSchema = z.discriminatedUnion("kind", [
   changeRequestSourceSchema,
+  pluginMessageSourceSchema,
   agentMessageSourceSchema,
   agentNotificationSourceSchema,
 ]);
 const markedSourceSchema = z.discriminatedUnion("kind", [
   changeRequestSourceSchema,
+  pluginMessageSourceSchema,
   agentMessageSourceSchema,
   agentNotificationSourceSchema,
   z.object({ kind: z.literal("schedule") }),
@@ -107,6 +115,7 @@ function markerAttributes(message: AgentMessage): Array<[string, string]> {
     ["kind", source?.kind ?? "user-message"],
     ["message-id", message.id],
   ];
+  if (source?.kind === "plugin-message") attributes.push(["source-plugin-id", source.pluginId]);
   if (source?.kind === "agent-message" || source?.kind === "agent-notification") {
     attributes.push(["source-agent-id", source.agentId]);
     if (source.serverId) attributes.push(["source-server-id", source.serverId]);
@@ -118,10 +127,18 @@ function markerAttributes(message: AgentMessage): Array<[string, string]> {
   return attributes;
 }
 
+/** FSH: told to the agent with an automated message and left out of the projected row. */
+const AUTOMATED_SUFFIX = `\n\n${NO_UPDATE_INSTRUCTION}`;
+
+function isAutomatedSource(source: MarkedSource | null): boolean {
+  return source?.kind === "change-request-update" || source?.kind === "plugin-message";
+}
+
 export function formatAgentMessage(message: AgentMessage): string {
   // Providers trim a user prompt when they replay history, so the body never starts with
   // whitespace; otherwise the replayed body would fall short of `length`.
-  const text = message.text.trimStart();
+  const trimmed = message.text.trimStart();
+  const text = isAutomatedSource(message.source) ? trimmed + AUTOMATED_SUFFIX : trimmed;
   const attributes = markerAttributes({ ...message, text })
     .map(([name, value]) => ` ${name}="${escapeXml(value)}"`)
     .join("");
@@ -152,8 +169,16 @@ function toMessage(attributes: Map<string, string>, text: string): AgentMessage 
     event: attributes.get("event"),
     title: attributes.get("source-agent-title"),
     url: attributes.get("source-url"),
+    pluginId: attributes.get("source-plugin-id"),
   });
-  return source.success ? { id, source: source.data, text } : null;
+  if (!source.success) return null;
+  // FSH: automated messages carry the no-news instruction for the agent; the row leaves it out.
+  // Messages from before quiet turns have no suffix.
+  const shown =
+    isAutomatedSource(source.data) && text.endsWith(AUTOMATED_SUFFIX)
+      ? text.slice(0, -AUTOMATED_SUFFIX.length)
+      : text;
+  return { id, source: source.data, text: shown };
 }
 
 /** Reads markers from the end; each one claims the `length` characters before it. */
@@ -348,6 +373,14 @@ function projectAgentMessage(
         status: "completed",
         error: null,
         detail: { type: "plain_text", text: message.text, icon: "sparkles" },
+      };
+    case "plugin-message":
+      return {
+        ...item,
+        text: message.text,
+        clientMessageId: message.id,
+        origin: { kind: "plugin", pluginId: source.pluginId },
+        automated: true,
       };
     case "change-request-update":
       return {

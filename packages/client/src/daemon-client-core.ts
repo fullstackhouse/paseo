@@ -771,6 +771,11 @@ export interface SendMessageOptions {
   attachments?: SendAgentMessageRequest["attachments"];
   /** Leave a snoozed workspace snoozed: the message is sent without the human coming back. */
   keepSnoozed?: boolean;
+  /**
+   * Plugins only: no person is behind this message, so the agent may answer it with no update and
+   * Paseo folds the turn. Never set it for something a person did, such as pressing a button.
+   */
+  automated?: boolean;
 }
 
 export interface SwitchAgentProviderOptions {
@@ -5440,6 +5445,9 @@ export class DaemonClientCore {
     ) {
       throw new Error("Update the Paseo host to send messages with a qualified agent address.");
     }
+    if (options.automated && this.lastServerInfoMessage?.features?.quietTurns !== true) {
+      throw new Error("Update the Paseo host to send automated messages.");
+    }
     const activeTurnBehavior = this.activeTurnBehaviorForHost(options);
     const requestId = this.createRequestId();
     const messageId = options.messageId ?? crypto.randomUUID();
@@ -5456,6 +5464,7 @@ export class DaemonClientCore {
       images: options.images,
       attachments: options.attachments,
       keepSnoozed: options.keepSnoozed,
+      automated: options.automated,
     });
     const payload = await this.sendRequest({
       requestId,

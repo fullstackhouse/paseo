@@ -1,3 +1,4 @@
+import { NO_UPDATE_TASK_INSTRUCTION } from "@getpaseo/protocol/quiet-turn";
 import { once } from "node:events";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -253,8 +254,17 @@ process.stdout.write("2.1.999 (Claude Code)");`,
     try {
       await resumed.run("after disable");
       expect(prompts).toEqual([
-        { type: "preset", preset: "claude_code", append: "Plugin instructions" },
-        { type: "preset", preset: "claude_code", append: "", snapshot: false },
+        {
+          type: "preset",
+          preset: "claude_code",
+          append: `Plugin instructions\n\n${NO_UPDATE_TASK_INSTRUCTION}`,
+        },
+        {
+          type: "preset",
+          preset: "claude_code",
+          append: NO_UPDATE_TASK_INSTRUCTION,
+          snapshot: false,
+        },
       ]);
     } finally {
       await resumed.close();

@@ -417,3 +417,29 @@ describe("isNotificationOnlyPrompt", () => {
     ).toBe(false);
   });
 });
+
+describe("automated messages (FSH)", () => {
+  test("tell the agent it may answer with no update, and project a plugin message without it", () => {
+    const encoded = formatAgentMessage({
+      id: "delivery-9",
+      source: { kind: "plugin-message", pluginId: "paseo-asks" },
+      text: "A3 was answered.",
+    });
+    expect(encoded).toContain('kind="plugin-message"');
+    expect(encoded).toContain('source-plugin-id="paseo-asks"');
+    expect(parseAgentMessage(encoded)).toEqual({
+      id: "delivery-9",
+      source: { kind: "plugin-message", pluginId: "paseo-asks" },
+      text: "A3 was answered.",
+    });
+    expect(project(encoded)).toEqual([
+      {
+        type: "user_message",
+        text: "A3 was answered.",
+        clientMessageId: "delivery-9",
+        origin: { kind: "plugin", pluginId: "paseo-asks" },
+        automated: true,
+      },
+    ]);
+  });
+});
