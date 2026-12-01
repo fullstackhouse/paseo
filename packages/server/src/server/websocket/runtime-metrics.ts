@@ -26,6 +26,7 @@ export interface WebSocketRuntimeMetricsSnapshot {
   counters: WebSocketRuntimeCounters;
   inboundMessageTypesTop: Array<[string, number]>;
   inboundSessionRequestTypesTop: Array<[string, number]>;
+  pluginRpcTop: Array<[string, number]>;
   outboundMessageTypesTop: Array<[string, number]>;
   outboundSessionMessageTypesTop: Array<[string, number]>;
   outboundAgentStreamTypesTop: Array<[string, number]>;
@@ -80,6 +81,7 @@ export class WebSocketRuntimeMetricsWindow {
   private readonly counters: WebSocketRuntimeCounters = createRuntimeCounters();
   private readonly inboundMessageCounts = new Map<string, number>();
   private readonly inboundSessionRequestCounts = new Map<string, number>();
+  private readonly pluginRpcCounts = new Map<string, number>();
   private readonly outboundMessageCounts = new Map<string, number>();
   private readonly outboundSessionMessageCounts = new Map<string, number>();
   private readonly outboundAgentStreamCounts = new Map<string, number>();
@@ -102,6 +104,10 @@ export class WebSocketRuntimeMetricsWindow {
 
   recordInboundSessionRequest(type: string): void {
     incrementCount(this.inboundSessionRequestCounts, type);
+  }
+
+  recordInboundPluginRpc(pluginId: string, method: string): void {
+    incrementCount(this.pluginRpcCounts, `${pluginId}:${method}`);
   }
 
   recordOutboundMessage(message: WSOutboundMessage, bufferedAmount?: number): void {
@@ -142,6 +148,7 @@ export class WebSocketRuntimeMetricsWindow {
       counters: { ...this.counters },
       inboundMessageTypesTop: getTopCounts(this.inboundMessageCounts, 12),
       inboundSessionRequestTypesTop: getTopCounts(this.inboundSessionRequestCounts, 20),
+      pluginRpcTop: getTopCounts(this.pluginRpcCounts, 20),
       outboundMessageTypesTop: getTopCounts(this.outboundMessageCounts, 12),
       outboundSessionMessageTypesTop: getTopCounts(this.outboundSessionMessageCounts, 20),
       outboundAgentStreamTypesTop: getTopCounts(this.outboundAgentStreamCounts, 20),
@@ -206,6 +213,7 @@ export class WebSocketRuntimeMetricsWindow {
     }
     this.inboundMessageCounts.clear();
     this.inboundSessionRequestCounts.clear();
+    this.pluginRpcCounts.clear();
     this.outboundMessageCounts.clear();
     this.outboundSessionMessageCounts.clear();
     this.outboundAgentStreamCounts.clear();

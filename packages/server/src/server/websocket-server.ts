@@ -3716,6 +3716,11 @@ export class VoiceAssistantWebSocketServer {
       return;
     }
     this.recordInboundSessionRequestType(message.message.type);
+    // Binary plugin frames arrive here too, re-dispatched as session messages.
+    const pluginRpc = getPluginRpcLogFields(message.message);
+    if (pluginRpc) {
+      this.runtimeMetrics.recordInboundPluginRpc(pluginRpc.pluginId, pluginRpc.method);
+    }
     const controlRpc = getControlRpcLogInfo(message.message);
     if (controlRpc) {
       const identity = this.socketIdentities.get(ws);
@@ -3906,6 +3911,7 @@ export class VoiceAssistantWebSocketServer {
       counters: runtimeMetrics.counters,
       inboundMessageTypesTop: runtimeMetrics.inboundMessageTypesTop,
       inboundSessionRequestTypesTop: runtimeMetrics.inboundSessionRequestTypesTop,
+      pluginRpcTop: runtimeMetrics.pluginRpcTop,
       outboundMessageTypesTop: runtimeMetrics.outboundMessageTypesTop,
       outboundSessionMessageTypesTop: runtimeMetrics.outboundSessionMessageTypesTop,
       outboundAgentStreamTypesTop: runtimeMetrics.outboundAgentStreamTypesTop,

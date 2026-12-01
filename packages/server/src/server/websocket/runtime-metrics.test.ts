@@ -168,6 +168,25 @@ describe("WebSocketRuntimeMetricsWindow", () => {
     expect(snapshot.outboundBinaryFrameTypesTop).toEqual([["binary", 1]]);
   });
 
+  it("counts plugin RPCs by plugin and method, capped at the top 20", () => {
+    const { metrics } = createMetricsWindow();
+    metrics.recordInboundPluginRpc("paseo-asks", "asks.list");
+    metrics.recordInboundPluginRpc("paseo-asks", "asks.list");
+    metrics.recordInboundPluginRpc("paseo-asks", "asks.answer");
+    for (let index = 0; index < 25; index += 1) {
+      metrics.recordInboundPluginRpc("paseo-status", `method-${index}`);
+    }
+
+    const snapshot = metrics.snapshotAndReset();
+
+    expect(snapshot.pluginRpcTop).toHaveLength(20);
+    expect(snapshot.pluginRpcTop.slice(0, 2)).toEqual([
+      ["paseo-asks:asks.list", 2],
+      ["paseo-asks:asks.answer", 1],
+    ]);
+    expect(metrics.snapshotAndReset().pluginRpcTop).toEqual([]);
+  });
+
   it("resets the runtime window after producing a snapshot", () => {
     const { metrics, advanceClock } = createMetricsWindow();
     metrics.incrementCounter("helloNew");
