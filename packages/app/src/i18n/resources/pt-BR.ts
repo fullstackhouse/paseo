@@ -2872,6 +2872,7 @@ export const ptBR: TranslationResources = {
   turnSummary: {
     details: "Ver detalhes do turno",
     working: "Trabalhando",
+    noUpdate: "Atualização automática, sem novidades",
     sentBy: "Enviado por {{name}}",
     showMore: "Mostrar mais",
     showLess: "Mostrar menos",

@@ -18,9 +18,10 @@ export const TurnSummaryLine = memo(function TurnSummaryLine({
   onExpandedChange: (hostId: string, expanded: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const label =
-    useOverviewSummaryLabel(item.tools) ||
-    t(item.isLive ? "turnSummary.working" : "turnSummary.details");
+  const toolsLabel = useOverviewSummaryLabel(item.tools);
+  const label = item.quiet
+    ? t("turnSummary.noUpdate")
+    : toolsLabel || t(item.isLive ? "turnSummary.working" : "turnSummary.details");
   const hold = useDisclosureHold();
   const toggle = useCallback(
     () => hold(() => onExpandedChange(item.hostId, !item.expanded)),
@@ -29,7 +30,7 @@ export const TurnSummaryLine = memo(function TurnSummaryLine({
 
   return (
     <ExpandableBadge
-      testID="turn-summary"
+      testID={item.quiet ? "quiet-turn" : "turn-summary"}
       label={label}
       icon={Summary}
       isExpanded={item.expanded}

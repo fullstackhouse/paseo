@@ -2843,6 +2843,7 @@ export const ar: TranslationResources = {
   turnSummary: {
     details: "عرض تفاصيل الجولة",
     working: "قيد التنفيذ",
+    noUpdate: "تحديث تلقائي، لا جديد",
     sentBy: "أرسلها {{name}}",
     showMore: "عرض المزيد",
     showLess: "عرض أقل",

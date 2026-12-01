@@ -2859,6 +2859,7 @@ export const ko: TranslationResources = {
   turnSummary: {
     details: "턴 세부 정보 보기",
     working: "작업 중",
+    noUpdate: "자동 업데이트, 새로운 내용 없음",
     sentBy: "{{name}}이(가) 보냄",
     showMore: "더 보기",
     showLess: "접기",

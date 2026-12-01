@@ -11034,6 +11034,7 @@ export class Session {
       };
       const send = async (beforeDispatch: () => Promise<void>): Promise<"queued" | void> => {
         if (!msg.sourceAgentId) await this.prepareAgentMessage(agentId, msg.text);
+        const origin = this.promptOrigin();
         const result = await sendPromptToAgent({
           agentMessages: this.agentMessages,
           agentManager: this.agentManager,
@@ -11044,8 +11045,13 @@ export class Session {
           attachments: msg.images?.length ? undefined : msg.attachments,
           ...(msg.images?.length ? { resolveAttachments: () => this.queuedAttachments(msg) } : {}),
           ...(uploadedImages.length > 0 ? { uploadedImages } : {}),
+          // FSH: only a plugin the daemon admitted can mark its message automated: a person's
+          // message must never fold.
+          ...(msg.automated && origin.kind === "plugin"
+            ? { source: { kind: "plugin-message" as const, pluginId: origin.pluginId } }
+            : {}),
           messageId: msg.messageId,
-          runOptions: { origin: this.promptOrigin() },
+          runOptions: { origin },
           fingerprint,
           activeTurnBehavior: requested === "steer" ? "steer" : "interrupt",
           sessionMode: msg.sessionMode,
