@@ -62,7 +62,11 @@ import {
   type WSOutboundMessage,
   wrapSessionMessage,
 } from "./messages.js";
-import { asUint8Array, decodeBinaryFrame } from "@getpaseo/protocol/binary-frames/index";
+import {
+  asUint8Array,
+  decodeBinaryFrame,
+  PluginFrameOpcode,
+} from "@getpaseo/protocol/binary-frames/index";
 import type { TerminalActivity } from "@getpaseo/protocol/terminal-activity";
 import { MAX_WEBSOCKET_MESSAGE_BYTES } from "@getpaseo/protocol/websocket-message-limit";
 import type { HostnamesConfig } from "./hostnames.js";
@@ -2672,6 +2676,12 @@ export class VoiceAssistantWebSocketServer {
       }
       return true;
     }
+    if (decodedFrame.kind === "plugin" && decodedFrame.frame.opcode === PluginFrameOpcode.Input) {
+      this.runtimeMetrics.recordInboundPluginRpc(
+        decodedFrame.frame.pluginId,
+        decodedFrame.frame.method,
+      );
+    }
     void Promise.resolve(activeConnection.session.handleBinaryFrame(decodedFrame, ws)).catch(
       (error: unknown) => {
         this.handleRawMessageError({
@@ -2845,6 +2855,10 @@ export class VoiceAssistantWebSocketServer {
       return;
     }
     this.recordInboundSessionRequestType(message.message.type);
+    const pluginRpc = getPluginRpcLogInfo(message.message);
+    if (pluginRpc) {
+      this.runtimeMetrics.recordInboundPluginRpc(pluginRpc.pluginId, pluginRpc.rpcMethod);
+    }
     const controlRpc = getControlRpcLogInfo(message.message);
     if (controlRpc) {
       const identity = this.socketIdentities.get(ws);
@@ -2871,6 +2885,7 @@ export class VoiceAssistantWebSocketServer {
       activeConnection.connectionLogger.warn(
         {
           requestType: message.message.type,
+          ...pluginRpc,
           durationMs: Math.round(durationMs),
           inflightRequests: activeConnection.session.getRuntimeMetrics().inflightRequests,
         },
@@ -2995,6 +3010,7 @@ export class VoiceAssistantWebSocketServer {
       counters: runtimeMetrics.counters,
       inboundMessageTypesTop: runtimeMetrics.inboundMessageTypesTop,
       inboundSessionRequestTypesTop: runtimeMetrics.inboundSessionRequestTypesTop,
+      pluginRpcTop: runtimeMetrics.pluginRpcTop,
       outboundMessageTypesTop: runtimeMetrics.outboundMessageTypesTop,
       outboundSessionMessageTypesTop: runtimeMetrics.outboundSessionMessageTypesTop,
       outboundAgentStreamTypesTop: runtimeMetrics.outboundAgentStreamTypesTop,
@@ -3650,6 +3666,16 @@ function stringifyCloseReason(reason: unknown): string | null {
   }
   const text = String(reason);
   return text.length > 0 ? text : null;
+}
+
+// Only the plugin and method name: RPC input can carry user data.
+function getPluginRpcLogInfo(
+  message: Extract<WSInboundMessage, { type: "session" }>["message"],
+): { pluginId: string; rpcMethod: string } | null {
+  if (message.type !== "plugin.rpc.invoke.request") {
+    return null;
+  }
+  return { pluginId: message.pluginId, rpcMethod: message.method };
 }
 
 function getControlRpcLogInfo(
