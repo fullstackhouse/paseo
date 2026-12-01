@@ -1275,6 +1275,20 @@ export class AgentManager {
     return (this.agents.get(agentId)?.pendingPermissions.size ?? 0) > 0;
   }
 
+  /**
+   * Whether the agent has an open permission prompt and nobody is acting on it: no answer is
+   * being submitted, and no message is replacing its turn.
+   */
+  isWaitingForPermission(agentId: string): boolean {
+    const agent = this.agents.get(agentId);
+    return (
+      agent !== undefined &&
+      agent.pendingPermissions.size > 0 &&
+      agent.inFlightPermissionResponses.size === 0 &&
+      !agent.pendingReplacement
+    );
+  }
+
   hasInFlightRun(agentId: string): boolean {
     const agent = this.agents.get(agentId);
     if (!agent) {
@@ -3418,6 +3432,12 @@ export class AgentManager {
   }): Promise<string | null> {
     const { agent, agentId, pendingRun, prompt, options, promptStart } = params;
     if (promptStart?.admit?.() === false) {
+      // The turn this prompt replaced left the agent running for it, so without a turn the
+      // agent would look busy for good. A turn the provider started itself stays running.
+      agent.pendingReplacement = false;
+      if (agent.lifecycle === "running" && !agent.activeForegroundTurnId && !agent.activeTurnId) {
+        this.finalizeForegroundTurn(agent);
+      }
       this.runs.settleForegroundRun(agentId, pendingRun.token);
       return null;
     }

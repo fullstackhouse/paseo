@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { Logger } from "pino";
-import type { AgentManager } from "../agent/agent-manager.js";
+import type { AgentManager, WaitForAgentResult } from "../agent/agent-manager.js";
 import type { AgentRunResult, AgentSessionConfig } from "../agent/agent-sdk-types.js";
 import type { AgentStorage } from "../agent/agent-storage.js";
 import { curateAgentActivity } from "../agent/activity-curator.js";
@@ -13,6 +13,7 @@ import { resolveCreateAgentTitles } from "../agent/create-agent-title.js";
 import { type BoundCreateAgentCommand, formatProviderModel } from "../agent/create-agent/create.js";
 import type { PersistedWorkspaceRecord } from "../workspace-registry.js";
 import type { CreatePaseoWorktreeWorkflowResult } from "../worktree-session.js";
+import { LiveScheduleRuns } from "./live-runs.js";
 import { ScheduleStore } from "./store.js";
 import { computeNextRunAt, validateScheduleCadence } from "./cron.js";
 import { foldFeatureValues } from "../agent/option-controls.js";
@@ -38,6 +39,15 @@ export class ScheduleTargetGoneError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "ScheduleTargetGoneError";
+  }
+}
+
+// The run's agent was archived by the time its turn settled, as when you archive its workspace
+// mid-run, so its failure needs nothing from you.
+class ScheduleRunArchivedError extends Error {
+  constructor() {
+    super("Archived before the scheduled run finished");
+    this.name = "ScheduleRunArchivedError";
   }
 }
 
@@ -241,6 +251,7 @@ type ScheduleAgentManager = Pick<
     | "createAgentFromRecord"
     | "getRegisteredProviderIds"
     | "hydrateTimelineFromProvider"
+    | "isWaitingForPermission"
     | "resumeAgentFromPersistence"
     | "runAgent"
     | "subscribe"
@@ -316,7 +327,9 @@ export class ScheduleService {
     schedule: StoredSchedule,
     runId: string,
   ) => Promise<ScheduleExecutionResult>;
-  private readonly runningScheduleIds = new Set<string>();
+  private readonly liveRuns: LiveScheduleRuns;
+  /** Lets go of a run's caller at its first prompt; the run goes on in the background. */
+  private readonly releaseCallers = new Map<string, () => void>();
   private readonly heartbeatStops = new Map<string, () => Promise<void>>();
   private recovering = false;
   private tickTimer: ReturnType<typeof setInterval> | null = null;
@@ -324,6 +337,9 @@ export class ScheduleService {
   constructor(options: ScheduleServiceOptions) {
     this.logger = options.logger.child({ module: "schedule-service" });
     this.agentManager = options.agentManager;
+    this.liveRuns = new LiveScheduleRuns((agentId) =>
+      this.agentManager.isWaitingForPermission(agentId),
+    );
     this.store = new ScheduleStore(
       join(options.paseoHome, "schedules"),
       this.logger,
@@ -537,6 +553,20 @@ export class ScheduleService {
 
       if (input.maxRuns !== undefined) {
         updated = { ...updated, maxRuns: normalizeMaxRuns(input.maxRuns) };
+        // The final slot cleared the cursor when it started. A higher limit needs the slot after
+        // it, on the same cadence.
+        if (
+          updated.status === "active" &&
+          updated.nextRunAt === null &&
+          !this.hasStartedAllRuns(updated)
+        ) {
+          const finalSlot = updated.runs.at(-1)?.scheduledFor ?? now.toISOString();
+          const nextRunAt = computeNextRunAt(updated.cadence, new Date(finalSlot));
+          updated = {
+            ...updated,
+            nextRunAt: advanceNextRunAtPast(updated.cadence, nextRunAt, now).toISOString(),
+          };
+        }
       }
 
       if (input.expiresAt !== undefined) {
@@ -692,8 +722,17 @@ export class ScheduleService {
     if (schedule.status === "completed") {
       throw new ScheduleStateConflictError(`Schedule ${id} is already completed`);
     }
-    if (this.runningScheduleIds.has(id)) {
+    if (this.liveRuns.blocksNextRun(id)) {
       throw new ScheduleStateConflictError(`Schedule ${id} is already running`);
+    }
+    // Waiting runs used up what finished runs left of the limit. A limit finished runs used up
+    // doesn't stop a manual run.
+    if (
+      schedule.maxRuns !== null &&
+      countCompletedRuns(schedule) < schedule.maxRuns &&
+      this.hasStartedAllRuns(schedule)
+    ) {
+      throw new ScheduleStateConflictError(`Schedule ${id} has started all its runs`);
     }
     await this.runSchedule(schedule, this.now(), { manual: true });
     return this.inspect(id);
@@ -706,11 +745,14 @@ export class ScheduleService {
       if (schedule.status !== "active" || !schedule.nextRunAt) {
         continue;
       }
-      if (this.runningScheduleIds.has(schedule.id)) {
+      if (this.liveRuns.blocksNextRun(schedule.id)) {
         continue;
       }
       if (shouldCompleteSchedule(schedule, now)) {
         await this.completeScheduleIfDue(schedule.id, now);
+        continue;
+      }
+      if (this.hasStartedAllRuns(schedule)) {
         continue;
       }
       if (new Date(schedule.nextRunAt).getTime() > now.getTime()) {
@@ -751,41 +793,47 @@ export class ScheduleService {
       let updated = { ...current };
       let dirty = false;
 
-      const runningIndex = updated.runs.findIndex((run) => run.status === "running");
-      if (runningIndex !== -1) {
-        const runs = [...updated.runs];
-        const runningRun = runs[runningIndex];
+      // Runs that waited on a prompt can overlap newer ones, so several may be interrupted.
+      const interruptedRuns = updated.runs.filter((run) => run.status === "running");
+      for (const run of interruptedRuns) {
         if (
           updated.target.type === "new-agent" &&
-          runningRun.workspaceId &&
+          run.workspaceId &&
+          // A run that stopped on a prompt keeps its workspace, so you can pick its work up.
+          run.attention?.reason !== "permission" &&
           shouldArchiveScheduleRunWorkspace({
-            agentId: runningRun.agentId,
+            agentId: run.agentId,
             archiveOnFinish: updated.target.config.archiveOnFinish,
           })
         ) {
           interruptedWorkspaces.push({
-            workspaceId: runningRun.workspaceId,
-            agentId: runningRun.agentId,
-            runId: runningRun.id,
+            workspaceId: run.workspaceId,
+            agentId: run.agentId,
+            runId: run.id,
           });
         }
-        runs[runningIndex] = {
-          ...runningRun,
-          status: "failed",
-          endedAt: now.toISOString(),
-          error: "Daemon restarted before the scheduled run completed",
-          attention: {
-            reason: "failed",
-            message: "Daemon restarted before the scheduled run completed",
-            resolvedAt: null,
-          },
+      }
+      if (interruptedRuns.length > 0) {
+        const message = "Daemon restarted before the scheduled run completed";
+        updated = {
+          ...updated,
+          runs: updated.runs.map((run) =>
+            run.status === "running"
+              ? {
+                  ...run,
+                  status: "failed",
+                  endedAt: now.toISOString(),
+                  error: message,
+                  attention: { reason: "failed", message, resolvedAt: null },
+                }
+              : run,
+          ),
         };
-        updated = { ...updated, runs };
         dirty = true;
       }
 
       if (
-        (updated.status === "active" || runningIndex !== -1) &&
+        (updated.status === "active" || interruptedRuns.length > 0) &&
         shouldCompleteSchedule(updated, now)
       ) {
         return completeSchedule(updated, now);
@@ -809,23 +857,21 @@ export class ScheduleService {
       }
       return current;
     });
-    const interruptedWorkspace = interruptedWorkspaces[0];
-    if (!interruptedWorkspace) {
-      return;
-    }
-    try {
-      await this.archiveWorkspace(interruptedWorkspace.workspaceId);
-    } catch (error) {
-      this.logger.warn(
-        {
-          err: error,
-          agentId: interruptedWorkspace.agentId,
-          workspaceId: interruptedWorkspace.workspaceId,
-          scheduleId,
-          runId: interruptedWorkspace.runId,
-        },
-        "Failed to archive interrupted scheduled workspace after daemon restart",
-      );
+    for (const interruptedWorkspace of interruptedWorkspaces) {
+      try {
+        await this.archiveWorkspace(interruptedWorkspace.workspaceId);
+      } catch (error) {
+        this.logger.warn(
+          {
+            err: error,
+            agentId: interruptedWorkspace.agentId,
+            workspaceId: interruptedWorkspace.workspaceId,
+            scheduleId,
+            runId: interruptedWorkspace.runId,
+          },
+          "Failed to archive interrupted scheduled workspace after daemon restart",
+        );
+      }
     }
   }
 
@@ -851,20 +897,48 @@ export class ScheduleService {
     });
   }
 
+  /**
+   * Starts a run and returns once it ends or first waits on a permission prompt. A run that
+   * waits goes on in the background and is recorded when its turn ends.
+   */
   private async runSchedule(
     schedule: StoredSchedule,
     now: Date,
     options?: { manual?: boolean },
   ): Promise<void> {
-    const manual = options?.manual === true;
-    // Reserve before store I/O; persisted history cannot prove a run is still alive.
-    this.runningScheduleIds.add(schedule.id);
-    try {
-      let runId: string;
-      let scheduleWithRun: StoredSchedule;
-      if (manual) {
-        runId = randomUUID();
-        const runningRun: ScheduleRun = {
+    const runId = randomUUID();
+    // Reserve before store I/O, so a concurrent tick can't start another run.
+    this.liveRuns.start(schedule.id, runId);
+    let inBackground = false;
+    const callerReleased = new Promise<void>((resolve) => {
+      this.releaseCallers.set(runId, () => {
+        inBackground = true;
+        resolve();
+      });
+    });
+    const ended = this.runToEnd(schedule, runId, now, options?.manual === true).finally(() => {
+      this.liveRuns.end(schedule.id, runId);
+      this.releaseCallers.delete(runId);
+    });
+    await Promise.race([ended, callerReleased]);
+    if (inBackground) {
+      ended.catch((error) => {
+        this.logger.error(
+          { err: error, scheduleId: schedule.id, runId },
+          "Failed to record scheduled run that waited on a permission prompt",
+        );
+      });
+    }
+  }
+
+  private async runToEnd(
+    schedule: StoredSchedule,
+    runId: string,
+    now: Date,
+    manual: boolean,
+  ): Promise<void> {
+    const scheduleWithRun = manual
+      ? await this.appendRunningRun(schedule.id, {
           id: runId,
           scheduledFor: now.toISOString(),
           startedAt: now.toISOString(),
@@ -873,67 +947,71 @@ export class ScheduleService {
           agentId: null,
           output: null,
           error: null,
-        };
-        scheduleWithRun = await this.appendRunningRun(schedule.id, runningRun);
-      } else {
-        const claimed = await this.claimDueRun(schedule.id, now);
-        if (!claimed) {
-          return;
-        }
-        ({ schedule: scheduleWithRun, runId } = claimed);
-      }
-
-      try {
-        const result = await this.runner(scheduleWithRun, runId);
-        await this.finishRun({
-          scheduleId: schedule.id,
-          runId,
-          status: "succeeded",
-          agentId: result.agentId,
-          output: result.output,
-          error: null,
-          attention: result.attention ?? null,
-          targetGone: false,
-          manual,
-        });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        await this.finishRun({
-          scheduleId: schedule.id,
-          runId,
-          status: "failed",
-          agentId: null,
-          output: null,
-          error: message,
-          attention: { reason: "failed", message },
-          targetGone: error instanceof ScheduleTargetGoneError,
-          manual,
-        });
-      }
-    } finally {
-      this.runningScheduleIds.delete(schedule.id);
+        })
+      : await this.claimDueRun(schedule.id, runId, now);
+    if (!scheduleWithRun) {
+      return;
     }
+
+    try {
+      const result = await this.runner(scheduleWithRun, runId);
+      await this.finishRun({
+        scheduleId: schedule.id,
+        runId,
+        status: "succeeded",
+        agentId: result.agentId,
+        output: result.output,
+        error: null,
+        attention: result.attention ?? null,
+        targetGone: false,
+        manual,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      await this.finishRun({
+        scheduleId: schedule.id,
+        runId,
+        status: "failed",
+        agentId: null,
+        output: null,
+        error: message,
+        attention: error instanceof ScheduleRunArchivedError ? null : { reason: "failed", message },
+        targetGone: error instanceof ScheduleTargetGoneError,
+        manual,
+      });
+    }
+  }
+
+  /** Whether every run `maxRuns` allows has started, counting live ones that haven't ended. */
+  private hasStartedAllRuns(schedule: StoredSchedule, startingNow = 0): boolean {
+    if (schedule.maxRuns === null) {
+      return false;
+    }
+    const started = schedule.runs.filter(
+      (run) => run.status !== "running" || this.liveRuns.isLive(schedule.id, run.id),
+    ).length;
+    return started + startingNow >= schedule.maxRuns;
   }
 
   private async claimDueRun(
     scheduleId: string,
+    runId: string,
     now: Date,
-  ): Promise<{ schedule: StoredSchedule; runId: string } | null> {
-    let claimed: { schedule: StoredSchedule; runId: string } | null = null;
+  ): Promise<StoredSchedule | null> {
+    let claimed: StoredSchedule | null = null;
     await this.store.update(scheduleId, (schedule) => {
       if (
         schedule.status !== "active" ||
         !schedule.nextRunAt ||
         shouldCompleteSchedule(schedule, now) ||
+        this.hasStartedAllRuns(schedule) ||
         new Date(schedule.nextRunAt).getTime() > now.getTime()
       ) {
         return schedule;
       }
 
       const scheduledFor = schedule.nextRunAt;
-      const isFinalRun =
-        schedule.maxRuns !== null && countCompletedRuns(schedule) + 1 >= schedule.maxRuns;
-      const nextRunAt = isFinalRun
+      const nextRunAt = this.hasStartedAllRuns(schedule, 1)
         ? null
         : advanceNextRunAtPast(
             schedule.cadence,
@@ -943,7 +1021,6 @@ export class ScheduleService {
 
       // Claim the due slot and advance its cursor in the same serialized update.
       // A tick can hold a stale list while another tick finishes this schedule.
-      const runId = randomUUID();
       const runningRun: ScheduleRun = {
         id: runId,
         scheduledFor,
@@ -960,7 +1037,7 @@ export class ScheduleService {
         updatedAt: now.toISOString(),
         runs: [...schedule.runs, runningRun],
       };
-      claimed = { schedule: updated, runId };
+      claimed = updated;
       return updated;
     });
     return claimed;
@@ -1019,11 +1096,13 @@ export class ScheduleService {
       } else if (updated.status === "completed") {
         // Completed concurrently (e.g. the target agent was archived mid-run);
         // record the run outcome but leave the schedule terminal — don't advance.
-      } else if (params.manual) {
-        // Manual one-shot runs do not advance the cadence or recompute completion.
+      } else if (params.manual && (updated.status !== "active" || updated.nextRunAt !== null)) {
+        // Manual one-shot runs do not advance the cadence or recompute completion. Ticks skip an
+        // active schedule with no next slot, so there even a manual run settles it below.
       } else if (shouldCompleteSchedule(updated, now)) {
         updated = completeSchedule(updated, now);
-      } else if (updated.status === "paused") {
+      } else if (updated.status === "paused" || this.hasStartedAllRuns(updated)) {
+        // Paused, or the last allowed runs still wait on a prompt: nothing is due.
         updated = {
           ...updated,
           nextRunAt: null,
@@ -1097,35 +1176,116 @@ export class ScheduleService {
   }
 
   /**
-   * Runs the prompt until the turn ends or the agent stops on a permission prompt. The run's
-   * promise doesn't settle while a prompt is pending, so a blocked run would otherwise hang.
+   * Records the permission prompts a run waits on until the returned function is called, which
+   * resolves once they are saved.
    */
-  private async runUntilFinishedOrBlocked(
+  private trackRunPermissions(
+    schedule: StoredSchedule,
+    runId: string,
+    agentId: string,
+  ): () => Promise<void> {
+    let shownPermissionId: string | null = null;
+    let recorded: Promise<void> = Promise.resolve();
+    const unsubscribe = this.agentManager.subscribe(
+      (event) => {
+        // A closing agent drops its prompts without anyone answering them.
+        if (event.type !== "agent_state" || event.agent.lifecycle === "closed") return;
+        const [permission = null] = event.agent.pendingPermissions.values();
+        const permissionId = permission?.id ?? null;
+        if (permissionId === shownPermissionId) return;
+        shownPermissionId = permissionId;
+        recorded = recorded.then(() => this.recordRunPermission(schedule.id, runId, permission));
+      },
+      { agentId, replayState: false },
+    );
+    return () => {
+      unsubscribe();
+      return recorded;
+    };
+  }
+
+  /**
+   * Runs the prompt until its turn ends, however many permission prompts it waits on. Also waits
+   * for a turn that replaced it, such as your reply to a prompt.
+   */
+  private async runUntilTurnEnds(
     agentId: string,
     prompt: string,
-  ): Promise<{ kind: "finished"; result: AgentRunResult } | { kind: "blocked" }> {
-    let unsubscribe: (() => void) | null = null;
-    const blocked = new Promise<{ kind: "blocked" }>((resolve) => {
-      unsubscribe = this.agentManager.subscribe(
-        (event) => {
-          if (event.type === "agent_state" && event.agent.pendingPermissions.size > 0) {
-            resolve({ kind: "blocked" });
-          }
-        },
-        { agentId, replayState: false },
-      );
-    });
+  ): Promise<{ result: AgentRunResult; waitResult: WaitForAgentResult }> {
     try {
-      const run = this.agentManager.runAgent(agentId, prompt);
-      const outcome = await Promise.race([
-        run.then((result) => ({ kind: "finished" as const, result })),
-        blocked,
-      ]);
-      // The turn resumes once someone answers the prompt; nobody awaits it here.
-      if (outcome.kind === "blocked") run.catch(() => {});
-      return outcome;
+      const result = await this.agentManager.runAgent(agentId, prompt);
+      let waitResult = await this.agentManager.waitForAgentEvent(agentId, { waitForActive: true });
+      while (waitResult.permission && waitResult.status === "running") {
+        await this.waitUntilPromptsCloseOrTurnEnds(agentId);
+        waitResult = await this.agentManager.waitForAgentEvent(agentId, { waitForActive: true });
+      }
+      return { result, waitResult };
     } finally {
-      (unsubscribe as (() => void) | null)?.();
+      // Archiving closes the agent, which settles its turn in different ways.
+      await this.assertRunAgentNotArchived(agentId);
+    }
+  }
+
+  private async waitUntilPromptsCloseOrTurnEnds(agentId: string): Promise<void> {
+    // The agent can close before this subscribes, and then sends no more states.
+    if (!this.agentManager.getAgent(agentId)) return;
+    let unsubscribe = () => {};
+    try {
+      await new Promise<void>((resolve) => {
+        unsubscribe = this.agentManager.subscribe(
+          (event) => {
+            if (event.type !== "agent_state") return;
+            const { lifecycle, pendingPermissions } = event.agent;
+            if (lifecycle !== "running" || pendingPermissions.size === 0) resolve();
+          },
+          { agentId, replayState: true },
+        );
+      });
+    } finally {
+      unsubscribe();
+    }
+  }
+
+  private async assertRunAgentNotArchived(agentId: string): Promise<void> {
+    const record = await this.agentStorage.get(agentId);
+    if (record?.archivedAt) {
+      throw new ScheduleRunArchivedError();
+    }
+  }
+
+  /** Marks a live run Needs you while it waits on `permission`, and resolves that on null. */
+  private async recordRunPermission(
+    scheduleId: string,
+    runId: string,
+    permission: AgentPermissionRequest | null,
+  ): Promise<void> {
+    try {
+      await this.store.update(scheduleId, (schedule) => {
+        const nowIso = this.now().toISOString();
+        return {
+          ...schedule,
+          updatedAt: nowIso,
+          runs: schedule.runs.map((run) => {
+            if (run.id !== runId || run.status !== "running") return run;
+            if (permission) {
+              return {
+                ...run,
+                attention: { ...describePermissionAttention(permission), resolvedAt: null },
+              };
+            }
+            if (!run.attention || run.attention.resolvedAt !== null) return run;
+            return { ...run, attention: { ...run.attention, resolvedAt: nowIso } };
+          }),
+        };
+      });
+    } catch (error) {
+      this.logger.warn(
+        { err: error, scheduleId, runId },
+        "Failed to record a scheduled run's permission prompt",
+      );
+    }
+    if (permission) {
+      this.releaseCallers.get(runId)?.();
     }
   }
 
@@ -1194,6 +1354,7 @@ export class ScheduleService {
     let agentId: string | null = null;
     // A run that needs a human keeps its workspace, so its agent stays reachable.
     let keepWorkspace = false;
+    let stopTrackingPermissions = async () => {};
     try {
       workspace = await this.createScheduleRunWorkspace(config, schedule.prompt);
       await this.recordRunWorkspace({
@@ -1232,11 +1393,10 @@ export class ScheduleService {
       if (created.initialPromptError) {
         throw created.initialPromptError;
       }
-      const outcome = await this.runUntilFinishedOrBlocked(agent.id, schedule.prompt);
-      const waitResult = await this.agentManager.waitForAgentEvent(agent.id, {
-        waitForActive: true,
-      });
-      if (outcome.kind === "finished" && outcome.result.canceled) {
+      this.liveRuns.setAgent(schedule.id, runId, agent.id);
+      stopTrackingPermissions = this.trackRunPermissions(schedule, runId, agent.id);
+      const { result, waitResult } = await this.runUntilTurnEnds(agent.id, schedule.prompt);
+      if (result.canceled) {
         throw new Error(`Scheduled agent ${agent.id} was canceled`);
       }
       const attention = await this.resolveFinishedRunAttention({
@@ -1246,16 +1406,15 @@ export class ScheduleService {
         workspaceId: workspace.workspaceId,
         waitResult,
       });
-      // An agent waiting on a permission prompt stays, whatever plugins decide.
-      keepWorkspace = attention !== null || outcome.kind === "blocked";
-      const result = outcome.kind === "finished" ? outcome.result : null;
-      const timelineText = result ? curateAgentActivity(result.timeline) : "";
+      // An agent whose turn ended with a prompt open stays, whatever plugins decide.
+      keepWorkspace = attention !== null || waitResult.permission !== null;
+      const timelineText = curateAgentActivity(result.timeline);
       return {
         agentId: agent.id,
         output: buildRunOutput({
           output: waitResult.lastMessage ?? null,
           timelineText,
-          finalText: result?.finalText ?? "",
+          finalText: result.finalText,
         }),
         attention,
       };
@@ -1264,6 +1423,7 @@ export class ScheduleService {
       keepWorkspace = agentId !== null;
       throw error;
     } finally {
+      await stopTrackingPermissions();
       if (
         workspace &&
         !keepWorkspace &&

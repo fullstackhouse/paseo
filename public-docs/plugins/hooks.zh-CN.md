@@ -659,7 +659,7 @@ server.addHook("agent.turn.after", async ({ agent }) => {
 
 ## schedule.run.finish.before {#schedulerunfinishbefore}
 
-计划运行的 Agent 结束本轮、Paseo 即将记录这次运行时触发。请求为 `{ schedule: { id, name }, runId, agent, attention }`。`attention` 为 `null`，或在 Agent 停在权限提示时为 `{ reason: "permission", message }`。运行需要人处理时，返回把 `attention` 设为 `{ reason: "plugin", message }` 的请求：Paseo 会保留该运行的工作区而不归档，并在计划页面的 **Needs you** 中列出它。只能修改 `attention`，`message` 最多 500 个字符。钩子失败时保留 daemon 自己的 attention。Paseo 不会为 `plugin` attention 发通知，需要时请自行发送。需要 `server_info.features.scheduleRunAttention`。旧版主机会拒绝这个钩子名，请在 `try` 中注册。
+计划运行的 Agent 结束本轮、Paseo 即将记录这次运行时触发。请求为 `{ schedule: { id, name }, runId, agent, attention }`。`attention` 为 `null`，或在 Agent 正等待权限提示时为 `{ reason: "permission", message }`。启动新 Agent 的运行会等本轮结束后才触发此钩子，因此本轮中已答复的提示不会出现在这里。Heartbeat 的运行仍会在 Agent 停在权限提示时结束。运行需要人处理时，返回把 `attention` 设为 `{ reason: "plugin", message }` 的请求：Paseo 会保留该运行的工作区而不归档，并在计划页面的 **Needs you** 中列出它。只能修改 `attention`，`message` 最多 500 个字符。钩子失败时保留 daemon 自己的 attention。Paseo 不会为 `plugin` attention 发通知，需要时请自行发送。需要 `server_info.features.scheduleRunAttention`。旧版主机会拒绝这个钩子名，请在 `try` 中注册。
 
 ```ts
 server.addHook("schedule.run.finish.before", async ({ request }) => {
