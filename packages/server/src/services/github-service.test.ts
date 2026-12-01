@@ -543,6 +543,7 @@ describe("ForgeService", () => {
         runner: runner.runner,
         resolveRepoHost: async () => null,
         resolveOriginRepository: async () => "fork-owner/repo",
+        resolveDefaultRepository: async () => null,
       });
 
       await expect(service.getReferenceRepository?.({ cwd: "/tmp/repo" })).resolves.toBe(
@@ -570,11 +571,110 @@ describe("ForgeService", () => {
         },
         resolveRepoHost: async () => null,
         resolveOriginRepository: async () => "fork-owner/repo",
+        resolveDefaultRepository: async () => null,
       });
 
       await expect(service.getReferenceRepository?.({ cwd: "/tmp/repo" })).rejects.toBeInstanceOf(
         GitHubCommandError,
       );
+    });
+
+    function createForkCheckout(): { repoDir: string; cleanup: () => void } {
+      const tempDir = mkdtempSync(join(tmpdir(), "github-service-gh-default-"));
+      const repoDir = join(tempDir, "repo");
+      execFileSync("git", ["init", repoDir], { stdio: "pipe" });
+      execFileSync(
+        "git",
+        ["-C", repoDir, "remote", "add", "origin", "https://github.com/fork-owner/repo.git"],
+        { stdio: "pipe" },
+      );
+      execFileSync(
+        "git",
+        ["-C", repoDir, "remote", "add", "upstream", "git@github.com:main-owner/repo.git"],
+        { stdio: "pipe" },
+      );
+      return { repoDir, cleanup: () => rmSync(tempDir, { recursive: true, force: true }) };
+    }
+
+    function setGhDefault(repoDir: string, remote: string, resolution: string): void {
+      execFileSync("git", ["-C", repoDir, "config", `remote.${remote}.gh-resolved`, resolution], {
+        stdio: "pipe",
+      });
+    }
+
+    it("names the fork itself once `gh repo set-default` picked it, without asking gh", async () => {
+      vi.useRealTimers();
+      const checkout = createForkCheckout();
+      try {
+        setGhDefault(checkout.repoDir, "origin", "base");
+        const runner = createRunner([forkView]);
+        const service = createGitHubService({
+          runner: runner.runner,
+          resolveRepoHost: async () => null,
+        });
+
+        await expect(service.getReferenceRepository?.({ cwd: checkout.repoDir })).resolves.toBe(
+          "fork-owner/repo",
+        );
+        expect(runner.calls).toHaveLength(0);
+      } finally {
+        checkout.cleanup();
+      }
+    });
+
+    it("names whichever remote `gh repo set-default` marked as base", async () => {
+      vi.useRealTimers();
+      const checkout = createForkCheckout();
+      try {
+        setGhDefault(checkout.repoDir, "upstream", "base");
+        const service = createGitHubService({
+          runner: createRunner([]).runner,
+          resolveRepoHost: async () => null,
+        });
+
+        await expect(service.getReferenceRepository?.({ cwd: checkout.repoDir })).resolves.toBe(
+          "main-owner/repo",
+        );
+      } finally {
+        checkout.cleanup();
+      }
+    });
+
+    it("reads the owner/name older gh versions recorded instead of base", async () => {
+      vi.useRealTimers();
+      const checkout = createForkCheckout();
+      try {
+        setGhDefault(checkout.repoDir, "origin", "other-owner/other-repo");
+        const service = createGitHubService({
+          runner: createRunner([]).runner,
+          resolveRepoHost: async () => null,
+        });
+
+        await expect(service.getReferenceRepository?.({ cwd: checkout.repoDir })).resolves.toBe(
+          "other-owner/other-repo",
+        );
+      } finally {
+        checkout.cleanup();
+      }
+    });
+
+    it("falls back to the fork parent when no gh default is set", async () => {
+      vi.useRealTimers();
+      const checkout = createForkCheckout();
+      try {
+        const runner = createRunner([forkView]);
+        const service = createGitHubService({
+          runner: runner.runner,
+          resolveRepoHost: async () => null,
+        });
+
+        await expect(service.getReferenceRepository?.({ cwd: checkout.repoDir })).resolves.toBe(
+          "main-owner/repo",
+        );
+        expect(runner.calls).toHaveLength(1);
+      } finally {
+        checkout.cleanup();
+      }
     });
 
     it("is null for a repository that is not a fork", async () => {
@@ -583,6 +683,7 @@ describe("ForgeService", () => {
         runner: runner.runner,
         resolveRepoHost: async () => null,
         resolveOriginRepository: async () => "acme/repo",
+        resolveDefaultRepository: async () => null,
       });
 
       await expect(service.getReferenceRepository?.({ cwd: "/tmp/repo" })).resolves.toBeNull();
