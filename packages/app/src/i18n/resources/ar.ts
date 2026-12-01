@@ -2495,6 +2495,7 @@ export const ar: TranslationResources = {
   },
   turnSummary: {
     details: "عرض تفاصيل الجولة",
+    noUpdate: "تحديث تلقائي، لا جديد",
     sentBy: "أرسلها {{name}}",
     showMore: "عرض المزيد",
     showLess: "عرض أقل",

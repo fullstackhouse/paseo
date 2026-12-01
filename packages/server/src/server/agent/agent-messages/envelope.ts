@@ -1,5 +1,6 @@
 import { renderPromptAttachmentAsText } from "../prompt-attachments.js";
 import { createHash, randomUUID } from "node:crypto";
+import { NO_UPDATE_INSTRUCTION } from "@getpaseo/protocol/quiet-turn";
 import { z } from "zod";
 import type {
   AgentPromptContentBlock,
@@ -12,6 +13,11 @@ const sourceSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("change-request-update"),
     url: z.url({ protocol: /^https?$/ }),
+  }),
+  // A plugin's own message. The envelope keeps it automated in provider history.
+  z.object({
+    kind: z.literal("plugin-message"),
+    pluginId: z.string().min(1),
   }),
   z.object({
     kind: z.literal("agent-message"),
@@ -70,10 +76,26 @@ function unescapeXml(value: string): string | null {
   });
 }
 
+/** Told to the agent inside the envelope and left out of the projected row. */
+const AUTOMATED_SUFFIX = `\n\n${NO_UPDATE_INSTRUCTION}`;
+
+function formatAutomatedMessage(message: AgentMessage, attributes: string): string {
+  return `<paseo-system version="1" ${attributes} message-id="${escapeXml(message.id)}">\n${escapeXml(message.text + AUTOMATED_SUFFIX)}\n</paseo-system>`;
+}
+
 export function formatAgentMessage(message: AgentMessage): string {
   const { source } = message;
   if (source?.kind === "change-request-update") {
-    return `<paseo-system version="1" kind="change-request-update" source-url="${escapeXml(source.url)}" message-id="${escapeXml(message.id)}">\n${escapeXml(message.text)}\n</paseo-system>`;
+    return formatAutomatedMessage(
+      message,
+      `kind="change-request-update" source-url="${escapeXml(source.url)}"`,
+    );
+  }
+  if (source?.kind === "plugin-message") {
+    return formatAutomatedMessage(
+      message,
+      `kind="plugin-message" source-plugin-id="${escapeXml(source.pluginId)}"`,
+    );
   }
   const attributes = source
     ? `kind="${source.kind}" source-agent-id="${escapeXml(source.agentId)}"`
@@ -110,9 +132,15 @@ export function parseAgentMessage(text: string): AgentMessage | null {
     event: attributes.get("event"),
     title: attributes.get("source-agent-title"),
     url: attributes.get("source-url"),
+    pluginId: attributes.get("source-plugin-id"),
   });
   if (!source.success) return null;
-  return { id, source: source.data, text: body };
+  // Updates from before quiet turns have no suffix.
+  const automated =
+    source.data.kind === "change-request-update" || source.data.kind === "plugin-message";
+  const shown =
+    automated && body.endsWith(AUTOMATED_SUFFIX) ? body.slice(0, -AUTOMATED_SUFFIX.length) : body;
+  return { id, source: source.data, text: shown };
 }
 
 /** Accept only a complete sequence of envelopes; prose around them stays user text. */
@@ -210,6 +238,15 @@ function projectAgentMessage(item: AgentTimelineItem): AgentTimelineItem | null 
   const { source } = message;
   if (!source) {
     return { ...item, text: message.text, clientMessageId: message.id };
+  }
+  if (source.kind === "plugin-message") {
+    return {
+      ...item,
+      text: message.text,
+      clientMessageId: message.id,
+      origin: { kind: "plugin", pluginId: source.pluginId },
+      automated: true,
+    };
   }
   if (source.kind === "change-request-update") {
     return {

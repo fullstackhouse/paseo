@@ -2546,6 +2546,7 @@ export const en = {
   },
   turnSummary: {
     details: "View turn details",
+    noUpdate: "Automated update, nothing new",
     sentBy: "Sent by {{name}}",
     showMore: "Show more",
     showLess: "Show less",

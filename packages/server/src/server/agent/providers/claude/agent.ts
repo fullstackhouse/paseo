@@ -171,6 +171,7 @@ import { withTimeout } from "../../../../utils/promise-timeout.js";
 import { terminateWithTreeKill } from "../../../../utils/tree-kill.js";
 import { execCommand } from "../../../../utils/spawn.js";
 import { composeSystemPromptParts } from "../../system-prompt.js";
+import { NO_UPDATE_TASK_INSTRUCTION } from "@getpaseo/protocol/quiet-turn";
 
 const fsPromises = promises;
 const CLAUDE_SETTING_SOURCES: NonNullable<ClaudeOptions["settingSources"]> = [
@@ -4010,6 +4011,7 @@ class ClaudeAgentSession implements AgentSession {
         this.config.systemPrompt,
         this.config.daemonAppendSystemPrompt,
         ...(this.config.pluginAppendSystemPrompt ?? []),
+        NO_UPDATE_TASK_INSTRUCTION,
       ) ?? ""
     );
   }

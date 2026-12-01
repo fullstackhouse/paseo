@@ -803,6 +803,7 @@ export const AgentTimelineItemPayloadSchema: z.ZodType<AgentTimelineItem, unknow
     messageId: z.string().optional(),
     clientMessageId: z.string().optional(),
     origin: AgentTurnOriginSchema.optional(),
+    automated: z.boolean().optional(),
   }),
   z.object({
     type: z.literal("assistant_message"),
@@ -1734,6 +1735,8 @@ export const SendAgentMessageRequestSchema = z.object({
   attachments: AgentAttachmentsSchema,
   /** The caller asks not to end a snooze: the human isn't back (a bulk resume). Older daemons ignore it. */
   keepSnoozed: z.boolean().optional(),
+  /** A plugin's own message, which the agent may answer with no update. Other senders can't set it. */
+  automated: z.boolean().optional(),
 });
 
 export const WaitForFinishRequestSchema = z.object({
@@ -4624,6 +4627,8 @@ export const ServerInfoStatusPayloadSchema = z
         workspaceAppearance: z.boolean().optional(),
         // COMPAT(turnOrigin): FSH-only, added after v0.17.1, remove gate after 2027-05-26.
         turnOrigin: z.boolean().optional(),
+        // COMPAT(quietTurns): FSH-only, added after v0.17.1, remove gate after 2027-06-01.
+        quietTurns: z.boolean().optional(),
         // COMPAT(pluginToolGrants): FSH-only, added after v0.17.1, remove gate after 2027-05-31.
         // Providers report `supportsToolPolicy`, plugin permission hooks carry `tool`, and plugin-added
         // MCP servers and grants a provider can't take are dropped instead of failing the create.

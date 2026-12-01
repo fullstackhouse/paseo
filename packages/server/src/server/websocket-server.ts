@@ -2228,6 +2228,8 @@ export class VoiceAssistantWebSocketServer {
         workspaceAppearance: true,
         // COMPAT(turnOrigin): FSH-only, added after v0.17.1, remove gate after 2027-05-26.
         turnOrigin: true,
+        // COMPAT(quietTurns): FSH-only, added after v0.17.1, remove gate after 2027-06-01.
+        quietTurns: true,
         // COMPAT(pluginToolGrants): FSH-only, added after v0.17.1, remove gate after 2027-05-31.
         pluginToolGrants: true,
         // COMPAT(usageReportUpdates): FSH-only, added after v0.17.1, remove gate after 2027-05-27.

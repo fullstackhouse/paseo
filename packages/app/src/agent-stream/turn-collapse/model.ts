@@ -1,3 +1,4 @@
+import { isNoUpdateReply } from "@getpaseo/protocol/quiet-turn";
 import { isTurnBoundary, isTurnTrigger } from "../turn-membership";
 import {
   getStreamItemMessageId,
@@ -118,10 +119,18 @@ function isAssistantReply(item: StreamItem): boolean {
   );
 }
 
+function isNoUpdate(item: StreamItem): boolean {
+  return item.kind === "assistant_message" && isNoUpdateReply(item.text);
+}
+
 function findLastReplyIndex(tail: StreamItem[], start: number, end: number): number {
+  // An automated message that joined the turn can end it in a no-update reply. Keep the answer.
+  const hasAnswer = tail
+    .slice(start, end)
+    .some((item) => isAssistantReply(item) && !isNoUpdate(item));
   for (let index = end - 1; index >= start; index -= 1) {
     const item = tail[index]!;
-    if (!isAssistantReply(item)) continue;
+    if (!isAssistantReply(item) || (hasAnswer && isNoUpdate(item))) continue;
     const messageId = getStreamItemMessageId(item);
     // A transformer can split one reply into several cards; keep the whole reply visible.
     while (index > start) {
@@ -156,6 +165,8 @@ export function collapseTurns(input: CollapseTurnsInput): TurnCollapse {
     const replyIndex = findLastReplyIndex(tail, runStart, runEnd);
     if (
       !host ||
+      // An opened quiet turn already shows its rows under its own line.
+      host.kind === "turn_summary" ||
       (host.kind !== "user_message" && host.kind !== "tool_call" && !isTurnTrigger(host)) ||
       !isClosed ||
       replyIndex <= runStart

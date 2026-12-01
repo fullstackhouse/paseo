@@ -9850,14 +9850,20 @@ export class Session {
           await receipt.dispatched;
           return;
         }
+        const origin = this.promptOrigin();
         const result = await sendPromptToAgent({
           agentMessages: this.agentMessages,
           agentManager: this.agentManager,
           agentStorage: this.agentStorage,
           agentId,
           prompt,
+          // Only a plugin the daemon admitted can mark its message automated: a person's message
+          // must never fold.
+          ...(msg.automated && origin.kind === "plugin"
+            ? { source: { kind: "plugin-message" as const, pluginId: origin.pluginId } }
+            : {}),
           messageId: msg.messageId,
-          runOptions: { origin: this.promptOrigin() },
+          runOptions: { origin },
           activeTurnBehavior: msg.activeTurnBehavior ?? "interrupt",
           sessionMode: msg.sessionMode,
           clearPendingPermissions: true,

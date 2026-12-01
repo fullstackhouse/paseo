@@ -891,3 +891,122 @@ it.each([false, true])(
     expect(opened.groupsByHostId.size).toBe(0);
   },
 );
+
+describe("quiet turns", () => {
+  const at = new Date("2026-01-01T00:00:00.000Z");
+  const prompt = (id: string, turnId: string, automated = false): StreamItem => ({
+    kind: "user_message",
+    id,
+    turnId,
+    text: id,
+    timestamp: at,
+    ...(automated ? { automated } : {}),
+  });
+  const answer = (id: string, turnId: string, text = id): StreamItem => ({
+    kind: "assistant_message",
+    id,
+    messageId: id,
+    turnId,
+    text,
+    timestamp: at,
+  });
+  const tail = [
+    prompt("question", "t1"),
+    answer("answer", "t1"),
+    prompt("reminder", "t2", true),
+    { ...toolCall("list", "mcp__asks__ask_list"), turnId: "t2" },
+    answer("marker", "t2", "[no update]"),
+  ];
+  const settled = {
+    tail,
+    head: [],
+    transform: undefined,
+    expandedTurnHostIds: new Set<string>(),
+    isTurnActive: false,
+  };
+  const ids = (items: StreamItem[]) => items.map((item) => item.id);
+
+  it.each(["full", "collapseToolCalls", "collapseTurns"] as const)(
+    "folds one into a line below the real answer in the %s display",
+    (display) => {
+      const result = createStreamPresentation()({ ...settled, display });
+
+      expect(ids(result.tail)).toEqual(["question", "answer", "quiet-turn:reminder"]);
+      expect(result.turns.hostIdByFoldedMessageId.get("marker")).toBe("reminder");
+      expect(result.readingRowReplacements.get("marker")).toEqual({
+        id: "quiet-turn:reminder",
+        folds: true,
+      });
+    },
+  );
+
+  it.each(["full", "collapseToolCalls", "collapseTurns"] as const)(
+    "opens in place in the %s display, also in history without turn ids",
+    (display) => {
+      const withoutTurnIds = tail.map(({ turnId: _turnId, ...item }) => item as StreamItem);
+      for (const history of [tail, withoutTurnIds]) {
+        const opened = createStreamPresentation()({
+          ...settled,
+          tail: history,
+          display,
+          expandedTurnHostIds: new Set(["reminder"]),
+        });
+        const shown = ids(opened.tail);
+        expect(shown.slice(0, 4)).toEqual([
+          "question",
+          "answer",
+          "quiet-turn:reminder",
+          "reminder",
+        ]);
+        expect(shown.at(-1)).toBe("marker");
+        expect(shown).toContain("tool-list");
+      }
+    },
+  );
+
+  it("folds a reminder that a plugin redraws, such as Asks does", () => {
+    const result = createStreamPresentation()({
+      ...settled,
+      transform: installedTransform(installProbe("user_message")),
+      display: "collapseToolCalls",
+    });
+    expect(ids(result.tail).slice(1)).toEqual(["answer", "quiet-turn:reminder"]);
+  });
+
+  it("stays open while the turn runs", () => {
+    const result = createStreamPresentation()({
+      ...settled,
+      display: "collapseToolCalls",
+      isTurnActive: true,
+      activeTurnId: "t2",
+    });
+    expect(ids(result.tail)).toContain("marker");
+  });
+
+  it("reuses the folded history while only live text changes", () => {
+    const present = createStreamPresentation();
+    const input = {
+      ...settled,
+      display: "collapseToolCalls" as const,
+      isTurnActive: true,
+      activeTurnId: "t3",
+    };
+    const first = present({ ...input, head: [answer("live", "t3", "a")] });
+    const second = present({ ...input, head: [answer("live", "t3", "ab")] });
+    expect(second.tail).toBe(first.tail);
+  });
+
+  it("keeps the answer visible when an update joins its turn and gets no update", () => {
+    const result = createStreamPresentation()({
+      ...settled,
+      tail: [
+        prompt("question", "t1"),
+        answer("answer", "t1"),
+        prompt("reminder", "t1", true),
+        answer("marker", "t1", "[no update]"),
+      ],
+      display: "collapseTurns",
+    });
+    expect(ids(result.tail)).toContain("answer");
+  });
+});

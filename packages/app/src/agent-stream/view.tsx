@@ -738,7 +738,7 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
         const below = layoutItem.belowItem;
         return below && nestedItemIds.has(below.id) ? "nested" : "lastNested";
       }
-      return item.kind === "turn_summary" && item.expanded ? "openedHost" : "none";
+      return item.kind === "turn_summary" && item.expanded && !item.quiet ? "openedHost" : "none";
     });
 
     const setToolCallGroupExpanded = toolCallExpansion.setGroupExpanded;

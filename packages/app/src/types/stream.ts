@@ -105,6 +105,8 @@ export interface UserMessageItem {
   timestamp: Date;
   images?: UserMessageImageAttachment[];
   attachments?: AgentAttachment[];
+  /** A plugin sent it on its own, so a no-update reply to it folds. */
+  automated?: boolean;
 }
 
 export interface UserMessageInput {
@@ -117,6 +119,8 @@ export interface UserMessageInput {
   timestamp: Date;
   images?: UserMessageImageAttachment[];
   attachments?: AgentAttachment[];
+  /** A plugin sent it on its own, so a no-update reply to it folds. */
+  automated?: boolean;
 }
 
 export function createUserMessage(input: UserMessageInput): UserMessageItem {
@@ -137,6 +141,7 @@ export function createUserMessage(input: UserMessageInput): UserMessageItem {
     ...(input.attachments && input.attachments.length > 0
       ? { attachments: input.attachments }
       : {}),
+    ...(input.automated ? { automated: true } : {}),
   };
 }
 
@@ -265,9 +270,11 @@ function produceUserMessage(
     clientMessageId: incoming.clientMessageId ?? existing.clientMessageId,
     messageId: incoming.messageId ?? existing.messageId,
     timelineCursor: incoming.timelineCursor ?? existing.timelineCursor,
+    automated: incoming.automated ?? existing.automated,
   });
   if (
     existing.id === merged.id &&
+    existing.automated === merged.automated &&
     existing.clientMessageId === merged.clientMessageId &&
     existing.messageId === merged.messageId &&
     existing.timelineCursor === merged.timelineCursor &&
@@ -845,6 +852,8 @@ export interface TurnSummaryItem {
   hostId: string;
   expanded: boolean;
   tools: OverviewSummary;
+  /** Stands in for a whole quiet turn, its prompt and reply included. */
+  quiet?: true;
 }
 
 export interface TodoEntry {
@@ -925,6 +934,7 @@ function appendUserMessage(
   clientMessageId?: string,
   timelineCursor?: TimelinePosition,
   turnId?: string,
+  automated?: boolean,
 ): StreamItem[] {
   const { chunk, hasContent } = normalizeChunk(text);
   if (!hasContent) {
@@ -933,6 +943,7 @@ function appendUserMessage(
 
   const chunkSeed = chunk.trim() || chunk;
   const nextItem = createUserMessage({
+    automated,
     id: messageId ?? createUniqueTimelineId(state, "user", chunkSeed, timestamp),
     clientMessageId,
     messageId,
@@ -1559,6 +1570,7 @@ function reduceTimelineEvent(
         item.clientMessageId,
         timelineCursor,
         event.turnId,
+        item.automated,
       );
     case "assistant_message":
       return appendAssistantMessage(
