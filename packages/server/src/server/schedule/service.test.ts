@@ -7,7 +7,8 @@ import { AgentManager } from "../agent/agent-manager.js";
 import { AgentStorage } from "../agent/agent-storage.js";
 import { createAgentCommand } from "../agent/create-agent/create.js";
 import { startAgentRun } from "../agent/agent-prompt.js";
-import { archiveAgentCommand } from "../agent/lifecycle-command.js";
+import { archiveAgentCommand, cancelAgentRunCommand } from "../agent/lifecycle-command.js";
+import { createTestAgentMessages } from "../test-utils/agent-messages.js";
 import type {
   AgentCapabilityFlags,
   AgentClient,
@@ -1709,6 +1710,39 @@ describe("ScheduleService", () => {
         error: "Archived before the scheduled run finished",
         attention: null,
       });
+    });
+
+    test("ends when Stop withdraws a message that is still interrupting its turn", async () => {
+      const t = await createPromptingSchedule();
+      const run = await t.startBlockedRun(0);
+      const logger = createTestLogger();
+      const messages = createTestAgentMessages({
+        agentManager: t.manager,
+        agentStorage,
+        logger,
+      });
+      let releaseInterrupt = () => {};
+      run.session.interruptReady = new Promise((resolve) => {
+        releaseInterrupt = resolve;
+      });
+
+      messages.enqueue({
+        recipientId: run.agentId,
+        source: { kind: "agent", agentId: "00000000-0000-0000-0000-000000000001" },
+        prompt: "do it another way",
+        activeTurnBehavior: "interrupt",
+      });
+      await waitForPendingReplacement(t.manager, run.agentId);
+      const stopped = cancelAgentRunCommand({ agentManager: t.manager, logger }, run.agentId);
+      releaseInterrupt();
+      await stopped;
+
+      await t.waitForRun(0, { status: "failed" });
+      expect(t.manager.getAgent(run.agentId)?.lifecycle).toBe("idle");
+      expect(t.manager.hasInFlightRun(run.agentId)).toBe(false);
+      now = new Date("2026-01-01T00:01:00.000Z");
+      await t.startBlockedRun(1);
+      expect(await t.runs()).toHaveLength(2);
     });
 
     test("counts towards maxRuns while it waits", async () => {

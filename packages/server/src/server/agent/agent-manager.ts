@@ -3432,6 +3432,12 @@ export class AgentManager {
   }): Promise<string | null> {
     const { agent, agentId, pendingRun, prompt, options, promptStart } = params;
     if (promptStart?.admit?.() === false) {
+      // The turn this prompt replaced left the agent running for it, so without a turn the
+      // agent would look busy for good. A turn the provider started itself stays running.
+      agent.pendingReplacement = false;
+      if (agent.lifecycle === "running" && !agent.activeForegroundTurnId && !agent.activeTurnId) {
+        this.finalizeForegroundTurn(agent);
+      }
       this.runs.settleForegroundRun(agentId, pendingRun.token);
       return null;
     }
