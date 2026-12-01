@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { Logger } from "pino";
-import type { AgentManager } from "../agent/agent-manager.js";
+import type { AgentManager, WaitForAgentResult } from "../agent/agent-manager.js";
 import type { AgentRunResult, AgentSessionConfig } from "../agent/agent-sdk-types.js";
 import type { AgentStorage } from "../agent/agent-storage.js";
 import { curateAgentActivity } from "../agent/activity-curator.js";
@@ -725,8 +725,13 @@ export class ScheduleService {
     if (this.liveRuns.blocksNextRun(id)) {
       throw new ScheduleStateConflictError(`Schedule ${id} is already running`);
     }
-    // Only runs that wait on a prompt can use up a limit that finished runs haven't.
-    if (this.hasStartedAllRuns(schedule) && !shouldCompleteSchedule(schedule, this.now())) {
+    // Waiting runs used up what finished runs left of the limit. A limit finished runs used up
+    // doesn't stop a manual run.
+    if (
+      schedule.maxRuns !== null &&
+      countCompletedRuns(schedule) < schedule.maxRuns &&
+      this.hasStartedAllRuns(schedule)
+    ) {
       throw new ScheduleStateConflictError(`Schedule ${id} has started all its runs`);
     }
     await this.runSchedule(schedule, this.now(), { manual: true });
@@ -1199,13 +1204,45 @@ export class ScheduleService {
     };
   }
 
-  /** Runs the prompt until its turn ends, however many permission prompts it waits on. */
-  private async runUntilTurnEnds(agentId: string, prompt: string): Promise<AgentRunResult> {
+  /**
+   * Runs the prompt until its turn ends, however many permission prompts it waits on. Also waits
+   * for a turn that replaced it, such as your reply to a prompt.
+   */
+  private async runUntilTurnEnds(
+    agentId: string,
+    prompt: string,
+  ): Promise<{ result: AgentRunResult; waitResult: WaitForAgentResult }> {
     try {
-      return await this.agentManager.runAgent(agentId, prompt);
+      const result = await this.agentManager.runAgent(agentId, prompt);
+      let waitResult = await this.agentManager.waitForAgentEvent(agentId, { waitForActive: true });
+      while (waitResult.permission && waitResult.status === "running") {
+        await this.waitUntilPromptsCloseOrTurnEnds(agentId);
+        waitResult = await this.agentManager.waitForAgentEvent(agentId, { waitForActive: true });
+      }
+      return { result, waitResult };
     } finally {
       // Archiving closes the agent, which settles its turn in different ways.
       await this.assertRunAgentNotArchived(agentId);
+    }
+  }
+
+  private async waitUntilPromptsCloseOrTurnEnds(agentId: string): Promise<void> {
+    // The agent can close before this subscribes, and then sends no more states.
+    if (!this.agentManager.getAgent(agentId)) return;
+    let unsubscribe = () => {};
+    try {
+      await new Promise<void>((resolve) => {
+        unsubscribe = this.agentManager.subscribe(
+          (event) => {
+            if (event.type !== "agent_state") return;
+            const { lifecycle, pendingPermissions } = event.agent;
+            if (lifecycle !== "running" || pendingPermissions.size === 0) resolve();
+          },
+          { agentId, replayState: true },
+        );
+      });
+    } finally {
+      unsubscribe();
     }
   }
 
@@ -1358,11 +1395,7 @@ export class ScheduleService {
       }
       this.liveRuns.setAgent(schedule.id, runId, agent.id);
       stopTrackingPermissions = this.trackRunPermissions(schedule, runId, agent.id);
-      const result = await this.runUntilTurnEnds(agent.id, schedule.prompt);
-      // Also waits for a turn that replaced this one, such as your reply to its prompt.
-      const waitResult = await this.agentManager.waitForAgentEvent(agent.id, {
-        waitForActive: true,
-      });
+      const { result, waitResult } = await this.runUntilTurnEnds(agent.id, schedule.prompt);
       if (result.canceled) {
         throw new Error(`Scheduled agent ${agent.id} was canceled`);
       }

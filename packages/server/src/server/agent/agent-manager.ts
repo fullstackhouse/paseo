@@ -1275,13 +1275,17 @@ export class AgentManager {
     return (this.agents.get(agentId)?.pendingPermissions.size ?? 0) > 0;
   }
 
-  /** Whether the agent has an open permission prompt and no answer to one being submitted. */
+  /**
+   * Whether the agent has an open permission prompt and nobody is acting on it: no answer is
+   * being submitted, and no message is replacing its turn.
+   */
   isWaitingForPermission(agentId: string): boolean {
     const agent = this.agents.get(agentId);
     return (
       agent !== undefined &&
       agent.pendingPermissions.size > 0 &&
-      agent.inFlightPermissionResponses.size === 0
+      agent.inFlightPermissionResponses.size === 0 &&
+      !agent.pendingReplacement
     );
   }
 

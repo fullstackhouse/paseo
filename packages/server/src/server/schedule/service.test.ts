@@ -333,6 +333,8 @@ class PromptingScheduleSession implements AgentSession {
   private turnCount = 0;
   /** Holds back what the manager reads after an answer, so a test can look in between. */
   modesReady: Promise<void> = Promise.resolve();
+  /** Holds an interrupt open before it drops the prompt. */
+  interruptReady: Promise<void> = Promise.resolve();
 
   constructor(
     readonly id: string,
@@ -426,6 +428,7 @@ class PromptingScheduleSession implements AgentSession {
 
   /** Like Codex, drops an open prompt without reporting it resolved. */
   async interrupt(): Promise<void> {
+    await this.interruptReady;
     this.pending.clear();
     this.emit({
       type: "turn_canceled",
@@ -445,6 +448,10 @@ class PromptingScheduleSession implements AgentSession {
   private emit(event: AgentStreamEvent): void {
     for (const subscriber of this.subscribers) subscriber(event);
   }
+}
+
+function waitForPendingReplacement(manager: AgentManager, agentId: string): Promise<true> {
+  return vi.waitUntil(() => manager.getAgent(agentId)?.pendingReplacement === true);
 }
 
 /** Hands out one prompting session per run, in the order the runs start. */
@@ -1631,14 +1638,17 @@ describe("ScheduleService", () => {
       await t.waitForRun(0, { status: "succeeded" });
     });
 
-    test("blocks later runs while a message that replaced its prompt is worked on", async () => {
-      const t = await createPromptingSchedule();
-      const run = await t.startBlockedRun(0);
-
-      await startAgentRun(t.manager, run.agentId, "do it another way", createTestLogger(), {
+    const replaceTurn = (manager: AgentManager, agentId: string) =>
+      startAgentRun(manager, agentId, "do it another way", createTestLogger(), {
         replaceRunning: true,
         activeTurnBehavior: "interrupt",
       });
+
+    test("blocks later runs until a turn that replaced its turn ends, past new prompts", async () => {
+      const t = await createPromptingSchedule();
+      const run = await t.startBlockedRun(0);
+
+      await replaceTurn(t.manager, run.agentId);
       await t.client.turn(1);
       await t.waitForRun(0, { status: "running", attention: { resolvedAt: now.toISOString() } });
       now = new Date("2026-01-01T00:01:00.000Z");
@@ -1646,8 +1656,59 @@ describe("ScheduleService", () => {
       await expect(t.service.runOnce(t.id)).rejects.toThrow("already running");
       expect(await t.runs()).toHaveLength(1);
 
+      run.session.ask("perm-replacement", "Replacement prompt");
+      await t.waitForRun(0, {
+        status: "running",
+        attention: {
+          message: "Waiting for permission: Replacement prompt",
+          resolvedAt: null,
+        },
+      });
+      await t.manager.respondToPermission(run.agentId, "perm-replacement", ALLOW);
+      await t.waitForRun(0, { status: "running", attention: { resolvedAt: now.toISOString() } });
+      await expect(t.service.runOnce(t.id)).rejects.toThrow("already running");
+
       run.session.complete("did it another way");
       await t.waitForRun(0, { status: "failed" });
+    });
+
+    test("blocks later runs while a message is still interrupting its turn", async () => {
+      const t = await createPromptingSchedule();
+      const run = await t.startBlockedRun(0);
+      let releaseInterrupt = () => {};
+      run.session.interruptReady = new Promise((resolve) => {
+        releaseInterrupt = resolve;
+      });
+
+      const replaced = replaceTurn(t.manager, run.agentId);
+      try {
+        await waitForPendingReplacement(t.manager, run.agentId);
+        expect(run.session.getPendingPermissions()).toHaveLength(1);
+        await expect(t.service.runOnce(t.id)).rejects.toThrow("already running");
+      } finally {
+        releaseInterrupt();
+      }
+      await replaced;
+      await t.client.turn(1);
+      run.session.complete("did it another way");
+      await t.waitForRun(0, { status: "failed" });
+    });
+
+    test("fails without needing you when archived during a turn that replaced its turn", async () => {
+      const { createDirectoryWorkspace, createArchiveWorkspace } =
+        await createRegistryBackedScheduleWorkspaceDeps(tempDir);
+      const t = await createPromptingSchedule({ createDirectoryWorkspace });
+      const run = await t.startBlockedRun(0);
+      await replaceTurn(t.manager, run.agentId);
+      await t.client.turn(1);
+
+      await createArchiveWorkspace({ agentManager: t.manager, agentStorage })(run.workspaceId);
+
+      await t.waitForRun(0, {
+        status: "failed",
+        error: "Archived before the scheduled run finished",
+        attention: null,
+      });
     });
 
     test("counts towards maxRuns while it waits", async () => {
@@ -1670,9 +1731,13 @@ describe("ScheduleService", () => {
       expect((await t.service.inspect(t.id)).status).toBe("completed");
     });
 
-    test("can't be run by hand past maxRuns while it waits", async () => {
+    test.each([
+      ["active", null],
+      ["expired", "2025-12-31T00:00:00.000Z"],
+    ])("can't be run by hand past maxRuns while it waits (%s)", async (_state, expiresAt) => {
       const t = await createPromptingSchedule({ maxRuns: 1 });
       await t.startBlockedRun(0);
+      await t.service.update({ id: t.id, expiresAt });
 
       await expect(t.service.runOnce(t.id)).rejects.toThrow("has started all its runs");
       expect(await t.runs()).toHaveLength(1);
