@@ -8,7 +8,7 @@ import type {
 } from "@getpaseo/plugin/client";
 import type { PluginTheme } from "@getpaseo/plugin";
 import X from "lucide-react-native/icons/x";
-import { useCallback, useMemo, useState, type ComponentType } from "react";
+import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
@@ -24,7 +24,11 @@ import type { HostPickerHost } from "@/components/hosts/host-picker";
 import { BottomSafeAreaInset } from "@/components/ui/bottom-safe-area-inset";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { useIsCompactFormFactor } from "@/constants/layout";
-import { useHostRuntimeConnectionStatus, useHosts } from "@/runtime/host-runtime";
+import {
+  useHostRuntimeConnectionStatus,
+  useHostRuntimeConnectionStatuses,
+  useHosts,
+} from "@/runtime/host-runtime";
 import type { Theme } from "@/styles/theme";
 import type { ShortcutKey } from "@/utils/format-shortcut";
 import { usePluginHostNavigation } from "./host-navigation";
@@ -45,9 +49,11 @@ import { PluginSurfaceScope } from "./shortcuts";
 import { PluginInstallationProvider } from "./installation-provider";
 import {
   getPluginSurfaceContributionServerIds,
+  resolvePluginScreenFallbackHost,
   resolvePluginScreenTitle,
   resolvePluginSurfaceContribution,
   resolvePluginSurfacePlaceholder,
+  shouldShowPluginHostPicker,
   type PluginSurfaceContributionIdentity,
   type PluginSurfacePlaceholderStatus,
 } from "./surface-contribution";
@@ -223,11 +229,36 @@ export function PluginSurfaceScreenView({
   );
   const hostLabel = hosts.find((host) => host.serverId === serverId)?.label ?? serverId;
   // The hosts this contribution is installed on; the filter shows when there is a choice.
-  const filterHosts = useMemo(() => {
-    if (!identity) return [];
-    const serverIds = getPluginSurfaceContributionServerIds(installations, pluginId, identity);
-    return hosts.filter((candidate) => serverIds.includes(candidate.serverId));
-  }, [hosts, identity, installations, pluginId]);
+  const contributionServerIds = useMemo(
+    () =>
+      identity ? getPluginSurfaceContributionServerIds(installations, pluginId, identity) : [],
+    [identity, installations, pluginId],
+  );
+  const filterHosts = useMemo(
+    () => hosts.filter((candidate) => contributionServerIds.includes(candidate.serverId)),
+    [contributionServerIds, hosts],
+  );
+  const contributionStatuses = useHostRuntimeConnectionStatuses(contributionServerIds);
+  // Upstream keeps a plugin screen up while its host reconnects, so only a missing contribution falls back.
+  const canRender = Boolean(plugin && surface);
+  const fallbackServerId = useMemo(
+    () =>
+      identity
+        ? resolvePluginScreenFallbackHost({
+            installations,
+            pluginId,
+            identity,
+            serverId,
+            canRender,
+            statuses: contributionStatuses,
+          })
+        : null,
+    [canRender, contributionStatuses, identity, installations, pluginId, serverId],
+  );
+  useEffect(() => {
+    if (fallbackServerId && identity)
+      router.replace(buildPluginSurfaceRoute(fallbackServerId, pluginId, identity, params));
+  }, [fallbackServerId, identity, params, pluginId]);
   // Keyed to the screen it came from, so another screen or params never shows a stale title.
   const runtimeKey = `${serverId}/${pluginId}/${identity?.kind}/${contributionId}?${paramsKey}`;
   const [runtimeTitle, setRuntimeTitle] = useState<{ key: string; label: string } | null>(null);
@@ -270,7 +301,7 @@ export function PluginSurfaceScreenView({
   );
   const hostFilter = useMemo(
     () =>
-      identity && filterHosts.length > 1 ? (
+      identity && shouldShowPluginHostPicker(surface, filterHosts.length) ? (
         <PluginHostFilter
           serverId={serverId}
           pluginId={pluginId}
@@ -279,7 +310,7 @@ export function PluginSurfaceScreenView({
           hosts={filterHosts}
         />
       ) : null,
-    [filterHosts, identity, params, pluginId, serverId],
+    [filterHosts, identity, params, pluginId, serverId, surface],
   );
   const headerRight = useMemo(
     () => (

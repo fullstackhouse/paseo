@@ -1,11 +1,27 @@
 import {
   getPaseoClient,
+  getPluginRpc,
   useHosts,
   usePaseo,
   type PluginSurfaceProps,
 } from "@getpaseo/plugin/client";
 import { useCallback, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import { hostInfo } from "../shared/host-info";
+
+/** Asks this plugin's copy on one host for its machine name. Apps without `getPluginRpc` say so. */
+async function readHostname(serverId: string): Promise<string> {
+  if (getPluginRpc === undefined) return "Update Paseo to call plugins on another host";
+  try {
+    const { hostname } = await getPluginRpc(serverId).rpc(hostInfo, {});
+    return `${serverId} runs on ${hostname}`;
+  } catch (error) {
+    // `code` tells an offline host from one without this plugin; the host's answer is data from that host.
+    const code = (error as { code?: unknown }).code;
+    if (code === "plugin_unavailable") return `${serverId} does not run this plugin`;
+    return error instanceof Error ? error.message : String(error);
+  }
+}
 
 export function Hosts({ theme }: PluginSurfaceProps) {
   const hosts = useHosts();
@@ -40,6 +56,9 @@ export function Hosts({ theme }: PluginSurfaceProps) {
     onPress() {
       void list(host.serverId);
     },
+    onAskPlugin() {
+      void readHostname(host.serverId).then(setResult);
+    },
   }));
   return (
     <View style={styles.root}>
@@ -47,11 +66,16 @@ export function Hosts({ theme }: PluginSurfaceProps) {
         <Text style={styles.text}>List selected host agents</Text>
       </Pressable>
       {rows.map((host) => (
-        <Pressable key={host.serverId} accessibilityRole="button" onPress={host.onPress}>
-          <Text style={styles.text}>
-            {host.label}: {host.status}
-          </Text>
-        </Pressable>
+        <View key={host.serverId}>
+          <Pressable accessibilityRole="button" onPress={host.onPress}>
+            <Text style={styles.text}>
+              {host.label}: {host.status}
+            </Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={host.onAskPlugin}>
+            <Text style={styles.text}>Ask its plugin for the machine name</Text>
+          </Pressable>
+        </View>
       ))}
       <Text style={styles.text}>{result}</Text>
     </View>

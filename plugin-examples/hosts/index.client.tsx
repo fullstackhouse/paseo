@@ -9,7 +9,8 @@ function HostsItem({ currentScreen, openScreen }: PluginSidebarItemProps) {
 }
 
 export default function contribute(client: PluginClientContext) {
-  client.addScreen({ id: "main", title: "Host agents", Component: Hosts });
+  // The screen lists every host itself, so it opts out of the header's host picker.
+  client.addScreen({ id: "main", title: "Host agents", Component: Hosts, hostPicker: false });
   client.addSidebarHeaderItem({ id: "hosts", title: "Host agents", Component: HostsItem });
   return () => {};
 }
