@@ -19,6 +19,7 @@ import {
   TerminalStreamOpcode,
 } from "@getpaseo/protocol/terminal-stream-protocol";
 import { CLIENT_CAPS } from "@getpaseo/protocol/client-capabilities";
+import { encodePluginInputFrame } from "@getpaseo/protocol/binary-frames/index";
 import { APPLICATION_SOCKET_LEASE_MS } from "./websocket/physical-socket.js";
 
 type SocketListener = (...args: unknown[]) => void;
@@ -915,6 +916,99 @@ describe("relay external socket reconnect behavior", () => {
     );
 
     await server.close();
+  });
+
+  test("names the plugin and RPC method on a slow plugin RPC", async () => {
+    const logger = createLogger();
+    const server = createServer({ logger });
+    const socket = new MockSocket();
+    await attachRelayAndHello({ server, socket, clientId: "cid-slow-plugin-rpc" });
+    const session = sessionMock.instances[0];
+    const pluginRpc = holdNextSessionMessage(session);
+    let now = 1_000;
+    const nowSpy = vi.spyOn(performance, "now").mockImplementation(() => now);
+
+    try {
+      socket.emit(
+        "message",
+        JSON.stringify({
+          type: "session",
+          message: {
+            type: "plugin.rpc.invoke.request",
+            requestId: "rpc-1",
+            pluginId: "paseo-asks",
+            method: "asks.list",
+            input: { secret: "do-not-log" },
+          },
+        }),
+      );
+      await vi.waitFor(() => expect(session.handleMessage).toHaveBeenCalledTimes(1));
+      now += 750;
+      pluginRpc.finish();
+
+      await vi.waitFor(() =>
+        expect(logger.warn).toHaveBeenCalledWith(
+          {
+            requestType: "plugin.rpc.invoke.request",
+            pluginId: "paseo-asks",
+            rpcMethod: "asks.list",
+            durationMs: 750,
+            inflightRequests: 0,
+          },
+          "ws_slow_request",
+        ),
+      );
+    } finally {
+      nowSpy.mockRestore();
+    }
+
+    await server.close();
+  });
+
+  test("counts plugin RPCs per plugin and method in the runtime metrics window", async () => {
+    const logger = createLogger();
+    const server = createServer({ logger });
+    const socket = new MockSocket();
+    await attachRelayAndHello({ server, socket, clientId: "cid-plugin-rpc-metrics" });
+    const session = sessionMock.instances[0];
+
+    const invoke = (requestId: string, pluginId: string, method: string) =>
+      socket.emit(
+        "message",
+        JSON.stringify({
+          type: "session",
+          message: { type: "plugin.rpc.invoke.request", requestId, pluginId, method, input: {} },
+        }),
+      );
+    invoke("rpc-1", "paseo-asks", "asks.list");
+    invoke("rpc-2", "paseo-asks", "asks.list");
+    invoke("rpc-3", "paseo-status", "status.get");
+    socket.emit(
+      "message",
+      Buffer.from(
+        encodePluginInputFrame({
+          requestId: "rpc-4",
+          pluginId: "paseo-status",
+          method: "status.upload",
+          payload: new Uint8Array([1, 2, 3]),
+        }),
+      ),
+    );
+    await vi.waitFor(() => expect(session.handleMessage).toHaveBeenCalledTimes(3));
+    expect(session.handleBinaryFrame).toHaveBeenCalledTimes(1);
+
+    await server.close();
+
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pluginRpcTop: [
+          ["paseo-asks:asks.list", 2],
+          ["paseo-status:status.get", 1],
+          ["paseo-status:status.upload", 1],
+        ],
+      }),
+      "ws_runtime_metrics",
+    );
   });
 
   test("responds to top-level ping while provider diagnostic is still running", async () => {
