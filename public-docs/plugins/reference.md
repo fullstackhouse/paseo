@@ -1077,9 +1077,10 @@ ID instead; the screen still renders.
 When several hosts have the screen, Paseo adds a host picker to its header. Pass `hostPicker: false`
 for a screen that shows every host itself, such as a list that
 [calls your plugin on each host](#call-your-plugin-on-another-host). Paseo then leaves the picker
-out. When the screen's host can't render it, because the host was removed, the plugin stopped
-there, or the connection failed, Paseo opens the screen through another online host that has it. A
-host that only drops its connection keeps the screen open with its state. Older apps ignore the
+out. When the screen's host can't render it, because the plugin stopped
+there or the connection failed, Paseo opens the screen through another online host that has it. A
+host that only drops its connection keeps the screen open with its state. Removing a host takes you
+out of its screens, as it does for every route on that host. Older apps ignore the
 field and show the picker.
 
 When the title depends on data the screen loads, such as a pull request a `runId` param points at,
