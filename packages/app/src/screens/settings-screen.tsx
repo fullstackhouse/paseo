@@ -28,6 +28,7 @@ import {
   Network,
   Bot,
   Boxes,
+  Activity,
   Gauge,
   Keyboard,
   Stethoscope,
@@ -112,6 +113,7 @@ import {
   HostSettingsPage,
   HostProvidersPage,
   HostUsagePage,
+  HostLoadPage,
   HostWorkspacesPage,
   HostTerminalsPage,
 } from "@/screens/settings/host-page";
@@ -121,6 +123,7 @@ import {
   PluginPage,
   type PluginPageSubject,
 } from "@/plugins/gallery";
+import { HostLoadOverviewSection } from "@/host-load";
 import { MetadataGenerationPage } from "@/screens/settings/metadata-generation-page";
 import { HostVoicePage } from "@/screens/settings/voice/voice-page";
 import ProjectsScreen from "@/screens/projects-screen";
@@ -276,6 +279,7 @@ const HOST_SECTION_ITEMS: HostSectionItem[] = [
   { id: "workspaces", labelKey: "settings.hostSections.workspaces", icon: FolderGit2 },
   { id: "providers", labelKey: "settings.hostSections.providers", icon: Boxes },
   { id: "usage", labelKey: "settings.hostSections.usage", icon: Gauge },
+  { id: "load", labelKey: "settings.hostSections.load", icon: Activity },
   { id: "terminals", labelKey: "settings.hostSections.terminals", icon: SquareTerminal },
   { id: "plugins", labelKey: "settings.hostSections.plugins", icon: Blocks },
 ];
@@ -303,6 +307,8 @@ function renderHostSettingsContent(
       return <HostProvidersPage serverId={view.serverId} />;
     case "usage":
       return <HostUsagePage serverId={view.serverId} />;
+    case "load":
+      return <HostLoadPage serverId={view.serverId} />;
     case "terminals":
       return <HostTerminalsPage serverId={view.serverId} />;
     case "plugins":
@@ -522,6 +528,7 @@ function AboutSection({ appVersion, appVersionText, isDesktopApp }: AboutSection
           {isDesktopApp ? <DesktopAppUpdateRow /> : null}
         </View>
       </SettingsSection>
+      <HostLoadOverviewSection />
       <ConnectedHostsSection clientVersion={appVersion} />
       <View style={styles.aboutCommunity}>
         <CommunityLinks />

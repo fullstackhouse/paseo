@@ -527,6 +527,7 @@ export const HOST_SECTION_SLUGS = [
   "workspaces",
   "providers",
   "usage",
+  "load",
   "terminals",
   "plugins",
   "host",
