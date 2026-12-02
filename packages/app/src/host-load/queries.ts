@@ -1,5 +1,5 @@
 import { skipToken } from "@tanstack/react-query";
-import type { HostResourceUsage } from "@getpaseo/protocol/messages";
+import type { HostResourceHistory, HostResourceUsage } from "@getpaseo/protocol/messages";
 import { useFetchQuery } from "@/data/query";
 import { i18n } from "@/i18n/i18next";
 import { useAppVisible } from "@/hooks/use-app-visible";
@@ -54,4 +54,35 @@ export function useHostLoad(serverId: string | null, enabled = true): HostLoad {
     usage: isConnected && supported ? query.data : undefined,
     error: isConnected && supported ? query.error : null,
   };
+}
+
+// The daemon records a reading every 10 s, so polling faster only resends the same points.
+const HISTORY_POLL_INTERVAL_MS = 10_000;
+
+async function readHostLoadHistory(serverId: string): Promise<HostResourceHistory> {
+  const client = getHostRuntimeStore().getClient(serverId);
+  if (!client) throw new Error(i18n.t("hostLoad.offline"));
+  const { history, error } = await client.getResourceHistory();
+  if (error) throw new Error(error);
+  if (!history) throw new Error(i18n.t("hostLoad.errorTitle"));
+  return history;
+}
+
+/**
+ * A host's CPU and memory over the last hour, refreshed while the caller is mounted and the app
+ * is in the foreground. Undefined on a host too old to keep history.
+ */
+export function useHostLoadHistory(serverId: string): HostResourceHistory | undefined {
+  const isConnected = useHostRuntimeIsConnected(serverId);
+  const supported = useHostFeature(serverId, "hostResourceHistory");
+  const isAppVisible = useAppVisible();
+  const active = isConnected && supported;
+  const query = useFetchQuery({
+    queryKey: ["host-load-history", serverId] as const,
+    queryFn: active ? () => readHostLoadHistory(serverId) : skipToken,
+    dataShape: "value",
+    staleTimeMs: 5000,
+    refetchInterval: active && isAppVisible ? HISTORY_POLL_INTERVAL_MS : false,
+  });
+  return active ? query.data : undefined;
 }

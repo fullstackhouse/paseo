@@ -47,7 +47,7 @@ export interface HostResourceSampler {
   sample(input: HostResourceSampleInput): Promise<HostResourceUsage>;
 }
 
-interface CpuTimes {
+export interface CpuTimes {
   idle: number;
   total: number;
 }
@@ -153,7 +153,7 @@ export function getHostResourceSampler(paseoHome: string): HostResourceSampler {
   return defaultSampler.sampler;
 }
 
-function readCpuTimes(): CpuTimes | undefined {
+export function readCpuTimes(): CpuTimes | undefined {
   const perCore = cpus();
   if (perCore.length === 0) return undefined;
   let idle = 0;
@@ -166,7 +166,7 @@ function readCpuTimes(): CpuTimes | undefined {
   return { idle, total };
 }
 
-function cpuUsagePercent(
+export function cpuUsagePercent(
   previous: CpuTimes | undefined,
   current: CpuTimes | undefined,
 ): number | undefined {
@@ -177,7 +177,7 @@ function cpuUsagePercent(
   return roundTenth(Math.min(100, Math.max(0, ((total - idle) / total) * 100)));
 }
 
-async function readMemory(platform: NodeJS.Platform): Promise<HostResourceUsage["memory"]> {
+export async function readMemory(platform: NodeJS.Platform): Promise<HostResourceUsage["memory"]> {
   const totalBytes = totalmem();
   if (platform === "darwin") {
     const output = await runTool("/usr/bin/vm_stat", []);
@@ -187,7 +187,7 @@ async function readMemory(platform: NodeJS.Platform): Promise<HostResourceUsage[
   return { totalBytes, usedBytes: Math.max(0, totalBytes - freemem()) };
 }
 
-async function readDisks(paths: string[]): Promise<HostResourceUsage["disks"]> {
+export async function readDisks(paths: string[]): Promise<HostResourceUsage["disks"]> {
   const byDevice = new Map<number, string>();
   for (const candidate of paths) {
     const device = await stat(candidate).then(
