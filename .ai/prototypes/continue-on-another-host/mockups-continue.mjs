@@ -1,6 +1,6 @@
-// Mockup states for area C (Continue on another host) and area E (Fork menu), plus the comparison rows of Q1 and Q2.
+// Mockup states for area C (Continue on another host) and area E (Fork menu), no open questions (map decisions 1 and 2).
 // C1 and C2 are New: no marks. E1 is Changed: only the new "Fork on another host…" item is marked.
-// Primitives in mockups-shared.mjs. Views draw the proposal: Q1 = open the new agent, Q2 = nothing preselected.
+// Primitives in mockups-shared.mjs. Views draw decisions 1 (open the new agent) and 2 (nothing preselected).
 import { coPieces } from './mockups-shared.mjs'
 
 const BRIEFING = [
@@ -110,14 +110,6 @@ function renderers(kit) {
   const proj = (selected) => ({ field: 'project', options: [{ label: 'shop-api', selected: selected === 'shop-api' }, { label: 'docs-site', selected: selected === 'docs-site' }] })
   const noMatch = { value: BAD_PROJECT.value, lead: 'folder', state: 'placeholder' }
   const comparisons = {
-    Q1: [
-      { id: 's1', cells: { a: sheetOf(startingForm), b: sheetOf(startingForm) } },
-      { id: 's2', cells: { a: newAgentChat, b: staysChat } },
-    ],
-    Q2: [
-      { id: 's1', cells: { a: sheetOf({ form: form({ project: noMatch }), act: actions({ disabled: true }) }), b: sheetOf({ form: form({ project: { value: 'docs-site', lead: 'folder' } }) }) } },
-      { id: 's2', cells: { a: sheetOf({ form: form({ project: { ...noMatch, state: 'placeholder open' }, popover: proj() }), act: actions({ disabled: true }) }), b: sheetOf({ form: form({ project: { value: 'docs-site', lead: 'folder', state: 'open' }, popover: proj('docs-site') }) }) } },
-    ],
   }
   return { states: { C1, C2, E1 }, comparisons }
 }

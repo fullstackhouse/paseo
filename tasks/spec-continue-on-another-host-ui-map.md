@@ -42,23 +42,9 @@ Views: E1 Fork menu.
 
 ## Open questions
 
-- **Q1. Where you land after Start agent.** Story: from the phone, Jan starts the Shelfwise teardown suggested by the
-  work-box agent on the MacBook.
-  - **Steps.**
-    - Jan presses Start agent in the sheet.
-    - A moment later.
-  - **(a) Open the new agent (recommended).** The app switches to the MacBook and opens the new agent's chat, so you
-    see it start and can answer its first question. *Trade-off:* you leave the chat you were in; Back returns to it.
-  - **(b) Stay, with a toast.** The sheet closes, the card says "Started on MacBook", and a toast offers **Open**.
-    *Trade-off:* the first thing the new agent asks waits until you go there.
-- **Q2. Which project the sheet preselects on a host with no match.** Story: the work-box agent's workspace is in
-  `shelfwise-teardown`, which the MacBook doesn't have.
-  - **Steps.**
-    - Jan opens the sheet with MacBook preselected.
-    - He looks at the Project field.
-  - **(a) Nothing selected (recommended).** Project reads "Choose a project" and Start agent stays disabled until he
-    picks one. *Trade-off:* one more tap every time.
-  - **(b) The last project used on that host.** Start agent is ready at once. *Trade-off:* easy to start the agent in
-    the wrong repository without noticing.
-
 ## Decisions
+
+1. **After Start agent the app opens the new agent on the destination** (A3). Back returns to the chat you
+   started from.
+2. **With no project matching the source's git remote, Project starts unselected** (A4). It reads "Choose a
+   project" and Start agent stays disabled until you pick one.
