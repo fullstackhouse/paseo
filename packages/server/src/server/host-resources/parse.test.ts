@@ -1,3 +1,4 @@
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   collectDescendants,
@@ -73,17 +74,18 @@ describe("collectDescendants", () => {
 });
 
 describe("matchWorkspace", () => {
+  const root = path.join(path.sep, "src", "repo");
   const paths = [
-    { workspaceId: "repo", path: "/src/repo" },
-    { workspaceId: "sub", path: "/src/repo/packages/app" },
+    { workspaceId: "repo", path: root },
+    { workspaceId: "sub", path: path.join(root, "packages", "app") },
   ];
 
   it("picks the longest matching path", () => {
-    expect(matchWorkspace("/src/repo/packages/app/src", paths)).toBe("sub");
-    expect(matchWorkspace("/src/repo", paths)).toBe("repo");
+    expect(matchWorkspace(path.join(root, "packages", "app", "src"), paths)).toBe("sub");
+    expect(matchWorkspace(root, paths)).toBe("repo");
   });
 
   it("does not match a sibling that shares a prefix", () => {
-    expect(matchWorkspace("/src/repo-other", paths)).toBeNull();
+    expect(matchWorkspace(`${root}-other`, paths)).toBeNull();
   });
 });
