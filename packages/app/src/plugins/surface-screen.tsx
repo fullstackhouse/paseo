@@ -8,9 +8,17 @@ import type {
 } from "@getpaseo/plugin/client";
 import type { PluginTheme } from "@getpaseo/plugin";
 import X from "lucide-react-native/icons/x";
-import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { MarkdownOccurrenceContext } from "@/components/markdown/occurrence-context";
 import { HeaderIconBadge } from "@/components/headers/header-icon-badge";
@@ -25,6 +33,7 @@ import { BottomSafeAreaInset } from "@/components/ui/bottom-safe-area-inset";
 import { Button } from "@/components/ui/button";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { useIsCompactFormFactor } from "@/constants/layout";
+import { isNative } from "@/constants/platform";
 import {
   useHostRuntimeConnectionStatus,
   useHostRuntimeConnectionStatuses,
@@ -107,6 +116,22 @@ function PluginSurfacePlaceholder({
     );
   }
   return <Text style={styles.errorText}>{SURFACE_ERRORS[status]}</Text>;
+}
+
+/** A screen can pin an input below its scroll view (the Asks card deck's reply bar): on native the
+ * body shrinks above the keyboard so the keyboard doesn't cover it. */
+function SurfaceBody({ children }: { children: ReactNode }) {
+  const body = (
+    <BottomSafeAreaInset style={styles.body} testID="plugin-surface-body">
+      {children}
+    </BottomSafeAreaInset>
+  );
+  if (!isNative) return body;
+  return (
+    <KeyboardAvoidingView behavior="padding" style={styles.body}>
+      {body}
+    </KeyboardAvoidingView>
+  );
 }
 
 function routeParam(value: string | string[] | undefined): string {
@@ -357,7 +382,7 @@ export function PluginSurfaceScreenView({
       ) : (
         <ScreenHeader left={headerLeft} right={headerRight} />
       )}
-      <BottomSafeAreaInset style={styles.body} testID="plugin-surface-body">
+      <SurfaceBody>
         {plugin && surface ? (
           <SurfaceErrorBoundary
             key={`${serverId}/${pluginId}/${identity?.kind}/${identity?.id ?? ""}`}
@@ -383,7 +408,7 @@ export function PluginSurfaceScreenView({
             onAllow={allowPlugin}
           />
         )}
-      </BottomSafeAreaInset>
+      </SurfaceBody>
     </View>
   );
 }
