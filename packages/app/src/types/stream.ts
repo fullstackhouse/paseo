@@ -2289,6 +2289,7 @@ function applyCanonicalUserMessageEvent(params: {
     turnId: event.turnId,
     timestamp,
     timelineCursor,
+    automated: event.item.automated,
   });
 
   if (unmatchedInsert === "head") {

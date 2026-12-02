@@ -58,6 +58,26 @@ const reasoningChunk = (text: string): AgentStreamEventPayload => ({
 });
 
 describe("applyStreamEvent", () => {
+  it.each(["tail", "head"] as const)(
+    "keeps a plugin's automated flag on its message when inserting at the %s",
+    (unmatchedUserMessageInsert) => {
+      const event: AgentStreamEventPayload = {
+        type: "timeline",
+        provider: "claude",
+        item: { type: "user_message", text: "[asks] reminder", messageId: "m1", automated: true },
+      };
+      const result = applyStreamEvent({
+        tail: [],
+        head: [],
+        event,
+        timestamp: baseTimestamp,
+        unmatchedUserMessageInsert,
+      });
+      const message = [...result.tail, ...result.head].find((item) => item.kind === "user_message");
+      expect(message).toMatchObject({ kind: "user_message", automated: true });
+    },
+  );
+
   it("buffers reasoning chunks in head", () => {
     const result = applyStreamEvent({
       tail: [],
