@@ -12,6 +12,7 @@ import { StyleSheet } from "react-native-unistyles";
 import { Quote } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { useRetainedPanelActive } from "@/components/retained-panel";
 import { getOverlayRoot, OVERLAY_Z } from "@/lib/overlay-root";
 import { createAssistantSelectionClipboardContent } from "./content.web";
 
@@ -58,6 +59,13 @@ export function AssistantSelectionCopySurface({
   onCite,
 }: AssistantSelectionCopySurfaceProps) {
   const [cite, setCite] = useState<CiteAnchor | null>(null);
+  // A chat in a workspace you switched away from stays mounted and is then frozen, so no later
+  // selectionchange can clear the button. The portal lives outside the hidden subtree and would
+  // stay on screen, so the button goes the moment the panel stops showing.
+  const isPanelActive = useRetainedPanelActive();
+  useEffect(() => {
+    if (!isPanelActive) setCite(null);
+  }, [isPanelActive]);
 
   const handleCopy = useCallback((event: ClipboardEvent<HTMLDivElement>) => {
     const content = createAssistantSelectionClipboardContent(window.getSelection());
@@ -79,7 +87,8 @@ export function AssistantSelectionCopySurface({
 
   // The button follows the selection through scrolls (including the chat's own auto-scroll
   // while a reply streams) and goes away when the selection is cleared or scrolls out of view.
-  const isCiteShown = cite !== null;
+  // Gating on the panel too detaches the listeners before the freeze, not after the return.
+  const isCiteShown = cite !== null && isPanelActive;
   useEffect(() => {
     if (!isCiteShown) return;
     let frame = 0;
@@ -116,7 +125,7 @@ export function AssistantSelectionCopySurface({
       style={DISPLAY_CONTENTS}
     >
       <View style={style}>{children}</View>
-      {cite
+      {cite && isPanelActive
         ? createPortal(<CiteButton anchor={cite} onPress={handleCite} />, getOverlayRoot())
         : null}
     </div>
