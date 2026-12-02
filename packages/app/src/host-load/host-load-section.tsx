@@ -77,7 +77,11 @@ export function HostLoadSection({ serverId }: { serverId: string }) {
             return (
               <LoadMeterRow
                 key={disk.path}
-                label={t("hostLoad.disk", { path: disk.path })}
+                label={
+                  usage.disks.length > 1
+                    ? t("hostLoad.disk", { path: disk.path })
+                    : t("hostLoad.diskShort")
+                }
                 valueText={formatPercent(percent, locale)}
                 percent={percent}
                 hint={t("hostLoad.diskDetail", {
