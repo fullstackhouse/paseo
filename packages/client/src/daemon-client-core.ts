@@ -178,6 +178,7 @@ import type {
   UsageReportEntry,
   DaemonGetStatusResponse,
   DaemonTailscaleSetResponse,
+  DaemonGetResourceUsageResponse,
   DaemonGetPairingOfferResponse,
   DaemonConfigReloadResponse,
   DaemonAuthPasswordSetResponse,
@@ -987,6 +988,7 @@ interface UsageListReportsPayload {
 type DaemonStatusPayload = DaemonGetStatusResponse["payload"];
 type DaemonPairingOfferPayload = DaemonGetPairingOfferResponse["payload"];
 type DiagnosticsPayload = DiagnosticsResponse["payload"];
+type ResourceUsagePayload = DaemonGetResourceUsageResponse["payload"];
 type ReadProjectConfigPayload = Extract<
   SessionOutboundMessage,
   { type: "read_project_config_response" }
@@ -7607,6 +7609,15 @@ export class DaemonClientCore {
       requestId,
       message: {
         type: "diagnostics.request",
+      },
+    });
+  }
+
+  async getResourceUsage(requestId?: string): Promise<ResourceUsagePayload> {
+    return this.sendNamespacedCorrelatedSessionRequest({
+      requestId,
+      message: {
+        type: "daemon.get_resource_usage.request",
       },
     });
   }

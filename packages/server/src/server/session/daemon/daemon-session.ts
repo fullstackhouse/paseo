@@ -25,6 +25,7 @@ import {
   type DaemonPasswordStatus,
 } from "../../auth/daemon-password-store.js";
 import { PermissionCeilingError, type DaemonPermission } from "../../authorization/index.js";
+import { getHostResourceSampler } from "../../host-resources/host-resource-sampler.js";
 
 export interface DaemonRuntimeConfig {
   listen: string | null;
@@ -494,6 +495,42 @@ export class DaemonSession {
           diagnostic: `Paseo diagnostics\n  Error: ${
             error instanceof Error ? error.message : String(error)
           }`,
+        },
+      });
+    }
+  }
+
+  async handleResourceUsageRequest(
+    msg: Extract<SessionInboundMessage, { type: "daemon.get_resource_usage.request" }>,
+  ): Promise<void> {
+    try {
+      const workspaces = await this.listWorkspaces();
+      const usage = await getHostResourceSampler(this.paseoHome).sample({
+        workspaces: workspaces
+          .filter((workspace) => !workspace.archivedAt)
+          .map((workspace) => ({
+            workspaceId: workspace.workspaceId,
+            name: workspace.title ?? workspace.displayName,
+            cwd: workspace.cwd,
+            worktreeRoot: workspace.worktreeRoot,
+          })),
+        agents: this.listAgents().map((agent) => ({
+          workspaceId: agent.workspaceId,
+          lifecycle: agent.lifecycle,
+        })),
+      });
+      this.host.emit({
+        type: "daemon.get_resource_usage.response",
+        payload: { requestId: msg.requestId, usage, error: null },
+      });
+    } catch (error) {
+      this.logger.error({ err: error }, "Failed to sample host resource usage");
+      this.host.emit({
+        type: "daemon.get_resource_usage.response",
+        payload: {
+          requestId: msg.requestId,
+          usage: null,
+          error: error instanceof Error ? error.message : String(error),
         },
       });
     }

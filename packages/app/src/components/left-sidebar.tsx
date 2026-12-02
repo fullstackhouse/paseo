@@ -799,6 +799,7 @@ function SidebarFooterHostPicker({
       anchorRef={triggerRef}
       onAddHost={onAddHost}
       onManageHosts={onManageHosts}
+      showLoad
       onOpenHostSettings={onOpenHostSettings}
     >
       <FooterIconButton
