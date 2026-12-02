@@ -9,7 +9,10 @@ import type { AssistantForkTarget } from "@/components/assistant-fork-menu";
 import type { ToastApi } from "@/components/toast-host";
 import type { AgentScreenAgent } from "@/hooks/use-agent-screen-state-machine";
 import { useStableEvent } from "@/hooks/use-stable-event";
+import type { ContinueSource } from "@/continue-on-host/form-model";
+import { useContinueOnHostStore } from "@/continue-on-host/store";
 import { useHostFeature } from "@/runtime/host-features";
+import { useHosts } from "@/runtime/host-runtime";
 import { generateDraftId } from "@/stores/draft-keys";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { useSessionStore } from "@/stores/session-store";
@@ -90,6 +93,54 @@ function buildChatHistoryAttachment(input: {
   };
 }
 
+/** Fork on another host… hands the chat history to the Continue on another host sheet. */
+/**
+ * The source project's equivalence key (`remote:host/path` for git remotes), which matches the same
+ * repo on other hosts. The agent's placement names the host-local project id, so read the key from
+ * the source host's project list.
+ */
+function resolveSourceProjectKey(input: {
+  serverId: string;
+  workspaceId?: string;
+  agent: ForkAgentSource;
+}): string | null {
+  const session = useSessionStore.getState().sessions[input.serverId];
+  const placementKey = input.agent.projectPlacement?.projectKey ?? null;
+  const projectId =
+    (input.workspaceId ? session?.workspaces.get(input.workspaceId)?.projectId : undefined) ??
+    placementKey;
+  return (projectId ? session?.projects.get(projectId)?.projectKey : null) ?? placementKey;
+}
+
+function buildContinueSource(input: {
+  serverId: string;
+  hostLabel: string;
+  agentId: string;
+  agent: ForkAgentSource;
+  projectKey: string | null;
+  payload: Awaited<ReturnType<DaemonClient["buildAgentForkContext"]>>;
+  missingAttachmentMessage: string;
+}): ContinueSource {
+  const { agent, payload } = input;
+  if (!payload.attachment) {
+    throw new Error(input.missingAttachmentMessage);
+  }
+  return {
+    serverId: input.serverId,
+    hostLabel: input.hostLabel,
+    agentId: input.agentId,
+    cwd: agent.cwd,
+    provider: agent.provider ?? null,
+    // The running model id ("claude-haiku-5-5") matches other hosts' catalogs; the configured
+    // value can be a provider alias ("haiku") that the catalog doesn't list.
+    model: agent.runtimeInfo?.model ?? agent.model ?? null,
+    projectKey: input.projectKey,
+    boundary: { messageId: payload.boundaryMessageId, cursor: payload.boundaryCursor ?? null },
+    context: payload.attachment.text,
+    contextTitle: payload.attachment.title ?? null,
+  };
+}
+
 function buildForkDraftSetup(agent: ForkAgentSource): WorkspaceDraftTabSetup | undefined {
   if (!agent.provider) {
     return undefined;
@@ -126,6 +177,7 @@ export function useForkAgent(
   const router = useRouter();
   const client = useSessionStore((state) => state.sessions[serverId]?.client ?? null);
   const supportsAgentForkContext = useHostFeature(serverId, "agentForkContext") && !readOnly;
+  const sourceHostLabel = useHosts().find((host) => host.serverId === serverId)?.label ?? serverId;
 
   return useStableEvent(async ({ agentId, agent, workspaceId, target, boundary }) => {
     try {
@@ -135,6 +187,21 @@ export function useForkAgent(
       }
       if (!client) {
         throw new Error(t("workspace.terminal.hostDisconnected"));
+      }
+      if (target === "host") {
+        const payload = await client.buildAgentForkContext(agentId, boundary);
+        useContinueOnHostStore.getState().open(
+          buildContinueSource({
+            serverId,
+            hostLabel: sourceHostLabel,
+            agentId,
+            agent,
+            projectKey: resolveSourceProjectKey({ serverId, workspaceId, agent }),
+            payload,
+            missingAttachmentMessage: t("message.actions.forkFailed"),
+          }),
+        );
+        return;
       }
       const draftSetup = buildForkDraftSetup(agent);
       const prepareForkDraft = async () => {
