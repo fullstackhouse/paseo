@@ -1254,78 +1254,114 @@ test("with no app listening, a token-only login's reading still fills the next l
   expect([...vendorCalls, ...second.vendorCalls]).toEqual([]);
 });
 
-function scriptedRegistry(now: () => number, reports: unknown[]) {
-  const registry = new UsageSourceRegistry(now, 300_000);
+// A source whose host and agent discovery find the same account, and whose fetches answer in turn.
+function scriptedRegistry(now: () => number, reports: unknown[], id = "scripted") {
+  const sessions = new Map([["working", { provider: "claude", env: {}, sessionKey: "launch-1" }]]);
+  const registry = new UsageSourceRegistry(now, 300_000, undefined, {
+    hasAgent: (agentId) => sessions.has(agentId),
+    usageSession: (agentId) => sessions.get(agentId) ?? null,
+  });
+  registerScripted(registry, reports, id);
+  return registry;
+}
+
+function registerScripted(registry: UsageSourceRegistry, reports: unknown[], id: string) {
   registry.register({
-    id: "scripted",
-    label: "Scripted",
+    id,
+    label: id,
     discover: async () => [{ key: "account", input: "login" }],
     fetch: async () => reports.shift(),
   });
-  return registry;
 }
 
 function scriptedWindow(usedPct: number | null, resetsAt: string | null) {
   return { id: "weekly", label: "Weekly", usedPct, remainingPct: usedPct, resetsAt };
 }
 
-test("a refetch that knows less keeps the numbers the last report had", async () => {
+function scriptedReport(...windows: Array<ReturnType<typeof scriptedWindow>>) {
+  return { status: "available", windows };
+}
+
+test("a fetched report is kept as fetched: an earlier fetched number never fills its blank", async () => {
   let now = Date.parse("2026-12-02T10:00:00.000Z");
   const registry = scriptedRegistry(
     () => now,
     [
-      { status: "available", windows: [scriptedWindow(30, "2026-12-06T00:00:00.000Z")] },
-      { status: "available", windows: [scriptedWindow(null, null)] },
+      scriptedReport(scriptedWindow(30, "2026-12-06T00:00:00.000Z")),
+      scriptedReport(scriptedWindow(null, null)),
     ],
   );
   await registry.listReports();
   now += 1_000;
-  const [kept] = await registry.listReports({ forceRefresh: true });
-  expect(kept?.report).toMatchObject({
-    status: "available",
-    windows: [
-      { id: "weekly", usedPct: 30, remainingPct: 70, resetsAt: "2026-12-06T00:00:00.000Z" },
-    ],
-  });
+  const [refetched] = await registry.listReports({ forceRefresh: true });
+  expect(refetched?.report).toEqual(scriptedReport(scriptedWindow(null, null)));
 });
 
-test("a refetch takes every value it fetched, nulls aside", async () => {
+test("a fetched value with no reset time is not carried into the next fetch", async () => {
   let now = Date.parse("2026-12-02T10:00:00.000Z");
   const registry = scriptedRegistry(
     () => now,
-    [
-      { status: "available", windows: [scriptedWindow(30, "2026-12-06T00:00:00.000Z")] },
-      { status: "available", windows: [scriptedWindow(5, "2026-12-13T00:00:00.000Z")] },
-      { status: "available", windows: [scriptedWindow(0, null)] },
-    ],
+    [scriptedReport(scriptedWindow(40, null)), scriptedReport(scriptedWindow(null, null))],
   );
   await registry.listReports();
   now += 1_000;
-  const [lower] = await registry.listReports({ forceRefresh: true });
-  expect(lower?.report).toMatchObject({
-    windows: [{ usedPct: 5, remainingPct: 5, resetsAt: "2026-12-13T00:00:00.000Z" }],
-  });
-  now += 1_000;
-  const [zero] = await registry.listReports({ forceRefresh: true });
-  // A real 0% replaces the old number; only the reset the refetch didn't know is kept.
-  expect(zero?.report).toMatchObject({
-    windows: [{ usedPct: 0, remainingPct: 0, resetsAt: "2026-12-13T00:00:00.000Z" }],
-  });
+  const [refetched] = await registry.listReports({ forceRefresh: true });
+  expect(refetched?.report).toEqual(scriptedReport(scriptedWindow(null, null)));
 });
 
-test("a number whose window has since reset is not kept", async () => {
+test("a fetched number replaces an agent's reading, and a later blank fetch stays blank", async () => {
   let now = Date.parse("2026-12-02T10:00:00.000Z");
   const registry = scriptedRegistry(
     () => now,
     [
-      { status: "available", windows: [scriptedWindow(30, "2026-12-02T11:00:00.000Z")] },
-      { status: "available", windows: [scriptedWindow(null, null)] },
+      scriptedReport(scriptedWindow(null, null)),
+      scriptedReport(scriptedWindow(20, null)),
+      scriptedReport(scriptedWindow(null, null)),
     ],
+    "claude",
+  );
+  await registry.listReports({ agentId: "working" });
+  await registry.observeUsage("working", {
+    sourceId: "claude",
+    windows: [{ id: "weekly", usedPct: 50, resetsAt: null }],
+  });
+  expect((await registry.listReports())[0]?.report.windows?.[0]?.usedPct).toBe(50);
+  now += 1_000;
+  const [fetched] = await registry.listReports({ forceRefresh: true });
+  expect(fetched?.report.windows?.[0]?.usedPct).toBe(20);
+  now += 1_000;
+  const [blank] = await registry.listReports({ forceRefresh: true });
+  expect(blank?.report).toEqual(scriptedReport(scriptedWindow(null, null)));
+});
+
+test("another source's report is untouched by a Claude reading", async () => {
+  let now = Date.parse("2026-12-02T10:00:00.000Z");
+  const { registry } = envTokenRegistry(() => now);
+  registerScripted(
+    registry,
+    [scriptedReport(scriptedWindow(30, null)), scriptedReport(scriptedWindow(null, null))],
+    "other",
   );
   await registry.listReports();
+  await registry.observeUsage("working", { sourceId: "claude", windows: observedReadings });
+  now += 1_000;
+  const reports = await registry.listReports({ forceRefresh: true });
+  expect(reports.find((entry) => entry.sourceId === "other")?.report).toEqual(
+    scriptedReport(scriptedWindow(null, null)),
+  );
+  expect(usedPcts(reports.find((entry) => entry.sourceId === "claude")!)).toEqual([42, 64]);
+});
+
+test("an agent's reading stops filling the token card once its window resets", async () => {
+  let now = Date.parse("2026-12-02T10:00:00.000Z");
+  const { registry } = envTokenRegistry(() => now);
+  await registry.listReports();
+  await registry.observeUsage("working", {
+    sourceId: "claude",
+    windows: [{ id: "five_hour", usedPct: 42, resetsAt: "2026-12-02T11:00:00.000Z" }],
+  });
   now = Date.parse("2026-12-02T11:00:00.000Z");
-  const [reset] = await registry.listReports({ forceRefresh: true });
-  expect(reset?.report).toMatchObject({ windows: [{ usedPct: null, resetsAt: null }] });
+  expect(usedPcts((await registry.listReports({ forceRefresh: true }))[0]!)).toEqual([null, null]);
 });
 
 test("a held reading never overwrites a newer one the agent sent once an app listened", async () => {

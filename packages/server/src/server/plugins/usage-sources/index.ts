@@ -6,7 +6,6 @@ import type { Logger } from "pino";
 import {
   UsageReportSchema,
   type ProviderUsage,
-  type ProviderUsageWindow,
   type UsageReportEntry,
   type UsageProblem,
   type UsageReport,
@@ -82,9 +81,9 @@ export class UsageSourceRegistry {
     { sessionKey: string; reports: Promise<Map<string, KnownReport>> }
   >();
   private readonly observedRefetchAt = new Map<string, number>();
-  // Readings no cached report could take yet, by report id. The next fetch of that report fills
-  // the windows it leaves unknown with them (a login whose vendor reports no usage).
-  private readonly unplacedReadings = new Map<string, AgentObservedUsageWindow[]>();
+  // Agents' latest readings by report id. A fetch fills only the windows it leaves unknown with
+  // them (a login whose vendor reports no usage); a window the fetch knows drops its reading.
+  private readonly agentReadings = new Map<string, AgentObservedUsageWindow[]>();
   // Readings from agents no client had listed while no app listened, by agent and source. The
   // next listing places them, so they are not lost to a report nobody had fetched yet.
   private readonly unlistedReadings = new Map<string, Map<string, AgentObservedUsageWindow[]>>();
@@ -113,7 +112,7 @@ export class UsageSourceRegistry {
       this.pending,
       this.failures,
       this.observedRefetchAt,
-      this.unplacedReadings,
+      this.agentReadings,
     ];
     for (const map of keyed) {
       for (const key of map.keys()) if (key.startsWith(`${id}:`)) map.delete(key);
@@ -166,11 +165,8 @@ export class UsageSourceRegistry {
       )
         continue;
       if (observation.windows.length > 0) {
+        this.agentReadings.set(id, latestReadings(this.agentReadings.get(id), observation.windows));
         if (this.mergeObservation(id, observation.windows)) continue;
-        this.unplacedReadings.set(
-          id,
-          latestReadings(this.unplacedReadings.get(id), observation.windows),
-        );
       }
       if (refetch) this.refetchObserved(id, this.known.get(id) ?? report);
     }
@@ -455,14 +451,7 @@ export class UsageSourceRegistry {
       };
       if (entry.report.status === "available") {
         entry.successfulAt = completedAt;
-        entry.report = keepKnownValues(
-          entry.report,
-          [
-            ...(this.unplacedReadings.get(id) ?? []),
-            ...(this.successful.get(cacheKey)?.report.windows ?? []),
-          ],
-          this.now(),
-        );
+        entry.report = fillFromReadings(entry.report, this.currentReadings(id));
       } else {
         entry.lastSuccessful = this.successful.get(cacheKey);
       }
@@ -471,7 +460,7 @@ export class UsageSourceRegistry {
         this.activeCacheKeys().has(cacheKey)
       ) {
         if (entry.report.status === "available") {
-          this.unplacedReadings.delete(id);
+          this.dropFetchedReadings(id, entry.report);
           this.successful.set(cacheKey, {
             fetchedAt: completedAt,
             report: entry.report,
@@ -489,6 +478,32 @@ export class UsageSourceRegistry {
       if (this.pending.get(cacheKey) === request) this.pending.delete(cacheKey);
     });
     return request;
+  }
+
+  /** The report's agent readings whose windows have not reset. */
+  private currentReadings(id: string): AgentObservedUsageWindow[] {
+    const now = this.now();
+    const readings = (this.agentReadings.get(id) ?? []).filter(
+      (reading) => !hasReset(reading.resetsAt, now),
+    );
+    if (readings.length > 0) this.agentReadings.set(id, readings);
+    else this.agentReadings.delete(id);
+    return readings;
+  }
+
+  /** Drops the readings of windows the fetch knew: its numbers are newer. */
+  private dropFetchedReadings(
+    id: string,
+    report: Extract<UsageReport, { status: "available" }>,
+  ): void {
+    const known = new Set(
+      report.windows
+        .filter((window) => typeof window.usedPct === "number")
+        .map((window) => window.id),
+    );
+    const readings = (this.agentReadings.get(id) ?? []).filter((reading) => !known.has(reading.id));
+    if (readings.length > 0) this.agentReadings.set(id, readings);
+    else this.agentReadings.delete(id);
   }
 
   /** How long a cached entry answers: the TTL, or a backoff from 30s after consecutive errors. */
@@ -613,41 +628,23 @@ function hasReset(resetsAt: string | null | undefined, now: number): boolean {
 }
 
 /**
- * The fetched report, with each window value it left unknown taken from the first known window of
- * the same id: an earlier report, or readings an agent observed. A value whose window has reset
- * since is no longer known.
+ * The fetched report, with each window whose usage it left unknown taken from an agent's reading
+ * of that window. Windows the fetch knows, and windows no agent read, stay as fetched.
  */
-function keepKnownValues(
+function fillFromReadings(
   report: Extract<UsageReport, { status: "available" }>,
-  known: ReadonlyArray<Pick<ProviderUsageWindow, "id" | "usedPct" | "resetsAt">>,
-  now: number,
+  readings: AgentObservedUsageWindow[],
 ): Extract<UsageReport, { status: "available" }> {
-  const current = known.filter((window) => !hasReset(window.resetsAt, now));
-  const windows = report.windows.map((window) => {
-    let next = window;
-    if (typeof window.usedPct !== "number") {
-      const usedPct = current.find(
-        (candidate) => candidate.id === window.id && typeof candidate.usedPct === "number",
-      )?.usedPct;
-      if (typeof usedPct === "number")
-        next = {
-          ...next,
-          usedPct,
-          remainingPct: Math.max(0, 100 - usedPct),
-          tone: toneFromUsedPct(usedPct),
-        };
-    }
-    if (!window.resetsAt) {
-      const resetsAt = current.find(
-        (candidate) => candidate.id === window.id && candidate.resetsAt,
-      )?.resetsAt;
-      if (resetsAt) next = { ...next, resetsAt };
-    }
-    return next;
-  });
-  return windows.every((window, index) => window === report.windows[index])
-    ? report
-    : { ...report, windows };
+  if (readings.length === 0) return report;
+  const filled = mergeWindows(
+    report,
+    readings.filter((reading) =>
+      report.windows.some(
+        (window) => window.id === reading.id && typeof window.usedPct !== "number",
+      ),
+    ),
+  );
+  return filled ?? report;
 }
 
 // Inputs are opaque JSON locators. Canonical equality deduplicates discovery across scopes.
