@@ -98,8 +98,8 @@ function renderers(kit) {
   const E1 = [
     { id: 's1', caption: 'Two or more hosts — a third item after Fork in a new workspace', html: forkScreen(menuWith), notes: ['Fork on another host… forks the chat up to this turn, then opens the sheet with the history as context.'] },
     { id: 's2', caption: 'One host — the item is hidden, the menu is unchanged', html: forkScreen(menuWithout) },
-    { id: 's3', caption: 'Building the fork context failed — the sheet does not open', html: forkScreen('', { overlay: toast("Couldn't fork") }) },
-    { id: 's4', caption: 'Source host without fork context — the existing toast', html: forkScreen('', { overlay: toast("Fork isn't available") }), notes: ['A source host without agentForkContext shows Fork’s existing toast for every Fork item.'] },
+    { id: 's3', caption: 'Building the fork context failed — the sheet does not open', html: forkScreen('', { overlay: toast('Failed to fork chat') }) },
+    { id: 's4', caption: 'Source host without fork context — the existing toast', html: forkScreen('', { overlay: toast('Update the host to use this.') }), notes: ['A source host without agentForkContext shows Fork’s existing toast for every Fork item.'] },
   ]
 
   // ── comparison cells ────────────────────────────────────────────────

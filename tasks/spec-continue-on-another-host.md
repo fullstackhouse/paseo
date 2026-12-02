@@ -1,6 +1,6 @@
 # Continue on another host
 
-Status: spec only; not built. Upstreamable: nothing here is FSH-specific.
+Status: spec only; not built. Upstreamable: nothing here is FSH-specific. UI: [map](./spec-continue-on-another-host-ui-map.md), [cards](./spec-continue-on-another-host-ui-continue.md), atlas `.ai/prototypes/continue-on-another-host/`.
 
 ## Context
 
@@ -37,16 +37,16 @@ sequenceDiagram
   B-->>App: agent
 ```
 
-## Stage 1: Fork → Another host
+## Stage 1: Fork on another host
 
-Fork already has two targets: **New tab** and **New workspace** (`components/assistant-fork-menu.tsx`,
-`hooks/use-fork-agent.ts`). Add a third, **Another host…**, shown when the app has two or more hosts.
+Fork already has two targets: **Fork in a new tab** and **Fork in a new workspace** (`components/assistant-fork-menu.tsx`,
+`hooks/use-fork-agent.ts`). Add a third, **Fork on another host…**, shown when the app has two or more hosts.
 
 ```
-Fork from here
-  New tab
-  New workspace
-  Another host…    → Continue on another host sheet
+Fork (turn footer)
+  Fork in a new tab
+  Fork in a new workspace
+  Fork on another host…    → Continue on another host sheet
 ```
 
 The fork context is already plain text (`chat_history` text attachment), so it travels to any host. Images from the
