@@ -269,7 +269,7 @@ export interface PluginWorkspaceAgentCard {
   live?: boolean;
   /** When live work was last seen for this agent, in epoch milliseconds. */
   lastLiveAt?: number;
-  /** Descendant agents live in other workspaces, for an idle agent with a waiting card. */
+  /** Descendant agents live in other workspaces, for an idle agent with a waiting card. `<serverId>:<agentId>` names one on a connected host. */
   liveChildren?: string[];
 }
 
@@ -324,6 +324,8 @@ export interface PluginWorkspaceBlocker {
   url?: string;
   agentId?: string;
   workspaceId?: string;
+  /** The host `agentId` runs on, when not this one. Paseo sets it for children on connected hosts. FSH-only. */
+  serverId?: string;
   /** Colors `detail`. */
   tone?: "success" | "warning" | "danger" | "muted";
 }

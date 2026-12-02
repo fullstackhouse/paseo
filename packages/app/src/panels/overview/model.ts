@@ -15,7 +15,7 @@ import type { WorkspaceSummaryItem } from "@/plugins/workspace-summary/store";
 import type { Agent } from "@/stores/session-store";
 import type { AttentionItem } from "@/workspace-attention/model";
 import type { ReportedWork } from "@/workspace-status/reported-work";
-import { isEntryMoving, type MovementContext } from "@/workspace-status/moving";
+import { isEntryMoving, movementOf } from "@/workspace-status/moving";
 
 const ARCHIVE_ACTION_ID: GitActionId = "archive-workspace";
 
@@ -288,11 +288,11 @@ export function deriveInProgress(input: {
   liveBackgroundWork: boolean;
   now: number;
 }): InProgressRow[] {
-  const movement: MovementContext = {
+  const movement = movementOf(input.items, {
     runningAgentIds: new Set(input.agents.filter((a) => a.running).map((a) => a.agentId)),
     liveWork: input.liveBackgroundWork || input.agents.some((a) => a.jobs.length > 0),
     now: input.now,
-  };
+  });
   const rows: InProgressRow[] = [];
   for (const item of input.items) {
     for (const entry of item.inProgress ?? []) {
@@ -704,13 +704,17 @@ export function permissionResponse(action: AgentPermissionAction): AgentPermissi
 }
 
 export type BlockerTarget =
-  | { kind: "agent"; agentId: string }
+  | { kind: "agent"; agentId: string; serverId?: string }
   | { kind: "workspace"; workspaceId: string }
   | { kind: "url"; url: string };
 
 /** What pressing a Blocked by row opens: the agent, else its workspace, else the link. */
 export function blockerTarget(blocker: PluginWorkspaceBlocker): BlockerTarget | null {
-  if (blocker.agentId) return { kind: "agent", agentId: blocker.agentId };
+  if (blocker.agentId) {
+    return blocker.serverId
+      ? { kind: "agent", agentId: blocker.agentId, serverId: blocker.serverId }
+      : { kind: "agent", agentId: blocker.agentId };
+  }
   if (blocker.workspaceId) return { kind: "workspace", workspaceId: blocker.workspaceId };
   if (blocker.url) return { kind: "url", url: blocker.url };
   return null;
@@ -718,7 +722,8 @@ export function blockerTarget(blocker: PluginWorkspaceBlocker): BlockerTarget | 
 
 /** Identifies a Blocked by row: what it opens, else its label. */
 export function blockerKey(blocker: PluginWorkspaceBlocker): string {
-  return `${blocker.kind}:${blocker.agentId ?? blocker.workspaceId ?? blocker.url ?? blocker.label}`;
+  const host = blocker.serverId ? `${blocker.serverId}:` : "";
+  return `${blocker.kind}:${host}${blocker.agentId ?? blocker.workspaceId ?? blocker.url ?? blocker.label}`;
 }
 
 /**
