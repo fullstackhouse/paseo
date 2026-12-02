@@ -20,7 +20,9 @@ interface HostNavigationOwner {
   showExplorer(input: { serverId: string; workspaceId: string }): WorkspaceTabPlacement | undefined;
   createBrowser(input: { initialUrl: string }): { browserId: string };
   focusHost(serverId: string): void;
-  findPlugin(input: { serverId: string; pluginId: string }): InstalledPlugin | null;
+  isHostOnline(serverId: string): boolean;
+  /** Every installed plugin on every connected host. */
+  listPlugins(): readonly InstalledPlugin[];
   openScreen(input: {
     serverId: string;
     pluginId: string;
@@ -33,13 +35,25 @@ export function createPluginHostNavigation(
   serverId: string,
   owner: HostNavigationOwner,
 ): NonNullable<PluginSurfaceProps["navigation"]> {
+  /**
+   * The installation that renders the screen: the requested host's, or, when the caller named no host and the
+   * rendering host lacks the plugin, the first other online host's. A card on a host without the Inbox can then
+   * still open a PR in the Inbox on another host.
+   */
   function findScreen(input: { pluginId: string; screenId: string; serverId?: string }) {
-    const plugin = owner.findPlugin({
-      serverId: input.serverId ?? serverId,
-      pluginId: input.pluginId,
-    });
-    if (!plugin?.surfaces.some((surface) => surface.id === input.screenId)) return null;
-    return plugin;
+    const hasScreen = (plugin: InstalledPlugin) =>
+      plugin.id === input.pluginId &&
+      plugin.surfaces.some((surface) => surface.id === input.screenId);
+    const plugins = owner.listPlugins();
+    const targetServerId = input.serverId ?? serverId;
+    const own = plugins.find((plugin) => plugin.serverId === targetServerId && hasScreen(plugin));
+    if (own || input.serverId) return own ?? null;
+    return (
+      plugins.find(
+        (plugin) =>
+          plugin.serverId !== serverId && owner.isHostOnline(plugin.serverId) && hasScreen(plugin),
+      ) ?? null
+    );
   }
   const focusRouteHost = (route: string) => {
     const destinationServerId = parseServerIdFromPathname(route);
@@ -54,7 +68,8 @@ export function createPluginHostNavigation(
       if (!plugin)
         throw new Error(`Plugin screen is unavailable: ${input.pluginId}/${input.screenId}`);
       const { screenId, params, workspaceId, location } = parsePluginOpenScreenInput(plugin, input);
-      if (workspaceId) {
+      // A workspace id names a workspace on the rendering host, so a screen from another host opens on its own.
+      if (workspaceId && plugin.serverId === (input.serverId ?? serverId)) {
         const placement =
           location === "explorer"
             ? owner.showExplorer({ serverId: plugin.serverId, workspaceId })
