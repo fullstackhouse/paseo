@@ -28,6 +28,7 @@ import {
 import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { useIsCompactFormFactor } from "@/constants/layout";
+import { HostLoadCompact } from "@/host-load/compact-load";
 import { useLocalDaemonServerId } from "@/hooks/use-is-local-daemon";
 import { defaultHostAppearance, resolveHostIcon, type HostAppearance } from "@/hosts/appearance";
 import { HostConnectionLine, HostIconGlyph, HostLatencyLabel } from "@/hosts/host-icon";
@@ -77,6 +78,8 @@ export interface HostPickerOptionProps {
   serverId: string;
   label: string;
   appearance: HostAppearance;
+  /** FSH: the host's CPU and RAM in the row, for the sidebar's Hosts menu. */
+  showLoad?: boolean;
   selected?: boolean;
   active: boolean;
   onPress: () => void;
@@ -87,6 +90,7 @@ export function HostPickerOption({
   serverId,
   label,
   appearance,
+  showLoad = false,
   selected,
   active,
   onPress,
@@ -136,6 +140,7 @@ export function HostPickerOption({
           <HostConnectionLine serverId={serverId} />
         </View>
         <View style={styles.hostTrailing}>
+          {showLoad ? <HostLoadCompact serverId={serverId} /> : null}
           <HostLatencyLabel serverId={serverId} />
           {selected ? <ThemedCheck size={ICON_SIZE.sm} uniProps={mutedIconMapping} /> : null}
         </View>
@@ -288,6 +293,7 @@ export interface HostPickerProps {
   includeEnableBuiltInDaemon?: boolean;
   onEnableBuiltInDaemon?: () => void;
   showActiveConnection?: boolean;
+  showLoad?: boolean;
   searchable?: boolean;
   title?: string;
   desktopPlacement?: ComboboxProps["desktopPlacement"];
@@ -311,6 +317,7 @@ export function HostPicker({
   onManageHosts,
   includeEnableBuiltInDaemon,
   onEnableBuiltInDaemon,
+  showLoad,
   searchable,
   title,
   desktopPlacement = "bottom-start",
@@ -437,6 +444,7 @@ export function HostPicker({
           serverId={option.id}
           label={option.label}
           appearance={appearance}
+          showLoad={showLoad === true}
           selected={selected}
           active={active}
           onPress={onPress}
@@ -451,6 +459,7 @@ export function HostPicker({
       hostOptionTestID,
       manageHostsAction,
       orderedHosts.length,
+      showLoad,
     ],
   );
 

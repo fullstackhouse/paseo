@@ -2033,6 +2033,11 @@ export const DiagnosticsRequestSchema = z.object({
   requestId: z.string(),
 });
 
+export const DaemonGetResourceUsageRequestSchema = z.object({
+  type: z.literal("daemon.get_resource_usage.request"),
+  requestId: z.string(),
+});
+
 export const PluginCatalogGetRequestSchema = z.object({
   type: z.literal("plugin.catalog.get.request"),
   requestId: z.string(),
@@ -4625,6 +4630,7 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   HubManagementDaemonDisconnectRequestSchema,
   HubManagementDaemonPermissionsUpdateRequestSchema,
   DiagnosticsRequestSchema,
+  DaemonGetResourceUsageRequestSchema,
   PluginCatalogGetRequestSchema,
   PluginListRequestSchema,
   PluginLogsGetRequestSchema,
@@ -5347,6 +5353,8 @@ export const ServerInfoStatusPayloadSchema = z
         uploadedImageAttachments: z.boolean().optional(),
         // COMPAT(checkoutCreateInitialBranch): added in v0.15.4 (FSH fork), remove gate after 2027-05-20.
         checkoutCreateInitialBranch: z.boolean().optional(),
+        // COMPAT(hostResourceUsage): added in v0.17.2 (FSH fork), remove gate after 2027-06-02.
+        hostResourceUsage: z.boolean().optional(),
       })
       .optional(),
   })
@@ -7004,6 +7012,60 @@ export const DaemonConfigReloadResponseSchema = z.object({
       appliedPaths: z.array(z.string()),
       restartRequiredPaths: z.array(z.string()),
       overrideControlledPaths: z.array(z.string()),
+    })
+    .passthrough(),
+});
+
+/** Live load of one host. A fact the daemon could not read is omitted, never zeroed. */
+export const HostResourceUsageSchema = z
+  .object({
+    sampledAt: z.string(),
+    cpu: z
+      .object({
+        cores: z.number(),
+        /** Busy share of all cores over the last sample window, 0-100. */
+        usagePercent: z.number().optional(),
+        /** 1, 5 and 15 minute load averages. Absent on Windows. */
+        loadAverage: z.array(z.number()).optional(),
+      })
+      .passthrough(),
+    memory: z.object({ totalBytes: z.number(), usedBytes: z.number() }).passthrough(),
+    /** One entry per volume holding Paseo's home or a workspace. */
+    disks: z.array(
+      z.object({ path: z.string(), totalBytes: z.number(), freeBytes: z.number() }).passthrough(),
+    ),
+    /**
+     * Processes the daemon started, grouped by the workspace whose directory they run in.
+     * `kind` is "workspace", "paseo" (the daemon and terminal worker) or "other" (a child
+     * running outside every workspace). Clients treat an unknown kind as "other".
+     * Absent where the daemon cannot list processes (Windows).
+     */
+    groups: z
+      .array(
+        z
+          .object({
+            kind: z.string(),
+            workspaceId: z.string().optional(),
+            name: z.string(),
+            /** Share of one core, like `top`: 250 means two and a half cores busy. */
+            cpuPercent: z.number().optional(),
+            rssBytes: z.number(),
+            processCount: z.number(),
+            runningAgents: z.number(),
+          })
+          .passthrough(),
+      )
+      .optional(),
+  })
+  .passthrough();
+
+export const DaemonGetResourceUsageResponseSchema = z.object({
+  type: z.literal("daemon.get_resource_usage.response"),
+  payload: z
+    .object({
+      requestId: z.string(),
+      usage: HostResourceUsageSchema.nullable(),
+      error: z.string().nullable(),
     })
     .passthrough(),
 });
@@ -9363,6 +9425,7 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   HubManagementDaemonDisconnectResponseSchema,
   HubManagementDaemonPermissionsUpdateResponseSchema,
   DiagnosticsResponseSchema,
+  DaemonGetResourceUsageResponseSchema,
   GetDaemonConfigResponseMessageSchema,
   SetDaemonConfigResponseMessageSchema,
   ReadProjectConfigResponseMessageSchema,
@@ -9683,6 +9746,8 @@ export type DaemonConfigReloadResponse = z.infer<typeof DaemonConfigReloadRespon
 export type DaemonAuthPasswordSetRequest = z.infer<typeof DaemonAuthPasswordSetRequestSchema>;
 export type DaemonAuthPasswordSetResponse = z.infer<typeof DaemonAuthPasswordSetResponseSchema>;
 export type DiagnosticsResponse = z.infer<typeof DiagnosticsResponseSchema>;
+export type HostResourceUsage = z.infer<typeof HostResourceUsageSchema>;
+export type DaemonGetResourceUsageResponse = z.infer<typeof DaemonGetResourceUsageResponseSchema>;
 export type GetProvidersSnapshotResponseMessage = z.infer<
   typeof GetProvidersSnapshotResponseMessageSchema
 >;
