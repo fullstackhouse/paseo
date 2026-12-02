@@ -142,10 +142,15 @@ export class UsageSourceRegistry {
     if (!listening && !this.byAgent.has(agentId)) {
       if (observation.windows.length === 0) return;
       const readings = this.unlistedReadings.get(agentId) ?? new Map();
-      readings.set(observation.sourceId, observation.windows);
+      readings.set(
+        observation.sourceId,
+        latestReadings(readings.get(observation.sourceId), observation.windows),
+      );
       this.unlistedReadings.set(agentId, readings);
       return;
     }
+    // This reading is newer than any held for the agent, so a held one must not land after it.
+    this.unlistedReadings.get(agentId)?.delete(observation.sourceId);
     await this.placeObservation(await this.observedReports(agentId), observation, listening);
   }
 
@@ -162,7 +167,10 @@ export class UsageSourceRegistry {
         continue;
       if (observation.windows.length > 0) {
         if (this.mergeObservation(id, observation.windows)) continue;
-        this.unplacedReadings.set(id, observation.windows);
+        this.unplacedReadings.set(
+          id,
+          latestReadings(this.unplacedReadings.get(id), observation.windows),
+        );
       }
       if (refetch) this.refetchObserved(id, this.known.get(id) ?? report);
     }
@@ -175,8 +183,11 @@ export class UsageSourceRegistry {
     await Promise.all(
       pending.map(async ([agentId, readings]) => {
         const reports = await this.observedReports(agentId);
-        for (const [sourceId, windows] of readings)
-          await this.placeObservation(reports, { sourceId, windows }, false);
+        for (const [sourceId, held] of readings) {
+          const windows = held.filter((window) => !hasReset(window.resetsAt, this.now()));
+          if (windows.length > 0)
+            await this.placeObservation(reports, { sourceId, windows }, false);
+        }
       }),
     );
   }
@@ -587,6 +598,20 @@ function mergeWindows(
   return { ...rest, windows };
 }
 
+/** Held readings updated with newer ones, window by window. */
+function latestReadings(
+  held: AgentObservedUsageWindow[] | undefined,
+  newer: AgentObservedUsageWindow[],
+): AgentObservedUsageWindow[] {
+  const ids = new Set(newer.map((window) => window.id));
+  return [...newer, ...(held ?? []).filter((window) => !ids.has(window.id))];
+}
+
+/** Whether a window with this reset time has reset by `now`. Unknown resets never have. */
+function hasReset(resetsAt: string | null | undefined, now: number): boolean {
+  return !!resetsAt && Date.parse(resetsAt) <= now;
+}
+
 /**
  * The fetched report, with each window value it left unknown taken from the first known window of
  * the same id: an earlier report, or readings an agent observed. A value whose window has reset
@@ -597,9 +622,7 @@ function keepKnownValues(
   known: ReadonlyArray<Pick<ProviderUsageWindow, "id" | "usedPct" | "resetsAt">>,
   now: number,
 ): Extract<UsageReport, { status: "available" }> {
-  const current = known.filter(
-    (window) => !window.resetsAt || !(Date.parse(window.resetsAt) <= now),
-  );
+  const current = known.filter((window) => !hasReset(window.resetsAt, now));
   const windows = report.windows.map((window) => {
     let next = window;
     if (typeof window.usedPct !== "number") {

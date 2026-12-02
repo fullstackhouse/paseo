@@ -1327,3 +1327,52 @@ test("a number whose window has since reset is not kept", async () => {
   const [reset] = await registry.listReports({ forceRefresh: true });
   expect(reset?.report).toMatchObject({ windows: [{ usedPct: null, resetsAt: null }] });
 });
+
+test("a held reading never overwrites a newer one the agent sent once an app listened", async () => {
+  let now = 0;
+  const { registry } = observedUsageRegistry(() => now);
+  await registry.listReports();
+  now = 1_000;
+  // No app listening, and no client listed the agent: the reading is held.
+  await registry.observeUsage("working", {
+    sourceId: "claude",
+    windows: [{ id: "five_hour", usedPct: 40, resetsAt: null }],
+  });
+  const stop = registry.subscribe(() => {});
+  now = 2_000;
+  await registry.observeUsage("working", {
+    sourceId: "claude",
+    windows: [{ id: "five_hour", usedPct: 45, resetsAt: null }],
+  });
+  const [work] = await registry.listReports();
+  expect(work?.report.windows?.[0]?.usedPct).toBe(45);
+  stop();
+});
+
+test("a held reading whose window has since reset is not placed", async () => {
+  let now = Date.parse("2026-12-02T10:00:00.000Z");
+  const { registry } = observedUsageRegistry(() => now);
+  await registry.listReports();
+  await registry.observeUsage("working", {
+    sourceId: "claude",
+    windows: [{ id: "five_hour", usedPct: 99, resetsAt: "2026-12-02T10:01:00.000Z" }],
+  });
+  // Still within the cached report's five minutes, past the reading's reset.
+  now = Date.parse("2026-12-02T10:02:00.000Z");
+  const [work] = await registry.listReports();
+  expect(work?.report.windows?.[0]?.usedPct).toBe(10);
+});
+
+test("readings waiting for a token-only card keep each window's latest value", async () => {
+  const now = Date.parse("2026-12-02T10:00:00.000Z");
+  const { registry } = envTokenRegistry(() => now);
+  await registry.observeUsage("working", {
+    sourceId: "claude",
+    windows: [{ id: "weekly", usedPct: 64, resetsAt: null }],
+  });
+  await registry.observeUsage("working", {
+    sourceId: "claude",
+    windows: [{ id: "five_hour", usedPct: 42, resetsAt: null }],
+  });
+  expect(usedPcts((await registry.listReports())[0]!)).toEqual([42, 64]);
+});
