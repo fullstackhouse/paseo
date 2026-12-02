@@ -13,6 +13,7 @@ import {
   type ContinueHostInput,
   type ContinueProject,
   type ContinueSource,
+  withContinuePrompt,
 } from "./form-model";
 
 const SOURCE: ContinueSource = {
@@ -279,5 +280,13 @@ describe("openContinueForm", () => {
     });
     model.setProject("notes");
     expect(model.getState().where).toBe("main");
+  });
+});
+
+describe("withContinuePrompt", () => {
+  it("ends the history with the instruction line, ready to type after", () => {
+    expect(
+      withContinuePrompt("User: fix the build\nAssistant: done\n\n", "Continue from here:"),
+    ).toBe("User: fix the build\nAssistant: done\n\nContinue from here: ");
   });
 });

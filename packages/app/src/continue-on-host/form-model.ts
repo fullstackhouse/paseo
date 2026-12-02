@@ -335,3 +335,11 @@ export function openContinueForm(snapshot: ContinueFormSnapshot): ContinueFormMo
     },
   };
 }
+
+/**
+ * A fork hands over history only, so the new agent has nothing to act on. End the context with an
+ * instruction line for the human to finish (decision A5 on PR #360).
+ */
+export function withContinuePrompt(history: string, prompt: string): string {
+  return `${history.trimEnd()}\n\n${prompt} `;
+}

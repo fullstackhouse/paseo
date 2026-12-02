@@ -2628,6 +2628,7 @@ export const es: TranslationResources = {
     },
   },
   continueOnHost: {
+    continueFromHere: "Continúa desde aquí:",
     title: "Continuar en otro host",
     host: "Host",
     chooseHost: "Elige un host",

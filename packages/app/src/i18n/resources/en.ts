@@ -2624,6 +2624,7 @@ export const en = {
     },
   },
   continueOnHost: {
+    continueFromHere: "Continue from here:",
     title: "Continue on another host",
     host: "Host",
     chooseHost: "Choose a host",

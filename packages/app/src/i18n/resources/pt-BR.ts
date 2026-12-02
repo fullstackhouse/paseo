@@ -2613,6 +2613,7 @@ export const ptBR: TranslationResources = {
     },
   },
   continueOnHost: {
+    continueFromHere: "Continue a partir daqui:",
     title: "Continuar em outro host",
     host: "Host",
     chooseHost: "Escolha um host",

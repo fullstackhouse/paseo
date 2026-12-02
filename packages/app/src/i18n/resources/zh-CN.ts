@@ -2548,6 +2548,7 @@ export const zhCN: TranslationResources = {
     },
   },
   continueOnHost: {
+    continueFromHere: "从这里继续:",
     title: "在另一台主机上继续",
     host: "主机",
     chooseHost: "选择主机",

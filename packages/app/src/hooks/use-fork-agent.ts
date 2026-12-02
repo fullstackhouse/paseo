@@ -9,7 +9,7 @@ import type { AssistantForkTarget } from "@/components/assistant-fork-menu";
 import type { ToastApi } from "@/components/toast-host";
 import type { AgentScreenAgent } from "@/hooks/use-agent-screen-state-machine";
 import { useStableEvent } from "@/hooks/use-stable-event";
-import type { ContinueSource } from "@/continue-on-host/form-model";
+import { type ContinueSource, withContinuePrompt } from "@/continue-on-host/form-model";
 import { useContinueOnHostStore } from "@/continue-on-host/store";
 import { useHostFeature } from "@/runtime/host-features";
 import { useHosts } from "@/runtime/host-runtime";
@@ -120,6 +120,7 @@ function buildContinueSource(input: {
   projectKey: string | null;
   payload: Awaited<ReturnType<DaemonClient["buildAgentForkContext"]>>;
   missingAttachmentMessage: string;
+  continuePrompt: string;
 }): ContinueSource {
   const { agent, payload } = input;
   if (!payload.attachment) {
@@ -136,7 +137,7 @@ function buildContinueSource(input: {
     model: agent.runtimeInfo?.model ?? agent.model ?? null,
     projectKey: input.projectKey,
     boundary: { messageId: payload.boundaryMessageId, cursor: payload.boundaryCursor ?? null },
-    context: payload.attachment.text,
+    context: withContinuePrompt(payload.attachment.text, input.continuePrompt),
     contextTitle: payload.attachment.title ?? null,
   };
 }
@@ -199,6 +200,7 @@ export function useForkAgent(
             projectKey: resolveSourceProjectKey({ serverId, workspaceId, agent }),
             payload,
             missingAttachmentMessage: t("message.actions.forkFailed"),
+            continuePrompt: t("continueOnHost.continueFromHere"),
           }),
         );
         return;

@@ -2629,6 +2629,7 @@ export const fr: TranslationResources = {
     },
   },
   continueOnHost: {
+    continueFromHere: "Continuer à partir d’ici :",
     title: "Continuer sur un autre hôte",
     host: "Hôte",
     chooseHost: "Choisir un hôte",

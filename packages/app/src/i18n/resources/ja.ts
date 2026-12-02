@@ -2602,6 +2602,7 @@ export const ja: TranslationResources = {
     },
   },
   continueOnHost: {
+    continueFromHere: "ここから続けてください:",
     title: "別のホストで続ける",
     host: "ホスト",
     chooseHost: "ホストを選択",

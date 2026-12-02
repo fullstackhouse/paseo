@@ -2573,6 +2573,7 @@ export const ar: TranslationResources = {
     },
   },
   continueOnHost: {
+    continueFromHere: "تابع من هنا:",
     title: "المتابعة على مضيف آخر",
     host: "المضيف",
     chooseHost: "اختر مضيفًا",

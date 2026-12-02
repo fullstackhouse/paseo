@@ -2586,6 +2586,7 @@ export const ko: TranslationResources = {
     },
   },
   continueOnHost: {
+    continueFromHere: "여기서부터 계속하세요:",
     title: "다른 호스트에서 계속",
     host: "호스트",
     chooseHost: "호스트 선택",

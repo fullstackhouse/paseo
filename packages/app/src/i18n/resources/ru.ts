@@ -2613,6 +2613,7 @@ export const ru: TranslationResources = {
     },
   },
   continueOnHost: {
+    continueFromHere: "Продолжи отсюда:",
     title: "Продолжить на другом хосте",
     host: "Хост",
     chooseHost: "Выберите хост",
