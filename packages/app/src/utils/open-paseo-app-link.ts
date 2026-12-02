@@ -2,6 +2,12 @@ import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store"
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { openExternalUrl } from "@/utils/open-external-url";
 import { parsePaseoAppLink, type PaseoAppLink } from "@/utils/paseo-app-link";
+import {
+  filePathFromFileUrl,
+  findWorkspaceForFile,
+  type WorkspaceFileTarget,
+} from "@/utils/file-url-link";
+import { useSessionStore } from "@/stores/session-store";
 import { requestWorkspaceRecoveryFromLink } from "@/workspace-recovery/link-requests";
 
 export interface AppLinkNavigation {
@@ -34,27 +40,59 @@ export function openPaseoAppLink(link: PaseoAppLink): void {
 
 export interface LinkOpeners {
   openAppLink: (link: PaseoAppLink) => void;
+  /** The workspace file a `file://` link names, or null when no open workspace holds it. */
+  findWorkspaceFile: (path: string) => WorkspaceFileTarget | null;
+  openWorkspaceFile: (target: WorkspaceFileTarget) => void;
   openExternal: (url: string) => Promise<void>;
+}
+
+/** Opens a file in its workspace's file tab, so HTML gets the preview on every platform. */
+export function openWorkspaceFile(target: WorkspaceFileTarget): void {
+  const workspace = { serverId: target.serverId, workspaceId: target.workspaceId };
+  requestWorkspaceRecoveryFromLink(workspace);
+  navigateToWorkspace({ ...workspace, target: { kind: "file", path: target.path } });
+}
+
+function findOpenWorkspaceFile(path: string): WorkspaceFileTarget | null {
+  const sessions = useSessionStore.getState().sessions;
+  return findWorkspaceForFile(
+    path,
+    Object.entries(sessions).map(([serverId, session]) => ({
+      serverId,
+      workspaces: session?.workspaces.values() ?? [],
+    })),
+  );
 }
 
 const DEFAULT_LINK_OPENERS: LinkOpeners = {
   openAppLink: openPaseoAppLink,
+  findWorkspaceFile: findOpenWorkspaceFile,
+  openWorkspaceFile,
   openExternal: openExternalUrl,
 };
 
-/** Sends a `paseo://` workspace or agent link to `openAppLink`, and any other URL to `openExternal`. */
+/**
+ * Sends a `paseo://` workspace or agent link to `openAppLink`, a `file://` link inside a workspace
+ * to that workspace's file tab, and any other URL to `openExternal`.
+ */
 export async function openLinkWith(url: string, openers: LinkOpeners): Promise<void> {
   const appLink = parsePaseoAppLink(url);
   if (appLink) {
     openers.openAppLink(appLink);
     return;
   }
+  const filePath = filePathFromFileUrl(url);
+  const workspaceFile = filePath ? openers.findWorkspaceFile(filePath) : null;
+  if (workspaceFile) {
+    openers.openWorkspaceFile(workspaceFile);
+    return;
+  }
   await openers.openExternal(url);
 }
 
 /**
- * Opens `paseo://` workspace and agent links in the app, and http(s) links outside it.
- * Other URLs, including `paseo://` links to anything else, are ignored.
+ * Opens `paseo://` workspace and agent links and `file://` links inside a workspace in the app, and
+ * http(s) links outside it. Other URLs, including `paseo://` links to anything else, are ignored.
  */
 export function openUrlOrPaseoAppLink(url: string): Promise<void> {
   return openLinkWith(url, DEFAULT_LINK_OPENERS);

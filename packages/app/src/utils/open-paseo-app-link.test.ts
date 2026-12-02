@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PaseoAppLink } from "@/utils/paseo-app-link";
+import type { WorkspaceFileTarget } from "@/utils/file-url-link";
 import {
   openLinkWith,
   openPaseoAppLinkWith,
@@ -7,14 +8,27 @@ import {
   type LinkOpeners,
 } from "./open-paseo-app-link";
 
-function recordingOpeners(): LinkOpeners & { appLinks: PaseoAppLink[]; externalUrls: string[] } {
+function recordingOpeners(): LinkOpeners & {
+  appLinks: PaseoAppLink[];
+  files: WorkspaceFileTarget[];
+  externalUrls: string[];
+} {
   const appLinks: PaseoAppLink[] = [];
+  const files: WorkspaceFileTarget[] = [];
   const externalUrls: string[] = [];
   return {
     appLinks,
+    files,
     externalUrls,
     openAppLink: (link) => {
       appLinks.push(link);
+    },
+    findWorkspaceFile: (path) =>
+      path.startsWith("/repo/")
+        ? { serverId: "srv_1", workspaceId: "wks_1", path: path.slice("/repo/".length) }
+        : null,
+    openWorkspaceFile: (target) => {
+      files.push(target);
     },
     openExternal: async (url) => {
       externalUrls.push(url);
@@ -37,6 +51,22 @@ describe("openLinkWith", () => {
       { kind: "workspace", serverId: "srv_1", workspaceId: "wks_1" },
     ]);
     expect(openers.externalUrls).toEqual([]);
+  });
+
+  it("opens a file link in the workspace that holds the file", async () => {
+    const openers = recordingOpeners();
+    await openLinkWith("file:///repo/.ai/prototypes/x/index.html", openers);
+    expect(openers.files).toEqual([
+      { serverId: "srv_1", workspaceId: "wks_1", path: ".ai/prototypes/x/index.html" },
+    ]);
+    expect(openers.externalUrls).toEqual([]);
+  });
+
+  it("hands a file link outside every workspace to the external opener", async () => {
+    const openers = recordingOpeners();
+    await openLinkWith("file:///elsewhere/a.html", openers);
+    expect(openers.files).toEqual([]);
+    expect(openers.externalUrls).toEqual(["file:///elsewhere/a.html"]);
   });
 
   it("hands other links to the external opener", async () => {

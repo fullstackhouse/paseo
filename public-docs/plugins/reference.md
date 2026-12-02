@@ -387,7 +387,8 @@ Call the function directly from a user interaction so the browser permits a new 
 
 Both also take Paseo app links. `paseo://h/<server>/workspace/<id>` and
 `paseo://h/<server>/agent/<id>` open that workspace or agent inside the app instead of the OS
-opener. An archived workspace shows its recovery state.
+opener. An archived workspace shows its recovery state. A `file://` link to a file inside an open workspace opens
+that file in the workspace, on every platform.
 
 | Platform      | External links                     | `navigation.openBrowser`                         |
 | ------------- | ---------------------------------- | ------------------------------------------------ |
