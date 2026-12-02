@@ -543,18 +543,12 @@
 .hl-hname { font-size: 14.5px; }
 .hl-hl-meters { display: flex; gap: 28px; font-size: 13px; }
 .hl-hint { font-size: 12.5px; color: var(--app-fg-muted); }
-/* Settings → Sidebar */
-.hl-rowmain { display: flex; align-items: center; gap: 10px; }
-.hl-rowmain svg { color: var(--app-fg-muted); }
-.hl-rowact { display: flex; align-items: center; gap: 4px; }
-.hl-ib { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--radius-md); color: var(--app-fg-muted); }
-.hl-ib.is-off { opacity: 0.35; }
-.hl-ib svg { width: 15px; height: 15px; }
-.hl-switch { width: 38px; height: 22px; margin-left: 8px; border-radius: 99px; background: var(--app-gray-300); padding: 2px; display: flex; }
-.hl-switch i { width: 18px; height: 18px; border-radius: 99px; background: var(--background); box-shadow: var(--shadow-xs); }
-.hl-switch.is-on { background: var(--primary); justify-content: flex-end; }
-/* sidebar (E2): a sidebar-only frame */
-.hl-frame-side .hl-win { width: 320px; height: 560px; zoom: calc(var(--hl-scale, 1) * 1.5); flex-direction: column; background: var(--app-surface2); border-right: 1px solid var(--app-line); }
+/* About host rows (E1): the whole row is pressable */
+.hl-hrow-press .hl-hrow { padding: 0; flex: 1; min-width: 0; }
+.hl-hrow-press.is-hover { background: var(--app-surface2); }
+/* Hosts menu (E4): sidebar plus the popover over its footer */
+.hl-frame-menu .hl-win { width: 720px; height: 560px; zoom: calc(var(--hl-scale, 1) * 1.6); }
+.hl-side { width: 320px; flex: none; display: flex; flex-direction: column; background: var(--app-surface2); border-right: 1px solid var(--app-line); }
 .hl-chrome { display: flex; align-items: center; gap: 7px; padding: 12px 14px 8px; }
 .hl-chrome i { width: 11px; height: 11px; border-radius: 99px; background: var(--app-surface3); }
 .hl-chrome span { margin-left: auto; color: var(--app-fg-muted); display: inline-flex; }
@@ -571,7 +565,19 @@
 .hl-ws-title { flex: 1; min-width: 0; }
 .hl-ws-time { font-size: 12px; color: var(--app-fg-muted); }
 .hl-spacer { flex: 1; }
-.hl-foot-row { margin: 0 8px; }
-.hl-meter-foot { display: flex; gap: 16px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--app-line); font-size: 13px; }
 .hl-foot-icons { display: flex; justify-content: space-between; padding: 12px 16px; border-top: 1px solid var(--app-line); color: var(--app-fg-muted); }
 .hl-foot-icons span { display: flex; gap: 16px; }
+.hl-foot-icons b { display: inline-flex; font-weight: 400; color: var(--app-fg); }
+.hl-hm { position: absolute; left: 40px; bottom: 50px; width: 360px; padding: 4px; background: var(--background); border: 1px solid var(--app-line); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); }
+.hl-hm-row { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border-radius: var(--radius-md); white-space: nowrap; }
+.hl-hm-row.is-active { background: var(--app-surface2); }
+.hl-hm-row .hl-dot { margin: 0 4px 0 0; flex: none; }
+.hl-dot.is-off { background: var(--app-gray-300); }
+.hl-hm-name { flex: none; }
+.hl-hm-addr { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--app-fg-muted); }
+.hl-hm-load { display: flex; align-items: baseline; gap: 4px; font-size: 12px; color: var(--app-fg-muted); }
+.hl-hm-load b { font-weight: 400; margin-right: 4px; font-variant-numeric: tabular-nums; }
+.hl-t-text-warn { color: var(--status-warning-icon); } .hl-t-text-danger { color: var(--status-error-icon); }
+.hl-hm-gear { display: inline-flex; color: var(--app-fg-muted); }
+.hl-hm-gear svg { width: 14px; height: 14px; }
+.hl-hm-add svg { color: var(--app-fg-muted); }

@@ -25,3 +25,5 @@ workspace is the cause.
 
 - 2026-12-02: written after the implementation (A1: overview + per-host page + sidebar meter; A2: disk + per-agent
   CPU/RAM, delivered per workspace; A4: worktree folder sizes skipped).
+- 2026-12-02: sidebar footer meter dropped; About's Connected hosts rows carry the meters and the Hosts menu shows
+  each host's CPU and RAM (user feedback on PR #352).

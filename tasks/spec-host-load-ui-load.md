@@ -5,10 +5,11 @@ Map: [spec-host-load-ui-map.md](./spec-host-load-ui-map.md). Spec: [spec-host-lo
 ## Area-wide
 
 - **Who.** Someone running agents on one or more hosts who wants to know whether a host is overloaded and why.
-- **Device.** Desktop first; the same pages render on mobile, the sidebar row sits in the drawer's footer.
-- **Freshness.** Values refresh every 3 s while visible, and polling stops while the app is in the background.
-- **Thresholds.** A meter turns warning at 80% and danger at 90%. Inline meters (sidebar, About) stay grey below
-  80%; the Load page meters are always coloured.
+- **Device.** Desktop first; the same pages render on mobile, the Hosts menu opens from the drawer's footer.
+- **Freshness.** Values refresh every 3 s while visible (the Hosts menu only while it is open), and polling stops while the app is
+  in the background.
+- **Thresholds.** A meter turns warning at 80% and danger at 90%. About's inline meters stay grey and the Hosts menu's
+  figures stay muted below 80%; the Load page meters are always coloured.
 - **Unknown.** A value the host could not read shows "—", never 0.
 - **Old hosts.** A host without the feature shows "Update this host to see its load".
 - **Permissions.** `daemon.read` on the host.
@@ -23,7 +24,7 @@ Map: [spec-host-load-ui-map.md](./spec-host-load-ui-map.md). Spec: [spec-host-lo
   of one core, so 200% is two cores. "Paseo" is the daemon and terminal worker; "Other" is anything they started
   outside every workspace.
 - **Feature.** `daemon.read`
-- **Get here.** Host settings → Load; the sidebar meter; a host row on Settings → About.
+- **Get here.** A Connected hosts row on Settings → About; host settings → Load.
 - **Shows.** Title "Load"; Resources card with three meters; Workspaces section with an info tip and columns Name,
   CPU, Memory, Procs, Agents.
 - **Scenarios.** A test suite pegs four cores in one worktree; a host at 94% memory with three agents running.
@@ -35,35 +36,27 @@ Map: [spec-host-load-ui-map.md](./spec-host-load-ui-map.md). Spec: [spec-host-lo
 
 ## E1 Settings · About (P1)
 
-- **Short.** Every host's load at a glance.
-- **Change.** Changed — a Host load card is new above Connected hosts: one row per host with CPU, RAM and the
-  fullest disk.
-- **Extended.** Each row links to that host's Load page. Meters are grey until a value reaches 80%.
+- **Short.** Every host's load at a glance, in the Connected hosts list.
+- **Change.** Changed — each Connected hosts row gains a line of CPU, RAM and Disk meters under the host name, and
+  the whole row opens that host's Load page.
+- **Extended.** Disk is the host's fullest disk. Meters are grey until a value reaches 80%. The row highlights on
+  hover. The version stays on the right.
 - **Get here.** Settings → About.
-- **Shows.** Host load card: host name, then CPU, RAM and Disk meters with their percent. Connected hosts below,
-  unchanged.
+- **Shows.** About card, unchanged. Connected hosts: per host its name, then "CPU [bar] 13% RAM [bar] 47% Disk
+  [bar] 68%", and its version on the right.
 - **Variants.** Two hosts, one overloaded; one host offline; one host on an old version.
-- **Edge cases.** An offline host shows "Host is offline" in place of its meters. An old host shows "Update this
-  host to see its load".
+- **Edge cases.** An offline host shows no meters; its row says "Offline" where the version was. A host too old to
+  report shows "Update this host to see its load" under its name.
 
-## E2 Sidebar footer (P1)
+## E4 Hosts menu (P1)
 
-- **Short.** The active host's CPU and RAM, always in view.
-- **Change.** Changed — a Host load row is new above the footer icons, on by default.
-- **Extended.** Shows the host of the active workspace, else the first connected host that reports load. Clicking
-  it opens that host's Load page. Hidden while no connected host supports the feature.
-- **Get here.** Always visible at the bottom of the sidebar.
-- **Shows.** "CPU" bar and percent, "RAM" bar and percent, on one line.
-- **Variants.** Normal; CPU in warning; CPU in danger; together with the Usage row.
-- **Edge cases.** The active host goes offline → the row switches to the next connected host that reports load,
-  or disappears when there is none.
-
-## E3 Settings · Sidebar (P1)
-
-- **Short.** Where the Host load row is hidden, shown or moved.
-- **Change.** Changed — the Footer card lists a Host load row after Usage, shown by default.
-- **Extended.** Same controls as every footer row: show/hide and move up/down. Hiding it is per device.
-- **Get here.** Settings → Sidebar.
-- **Shows.** Footer card: Usage (hidden), Host load (shown), plugin rows.
-- **Variants.** Default; Host load hidden.
-- **Edge cases.** None beyond the other footer rows.
+- **Short.** Each host's CPU and RAM, one click from anywhere.
+- **Change.** Changed — each host row gains "CPU 11% RAM 47%" before its gear button.
+- **Extended.** The popover opened by the server icon in the sidebar footer. Figures are small and muted, and a
+  value turns warning at 80% and danger at 90%. They refresh only while the menu is open. Clicking a row still
+  switches host; the gear opens that host's settings, where Load is one section.
+- **Get here.** The server icon in the sidebar footer.
+- **Shows.** Per host: status dot, host name, its address truncated in muted text, CPU and RAM, gear button.
+  "Add host" below the rows.
+- **Variants.** Normal; one host with CPU in danger; a host offline or too old, without figures.
+- **Edge cases.** An offline host, or one too old to report, shows no figures; the row is otherwise unchanged.

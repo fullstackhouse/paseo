@@ -1,6 +1,6 @@
-// Shared .hl- primitives for the host load mockups (L1 Load page, E1 About, E2 sidebar footer, E3 Settings → Sidebar).
+// Shared .hl- primitives for the host load mockups (L1 Load page, E1 About, E4 Hosts menu).
 // Anatomy follows packages/app/src/screens/settings (settings shell, cards, rows), the Load and About sections,
-// components/sidebar and screens/settings/sidebar/sidebar-nav-section.tsx. Light theme. Data is fictional.
+// components/sidebar and components/hosts/host-picker.tsx. Light theme. Data is fictional.
 
 export const HL_ICONS = {
   'arrow-left': '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
@@ -42,7 +42,7 @@ export const toneOf = (pct) => (pct >= 90 ? 'danger' : pct >= 80 ? 'warn' : 'ok'
 
 export function hlPieces({ ic, esc, change }) {
   // ── meters ──────────────────────────────────────────────────────────
-  // Load page meters are always coloured; inline meters (E1, E2) stay grey below 80%.
+  // Load page meters are always coloured; inline meters (E1) stay grey below 80%.
   const bar = (pct, inline = false) => {
     const t = toneOf(pct)
     const cls = inline && t === 'ok' ? 'grey' : t
@@ -74,20 +74,26 @@ export function hlPieces({ ic, esc, change }) {
   const section = (title, body, { info = false, attr = '' } = {}) => `<section class="hl-section"${attr}><div class="hl-label">${esc(title)}${info ? ic('info') : ''}</div>${body}</section>`
   const card = (inner, cls = '') => `<div class="hl-card ${cls}">${inner}</div>`
 
-  // ── sidebar (E2) ────────────────────────────────────────────────────
+  // ── Hosts menu (E4): sidebar plus the popover over its footer ───────
   const NAV = [['plus', 'New workspace'], ['history', 'History'], ['search', 'Search'], ['calendar-clock', 'Schedules']]
-  const sidebar = ({ cpu, ram, usage = false }) => `<div class="frame hl-frame hl-frame-side"><div class="hl-win hl-side">
-    <div class="hl-chrome"><i></i><i></i><i></i><span>${ic('panel-left')}</span></div>
-    <nav class="hl-side-nav">${NAV.map(([i, l]) => `<div class="hl-side-row">${ic(i)}<span>${l}</span></div>`).join('')}</nav>
-    <div class="hl-side-head"><span>Workspaces</span>${ic('sliders')}</div>
-    <div class="hl-proj"><span class="hl-avatar">C</span><span>checkout-redesign</span></div>
-    <div class="hl-ws is-active"><i class="hl-wsdot"></i><span class="hl-ws-title">flaky-e2e</span><span class="hl-ws-time">5m</span></div>
-    <div class="hl-ws"><i class="hl-wsdot"></i><span class="hl-ws-title">docs-refresh</span><span class="hl-ws-time">2h</span></div>
-    <div class="hl-spacer"></div>
-    ${usage ? `<div class="hl-side-row hl-foot-row">${ic('gauge')}<span>Usage</span></div>` : ''}
-    <div class="hl-meter-foot"${change('new')}>${inlineMeter('CPU', cpu)}${inlineMeter('RAM', ram)}</div>
-    <div class="hl-foot-icons"><span>${ic('folder-plus')}${ic('server')}</span><span>${ic('help')}${ic('settings')}</span></div>
+  const tone = (pct) => ({ ok: '', warn: ' hl-t-text-warn', danger: ' hl-t-text-danger' })[toneOf(pct)]
+  const figures = (h) => `<span class="hl-hm-load"${change('new')}><span>CPU</span><b class="${tone(h.cpu)}">${h.cpu}%</b><span>RAM</span><b class="${tone(h.ram)}">${h.ram}%</b></span>`
+  const hostItem = (h, i) => `<div class="hl-hm-row${i === 0 ? ' is-active' : ''}">
+    <i class="hl-dot${h.state === 'offline' ? ' is-off' : ''}"></i><span class="hl-hm-name">${esc(h.name)}</span><span class="hl-hm-addr">${esc(h.address)}</span>
+    ${h.state ? '' : figures(h)}<span class="hl-hm-gear">${ic('settings')}</span></div>`
+  const hostsMenu = (hosts) => `<div class="frame hl-frame hl-frame-menu"><div class="hl-win hl-menuwin">
+    <div class="hl-side">
+      <div class="hl-chrome"><i></i><i></i><i></i><span>${ic('panel-left')}</span></div>
+      <nav class="hl-side-nav">${NAV.map(([i, l]) => `<div class="hl-side-row">${ic(i)}<span>${l}</span></div>`).join('')}</nav>
+      <div class="hl-side-head"><span>Workspaces</span>${ic('sliders')}</div>
+      <div class="hl-proj"><span class="hl-avatar">C</span><span>checkout-redesign</span></div>
+      <div class="hl-ws is-active"><i class="hl-wsdot"></i><span class="hl-ws-title">flaky-e2e</span><span class="hl-ws-time">5m</span></div>
+      <div class="hl-ws"><i class="hl-wsdot"></i><span class="hl-ws-title">docs-refresh</span><span class="hl-ws-time">2h</span></div>
+      <div class="hl-spacer"></div>
+      <div class="hl-foot-icons"><span>${ic('folder-plus')}${ic('gauge')}<b class="is-on">${ic('server')}</b></span><span>${ic('help')}${ic('settings')}</span></div>
+    </div>
+    <div class="hl-hm">${hosts.map(hostItem).join('')}<div class="hl-hm-row hl-hm-add">${ic('plus')}<span>Add host</span></div></div>
   </div></div>`
 
-  return { bar, meterRow, inlineMeter, settingsWindow, pageTitle, section, card, sidebar }
+  return { bar, meterRow, inlineMeter, settingsWindow, pageTitle, section, card, hostsMenu }
 }

@@ -1,11 +1,11 @@
-// Mockup states for area L (Load page) and area E (About, sidebar footer, Settings → Sidebar).
-// L1 is New: no marks. E1–E3 are Changed: only the new Host load card, footer row and settings row are marked.
+// Mockup states for area L (Load page) and area E (About, Hosts menu). E2 and E3 are retired (map decision 5).
+// L1 is New: no marks. E1 and E4 are Changed: only the new meters and figures are marked.
 // Primitives in mockups-shared.mjs.
 import { hlPieces } from './mockups-shared.mjs'
 
 export function loadStates(kit) {
-  const { ic, esc, change } = kit
-  const { bar, meterRow, inlineMeter, settingsWindow, pageTitle, section, card, sidebar } = hlPieces(kit)
+  const { esc, change } = kit
+  const { meterRow, inlineMeter, settingsWindow, pageTitle, section, card, hostsMenu } = hlPieces(kit)
 
   // ── L1 ──────────────────────────────────────────────────────────────
   const CPU_SUB = 'Cores: 18 · Load average 7.27 / 11.49 / 9.32'
@@ -55,15 +55,17 @@ export function loadStates(kit) {
   ]
 
   // ── E1 ──────────────────────────────────────────────────────────────
+  // Connected hosts rows carry the meters; the whole row is pressable and opens the host's Load page.
   const HOSTS = [
-    { name: 'studio-mac', version: 'v0.17.1', cpu: 18, ram: 52, disk: 63 },
+    { name: 'studio-mac', version: 'v0.17.1', cpu: 13, ram: 47, disk: 68 },
     { name: 'build-box', version: 'v0.17.1', cpu: 94, ram: 88, disk: 71 },
   ]
-  const hostRow = (h, first) => {
-    const body = h.state === 'offline' ? '<span class="hl-hint">Host is offline</span>'
-      : h.state === 'old' ? '<span class="hl-hint">Update this host to see its load</span>'
-        : `<div class="hl-hl-meters">${inlineMeter('CPU', h.cpu)}${inlineMeter('RAM', h.ram)}${inlineMeter('Disk', h.disk)}</div>`
-    return `<div class="hl-hrow${first ? '' : ' hl-bt'}"><div class="hl-hname">${esc(h.name)}</div>${body}</div>`
+  const hostRow = (h, i) => {
+    const below = h.state === 'offline' ? ''
+      : h.state === 'old' ? `<span class="hl-hint"${change('new')}>Update this host to see its load</span>`
+        : `<div class="hl-hl-meters"${change('new')}>${inlineMeter('CPU', h.cpu)}${inlineMeter('RAM', h.ram)}${inlineMeter('Disk', h.disk)}</div>`
+    const value = h.state === 'offline' ? 'Offline' : h.version
+    return `<div class="hl-srow hl-hrow-press${i ? ' hl-bt' : ''}${h.hover ? ' is-hover' : ''}"><div class="hl-hrow"><div class="hl-hname">${esc(h.name)}</div>${below}</div><span class="hl-val">${esc(value)}</span></div>`
   }
   const about = (hosts) => settingsWindow({
     active: 'About',
@@ -71,46 +73,24 @@ export function loadStates(kit) {
       <div class="hl-srow"><div><b>App version</b><small>This device</small></div><span class="hl-val">v0.17.1</span></div>
       <div class="hl-srow hl-bt"><div><b>What's new</b><small>Release notes for every version</small></div></div>
       <div class="hl-srow hl-bt"><div><b>App updates</b><small>App is up to date.</small></div><span class="hl-btns"><i>Check</i><i class="is-primary">Update</i></span></div>`, 'hl-rows'))}
-    ${section('Host load', card(hosts.map(hostRow).join(''), 'hl-rows'), { attr: change('new') })}
-    ${section('Connected hosts', card(hosts.map((h, i) => `<div class="hl-srow${i ? ' hl-bt' : ''}"><b>${esc(h.name)}</b><span class="hl-val">${h.version}</span></div>`).join(''), 'hl-rows'))}`,
+    ${section('Connected hosts', card(hosts.map(hostRow).join(''), 'hl-rows'))}`,
   })
   const E1 = [
-    { id: 's1', caption: 'Two hosts, one overloaded', html: about(HOSTS), notes: ['Each row links to that host’s Load page.'] },
-    { id: 's2', caption: 'One host offline', html: about([HOSTS[0], { ...HOSTS[1], state: 'offline' }]) },
+    { id: 's1', caption: 'Two hosts, one overloaded — the hovered row opens its Load page', html: about([{ ...HOSTS[0], hover: true }, HOSTS[1]]), notes: ['The whole row is pressable and highlights on hover.'] },
+    { id: 's2', caption: 'One host offline — no meters', html: about([HOSTS[0], { ...HOSTS[1], state: 'offline' }]) },
     { id: 's3', caption: 'One host on an old version', html: about([HOSTS[0], { ...HOSTS[1], state: 'old', version: 'v0.15.0' }]) },
   ]
 
-  // ── E2 ──────────────────────────────────────────────────────────────
-  const E2 = [
-    { id: 's1', caption: 'Normal — CPU and RAM on one line', html: sidebar({ cpu: 24, ram: 53 }), notes: ['Clicking the row opens that host’s Load page. When the active host goes offline the row switches to the next connected host that reports load, or disappears.'] },
-    { id: 's2', caption: 'CPU in warning', html: sidebar({ cpu: 83, ram: 53 }) },
-    { id: 's3', caption: 'CPU in danger', html: sidebar({ cpu: 94, ram: 53 }) },
-    { id: 's4', caption: 'Together with the Usage row', html: sidebar({ cpu: 24, ram: 53, usage: true }) },
+  // ── E4 ──────────────────────────────────────────────────────────────
+  const E4_HOSTS = [
+    { name: 'studio-mac', address: 'localhost:6767', cpu: 11, ram: 47 },
+    { name: 'build-box', address: 'build-box.lan:6767', cpu: 34, ram: 62 },
+  ]
+  const E4 = [
+    { id: 's1', caption: 'Normal — CPU and RAM per host', html: hostsMenu(E4_HOSTS), notes: ['Clicking a row switches host; the gear opens that host’s settings, where Load is a section.'] },
+    { id: 's2', caption: 'One host with CPU in danger', html: hostsMenu([E4_HOSTS[0], { ...E4_HOSTS[1], cpu: 94, ram: 83 }]) },
+    { id: 's3', caption: 'One host offline, one too old — no figures', html: hostsMenu([E4_HOSTS[0], { ...E4_HOSTS[1], state: 'offline' }, { name: 'old-mini', address: 'old-mini.lan:6767', state: 'old' }]) },
   ]
 
-  // ── E3 ──────────────────────────────────────────────────────────────
-  const sw = (on) => `<span class="hl-switch${on ? ' is-on' : ''}"><i></i></span>`
-  const navRow = ({ icon, label, on, attr = '' }, i, n) => `<div class="hl-srow${i ? ' hl-bt' : ''}"${attr}>
-    <div class="hl-rowmain">${ic(icon)}<b>${esc(label)}</b></div>
-    <div class="hl-rowact"><span class="hl-ib${i === 0 ? ' is-off' : ''}">${ic('arrow-up')}</span><span class="hl-ib${i === n - 1 ? ' is-off' : ''}">${ic('arrow-down')}</span>${sw(on)}</div></div>`
-  const navCard = (title, rows) => section(title, card(rows.map((r, i) => navRow(r, i, rows.length)).join(''), 'hl-rows'))
-  const sidebarSettings = (hostLoadOn) => settingsWindow({
-    active: 'Sidebar',
-    content: `${pageTitle('Sidebar')}${navCard('Header', [
-      { icon: 'plus', label: 'New workspace', on: true },
-      { icon: 'history', label: 'History', on: true },
-      { icon: 'search', label: 'Search', on: true },
-      { icon: 'calendar-clock', label: 'Schedules', on: true },
-    ])}${navCard('Footer', [
-      { icon: 'gauge', label: 'Usage', on: false },
-      { icon: 'activity', label: 'Host load', on: hostLoadOn, attr: change('new') },
-      { icon: 'box', label: 'Reviews', on: true },
-    ])}`,
-  })
-  const E3 = [
-    { id: 's1', caption: 'Default — Host load shown after Usage', html: sidebarSettings(true) },
-    { id: 's2', caption: 'Host load hidden', html: sidebarSettings(false), notes: ['Hiding is per device.'] },
-  ]
-
-  return { L1, E1, E2, E3 }
+  return { L1, E1, E4 }
 }
