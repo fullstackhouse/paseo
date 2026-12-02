@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { readlink, stat, statfs } from "node:fs/promises";
+import { readFile, readlink, stat, statfs } from "node:fs/promises";
 import { cpus, freemem, loadavg, totalmem } from "node:os";
 import { promisify } from "node:util";
 import type { HostResourceUsage } from "@getpaseo/protocol/messages";
@@ -8,6 +8,7 @@ import {
   collectDescendants,
   matchWorkspace,
   parseLsofCwdOutput,
+  parseProcStatCpuSeconds,
   parsePsOutput,
   parseVmStatUsedBytes,
   type ProcessRow,
@@ -81,7 +82,7 @@ export function createHostResourceSampler(
     return {
       at: now(),
       cpu: readCpuTimes(),
-      processes: platform === "win32" ? undefined : await readProcesses(),
+      processes: platform === "win32" ? undefined : await readProcesses(platform),
     };
   }
 
@@ -210,9 +211,20 @@ async function readDisks(paths: string[]): Promise<HostResourceUsage["disks"]> {
   return disks;
 }
 
-async function readProcesses(): Promise<ProcessRow[] | undefined> {
+async function readProcesses(platform: NodeJS.Platform): Promise<ProcessRow[] | undefined> {
   const output = await runTool("ps", ["-axo", "pid=,ppid=,rss=,time="]);
-  return output === undefined ? undefined : parsePsOutput(output);
+  if (output === undefined) return undefined;
+  const rows = parsePsOutput(output);
+  if (platform !== "linux") return rows;
+  // Linux `ps` reports CPU time in whole seconds, too coarse for a one-second window.
+  await Promise.all(
+    rows.map(async (row) => {
+      const procStat = await readFile(`/proc/${row.pid}/stat`, "utf8").catch(() => undefined);
+      const cpuSeconds = procStat === undefined ? undefined : parseProcStatCpuSeconds(procStat);
+      if (cpuSeconds !== undefined) row.cpuSeconds = cpuSeconds;
+    }),
+  );
+  return rows;
 }
 
 async function readTerminalWorkerPids(paseoHome: string): Promise<number[]> {

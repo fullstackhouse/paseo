@@ -5,6 +5,7 @@ import {
   matchWorkspace,
   parseCpuTime,
   parseLsofCwdOutput,
+  parseProcStatCpuSeconds,
   parsePsOutput,
   parseVmStatUsedBytes,
 } from "./parse.js";
@@ -30,6 +31,13 @@ describe("parsePsOutput", () => {
       { pid: 10, ppid: 1, rssBytes: 2048 * 1024, cpuSeconds: 1 },
       { pid: 11, ppid: 10, rssBytes: 100 * 1024, cpuSeconds: 2 },
     ]);
+  });
+});
+
+describe("parseProcStatCpuSeconds", () => {
+  it("sums utime and stime ticks, skipping a command name with spaces", () => {
+    const stat = "42 (my (odd) cmd) R 1 42 42 0 -1 4194304 100 0 0 0 250 50 0 0 20 0 1 0 1 2 3";
+    expect(parseProcStatCpuSeconds(stat)).toBe(3);
   });
 });
 

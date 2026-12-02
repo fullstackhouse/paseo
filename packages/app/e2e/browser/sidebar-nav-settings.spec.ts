@@ -61,6 +61,7 @@ test("fixed footer line keeps its five icons, Help and Settings at the end", asy
   await seedSidebarFooterPreferences(page, [
     { key: "add-project", visible: false },
     { key: "usage", visible: true },
+    { key: "host-load", visible: false },
   ]);
   await page.setViewportSize({ width: 1440, height: 900 });
   await gotoAppShell(page);
@@ -74,7 +75,7 @@ test("fixed footer line keeps its five icons, Help and Settings at the end", asy
   await page.keyboard.press("Escape");
   await expect(addProjectFlow(page)).toBeHidden();
   await openSidebarNavSettings(page);
-  await expectFooterSettingsKeys(page, ["usage"]);
+  await expectFooterSettingsKeys(page, ["usage", "host-load"]);
   await setFooterItemVisible(page, "usage", false);
   await leaveSettings(page);
   await expectFooterSeparator(page, false);
@@ -225,6 +226,7 @@ test.describe("Sidebar footer rows in Appearance settings", () => {
       { key: "help", visible: false },
       { key: "hosts", visible: false },
       { key: "import", visible: false },
+      { key: "host-load", visible: false },
     ]);
     await gotoAppShell(page);
 
@@ -233,7 +235,7 @@ test.describe("Sidebar footer rows in Appearance settings", () => {
       await expect(page.getByTestId("sidebar-nav-section-footer-info")).toHaveAccessibleName(
         "About Footer",
       );
-      await expectFooterSettingsKeys(page, ["usage", syncKey, brokenKey]);
+      await expectFooterSettingsKeys(page, ["usage", "host-load", syncKey, brokenKey]);
       await leaveSettings(page);
       await expectFooterOrder(page, ["usage", syncKey]);
       await expectFooterIconRow(page);
@@ -243,8 +245,9 @@ test.describe("Sidebar footer rows in Appearance settings", () => {
     await test.step("moving Sync up and hiding the Usage item changes the rows", async () => {
       await openSidebarNavSettings(page);
       await moveFooterItemUp(page, syncKey);
+      await moveFooterItemUp(page, syncKey);
       await setFooterItemVisible(page, "usage", false);
-      await expectFooterSettingsKeys(page, [syncKey, "usage", brokenKey]);
+      await expectFooterSettingsKeys(page, [syncKey, "usage", "host-load", brokenKey]);
       await leaveSettings(page);
       await expectFooterItemHidden(page, "usage");
       await expect(
@@ -263,7 +266,7 @@ test.describe("Sidebar footer rows in Appearance settings", () => {
       await expectFooterIconRow(page);
       await expectFooterSeparator(page, true);
       await openSidebarNavSettings(page);
-      await expectFooterSettingsKeys(page, [syncKey, "usage", brokenKey]);
+      await expectFooterSettingsKeys(page, [syncKey, "usage", "host-load", brokenKey]);
     });
   });
 });

@@ -34,6 +34,19 @@ export function parseCpuTime(value: string): number | undefined {
   return days * 86_400 + (hours ?? 0) * 3_600 + (minutes ?? 0) * 60 + (seconds ?? 0);
 }
 
+/**
+ * CPU seconds (user + system) from `/proc/<pid>/stat`. Fields 14 and 15 count clock ticks,
+ * which Linux exposes to userspace at a fixed 100 per second. The command name in field 2 may
+ * contain spaces and parentheses, so fields are counted from the last `)`.
+ */
+export function parseProcStatCpuSeconds(stat: string): number | undefined {
+  const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+  const utime = Number(fields[11]);
+  const stime = Number(fields[12]);
+  if (!Number.isFinite(utime) || !Number.isFinite(stime)) return undefined;
+  return (utime + stime) / 100;
+}
+
 /** Parses `lsof -a -d cwd -Fn -p ...`: `p<pid>` starts a process, `n<path>` is its cwd. */
 export function parseLsofCwdOutput(output: string): Map<number, string> {
   const cwds = new Map<number, string>();
