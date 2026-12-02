@@ -4,7 +4,7 @@ import ArrowUpRight from "lucide-react-native/icons/arrow-up-right";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Theme } from "@/styles/theme";
-import { openExternalUrl } from "@/utils/open-external-url";
+import { openUrlInWorkspaceOrExternal } from "@/utils/open-file-url-link";
 
 export interface ExternalLinkProps {
   href: string;
@@ -31,7 +31,7 @@ export function ExternalLink({
   accessibilityLabel,
 }: ExternalLinkProps) {
   const handlePress = useCallback(() => {
-    void openExternalUrl(href).catch(onError ?? console.error);
+    void openUrlInWorkspaceOrExternal(href).catch(onError ?? console.error);
   }, [href, onError]);
 
   const trigger = (
