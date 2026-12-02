@@ -14,6 +14,8 @@ describe("plugin host navigation", () => {
     const plugins = [
       { serverId: "selected", id: "inbox", surfaces: [{ id: "review" }] },
       { serverId: "remote", id: "inbox", surfaces: [{ id: "review" }] },
+      { serverId: "offline", id: "notes", surfaces: [{ id: "page" }] },
+      { serverId: "remote", id: "notes", surfaces: [{ id: "page" }] },
     ] as unknown as InstalledPlugin[];
     const navigation = createPluginHostNavigation("selected", {
       browserAvailable: electron,
@@ -32,8 +34,8 @@ describe("plugin host navigation", () => {
         focusedHosts.push(serverId);
         useSidebarViewStore.getState().focusHost(serverId);
       },
-      findPlugin: ({ serverId, pluginId }) =>
-        plugins.find((plugin) => plugin.serverId === serverId && plugin.id === pluginId) ?? null,
+      isHostOnline: (serverId) => serverId !== "offline",
+      listPlugins: () => plugins,
       openScreen: (input) => screens.push(input),
       showExplorer: ({ serverId, workspaceId }) => ({
         mode: "pane",
@@ -142,6 +144,19 @@ describe("plugin host navigation", () => {
       }),
     ).toThrow("must be a string");
     expect(screens).toEqual([]);
+  });
+
+  it("opens a screen on another online host when the rendering host lacks its plugin", () => {
+    const { navigation, destinations, screens } = setup();
+    const target = { pluginId: "notes", screenId: "page" };
+    expect(navigation.hasPluginScreen!(target)).toBe(true);
+    // The workspace belongs to the rendering host, so the screen opens on its own instead of as a tab there.
+    navigation.openPluginScreen!({ ...target, params: { id: "n1" }, workspaceId: "one" });
+    expect(destinations).toEqual([]);
+    expect(screens).toEqual([
+      { serverId: "remote", pluginId: "notes", screenId: "page", params: { id: "n1" } },
+    ]);
+    expect(navigation.hasPluginScreen!({ ...target, serverId: "selected" })).toBe(false);
   });
 
   it("focuses the destination host and clears filters that could hide its workspace", () => {
@@ -281,7 +296,8 @@ describe("plugin host navigation", () => {
       createBrowser: unavailable,
       focusHost: (serverId) => focusedHosts.push(serverId),
       showExplorer: () => undefined,
-      findPlugin: () => null,
+      isHostOnline: () => true,
+      listPlugins: () => [],
       openScreen: unavailable,
     });
     expect(() => navigation.openAgent({ agentId: "missing", focusHost: true })).toThrow(
