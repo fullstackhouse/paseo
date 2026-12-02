@@ -25,6 +25,7 @@ import {
   type DaemonPasswordStatus,
 } from "../../auth/daemon-password-store.js";
 import { PermissionCeilingError, type DaemonPermission } from "../../authorization/index.js";
+import { getHostLoadHistory } from "../../host-resources/host-load-history.js";
 import { getHostResourceSampler } from "../../host-resources/host-resource-sampler.js";
 
 export interface DaemonRuntimeConfig {
@@ -534,6 +535,15 @@ export class DaemonSession {
         },
       });
     }
+  }
+
+  async handleResourceHistoryRequest(
+    msg: Extract<SessionInboundMessage, { type: "daemon.get_resource_history.request" }>,
+  ): Promise<void> {
+    this.host.emit({
+      type: "daemon.get_resource_history.response",
+      payload: { requestId: msg.requestId, history: getHostLoadHistory().snapshot(), error: null },
+    });
   }
 
   async handleUpdateRequest(

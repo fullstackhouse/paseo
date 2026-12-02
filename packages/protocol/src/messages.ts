@@ -1992,6 +1992,11 @@ export const DaemonGetResourceUsageRequestSchema = z.object({
   requestId: z.string(),
 });
 
+export const DaemonGetResourceHistoryRequestSchema = z.object({
+  type: z.literal("daemon.get_resource_history.request"),
+  requestId: z.string(),
+});
+
 export const PluginCatalogGetRequestSchema = z.object({
   type: z.literal("plugin.catalog.get.request"),
   requestId: z.string(),
@@ -4479,6 +4484,7 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   HubManagementDaemonPermissionsUpdateRequestSchema,
   DiagnosticsRequestSchema,
   DaemonGetResourceUsageRequestSchema,
+  DaemonGetResourceHistoryRequestSchema,
   PluginCatalogGetRequestSchema,
   PluginListRequestSchema,
   PluginLogsGetRequestSchema,
@@ -5186,6 +5192,8 @@ export const ServerInfoStatusPayloadSchema = z
         checkoutCreateInitialBranch: z.boolean().optional(),
         // COMPAT(hostResourceUsage): added in v0.17.2 (FSH fork), remove gate after 2027-06-02.
         hostResourceUsage: z.boolean().optional(),
+        // COMPAT(hostResourceHistory): added in v0.17.2 (FSH fork), remove gate after 2027-06-02.
+        hostResourceHistory: z.boolean().optional(),
       })
       .optional(),
   })
@@ -6874,6 +6882,44 @@ export const DaemonGetResourceUsageResponseSchema = z.object({
     .object({
       requestId: z.string(),
       usage: HostResourceUsageSchema.nullable(),
+      error: z.string().nullable(),
+    })
+    .passthrough(),
+});
+
+/** The host's recent CPU and memory, one reading per interval, oldest first. */
+export const HostResourceHistorySchema = z
+  .object({
+    intervalMs: z.number(),
+    memoryTotalBytes: z.number(),
+    points: z.array(
+      z
+        .object({
+          /** Epoch milliseconds. */
+          at: z.number(),
+          /** Busy share of all cores since the previous reading, 0-100. */
+          cpuPercent: z.number().optional(),
+          memoryUsedBytes: z.number(),
+          /** One entry per volume holding Paseo's home or a workspace, as in the usage sample. */
+          disks: z
+            .array(
+              z
+                .object({ path: z.string(), totalBytes: z.number(), freeBytes: z.number() })
+                .passthrough(),
+            )
+            .optional(),
+        })
+        .passthrough(),
+    ),
+  })
+  .passthrough();
+
+export const DaemonGetResourceHistoryResponseSchema = z.object({
+  type: z.literal("daemon.get_resource_history.response"),
+  payload: z
+    .object({
+      requestId: z.string(),
+      history: HostResourceHistorySchema.nullable(),
       error: z.string().nullable(),
     })
     .passthrough(),
@@ -9203,6 +9249,7 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   HubManagementDaemonPermissionsUpdateResponseSchema,
   DiagnosticsResponseSchema,
   DaemonGetResourceUsageResponseSchema,
+  DaemonGetResourceHistoryResponseSchema,
   GetDaemonConfigResponseMessageSchema,
   SetDaemonConfigResponseMessageSchema,
   ReadProjectConfigResponseMessageSchema,
@@ -9520,6 +9567,10 @@ export type DaemonAuthPasswordSetResponse = z.infer<typeof DaemonAuthPasswordSet
 export type DiagnosticsResponse = z.infer<typeof DiagnosticsResponseSchema>;
 export type HostResourceUsage = z.infer<typeof HostResourceUsageSchema>;
 export type DaemonGetResourceUsageResponse = z.infer<typeof DaemonGetResourceUsageResponseSchema>;
+export type HostResourceHistory = z.infer<typeof HostResourceHistorySchema>;
+export type DaemonGetResourceHistoryResponse = z.infer<
+  typeof DaemonGetResourceHistoryResponseSchema
+>;
 export type GetProvidersSnapshotResponseMessage = z.infer<
   typeof GetProvidersSnapshotResponseMessageSchema
 >;
