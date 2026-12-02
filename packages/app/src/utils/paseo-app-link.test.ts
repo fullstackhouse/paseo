@@ -18,19 +18,6 @@ describe("parsePaseoAppLink", () => {
     });
   });
 
-  it("reads the file a workspace link opens", () => {
-    expect(
-      parsePaseoAppLink(
-        "paseo://h/srv_1/workspace/wks_abc?file=.ai%2Fprototypes%2Fhost-load%2Findex.html",
-      ),
-    ).toEqual({
-      kind: "workspace",
-      serverId: "srv_1",
-      workspaceId: "wks_abc",
-      file: ".ai/prototypes/host-load/index.html",
-    });
-  });
-
   it("reads an agent link", () => {
     expect(parsePaseoAppLink("paseo://h/srv_1/agent/agent-1")).toEqual({
       kind: "agent",

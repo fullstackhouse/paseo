@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PaseoAppLink } from "@/utils/paseo-app-link";
+import type { WorkspaceFileTarget } from "@/utils/file-url-link";
 import {
   openLinkWith,
   openPaseoAppLinkWith,
@@ -7,14 +8,27 @@ import {
   type LinkOpeners,
 } from "./open-paseo-app-link";
 
-function recordingOpeners(): LinkOpeners & { appLinks: PaseoAppLink[]; externalUrls: string[] } {
+function recordingOpeners(): LinkOpeners & {
+  appLinks: PaseoAppLink[];
+  files: WorkspaceFileTarget[];
+  externalUrls: string[];
+} {
   const appLinks: PaseoAppLink[] = [];
+  const files: WorkspaceFileTarget[] = [];
   const externalUrls: string[] = [];
   return {
     appLinks,
+    files,
     externalUrls,
     openAppLink: (link) => {
       appLinks.push(link);
+    },
+    findWorkspaceFile: (path) =>
+      path.startsWith("/repo/")
+        ? { serverId: "srv_1", workspaceId: "wks_1", path: path.slice("/repo/".length) }
+        : null,
+    openWorkspaceFile: (target) => {
+      files.push(target);
     },
     openExternal: async (url) => {
       externalUrls.push(url);
@@ -39,6 +53,22 @@ describe("openLinkWith", () => {
     expect(openers.externalUrls).toEqual([]);
   });
 
+  it("opens a file link in the workspace that holds the file", async () => {
+    const openers = recordingOpeners();
+    await openLinkWith("file:///repo/.ai/prototypes/x/index.html", openers);
+    expect(openers.files).toEqual([
+      { serverId: "srv_1", workspaceId: "wks_1", path: ".ai/prototypes/x/index.html" },
+    ]);
+    expect(openers.externalUrls).toEqual([]);
+  });
+
+  it("hands a file link outside every workspace to the external opener", async () => {
+    const openers = recordingOpeners();
+    await openLinkWith("file:///elsewhere/a.html", openers);
+    expect(openers.files).toEqual([]);
+    expect(openers.externalUrls).toEqual(["file:///elsewhere/a.html"]);
+  });
+
   it("hands other links to the external opener", async () => {
     const openers = recordingOpeners();
     await openLinkWith("https://github.com/org/repo/pull/1", openers);
@@ -61,8 +91,8 @@ function recordingNavigation(): AppLinkNavigation & { calls: string[] } {
     requestWorkspaceRecovery: ({ serverId, workspaceId }) => {
       calls.push(`recovery ${serverId}/${workspaceId}`);
     },
-    navigateToWorkspace: ({ serverId, workspaceId, target }) => {
-      calls.push(`workspace ${serverId}/${workspaceId}${target ? ` file ${target.path}` : ""}`);
+    navigateToWorkspace: ({ serverId, workspaceId }) => {
+      calls.push(`workspace ${serverId}/${workspaceId}`);
     },
     navigateToAgent: ({ serverId, agentId }) => {
       calls.push(`agent ${serverId}/${agentId}`);
@@ -78,18 +108,6 @@ describe("openPaseoAppLinkWith", () => {
       navigation,
     );
     expect(navigation.calls).toEqual(["recovery srv_1/wks_1", "workspace srv_1/wks_1"]);
-  });
-
-  it("opens the linked file in the workspace", () => {
-    const navigation = recordingNavigation();
-    openPaseoAppLinkWith(
-      { kind: "workspace", serverId: "srv_1", workspaceId: "wks_1", file: "docs/a.html" },
-      navigation,
-    );
-    expect(navigation.calls).toEqual([
-      "recovery srv_1/wks_1",
-      "workspace srv_1/wks_1 file docs/a.html",
-    ]);
   });
 
   it("navigates to the agent", () => {
