@@ -53,6 +53,7 @@ import { ProviderList } from "@/provider-settings";
 import { openProviderSettings } from "@/navigation/settings-navigation";
 import { PlanApprovalModesSection } from "@/screens/settings/plan-approval-modes-section";
 import { HostUsageSection } from "@/usage";
+import { HostLoadSection } from "@/host-load";
 import { HostAppearanceSection } from "@/screens/settings/host-appearance-section";
 import { SettingsSection } from "@/components/settings/headings/settings-section";
 import { useSessionStore } from "@/stores/session-store";
@@ -368,6 +369,20 @@ export function HostUsagePage({ serverId }: { serverId: string }) {
   return (
     <View>
       <HostUsageSection serverId={serverId} />
+    </View>
+  );
+}
+
+export function HostLoadPage({ serverId }: { serverId: string }) {
+  const host = useHostProfile(serverId);
+
+  if (!host) {
+    return <HostNotFound />;
+  }
+
+  return (
+    <View>
+      <HostLoadSection serverId={serverId} />
     </View>
   );
 }

@@ -392,6 +392,7 @@ function SidebarHostPicker({
       includeAddHost
       onAddHost={onAddHost}
       showActiveConnection
+      showLoad
       onOpenHostSettings={onOpenHostSettings}
       searchable
       desktopPlacement="top-start"

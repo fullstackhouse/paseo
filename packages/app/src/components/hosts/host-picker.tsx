@@ -4,6 +4,7 @@ import type { GestureResponderEvent } from "react-native";
 import { Plus, Server, Settings } from "lucide-react-native";
 import { StyleSheet, useUnistyles } from "react-native-unistyles";
 import { HostStatusDot } from "@/components/host-status-dot";
+import { HostLoadCompact } from "@/host-load/compact-load";
 import { Combobox, ComboboxItem, type ComboboxProps } from "@/components/ui/combobox";
 import { useLocalDaemonServerId } from "@/hooks/use-is-local-daemon";
 import { useHostRuntimeSnapshot, type ActiveConnection } from "@/runtime/host-runtime";
@@ -56,6 +57,8 @@ export interface HostPickerOptionProps {
   serverId: string;
   label: string;
   showActiveConnection: boolean;
+  /** The host's CPU and RAM before the settings button, for the sidebar's Hosts menu. */
+  showLoad?: boolean;
   selected?: boolean;
   active: boolean;
   onPress: () => void;
@@ -67,6 +70,7 @@ export function HostPickerOption({
   serverId,
   label,
   showActiveConnection,
+  showLoad = false,
   selected,
   active,
   onPress,
@@ -88,8 +92,7 @@ export function HostPickerOption({
     [onOpenHostSettings, serverId],
   );
   const trailingSlot = useMemo(() => {
-    if (!onOpenHostSettings) return undefined;
-    return (
+    const settingsButton = onOpenHostSettings ? (
       <Pressable
         onPress={handleSettingsPress}
         hitSlop={8}
@@ -98,11 +101,20 @@ export function HostPickerOption({
       >
         <Settings size={theme.iconSize.sm} color={theme.colors.foregroundMuted} />
       </Pressable>
+    ) : null;
+    if (!showLoad) return settingsButton ?? undefined;
+    return (
+      <View style={styles.trailingWithLoad}>
+        <HostLoadCompact serverId={serverId} />
+        {settingsButton}
+      </View>
     );
   }, [
     handleSettingsPress,
     label,
     onOpenHostSettings,
+    serverId,
+    showLoad,
     theme.colors.foregroundMuted,
     theme.iconSize.sm,
   ]);
@@ -173,6 +185,7 @@ export interface HostPickerProps {
   includeEnableBuiltInDaemon?: boolean;
   onEnableBuiltInDaemon?: () => void;
   showActiveConnection?: boolean;
+  showLoad?: boolean;
   onOpenHostSettings?: (serverId: string) => void;
   searchable?: boolean;
   title?: string;
@@ -196,6 +209,7 @@ export function HostPicker({
   includeEnableBuiltInDaemon,
   onEnableBuiltInDaemon,
   showActiveConnection,
+  showLoad,
   onOpenHostSettings,
   searchable,
   title,
@@ -280,6 +294,7 @@ export function HostPicker({
           serverId={option.id}
           label={option.label}
           showActiveConnection={showActiveConnection === true}
+          showLoad={showLoad === true}
           selected={selected}
           active={active}
           onPress={onPress}
@@ -293,6 +308,7 @@ export function HostPicker({
       hostOptionTestID,
       onOpenHostSettings,
       showActiveConnection,
+      showLoad,
       handleOpenHostSettings,
     ],
   );
@@ -319,6 +335,11 @@ export function HostPicker({
 }
 
 const styles = StyleSheet.create((theme) => ({
+  trailingWithLoad: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[3],
+  },
   statusDotSlot: {
     width: theme.iconSize.sm,
     height: theme.iconSize.sm,
