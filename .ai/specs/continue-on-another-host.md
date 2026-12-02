@@ -110,6 +110,12 @@ suggest_continue_on_host({
 - The Paseo skill and agent instructions get one line: work that must run on another machine →
   `suggest_continue_on_host` with the whole briefing.
 
+**Hosts that can already reach each other.** When A has B saved as a connected host, A's agents already start agents on B
+with `create_agent` and `serverId` (`docs/connected-hosts.md`), with no card and no confirm. You chose that when you
+saved B on A. The suggestion is for the other case, A with no route to B. The agent instruction says which: call
+`list_hosts`; if the destination is there, delegate; otherwise `suggest_continue_on_host`. The sheet still lists
+every host the app connects to, including ones A could reach, so you can always pick.
+
 Plugins need nothing new: a plugin that wants this tells its agent to call the tool.
 
 ## Compatibility
