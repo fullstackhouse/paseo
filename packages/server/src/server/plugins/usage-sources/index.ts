@@ -81,6 +81,12 @@ export class UsageSourceRegistry {
     { sessionKey: string; reports: Promise<Map<string, KnownReport>> }
   >();
   private readonly observedRefetchAt = new Map<string, number>();
+  // Agents' latest readings by report id. A fetch fills only the windows it leaves unknown with
+  // them (a login whose vendor reports no usage); a window the fetch knows drops its reading.
+  private readonly agentReadings = new Map<string, AgentObservedUsageWindow[]>();
+  // Readings from agents no client had listed while no app listened, by agent and source. The
+  // next listing places them, so they are not lost to a report nobody had fetched yet.
+  private readonly unlistedReadings = new Map<string, Map<string, AgentObservedUsageWindow[]>>();
 
   constructor(
     private readonly now: () => number = Date.now,
@@ -97,18 +103,21 @@ export class UsageSourceRegistry {
 
   unregister(id: string): void {
     this.sources.delete(id);
-    for (const key of this.defaults.keys()) if (key.startsWith(`${id}:`)) this.defaults.delete(key);
-    for (const reports of this.byAgent.values()) {
-      for (const key of reports.keys()) if (key.startsWith(`${id}:`)) reports.delete(key);
+    const keyed: Array<Map<string, unknown>> = [
+      this.defaults,
+      ...this.byAgent.values(),
+      this.known,
+      this.cache,
+      this.successful,
+      this.pending,
+      this.failures,
+      this.observedRefetchAt,
+      this.agentReadings,
+    ];
+    for (const map of keyed) {
+      for (const key of map.keys()) if (key.startsWith(`${id}:`)) map.delete(key);
     }
-    for (const key of this.known.keys()) if (key.startsWith(`${id}:`)) this.known.delete(key);
-    for (const key of this.cache.keys()) if (key.startsWith(`${id}:`)) this.cache.delete(key);
-    for (const key of this.successful.keys())
-      if (key.startsWith(`${id}:`)) this.successful.delete(key);
-    for (const key of this.pending.keys()) if (key.startsWith(`${id}:`)) this.pending.delete(key);
-    for (const key of this.failures.keys()) if (key.startsWith(`${id}:`)) this.failures.delete(key);
-    for (const key of this.observedRefetchAt.keys())
-      if (key.startsWith(`${id}:`)) this.observedRefetchAt.delete(key);
+    for (const readings of this.unlistedReadings.values()) readings.delete(id);
   }
 
   /** Called with each report the registry updates on its own, outside any list request. */
@@ -122,25 +131,61 @@ export class UsageSourceRegistry {
    * announces each one changed. Windows the observation does not name (per-model weekly limits)
    * keep their fetched values, and the cache keeps its fetch time, so the next refresh still
    * fetches them. With no windows, or no successful report to merge into, the report is
-   * refetched instead, at most once a minute. With no app listening, only reports a client already
-   * listed take the observation: nothing is discovered or fetched, so a busy host doesn't spend the
-   * vendor's rate limit in the background.
+   * refetched instead, at most once a minute, and the windows it leaves unknown take the readings.
+   * With no app listening, only reports a client already listed take the observation: nothing is
+   * discovered or fetched, so a busy host doesn't spend the vendor's rate limit in the background.
+   * Readings from an agent no client listed wait for the next listing.
    */
   async observeUsage(agentId: string, observation: UsageObservation): Promise<void> {
     const listening = this.listeners.size > 0;
-    const reports = listening
-      ? await this.observedReports(agentId)
-      : (this.byAgent.get(agentId) ?? new Map<string, KnownReport>());
+    if (!listening && !this.byAgent.has(agentId)) {
+      if (observation.windows.length === 0) return;
+      const readings = this.unlistedReadings.get(agentId) ?? new Map();
+      readings.set(
+        observation.sourceId,
+        latestReadings(readings.get(observation.sourceId), observation.windows),
+      );
+      this.unlistedReadings.set(agentId, readings);
+      return;
+    }
+    // This reading is newer than any held for the agent, so a held one must not land after it.
+    this.unlistedReadings.get(agentId)?.delete(observation.sourceId);
+    await this.placeObservation(await this.observedReports(agentId), observation, listening);
+  }
+
+  private async placeObservation(
+    reports: ReadonlyMap<string, KnownReport>,
+    observation: UsageObservation,
+    refetch: boolean,
+  ): Promise<void> {
     for (const [id, report] of reports) {
       if (
         report.source.id !== observation.sourceId ||
         this.sources.get(report.source.id) !== report.source
       )
         continue;
-      if (observation.windows.length > 0 && this.mergeObservation(id, observation.windows))
-        continue;
-      if (listening) this.refetchObserved(id, this.known.get(id) ?? report);
+      if (observation.windows.length > 0) {
+        this.agentReadings.set(id, latestReadings(this.agentReadings.get(id), observation.windows));
+        if (this.mergeObservation(id, observation.windows)) continue;
+      }
+      if (refetch) this.refetchObserved(id, this.known.get(id) ?? report);
     }
+  }
+
+  /** Places readings that arrived while no client had listed their agent. */
+  private async placeUnlistedReadings(): Promise<void> {
+    const pending = [...this.unlistedReadings];
+    this.unlistedReadings.clear();
+    await Promise.all(
+      pending.map(async ([agentId, readings]) => {
+        const reports = await this.observedReports(agentId);
+        for (const [sourceId, held] of readings) {
+          const windows = held.filter((window) => !hasReset(window.resetsAt, this.now()));
+          if (windows.length > 0)
+            await this.placeObservation(reports, { sourceId, windows }, false);
+        }
+      }),
+    );
   }
 
   private async observedReports(agentId: string): Promise<Map<string, KnownReport>> {
@@ -206,6 +251,7 @@ export class UsageSourceRegistry {
     if (options.agentId !== undefined && options.reportIds !== undefined)
       throw new Error("agentId and reportIds cannot be combined");
     this.pruneAgents();
+    await this.placeUnlistedReadings();
     let ids: string[];
     let reports = this.known;
     if (options.agentId !== undefined) {
@@ -245,6 +291,9 @@ export class UsageSourceRegistry {
     }
     for (const id of this.observedAgents.keys()) {
       if (!this.agents.hasAgent(id)) this.observedAgents.delete(id);
+    }
+    for (const id of this.unlistedReadings.keys()) {
+      if (!this.agents.hasAgent(id)) this.unlistedReadings.delete(id);
     }
     this.mergeKnown();
   }
@@ -402,6 +451,7 @@ export class UsageSourceRegistry {
       };
       if (entry.report.status === "available") {
         entry.successfulAt = completedAt;
+        entry.report = fillFromReadings(entry.report, this.currentReadings(id));
       } else {
         entry.lastSuccessful = this.successful.get(cacheKey);
       }
@@ -410,6 +460,7 @@ export class UsageSourceRegistry {
         this.activeCacheKeys().has(cacheKey)
       ) {
         if (entry.report.status === "available") {
+          this.dropFetchedReadings(id, entry.report);
           this.successful.set(cacheKey, {
             fetchedAt: completedAt,
             report: entry.report,
@@ -427,6 +478,32 @@ export class UsageSourceRegistry {
       if (this.pending.get(cacheKey) === request) this.pending.delete(cacheKey);
     });
     return request;
+  }
+
+  /** The report's agent readings whose windows have not reset. */
+  private currentReadings(id: string): AgentObservedUsageWindow[] {
+    const now = this.now();
+    const readings = (this.agentReadings.get(id) ?? []).filter(
+      (reading) => !hasReset(reading.resetsAt, now),
+    );
+    if (readings.length > 0) this.agentReadings.set(id, readings);
+    else this.agentReadings.delete(id);
+    return readings;
+  }
+
+  /** Drops the readings of windows the fetch knew: its numbers are newer. */
+  private dropFetchedReadings(
+    id: string,
+    report: Extract<UsageReport, { status: "available" }>,
+  ): void {
+    const known = new Set(
+      report.windows
+        .filter((window) => typeof window.usedPct === "number")
+        .map((window) => window.id),
+    );
+    const readings = (this.agentReadings.get(id) ?? []).filter((reading) => !known.has(reading.id));
+    if (readings.length > 0) this.agentReadings.set(id, readings);
+    else this.agentReadings.delete(id);
   }
 
   /** How long a cached entry answers: the TTL, or a backoff from 30s after consecutive errors. */
@@ -534,6 +611,40 @@ function mergeWindows(
   // The observation is newer than the fetch the report came from.
   const { observedAt: _observedAt, ...rest } = report;
   return { ...rest, windows };
+}
+
+/** Held readings updated with newer ones, window by window. */
+function latestReadings(
+  held: AgentObservedUsageWindow[] | undefined,
+  newer: AgentObservedUsageWindow[],
+): AgentObservedUsageWindow[] {
+  const ids = new Set(newer.map((window) => window.id));
+  return [...newer, ...(held ?? []).filter((window) => !ids.has(window.id))];
+}
+
+/** Whether a window with this reset time has reset by `now`. Unknown resets never have. */
+function hasReset(resetsAt: string | null | undefined, now: number): boolean {
+  return !!resetsAt && Date.parse(resetsAt) <= now;
+}
+
+/**
+ * The fetched report, with each window whose usage it left unknown taken from an agent's reading
+ * of that window. Windows the fetch knows, and windows no agent read, stay as fetched.
+ */
+function fillFromReadings(
+  report: Extract<UsageReport, { status: "available" }>,
+  readings: AgentObservedUsageWindow[],
+): Extract<UsageReport, { status: "available" }> {
+  if (readings.length === 0) return report;
+  const filled = mergeWindows(
+    report,
+    readings.filter((reading) =>
+      report.windows.some(
+        (window) => window.id === reading.id && typeof window.usedPct !== "number",
+      ),
+    ),
+  );
+  return filled ?? report;
 }
 
 // Inputs are opaque JSON locators. Canonical equality deduplicates discovery across scopes.

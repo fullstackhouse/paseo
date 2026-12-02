@@ -16,6 +16,8 @@ export const routeSchema = z.discriminatedUnion("store", [
       account: z.string().optional(),
     })
     .strict(),
+  // CLAUDE_CODE_OAUTH_TOKEN in the environment. Carries no token: fetching never reads it.
+  z.object({ store: z.literal("env") }).strict(),
 ]);
 export const inputSchema = z
   .object({ route: routeSchema, accountKey: z.string().min(1).optional() })
