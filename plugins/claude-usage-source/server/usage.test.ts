@@ -1136,3 +1136,230 @@ it("session Keychain input retains the selected config-directory locator through
   });
   expect(reads).toEqual(Array(3).fill(`${service}:fixture-user`));
 });
+
+describe("Claude login from CLAUDE_CODE_OAUTH_TOKEN", () => {
+  // A fake `claude setup-token` value. It lacks the `user:profile` scope, so the usage and
+  // profile endpoints answer 403 and the source must never call them.
+  const TOKEN = "sk-ant-oat01-fixture-env-token-never-shown";
+  const directories: string[] = [];
+  afterEach(() => {
+    for (const directory of directories.splice(0))
+      rmSync(directory, { recursive: true, force: true });
+  });
+  function emptyHome(): string {
+    const directory = mkdtempSync(join(tmpdir(), "claude-env-token-"));
+    directories.push(directory);
+    return directory;
+  }
+  function recordingFetch() {
+    const calls: string[] = [];
+    const api: typeof fetch = async (url) => {
+      calls.push(String(url));
+      return new Response(JSON.stringify({ error: { type: "oauth_scope_insufficient" } }), {
+        status: 403,
+      });
+    };
+    return { calls, api };
+  }
+  function globalLookup(home: string, env: Record<string, string>) {
+    return { home, claudeHome: home, env: { HOME: home, ...env }, platform: "linux" as const };
+  }
+  function sessionScope(home: string, env: Record<string, string>) {
+    return {
+      kind: "session" as const,
+      provider: "claude",
+      env: { HOME: home, CLAUDE_CONFIG_DIR: home, ...env },
+    };
+  }
+
+  it("finds the token login on the host and in a session as one account", async () => {
+    const home = emptyHome();
+    const { calls, api } = recordingFetch();
+    const host = await discover(
+      { kind: "global" },
+      globalLookup(home, { CLAUDE_CODE_OAUTH_TOKEN: TOKEN }),
+      api,
+    );
+    const session = await discover(
+      sessionScope(home, { CLAUDE_CODE_OAUTH_TOKEN: TOKEN }),
+      { platform: "linux", env: {} },
+      api,
+    );
+    const account = {
+      key: expect.stringMatching(/^[a-f0-9]{64}$/),
+      label: "token",
+      harness: "Claude",
+      input: { route: { store: "env" } },
+    };
+    expect(host).toEqual([account]);
+    expect(session).toEqual([account]);
+    expect(session[0]?.key).toBe(host[0]?.key);
+    expect(inputSchema.parse(host[0]?.input)).toEqual({ route: { store: "env" } });
+    expect(calls).toEqual([]);
+  });
+
+  it("gives different tokens different accounts", async () => {
+    const home = emptyHome();
+    const [first] = await discover(
+      { kind: "global" },
+      globalLookup(home, { CLAUDE_CODE_OAUTH_TOKEN: TOKEN }),
+    );
+    const [second] = await discover(
+      { kind: "global" },
+      globalLookup(home, { CLAUDE_CODE_OAUTH_TOKEN: `${TOKEN}-other` }),
+    );
+    expect(first?.key).toBeDefined();
+    expect(second?.key).toBeDefined();
+    expect(first?.key).not.toBe(second?.key);
+  });
+
+  it("finds no token login for Bedrock, Vertex, a foreign base URL or an empty token", async () => {
+    const home = emptyHome();
+    const { calls, api } = recordingFetch();
+    for (const env of [
+      { CLAUDE_CODE_USE_BEDROCK: "1" },
+      { CLAUDE_CODE_USE_VERTEX: "true" },
+      { ANTHROPIC_BASE_URL: "https://proxy.example.test" },
+    ]) {
+      const tokenEnv = { CLAUDE_CODE_OAUTH_TOKEN: TOKEN, ...env };
+      expect(await discover(sessionScope(home, tokenEnv), {}, api)).toEqual([]);
+      expect(await discover({ kind: "global" }, globalLookup(home, tokenEnv), api)).toEqual([]);
+    }
+    for (const token of ["", "   "]) {
+      expect(
+        await discover(sessionScope(home, { CLAUDE_CODE_OAUTH_TOKEN: token }), {}, api),
+      ).toEqual([]);
+      expect(
+        await discover(
+          { kind: "global" },
+          globalLookup(home, { CLAUDE_CODE_OAUTH_TOKEN: token }),
+          api,
+        ),
+      ).toEqual([]);
+    }
+    // The official endpoint, with or without a trailing slash, is still Anthropic.
+    expect(
+      await discover(
+        sessionScope(home, {
+          CLAUDE_CODE_OAUTH_TOKEN: TOKEN,
+          ANTHROPIC_BASE_URL: "https://api.anthropic.com/",
+        }),
+        {},
+        api,
+      ),
+    ).toHaveLength(1);
+    expect(calls).toEqual([]);
+  });
+
+  it("prefers a stored login over the token, exactly as before", async () => {
+    const home = emptyHome();
+    writeClaudeCredentials(home, "fixture-file-login");
+    const { calls, api } = recordingFetch();
+    const profile: typeof fetch = async (url, init) => {
+      if (String(url).endsWith("/profile"))
+        return jsonResponse({
+          account: { uuid: "file-account", email: "file@example.test" },
+          organization: { uuid: "org" },
+        });
+      return api(url, init);
+    };
+    const accounts = await discover(
+      sessionScope(home, { CLAUDE_CODE_OAUTH_TOKEN: TOKEN }),
+      {},
+      profile,
+    );
+    expect(accounts).toEqual([
+      {
+        key: "file-account.org",
+        label: "file@example.test",
+        harness: "Claude",
+        input: { ...credentialInput(home), accountKey: "file-account.org" },
+      },
+    ]);
+    expect(calls).toEqual([]);
+  });
+
+  it("keeps finding Pi logins next to the token login", async () => {
+    const home = emptyHome();
+    const { mkdir, writeFile } = await import("node:fs/promises");
+    await mkdir(join(home, ".pi", "agent"), { recursive: true });
+    await writeFile(
+      join(home, ".pi", "agent", "auth.json"),
+      JSON.stringify({ anthropic: { type: "oauth", access: "fixture-pi", expires: 0 } }),
+    );
+    const accounts = await discover(
+      { kind: "global" },
+      { ...globalLookup(home, { CLAUDE_CODE_OAUTH_TOKEN: TOKEN }), now: () => 1 },
+    );
+    expect(accounts.map((account) => account.harness)).toEqual(["Claude", "Pi"]);
+  });
+
+  it("reports blank Session and Weekly windows without calling Anthropic", async () => {
+    const { calls, api } = recordingFetch();
+    const report = await fetchUsage({ route: { store: "env" } }, api, {
+      env: { CLAUDE_CODE_OAUTH_TOKEN: TOKEN },
+    });
+    expect(report).toEqual({
+      status: "available",
+      windows: [
+        {
+          id: "five_hour",
+          label: "Session",
+          shortLabel: "5h",
+          summary: true,
+          usedPct: null,
+          remainingPct: null,
+          resetsAt: null,
+          durationSeconds: 5 * 3600,
+        },
+        {
+          id: "weekly",
+          label: "Weekly",
+          shortLabel: "wk",
+          summary: true,
+          usedPct: null,
+          remainingPct: null,
+          resetsAt: null,
+          durationSeconds: 7 * 86400,
+        },
+      ],
+      balances: [],
+      details: [{ id: "live_usage", label: "Usage", value: "Updates while agents run" }],
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it("never puts the token in an account, input, key, label, report or error", async () => {
+    const home = emptyHome();
+    const { calls, api } = recordingFetch();
+    const warn = vi.spyOn(console, "warn");
+    const error = vi.spyOn(console, "error");
+    try {
+      const seen: unknown[] = [];
+      seen.push(
+        await discover(
+          { kind: "global" },
+          globalLookup(home, { CLAUDE_CODE_OAUTH_TOKEN: TOKEN }),
+          api,
+        ),
+        await discover(sessionScope(home, { CLAUDE_CODE_OAUTH_TOKEN: TOKEN }), {}, api),
+      );
+      const accounts = seen.flat() as Array<{ input: unknown }>;
+      for (const account of accounts) {
+        const input = inputSchema.parse(account.input);
+        seen.push(input, await fetchUsage(input, api, { env: { CLAUDE_CODE_OAUTH_TOKEN: TOKEN } }));
+      }
+      // A malformed input fails validation; its error names no secret either.
+      seen.push(inputSchema.safeParse({ route: { store: "env", token: TOKEN } }).success);
+      seen.push(warn.mock.calls, error.mock.calls);
+      const serialized = JSON.stringify(seen);
+      expect(accounts).toHaveLength(2);
+      expect(serialized).not.toContain(TOKEN);
+      expect(serialized).not.toContain("fixture-env-token");
+      expect(calls).toEqual([]);
+    } finally {
+      warn.mockRestore();
+      error.mockRestore();
+    }
+  });
+});

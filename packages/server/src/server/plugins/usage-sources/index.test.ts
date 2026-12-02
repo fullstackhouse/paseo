@@ -1133,3 +1133,197 @@ test("usage observed before any report was fetched fetches the account once", as
   now = 1_000;
   expect((await registry.listReports()).map((entry) => entry.id)).toEqual(["claude:work"]);
 });
+
+// A Claude login that exists only as CLAUDE_CODE_OAUTH_TOKEN (a `claude setup-token` token) has
+// no `user:profile` scope, so Anthropic's usage endpoint refuses it. Its card is filled only by
+// the readings agents observe.
+const ENV_TOKEN = "sk-ant-oat01-fixture-registry-env-token";
+
+function envTokenRegistry(now: () => number) {
+  const home = "/nonexistent-claude-env-token-home";
+  const sessions = new Map([
+    [
+      "working",
+      {
+        provider: "claude",
+        env: { HOME: home, CLAUDE_CONFIG_DIR: home, CLAUDE_CODE_OAUTH_TOKEN: ENV_TOKEN },
+        sessionKey: "launch-1",
+      },
+    ],
+  ]);
+  const vendorCalls: string[] = [];
+  const fetchApi: typeof fetch = async (url) => {
+    vendorCalls.push(String(url));
+    return new Response(null, { status: 403 });
+  };
+  const warnings: unknown[] = [];
+  const registry = new UsageSourceRegistry(
+    now,
+    300_000,
+    { warn: (...args: unknown[]) => warnings.push(args) },
+    { hasAgent: (id) => sessions.has(id), usageSession: (id) => sessions.get(id) ?? null },
+  );
+  registry.register({
+    id: "claude",
+    label: "Claude",
+    discover: (scope) =>
+      discoverClaude(
+        scope,
+        {
+          home,
+          env: { HOME: home, CLAUDE_CONFIG_DIR: home, CLAUDE_CODE_OAUTH_TOKEN: ENV_TOKEN },
+          platform: "linux",
+        },
+        fetchApi,
+      ),
+    fetch: (input) => fetchClaudeUsage(claudeInputSchema.parse(input), fetchApi),
+  });
+  return { registry, vendorCalls, warnings };
+}
+
+const observedReadings = [
+  { id: "five_hour", usedPct: 42, resetsAt: "2026-12-02T15:00:00.000Z" },
+  { id: "weekly", usedPct: 64, resetsAt: "2026-12-06T00:00:00.000Z" },
+];
+
+function usedPcts(entry: { report: { status: string; windows?: Array<{ usedPct?: unknown }> } }) {
+  return entry.report.windows?.map((window) => window.usedPct ?? null);
+}
+
+test("a token-only Claude login lists one blank card that agent readings fill", async () => {
+  let now = Date.parse("2026-12-02T10:00:00.000Z");
+  const { registry, vendorCalls, warnings } = envTokenRegistry(() => now);
+  const announced: unknown[] = [];
+  registry.subscribe((entry) => announced.push(entry));
+
+  const [blank, ...others] = await registry.listReports();
+  expect(others).toEqual([]);
+  expect(blank).toMatchObject({
+    sourceId: "claude",
+    account: { label: "token" },
+    report: { status: "available" },
+  });
+  expect(usedPcts(blank!)).toEqual([null, null]);
+  // The agent's session discovers the same account, so the host lists it once.
+  expect((await registry.listReports({ agentId: "working" })).map((entry) => entry.id)).toEqual([
+    blank!.id,
+  ]);
+  expect((await registry.listReports()).map((entry) => entry.id)).toEqual([blank!.id]);
+
+  now += 1_000;
+  await registry.observeUsage("working", { sourceId: "claude", windows: observedReadings });
+  const [filled] = await registry.listReports();
+  expect(usedPcts(filled!)).toEqual([42, 64]);
+  expect(filled?.report.status === "available" && filled.report.windows[0]?.resetsAt).toBe(
+    "2026-12-02T15:00:00.000Z",
+  );
+  expect(announced).toHaveLength(1);
+
+  // A refetch after the cache expires answers blank, and keeps the numbers it already had.
+  now += 300_000;
+  const [refetched] = await registry.listReports({ forceRefresh: true });
+  expect(usedPcts(refetched!)).toEqual([42, 64]);
+
+  expect(vendorCalls).toEqual([]);
+  expect(JSON.stringify([blank, filled, refetched, announced, warnings])).not.toContain(ENV_TOKEN);
+});
+
+test("a token-only login's first reading fills its card before any client listed it", async () => {
+  const now = Date.parse("2026-12-02T10:00:00.000Z");
+  const { registry, vendorCalls } = envTokenRegistry(() => now);
+  const announced: Array<unknown[] | undefined> = [];
+  registry.subscribe((entry) => announced.push(usedPcts(entry)));
+  await registry.observeUsage("working", { sourceId: "claude", windows: observedReadings });
+  await new Promise((resolve) => setImmediate(resolve));
+  expect(announced).toEqual([[42, 64]]);
+  expect(usedPcts((await registry.listReports())[0]!)).toEqual([42, 64]);
+  expect(vendorCalls).toEqual([]);
+});
+
+test("with no app listening, a token-only login's reading still fills the next listing", async () => {
+  const now = Date.parse("2026-12-02T10:00:00.000Z");
+  const { registry, vendorCalls } = envTokenRegistry(() => now);
+  await registry.observeUsage("working", { sourceId: "claude", windows: observedReadings });
+  expect(usedPcts((await registry.listReports())[0]!)).toEqual([42, 64]);
+
+  // Listed first, then observed with nobody listening.
+  const second = envTokenRegistry(() => now);
+  expect(usedPcts((await second.registry.listReports())[0]!)).toEqual([null, null]);
+  await second.registry.observeUsage("working", { sourceId: "claude", windows: observedReadings });
+  expect(usedPcts((await second.registry.listReports())[0]!)).toEqual([42, 64]);
+  expect([...vendorCalls, ...second.vendorCalls]).toEqual([]);
+});
+
+function scriptedRegistry(now: () => number, reports: unknown[]) {
+  const registry = new UsageSourceRegistry(now, 300_000);
+  registry.register({
+    id: "scripted",
+    label: "Scripted",
+    discover: async () => [{ key: "account", input: "login" }],
+    fetch: async () => reports.shift(),
+  });
+  return registry;
+}
+
+function scriptedWindow(usedPct: number | null, resetsAt: string | null) {
+  return { id: "weekly", label: "Weekly", usedPct, remainingPct: usedPct, resetsAt };
+}
+
+test("a refetch that knows less keeps the numbers the last report had", async () => {
+  let now = Date.parse("2026-12-02T10:00:00.000Z");
+  const registry = scriptedRegistry(
+    () => now,
+    [
+      { status: "available", windows: [scriptedWindow(30, "2026-12-06T00:00:00.000Z")] },
+      { status: "available", windows: [scriptedWindow(null, null)] },
+    ],
+  );
+  await registry.listReports();
+  now += 1_000;
+  const [kept] = await registry.listReports({ forceRefresh: true });
+  expect(kept?.report).toMatchObject({
+    status: "available",
+    windows: [
+      { id: "weekly", usedPct: 30, remainingPct: 70, resetsAt: "2026-12-06T00:00:00.000Z" },
+    ],
+  });
+});
+
+test("a refetch takes every value it fetched, nulls aside", async () => {
+  let now = Date.parse("2026-12-02T10:00:00.000Z");
+  const registry = scriptedRegistry(
+    () => now,
+    [
+      { status: "available", windows: [scriptedWindow(30, "2026-12-06T00:00:00.000Z")] },
+      { status: "available", windows: [scriptedWindow(5, "2026-12-13T00:00:00.000Z")] },
+      { status: "available", windows: [scriptedWindow(0, null)] },
+    ],
+  );
+  await registry.listReports();
+  now += 1_000;
+  const [lower] = await registry.listReports({ forceRefresh: true });
+  expect(lower?.report).toMatchObject({
+    windows: [{ usedPct: 5, remainingPct: 5, resetsAt: "2026-12-13T00:00:00.000Z" }],
+  });
+  now += 1_000;
+  const [zero] = await registry.listReports({ forceRefresh: true });
+  // A real 0% replaces the old number; only the reset the refetch didn't know is kept.
+  expect(zero?.report).toMatchObject({
+    windows: [{ usedPct: 0, remainingPct: 0, resetsAt: "2026-12-13T00:00:00.000Z" }],
+  });
+});
+
+test("a number whose window has since reset is not kept", async () => {
+  let now = Date.parse("2026-12-02T10:00:00.000Z");
+  const registry = scriptedRegistry(
+    () => now,
+    [
+      { status: "available", windows: [scriptedWindow(30, "2026-12-02T11:00:00.000Z")] },
+      { status: "available", windows: [scriptedWindow(null, null)] },
+    ],
+  );
+  await registry.listReports();
+  now = Date.parse("2026-12-02T11:00:00.000Z");
+  const [reset] = await registry.listReports({ forceRefresh: true });
+  expect(reset?.report).toMatchObject({ windows: [{ usedPct: null, resetsAt: null }] });
+});
