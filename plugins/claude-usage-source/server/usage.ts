@@ -426,8 +426,15 @@ export async function discover(
   const accounts: UsageAccount[] = [];
   for (const input of candidates) {
     const credentials = await resolveClaudeCredentials(input, lookup);
-    if (!credentials) continue;
-    const harness = { pi: "Pi", claude: "Claude", keychain: "Claude" }[input.route.store];
+    if (!credentials) {
+      // FSH: a CLAUDE_CODE_OAUTH_TOKEN login has no stored credentials to read.
+      const tokenAccount = input.route.store === "env" ? envTokenAccount(lookup) : null;
+      if (tokenAccount) accounts.push(tokenAccount);
+      continue;
+    }
+    const harness = { pi: "Pi", claude: "Claude", keychain: "Claude", env: "Claude" }[
+      input.route.store
+    ];
     const provider = input.route.store === "keychain" ? "claude" : input.route.store;
     const fallback = { key: hashAccountKey(JSON.stringify(input.route)), harness, provider, input };
     if (credentials.expires !== undefined && credentials.expires <= (lookup.now ?? Date.now)()) {
@@ -507,6 +514,46 @@ async function discoverProfile({
   }
 }
 
+const OAUTH_TOKEN_ENV = "CLAUDE_CODE_OAUTH_TOKEN";
+
+/**
+ * The login Claude Code takes from CLAUDE_CODE_OAUTH_TOKEN when no stored login exists. A
+ * `claude setup-token` token lacks the `user:profile` scope, so the profile and usage endpoints
+ * refuse it: the account is named by a one-way fingerprint of the token, and its report is filled
+ * by the readings agents observe. The token itself never leaves this function.
+ */
+function envTokenAccount(lookup: ClaudeCredentialLookup): UsageAccount | null {
+  const env = lookup.env ?? process.env;
+  const token = env[OAUTH_TOKEN_ENV]?.trim();
+  if (!token) return null;
+  return {
+    key: hashAccountKey(`${OAUTH_TOKEN_ENV}:${token}`),
+    label: "token",
+    harness: "Claude",
+    provider: "claude",
+    input: { route: { store: "env" } },
+  };
+}
+
+/** The Session and Weekly windows of a token login, blank until an agent observes them. */
+function envTokenReport(): UsageReport {
+  return {
+    status: "available",
+    windows: UNSCOPED_WINDOWS.map((spec) =>
+      windowFromUsedPct({
+        id: spec.id,
+        label: spec.label,
+        shortLabel: spec.shortLabel,
+        summary: spec.summary,
+        utilizationPct: null,
+        durationSeconds: spec.field === "five_hour" ? 5 * 3600 : 7 * 86400,
+      }),
+    ),
+    balances: [],
+    details: [{ id: "live_usage", label: "Usage", value: "Updates while agents run" }],
+  };
+}
+
 function claudeKeychainRoute(lookup: ClaudeCredentialLookup) {
   const env = lookup.env ?? process.env;
   const secureStorageDir = env.CLAUDE_SECURESTORAGE_CONFIG_DIR;
@@ -549,6 +596,8 @@ async function globalRoutes(
   const routes: UsageInput[] = [];
   if (!shouldSuppressLocalClaudeAuth(claudeEnv, scope.launch)) {
     routes.push(await claudeRoute(claudeLookup));
+  } else if (usesOnlyOAuthToken(claudeEnv, scope.launch)) {
+    routes.push({ route: { store: "env" } });
   }
   routes.push({ route: { store: "pi", path: piAuthPath(lookup) } });
   return routes;
@@ -559,7 +608,9 @@ async function sessionRoutes(
   lookup: ClaudeCredentialLookup,
 ): Promise<UsageInput[]> {
   if (scope.provider === "claude") {
-    if (shouldSuppressLocalClaudeAuth(scope.env, scope.launch)) return [];
+    if (shouldSuppressLocalClaudeAuth(scope.env, scope.launch)) {
+      return usesOnlyOAuthToken(scope.env, scope.launch) ? [{ route: { store: "env" } }] : [];
+    }
     return [await claudeRoute(lookup)];
   }
   if (!scope.model?.startsWith("anthropic/")) return [];
@@ -609,6 +660,18 @@ function shouldSuppressLocalClaudeAuth(
   );
 }
 
+/**
+ * FSH: Claude Code logs in with CLAUDE_CODE_OAUTH_TOKEN alone, against Anthropic's own API, so the
+ * token login gets a card of its own.
+ */
+function usesOnlyOAuthToken(
+  env: NodeJS.ProcessEnv,
+  launch: UsageScope["launch"] | undefined,
+): boolean {
+  if (!hasNonEmpty(env.CLAUDE_CODE_OAUTH_TOKEN)) return false;
+  return !shouldSuppressLocalClaudeAuth({ ...env, CLAUDE_CODE_OAUTH_TOKEN: undefined }, launch);
+}
+
 function enabled(value: string | undefined): boolean {
   return value === "1" || value?.toLowerCase() === "true" || value?.toLowerCase() === "yes";
 }
@@ -619,6 +682,7 @@ export async function resolveClaudeCredentials(
   lookup: ClaudeCredentialLookup = {},
 ): Promise<ClaudeCredentialRecord | null> {
   const route = input.route;
+  if (route.store === "env") return null;
   if (route.store === "claude") return readCredentialFile(route.path);
   if (route.store === "keychain")
     return keychainCredentialRecord(lookup, {
@@ -760,6 +824,8 @@ export async function fetchUsage(
     return ClaudeUsageResponseSchema.parse(await res.json());
   }
 
+  // Anthropic refuses this token's usage and profile requests, so nothing is called.
+  if (input.route.store === "env") return envTokenReport();
   const credentials = await resolveClaudeCredentials(input, credentialLookup);
   if (!credentials) throw new Error("Claude login store no longer exists");
   const refreshedBy =
