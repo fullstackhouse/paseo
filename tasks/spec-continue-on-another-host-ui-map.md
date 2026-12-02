@@ -48,17 +48,17 @@ Views: E1 Fork menu.
     - Jan presses Start agent in the sheet.
     - A moment later.
   - **(a) Open the new agent (recommended).** The app switches to the MacBook and opens the new agent's chat, so you
-    see it start and can answer its first question. _Trade-off:_ you leave the chat you were in; Back returns to it.
+    see it start and can answer its first question. *Trade-off:* you leave the chat you were in; Back returns to it.
   - **(b) Stay, with a toast.** The sheet closes, the card says "Started on MacBook", and a toast offers **Open**.
-    _Trade-off:_ the first thing the new agent asks waits until you go there.
+    *Trade-off:* the first thing the new agent asks waits until you go there.
 - **Q2. Which project the sheet preselects on a host with no match.** Story: the work-box agent's workspace is in
   `shelfwise-teardown`, which the MacBook doesn't have.
   - **Steps.**
     - Jan opens the sheet with MacBook preselected.
     - He looks at the Project field.
   - **(a) Nothing selected (recommended).** Project reads "Choose a project" and Start agent stays disabled until he
-    picks one. _Trade-off:_ one more tap every time.
-  - **(b) The last project used on that host.** Start agent is ready at once. _Trade-off:_ easy to start the agent in
+    picks one. *Trade-off:* one more tap every time.
+  - **(b) The last project used on that host.** Start agent is ready at once. *Trade-off:* easy to start the agent in
     the wrong repository without noticing.
 
 ## Decisions
