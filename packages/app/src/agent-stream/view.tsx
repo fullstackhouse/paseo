@@ -1,4 +1,5 @@
 import { ChatFind, ChatFindExpansion } from "@/agent-stream/chat-find";
+import { ContinueSuggestionCard } from "@/continue-on-host/suggestion-card";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import React, {
   forwardRef,
@@ -982,6 +983,11 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
                 item={item}
                 serverId={resolvedServerId}
               />
+            );
+
+          case "continue_suggestion":
+            return (
+              <ContinueSuggestionCard serverId={resolvedServerId} agentId={agentId} item={item} />
             );
 
           default:

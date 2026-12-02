@@ -9,6 +9,7 @@ import {
   openContinueForm,
   pickAgent,
   pickInitialHost,
+  parseProviderHint,
   pickProject,
   type ContinueHostInput,
   type ContinueProject,
@@ -103,6 +104,15 @@ describe("pickInitialHost", () => {
     expect(pickInitialHost(hosts, "laptop")).toBe("macbook");
   });
 
+  it("prefers the agent's suggested host, matched by label, over the remembered one", () => {
+    expect(pickInitialHost(hosts, "studio-pc", "MacBook")).toBe("macbook");
+  });
+
+  it("ignores a suggested host that is offline or unknown", () => {
+    expect(pickInitialHost(hosts, "studio-pc", "laptop")).toBe("studio-pc");
+    expect(pickInitialHost(hosts, "studio-pc", "nas")).toBe("studio-pc");
+  });
+
   it("picks nothing when no host can take the agent", () => {
     const offline = listDestinationHosts([hostInput("a", { isOnline: false })], "work-box");
     expect(pickInitialHost(offline, null)).toBeNull();
@@ -121,6 +131,14 @@ describe("pickProject", () => {
 
   it("leaves Project unselected when no remote matches", () => {
     expect(pickProject(projects, "remote:github.com/acme/other")).toBeNull();
+  });
+
+  it("falls back to the suggested project's name when no remote matches", () => {
+    expect(pickProject(projects, "remote:github.com/acme/other", "Docs-Site")?.projectId).toBe(
+      "docs-site",
+    );
+    expect(pickProject(projects, SOURCE.projectKey, "docs-site")?.projectId).toBe("shop-api");
+    expect(pickProject(projects, null, "missing")).toBeNull();
   });
 
   it("never matches local path keys, which name a folder on the source host", () => {
@@ -288,5 +306,43 @@ describe("withContinuePrompt", () => {
     expect(
       withContinuePrompt("User: fix the build\nAssistant: done\n\n", "Continue from here:"),
     ).toBe("User: fix the build\nAssistant: done\n\nContinue from here: ");
+  });
+});
+
+describe("parseProviderHint", () => {
+  it("splits provider and model, and accepts a bare provider", () => {
+    expect(parseProviderHint("claude/opus")).toEqual({ provider: "claude", model: "opus" });
+    expect(parseProviderHint(" codex ")).toEqual({ provider: "codex", model: null });
+    expect(parseProviderHint("")).toBeNull();
+    expect(parseProviderHint(undefined)).toBeNull();
+  });
+});
+
+describe("openContinueForm with a suggestion", () => {
+  it("preselects the suggested host, project and provider", () => {
+    const model = openContinueForm({
+      source: {
+        ...SOURCE,
+        projectKey: null,
+        provider: "codex",
+        model: "gpt-5",
+        boundary: { messageId: null, cursor: null },
+        suggestion: { id: "sug_1", hints: { host: "studio-pc", project: "shop-api" } },
+      },
+      hosts: [hostInput("work-box"), hostInput("macbook"), hostInput("studio-pc")],
+      rememberedServerId: "macbook",
+    });
+    model.applyProjects("studio-pc", {
+      status: "loaded",
+      projects: [project("docs-site"), project("shop-api")],
+    });
+    model.applyProviderSnapshot("studio-pc", [
+      entry("claude", ["opus"]),
+      entry("codex", ["gpt-5"]),
+    ]);
+    const state = model.getState();
+    expect(state.selectedServerId).toBe("studio-pc");
+    expect(state.project?.projectId).toBe("shop-api");
+    expect(state.agent).toEqual({ provider: "codex", model: "gpt-5" });
   });
 });

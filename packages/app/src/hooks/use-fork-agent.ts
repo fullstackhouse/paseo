@@ -99,7 +99,7 @@ function buildChatHistoryAttachment(input: {
  * repo on other hosts. The agent's placement names the host-local project id, so read the key from
  * the source host's project list.
  */
-function resolveSourceProjectKey(input: {
+export function resolveSourceProjectKey(input: {
   serverId: string;
   workspaceId?: string;
   agent: ForkAgentSource;

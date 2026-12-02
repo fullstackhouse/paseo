@@ -1,5 +1,9 @@
 import type { CreateWorkspaceRequestOptions } from "@getpaseo/client/internal/daemon-client";
-import type { AgentProvider, ProviderSnapshotEntry } from "@getpaseo/protocol/agent-types";
+import type {
+  AgentProvider,
+  ContinueOnHostHints,
+  ProviderSnapshotEntry,
+} from "@getpaseo/protocol/agent-types";
 import { filterSelectableModels, findModelByReference } from "@/provider-selection/model-catalog";
 import { resolveDefaultModelId } from "@/provider-selection/resolve-agent-form";
 
@@ -25,6 +29,11 @@ export interface ContinueSource {
   context: string;
   /** Title of the chat history attachment the context came in. */
   contextTitle: string | null;
+  /**
+   * Set when the agent suggested the move (C2): the context is its briefing, sent as the new
+   * agent's prompt, and the hints only preselect.
+   */
+  suggestion?: { id: string; hints: ContinueOnHostHints | null };
 }
 
 export type ContinueHostAvailability = "online" | "offline" | "outdated";
@@ -142,23 +151,58 @@ function resolveAvailability(host: ContinueHostInput): ContinueHostAvailability 
   return host.supportsKeyedCreate ? "online" : "outdated";
 }
 
-/** The host last picked from this source, else the first one that can take the agent. */
+/**
+ * The host the agent suggested by label, else the host last picked from this source, else the
+ * first one that can take the agent.
+ */
 export function pickInitialHost(
   hosts: readonly ContinueHost[],
   rememberedServerId: string | null,
+  hintLabel: string | null = null,
 ): string | null {
+  const hinted = hintLabel ? findByName(hosts, (host) => host.label, hintLabel) : null;
+  if (hinted?.availability === "online") return hinted.serverId;
   const remembered = hosts.find((host) => host.serverId === rememberedServerId);
   if (remembered && remembered.availability === "online") return remembered.serverId;
   return hosts.find((host) => host.availability === "online")?.serverId ?? null;
 }
 
-/** The destination project with the source's git remote; nothing when there is no remote match. */
+/**
+ * The destination project with the source's git remote, else the one the agent named. Nothing
+ * when neither matches: the human picks.
+ */
 export function pickProject(
   projects: readonly ContinueProject[],
   sourceProjectKey: string | null,
+  hintName: string | null = null,
 ): ContinueProject | null {
-  if (!sourceProjectKey?.startsWith("remote:")) return null;
-  return projects.find((project) => project.projectKey === sourceProjectKey) ?? null;
+  const byRemote = sourceProjectKey?.startsWith("remote:")
+    ? projects.find((project) => project.projectKey === sourceProjectKey)
+    : undefined;
+  if (byRemote) return byRemote;
+  return hintName ? findByName(projects, (project) => project.label, hintName) : null;
+}
+
+function findByName<T>(
+  entries: readonly T[],
+  name: (entry: T) => string,
+  wanted: string,
+): T | null {
+  const key = wanted.trim().toLowerCase();
+  return entries.find((entry) => name(entry).trim().toLowerCase() === key) ?? null;
+}
+
+/** `claude` or `claude/opus` from an agent's hint; the sheet preselects it when the host has it. */
+export function parseProviderHint(
+  hint: string | undefined,
+): { provider: AgentProvider; model: string | null } | null {
+  const trimmed = hint?.trim();
+  if (!trimmed) return null;
+  const slash = trimmed.indexOf("/");
+  if (slash < 0) return { provider: trimmed, model: null };
+  const provider = trimmed.slice(0, slash).trim();
+  const model = trimmed.slice(slash + 1).trim();
+  return provider ? { provider, model: model || null } : null;
 }
 
 /**
@@ -199,11 +243,14 @@ export function deriveContinueRequestKey(input: {
   agentId: string;
   boundary: ContinueBoundary;
   attempt: number;
+  suggestionId?: string | null;
 }): string {
   const { boundary } = input;
-  const boundaryToken = boundary.cursor
-    ? `cursor:${boundary.cursor.epoch}.${boundary.cursor.seq}`
-    : `message:${boundary.messageId ?? "end"}`;
+  let boundaryToken: string;
+  if (input.suggestionId) boundaryToken = `suggestion:${input.suggestionId}`;
+  else if (boundary.cursor)
+    boundaryToken = `cursor:${boundary.cursor.epoch}.${boundary.cursor.seq}`;
+  else boundaryToken = `message:${boundary.messageId ?? "end"}`;
   return [
     "continue-on-host",
     input.sourceServerId,
@@ -225,10 +272,11 @@ export function openContinueForm(snapshot: ContinueFormSnapshot): ContinueFormMo
   let agentPicked = false;
   let projectPicked = false;
   const hosts = listDestinationHosts(snapshot.hosts, snapshot.source.serverId);
+  const hints = snapshot.source.suggestion?.hints ?? null;
   let state = derive({
     source: snapshot.source,
     hosts,
-    selectedServerId: pickInitialHost(hosts, snapshot.rememberedServerId),
+    selectedServerId: pickInitialHost(hosts, snapshot.rememberedServerId, hints?.host ?? null),
     projects: { status: "loading" },
     project: null,
     where: "worktree",
@@ -268,7 +316,8 @@ export function openContinueForm(snapshot: ContinueFormSnapshot): ContinueFormMo
     applyHosts(inputs) {
       const nextHosts = listDestinationHosts(inputs, state.source.serverId);
       const selectedServerId =
-        state.selectedServerId ?? pickInitialHost(nextHosts, snapshot.rememberedServerId);
+        state.selectedServerId ??
+        pickInitialHost(nextHosts, snapshot.rememberedServerId, hints?.host ?? null);
       publish({ hosts: nextHosts, selectedServerId });
     },
     applyProjects(serverId, load) {
@@ -277,7 +326,7 @@ export function openContinueForm(snapshot: ContinueFormSnapshot): ContinueFormMo
       const current = projects.find((project) => project.projectId === state.project?.projectId);
       const project = projectPicked
         ? (current ?? null)
-        : (current ?? pickProject(projects, state.source.projectKey));
+        : (current ?? pickProject(projects, state.source.projectKey, hints?.project ?? null));
       publish({ projects: load, project });
     },
     applyProviderSnapshot(serverId, entries) {

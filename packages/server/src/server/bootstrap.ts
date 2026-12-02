@@ -1705,6 +1705,10 @@ export async function createPaseoDaemon(
       if (!wsServer) throw new Error("Daemon is not accepting agent messages");
       return wsServer.agentMessages;
     },
+    continueOnHost: () => {
+      if (!wsServer) throw new Error("Daemon is not accepting suggestions");
+      return wsServer.continueOnHost;
+    },
     serverId,
     hosts: () => {
       if (!wsServer) throw new Error("Daemon is not accepting host operations");

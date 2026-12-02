@@ -56,6 +56,11 @@ import {
 } from "./form-model";
 import { readHistoryImages } from "./history-images";
 import { buildContinueWorkspaceOptions, runContinueStart } from "./start";
+import {
+  flushSuggestionStart,
+  suggestionKey,
+  useSuggestionReportsStore,
+} from "./suggestion-reports";
 import { useContinueOnHostStore } from "./store";
 
 const KEY_CONFLICT_ERROR = /_request_key_conflict$/;
@@ -66,16 +71,43 @@ export function ContinueOnHostSheet(): ReactElement | null {
   const sheet = useContinueOnHostStore((state) => state.sheet);
   const close = useContinueOnHostStore((state) => state.close);
   const dismiss = useContinueOnHostStore((state) => state.dismiss);
-  if (!sheet) return null;
+  if (!sheet) return <PendingSuggestionReports />;
   return (
-    <OpenContinueSheet
-      key={sheet.openId}
-      source={sheet.source}
-      visible={sheet.visible}
-      onClose={close}
-      onDismiss={dismiss}
-    />
+    <>
+      <PendingSuggestionReports />
+      <OpenContinueSheet
+        key={sheet.openId}
+        source={sheet.source}
+        visible={sheet.visible}
+        onClose={close}
+        onDismiss={dismiss}
+      />
+    </>
   );
+}
+
+/** Retries telling a suggesting agent its work started, once its host is back online. */
+function PendingSuggestionReports(): null {
+  const pending = useStoreWithEqualityFn(
+    useSuggestionReportsStore,
+    (state) =>
+      Object.entries(state.starts)
+        .filter(([, start]) => !start.reported)
+        .map(([key, start]) => `${key}\n${start.sourceServerId}`),
+    equal,
+  );
+  const serverIds = useMemo(
+    () => [...new Set(pending.map((entry) => entry.split("\n")[1] ?? ""))],
+    [pending],
+  );
+  const statuses = useHostRuntimeConnectionStatuses(serverIds);
+  useEffect(() => {
+    for (const entry of pending) {
+      const [key, serverId] = entry.split("\n");
+      if (key && serverId && statuses.get(serverId) === "online") void flushSuggestionStart(key);
+    }
+  }, [pending, statuses]);
+  return null;
 }
 
 function useHostInputs(): ContinueHostInput[] {
@@ -248,9 +280,21 @@ function OpenContinueSheet({
     useContinueOnHostStore
       .getState()
       .rememberHost({ sourceServerId: source.serverId, destinationServerId });
+    if (source.suggestion) {
+      // Tell the suggesting agent first; a failed report stays pending and retries on reconnect.
+      useSuggestionReportsStore.getState().recordStart({
+        sourceServerId: source.serverId,
+        sourceAgentId: source.agentId,
+        suggestionId: source.suggestion.id,
+        hostLabel: destinationLabel,
+        destinationServerId,
+        agentId: outcome.agent.id,
+      });
+      await flushSuggestionStart(suggestionKey(source.serverId, source.suggestion.id));
+    }
     onClose();
     navigateToAgent({ serverId: destinationServerId, agentId: outcome.agent.id });
-  }, [model, onClose, source]);
+  }, [destinationLabel, model, onClose, source]);
 
   const handleStart = useCallback(() => {
     void start();

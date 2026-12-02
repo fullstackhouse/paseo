@@ -11,6 +11,7 @@ import type {
   ToolPolicy,
   AgentTurnOrigin,
 } from "@getpaseo/protocol/agent-types";
+import type { ContinueOnHostTimelineItem } from "@getpaseo/protocol/agent-types";
 import type { AgentMessage } from "@getpaseo/protocol/agent-message";
 import type { AgentAttachment } from "@getpaseo/protocol/messages";
 import type {
@@ -444,9 +445,10 @@ export type AgentTimelineItem =
       message: string;
     }
   | CompactionTimelineItem
-  | PluginTimelineItem;
+  | PluginTimelineItem
+  | ContinueOnHostTimelineItem;
 
-export type { AgentTurnOrigin };
+export type { AgentTurnOrigin, ContinueOnHostTimelineItem };
 
 export type AgentStreamEvent =
   | { type: "thread_started"; sessionId: string; provider: AgentProvider }

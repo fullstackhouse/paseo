@@ -170,6 +170,7 @@ import {
 } from "./agent/agent-timeline-content.js";
 import { parsePluginClientId } from "./plugins/plugin-session-identity.js";
 import { buildAgentForkContextAttachment } from "./agent/activity-curator.js";
+import type { ContinueOnHostSuggestions } from "./agent/continue-on-host.js";
 import { buildAgentPrompt } from "./agent/prompt-attachments.js";
 import { loadChatHistoryImages } from "./agent/providers/provider-image-output.js";
 import type { StructuredGenerationDaemonConfig } from "./agent/structured-generation-providers.js";
@@ -566,6 +567,7 @@ export interface SessionOptions {
   agentStorage: AgentStorage;
   messageReceipts: Pick<MessageReceipts, "send">;
   agentMessages: AgentMessageDelivery;
+  continueOnHost?: Pick<ContinueOnHostSuggestions, "recordResult">;
   creationService: Pick<CreationService, "create" | "subscribe">;
   projectRegistry: ProjectRegistry;
   workspaceRegistry: WorkspaceRegistry;
@@ -956,6 +958,7 @@ export class Session {
   private readonly workspaceScripts: WorkspaceScriptsService;
   private readonly messageReceipts: Pick<MessageReceipts, "send">;
   private readonly agentMessages: AgentMessageDelivery;
+  private readonly continueOnHost: Pick<ContinueOnHostSuggestions, "recordResult"> | undefined;
   private readonly sendPluginNotification: SessionOptions["sendPluginNotification"];
   private readonly changeRequestReader: SessionOptions["changeRequestReader"];
   private readonly pullRequestService: SessionOptions["pullRequestService"];
@@ -1048,6 +1051,7 @@ export class Session {
     this.paseoHome = paseoHome;
     this.messageReceipts = options.messageReceipts;
     this.agentMessages = options.agentMessages;
+    this.continueOnHost = options.continueOnHost;
     this.sendPluginNotification = options.sendPluginNotification;
     this.changeRequestReader = options.changeRequestReader;
     this.pullRequestService = options.pullRequestService;
@@ -1625,6 +1629,8 @@ export class Session {
     let capability: ClientCapability;
     if (item.type === "notification") capability = CLIENT_CAPS.timelineNotifications;
     else if (item.type === "plugin") capability = CLIENT_CAPS.pluginTimelineItems;
+    // COMPAT(continueOnHost): FSH-only; stays as long as the capability is app-only.
+    else if (item.type === "continue_on_host") capability = CLIENT_CAPS.continueOnHost;
     else return true;
     return source ? this.supportsForSource(capability, source) : this.supports(capability);
   }
@@ -1694,6 +1700,15 @@ export class Session {
     return source
       ? this.supportsForSource(capability, source)
       : this.clientCapabilities.has(capability);
+  }
+
+  /** Some connection of this client advertises the capability. */
+  anySourceSupports(capability: ClientCapability): boolean {
+    if (this.clientCapabilities.has(capability)) return true;
+    for (const { capabilities } of this.clientSources.values()) {
+      if (capabilities.has(capability)) return true;
+    }
+    return false;
   }
 
   supportsForSource(capability: ClientCapability, source: object): boolean {
@@ -3350,6 +3365,8 @@ export class Session {
         return this.handleAgentTimelineSubscription(msg, source);
       case "agent.fork_context.request":
         return this.handleAgentForkContextRequest(msg);
+      case "agent.continue_on_host.result.request":
+        return this.handleContinueOnHostResultRequest(msg);
       default:
         return undefined;
     }
@@ -6787,6 +6804,7 @@ export class Session {
           return getAgentStatusPriority({
             status: agent.status,
             pendingPermissionCount: agent.pendingPermissions?.length ?? 0,
+            waitingSuggestionCount: agent.waitingSuggestionCount,
             requiresAttention: agent.requiresAttention,
             attentionReason: agent.attentionReason ?? null,
             backgroundWork: agent.backgroundWork,
@@ -9677,6 +9695,42 @@ export class Session {
         },
         source,
       );
+    }
+  }
+
+  private async handleContinueOnHostResultRequest(
+    msg: Extract<SessionInboundMessage, { type: "agent.continue_on_host.result.request" }>,
+  ): Promise<void> {
+    const reply = (status: "waiting" | "started" | "dismissed" | null, error: string | null) =>
+      this.emit({
+        type: "agent.continue_on_host.result.response",
+        payload: {
+          requestId: msg.requestId,
+          agentId: msg.agentId,
+          suggestionId: msg.suggestionId,
+          status,
+          error,
+        },
+      });
+    try {
+      if (!this.continueOnHost) throw new Error("Continue on another host is unavailable");
+      await ensureAgentLoaded(msg.agentId, {
+        agentManager: this.agentManager,
+        agentStorage: this.agentStorage,
+        logger: this.sessionLogger,
+      });
+      const status = await this.continueOnHost.recordResult({
+        agentId: msg.agentId,
+        suggestionId: msg.suggestionId,
+        outcome: msg.outcome,
+      });
+      reply(status, null);
+    } catch (error) {
+      this.sessionLogger.error(
+        { err: error, agentId: msg.agentId, suggestionId: msg.suggestionId },
+        "Failed to handle agent.continue_on_host.result.request",
+      );
+      reply(null, error instanceof Error ? error.message : String(error));
     }
   }
 

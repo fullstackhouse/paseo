@@ -13,6 +13,7 @@ export type AgentDirectoryEntry = Pick<
   | "workspaceId"
   | "provider"
   | "requiresAttention"
+  | "waitingSuggestionCount"
   | "attentionReason"
   | "attentionTimestamp"
   | "archivedAt"

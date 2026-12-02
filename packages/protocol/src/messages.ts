@@ -853,6 +853,23 @@ export const AgentTimelineItemPayloadSchema: z.ZodType<AgentTimelineItem, unknow
     version: z.number(),
     data: JsonWireValueSchema,
   }),
+  // COMPAT(continueOnHost): FSH-only, added after v0.17.1. Sent only to sources advertising
+  // CLIENT_CAPS.continueOnHost, whose app understands it.
+  z.object({
+    type: z.literal("continue_on_host"),
+    suggestionId: z.string(),
+    version: z.number(),
+    prompt: z.string(),
+    hints: z
+      .object({
+        host: z.string().optional(),
+        project: z.string().optional(),
+        provider: z.string().optional(),
+      })
+      .optional(),
+    status: z.enum(["waiting", "started", "dismissed"]),
+    started: z.object({ hostLabel: z.string(), agentId: z.string() }).optional(),
+  }),
 ]);
 
 export const AgentStreamEventPayloadSchema = z.discriminatedUnion("type", [
@@ -987,6 +1004,9 @@ export const AgentSnapshotPayloadSchema = z.object({
   currentModeId: z.string().nullable(),
   availableModes: z.array(AgentModeSchema),
   pendingPermissions: z.array(AgentPermissionRequestPayloadSchema),
+  // COMPAT(continueOnHost): FSH-only, added after v0.17.1. Suggestions to continue on another
+  // host that wait on you; the agent needs you while any wait. Omitted when none.
+  waitingSuggestionCount: z.number().int().nonnegative().optional(),
   persistence: AgentPersistenceHandleSchema.nullable(),
   runtimeInfo: AgentRuntimeInfoSchema.optional(),
   /** Opaque. Changes whenever the accounts this agent reports usage for can change. */
@@ -2400,6 +2420,22 @@ export const AgentForkContextRequestMessageSchema = z.object({
   boundaryCursor: AgentTimelineCursorSchema.optional(),
   boundaryMessageId: z.string().optional(),
   requestId: z.string(),
+});
+
+// COMPAT(continueOnHost): FSH-only, added after v0.17.1; gate on server_info.features.continueOnHost.
+// The app reports what came of an agent's suggestion. The source learns a label and an agent id.
+export const ContinueOnHostOutcomeSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("started"), hostLabel: z.string(), agentId: z.string() }),
+  z.object({ kind: z.literal("dismissed") }),
+]);
+export type ContinueOnHostOutcome = z.infer<typeof ContinueOnHostOutcomeSchema>;
+
+export const AgentContinueOnHostResultRequestSchema = z.object({
+  type: z.literal("agent.continue_on_host.result.request"),
+  requestId: z.string(),
+  agentId: z.string(),
+  suggestionId: z.string(),
+  outcome: ContinueOnHostOutcomeSchema,
 });
 
 export const SetAgentModeRequestMessageSchema = z.object({
@@ -4223,6 +4259,7 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   ProviderSubagentTimelineRequestMessageSchema,
   SetAgentTimelineSubscriptionRequestMessageSchema,
   AgentForkContextRequestMessageSchema,
+  AgentContinueOnHostResultRequestSchema,
   SetAgentModeRequestMessageSchema,
   SetAgentModelRequestMessageSchema,
   SetAgentThinkingRequestMessageSchema,
@@ -4615,6 +4652,9 @@ export const ServerInfoStatusPayloadSchema = z
         pluginThemes: z.boolean().optional(),
         pluginSettings: z.boolean().optional(),
         pluginTimelineItems: z.boolean().optional(),
+        // COMPAT(continueOnHost): FSH-only, added after v0.17.1, remove gate after 2027-06-02.
+        // `suggest_continue_on_host`, its timeline item and agent.continue_on_host.result.
+        continueOnHost: z.boolean().optional(),
         // COMPAT(pluginSubscriptions): added in v0.15.0, remove gate after 2027-05-02.
         pluginSubscriptions: z.boolean().optional(),
         // COMPAT(pluginNotifications): FSH-only, added after v0.13.0, remove gate after 2027-05-05.
@@ -6036,6 +6076,18 @@ export const AgentForkContextResponseMessageSchema = z.object({
     itemCount: z.number().int().nonnegative(),
     boundaryMessageId: z.string().nullable(),
     boundaryCursor: AgentTimelineCursorSchema.nullable().optional(),
+    error: z.string().nullable(),
+  }),
+});
+
+export const AgentContinueOnHostResultResponseSchema = z.object({
+  type: z.literal("agent.continue_on_host.result.response"),
+  payload: z.object({
+    requestId: z.string(),
+    agentId: z.string(),
+    suggestionId: z.string(),
+    /** The suggestion's status after the request; the first recorded result wins. */
+    status: z.enum(["waiting", "started", "dismissed"]).nullable(),
     error: z.string().nullable(),
   }),
 });
@@ -8564,6 +8616,7 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   SetAgentTimelineSubscriptionResponseMessageSchema,
   AgentAttentionRequiredMessageSchema,
   AgentForkContextResponseMessageSchema,
+  AgentContinueOnHostResultResponseSchema,
   CancelAgentResponseMessageSchema,
   ClearAgentAttentionResponseMessageSchema,
   WorkspaceCreateResponseSchema,

@@ -4,6 +4,11 @@ import { registerPluginTools } from "./plugin-tools.js";
 import type { FinishSubscriptions, FinishRegistration } from "../finish-subscriptions/index.js";
 import type { AgentMessageDelivery } from "../agent-messages/index.js";
 import {
+  CONTINUE_PROMPT_LIMIT,
+  rejectSuggestionPrompt,
+  type ContinueOnHostSuggestions,
+} from "../continue-on-host.js";
+import {
   createHostResolver,
   HostOperationRejectedError,
   type HostOperation,
@@ -128,6 +133,7 @@ import { isPaseoToolEnabled } from "../paseo-tool-policy.js";
 
 export interface PaseoToolHostDependencies {
   agentMessages?: () => AgentMessageDelivery;
+  continueOnHost?: () => Pick<ContinueOnHostSuggestions, "suggest">;
   changeRequestWatches?: ChangeRequestWatches;
   finishSubscriptions?: () => FinishSubscriptions;
   serverId?: string;
@@ -1442,6 +1448,70 @@ function createToolCatalog(
     }),
   );
 
+  if (scope === "agent" && options.continueOnHost) {
+    const suggestions = options.continueOnHost;
+    registerTool(
+      "suggest_continue_on_host",
+      {
+        title: "Suggest continuing on another host",
+        description:
+          'Ask the human to continue this work on another of their hosts, one this host can\'t reach (call list_hosts first: for a listed host, delegate with create_agent and serverId instead). Shows a card in your chat; the human picks the host, reads and edits your briefing, and starts a new agent there. Returns at once; you get a message later: "Started on <host>: agent <id>" or "Not moved". The new agent starts from nothing but your prompt and its own checkout of the project, so put the whole briefing in prompt: the task, the context, and what done looks like. Never a one-line ssh or curl fetch of instructions.',
+        inputSchema: {
+          prompt: z
+            .string()
+            .max(
+              CONTINUE_PROMPT_LIMIT,
+              `prompt must be ${CONTINUE_PROMPT_LIMIT.toLocaleString("en-US")} characters or fewer`,
+            )
+            .describe("The full briefing the new agent gets as its first prompt."),
+          hints: z
+            .object({
+              host: z.string().trim().min(1).optional().describe("Host label to preselect."),
+              project: z.string().trim().min(1).optional().describe("Project name to preselect."),
+              provider: z
+                .string()
+                .trim()
+                .min(1)
+                .optional()
+                .describe(
+                  "Provider, optionally with a model (claude or claude/opus), to preselect.",
+                ),
+            })
+            .optional()
+            .describe("Preselections only; the human decides."),
+        },
+        outputSchema: {
+          suggestionId: z.string(),
+          appConnected: z.boolean(),
+          guidance: z.string().optional(),
+        },
+      },
+      async ({ prompt, hints }) => {
+        if (!callerAgentId) {
+          throw new PaseoToolInputError(
+            "suggest_continue_on_host requires an agent-scoped session",
+          );
+        }
+        resolveCallerAgent();
+        const rejection = rejectSuggestionPrompt(prompt);
+        if (rejection) throw new PaseoToolInputError(rejection);
+        const result = await suggestions().suggest({ agentId: callerAgentId, prompt, hints });
+        return {
+          content: [],
+          structuredContent: ensureValidJson({
+            ...result,
+            ...(result.appConnected
+              ? {}
+              : {
+                  guidance:
+                    "No connected Paseo app can show this suggestion yet. Tell the human in chat which host the work needs and why; the card waits in your chat for when they open a current app.",
+                }),
+          }),
+        };
+      },
+    );
+  }
+
   registerTool(
     "create_workspace",
     {
@@ -1658,7 +1728,7 @@ function createToolCatalog(
     {
       title: "Create agent",
       description:
-        "Create an agent. Agent-scoped creation defaults to your workspace and creates your subagent. Top-level creation without workspaceId creates a new local workspace. Requires provider/model (for example codex/gpt-5.4) and an initial prompt. For a different provider, set settings.modeId from inspect_provider; omission is accepted for targets with no modes and for unattended execution supported by the target. Do not guess; call list_providers and list_models first if uncertain.",
+        "Create an agent. Agent-scoped creation defaults to your workspace and creates your subagent. Top-level creation without workspaceId creates a new local workspace. Requires provider/model (for example codex/gpt-5.4) and an initial prompt. For a different provider, set settings.modeId from inspect_provider; omission is accepted for targets with no modes and for unattended execution supported by the target. Do not guess; call list_providers and list_models first if uncertain. Work that must run on another machine: pass serverId from list_hosts; for a host list_hosts doesn't show, call suggest_continue_on_host instead.",
       inputSchema: createAgentInputSchema,
       outputSchema: {
         agentId: z.string(),

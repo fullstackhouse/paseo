@@ -302,6 +302,15 @@ export const PASEO_TOOL_CATALOG = {
     label: "Change request update",
     completedLabel: "Change request update",
   },
+  suggest_continue_on_host: {
+    label: "Suggest continuing on another host",
+    completedLabel: "Suggested continuing on another host",
+    detail: { promptField: "prompt" },
+  },
+  continue_on_host_result: {
+    label: "Continue on another host",
+    completedLabel: "Continue on another host",
+  },
 
   // Schedules and heartbeats
   create_schedule: {

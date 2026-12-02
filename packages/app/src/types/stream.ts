@@ -2,6 +2,7 @@ import type { AgentMessage } from "@getpaseo/protocol/agent-message";
 import type {
   AgentProvider,
   AgentTimelineItem,
+  ContinueOnHostTimelineItem,
   JsonValue,
   ToolCallDetail,
 } from "@getpaseo/protocol/agent-types";
@@ -88,6 +89,7 @@ export type StreamItem =
   | NotificationItem
   | CompactionItem
   | PluginTimelineStreamItem
+  | ContinueSuggestionItem
   | TurnSummaryItem;
 
 export type UserMessageImageAttachment = AttachmentMetadata;
@@ -453,7 +455,7 @@ function removeUserMessageAt(items: UserMessageItem[], index: number): UserMessa
 }
 
 function mergeRetainedLifecycleItem(tail: StreamItem[], retained: StreamItem): StreamItem[] | null {
-  if (retained.kind === "plugin") {
+  if (retained.kind === "plugin" || retained.kind === "continue_suggestion") {
     return replaceTimelineIdentityItem(tail, retained);
   }
   if (!retained.timelineCursor) {
@@ -515,13 +517,13 @@ function mergeRetainedLifecycleItem(tail: StreamItem[], retained: StreamItem): S
 
 function replaceTimelineIdentityItem(
   items: StreamItem[],
-  retained: PluginTimelineStreamItem,
+  retained: PluginTimelineStreamItem | ContinueSuggestionItem,
 ): StreamItem[] | null {
   const identity = streamTimelineItemIdentity(retained);
   if (identity === null) return null;
   const index = findExistingTimelineIdentityIndex(items, identity);
   const existing = items[index];
-  if (index < 0 || !existing || existing.kind !== "plugin") return null;
+  if (index < 0 || !existing || existing.kind !== retained.kind) return null;
   const next = [...items];
   next[index] = retained;
   return next;
@@ -835,6 +837,15 @@ export interface PluginTimelineStreamItem {
   data: JsonValue;
 }
 
+/** An agent's suggestion to continue on another host; later rows of the same id replace it. */
+export interface ContinueSuggestionItem extends Omit<ContinueOnHostTimelineItem, "type"> {
+  kind: "continue_suggestion";
+  id: string;
+  timelineCursor?: TimelinePosition;
+  turnId?: string;
+  timestamp: Date;
+}
+
 /**
  * The row a folded turn leaves between its host and its reply, standing in for the work it
  * hides. Turn collapse produces it from the loaded rows; it is never stored.
@@ -1080,6 +1091,7 @@ export function streamTimelineItemIdentity(item: StreamItem): string | null {
     });
   }
   if (item.kind === "plugin") return `${item.pluginId}/${item.pluginItemId}`;
+  if (item.kind === "continue_suggestion") return item.id;
   return null;
 }
 
@@ -1322,6 +1334,27 @@ function appendPluginTimelineItem(
   if (!existing || existing.kind !== "plugin") return state;
   const next = [...state];
   next[existingIndex] = { ...nextItem, id: existing.id };
+  return next;
+}
+
+function appendContinueSuggestion(
+  state: StreamItem[],
+  item: ContinueOnHostTimelineItem,
+  timestamp: Date,
+  timelineCursor?: TimelinePosition,
+): StreamItem[] {
+  const { type: _type, ...fields } = item;
+  const nextItem: ContinueSuggestionItem = {
+    ...fields,
+    kind: "continue_suggestion",
+    id: `continue_on_host/${item.suggestionId}`,
+    timestamp,
+    ...(timelineCursor ? { timelineCursor } : {}),
+  };
+  const existingIndex = findExistingTimelineIdentityIndex(state, nextItem.id);
+  if (existingIndex < 0) return [...state, nextItem];
+  const next = [...state];
+  next[existingIndex] = nextItem;
   return next;
 }
 
@@ -1624,6 +1657,8 @@ function reduceTimelineEvent(
       return reduceTimelineCompaction(state, item, timestamp, timelineCursor);
     case "plugin":
       return appendPluginTimelineItem(state, item, timestamp, timelineCursor);
+    case "continue_on_host":
+      return appendContinueSuggestion(state, item, timestamp, timelineCursor);
     default:
       return state;
   }
@@ -1783,6 +1818,8 @@ function getEventItemKind(event: AgentStreamEventPayload): StreamItem["kind"] | 
       return "notification";
     case "plugin":
       return "plugin";
+    case "continue_on_host":
+      return "continue_suggestion";
     default:
       return null;
   }

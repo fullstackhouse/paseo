@@ -7,6 +7,8 @@ export type AgentAttentionReason = "finished" | "error" | "permission" | null | 
 export interface AgentStateBucketInput {
   status: AgentLifecycleStatus;
   pendingPermissionCount?: number;
+  /** Continue on another host suggestions waiting on you; they need you like a permission. */
+  waitingSuggestionCount?: number;
   requiresAttention?: boolean;
   attentionReason?: AgentAttentionReason;
   backgroundWork?: AgentBackgroundWorkSummary | null;
@@ -34,8 +36,16 @@ function hasUnreadError(input: AgentStateBucketInput): boolean {
   return input.requiresAttention === true && input.attentionReason === "error";
 }
 
+function needsInput(input: AgentStateBucketInput): boolean {
+  return (
+    (input.pendingPermissionCount ?? 0) > 0 ||
+    (input.waitingSuggestionCount ?? 0) > 0 ||
+    input.attentionReason === "permission"
+  );
+}
+
 export function deriveAgentStateBucket(input: AgentStateBucketInput): WorkspaceStateBucket {
-  if ((input.pendingPermissionCount ?? 0) > 0 || input.attentionReason === "permission") {
+  if (needsInput(input)) {
     return "needs_input";
   }
   if (hasUnreadError(input)) {
@@ -55,7 +65,7 @@ export function getWorkspaceStateBucketPriority(bucket: WorkspaceStateBucket): n
 }
 
 export function getAgentStatusPriority(input: AgentStateBucketInput): number {
-  if ((input.pendingPermissionCount ?? 0) > 0 || input.attentionReason === "permission") {
+  if (needsInput(input)) {
     return 0;
   }
   if (hasUnreadError(input)) {

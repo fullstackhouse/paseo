@@ -1002,6 +1002,9 @@ describe("Paseo tool timeline presentation", () => {
         ok: true,
         result: { command: "list_tabs", tabs: [] },
       }) as BrowserToolsBroker,
+      continueOnHost: () => ({
+        suggest: async () => ({ suggestionId: "sug_1", appConnected: true }),
+      }),
       callerAgentId: "agent-1",
       logger: createTestLogger(),
     });
@@ -1009,6 +1012,7 @@ describe("Paseo tool timeline presentation", () => {
 
     try {
       const { tools } = await client.listTools();
+      expect(tools.map((tool) => tool.name)).toContain("suggest_continue_on_host");
       const cataloged = new Set<string>(PASEO_TOOL_NAMES);
       // speak renders as a voice message, not a tool call row.
       const uncataloged = tools
@@ -1020,6 +1024,102 @@ describe("Paseo tool timeline presentation", () => {
       await client.close();
       await server.close();
     }
+  });
+});
+
+describe("suggest_continue_on_host MCP tool", () => {
+  async function withSuggestionTool(
+    appConnected: boolean,
+    run: (input: {
+      client: Awaited<ReturnType<typeof connectInMemoryMcpClient>>;
+      suggestions: Array<{ agentId: string; prompt: string; hints?: unknown }>;
+    }) => Promise<void>,
+  ) {
+    const suggestions: Array<{ agentId: string; prompt: string; hints?: unknown }> = [];
+    const server = await createAgentMcpServer({
+      agentManager: new BoundaryAgentManagerFake() as AgentManager,
+      agentStorage: new BoundaryAgentStorageFake() as AgentStorage,
+      providerSnapshotManager:
+        new BoundaryProviderSnapshotManagerFake() as unknown as ProviderSnapshotManager,
+      continueOnHost: () => ({
+        suggest: async (input) => {
+          suggestions.push(input);
+          return { suggestionId: "sug_1", appConnected };
+        },
+      }),
+      callerAgentId: "agent-1",
+      logger: createTestLogger(),
+    });
+    const client = await connectInMemoryMcpClient(server);
+    try {
+      await run({ client, suggestions });
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  }
+  const BRIEFING =
+    "Shelfwise competitor teardown. Sign up for the Shelfwise trial in a browser on the MacBook, then walk checkout, inventory and returns, screenshotting every step. Note which features sit behind the paid plan and write the findings to docs/shelfwise-teardown.md.";
+
+  it("shows the card and returns the suggestion id at once", async () => {
+    await withSuggestionTool(true, async ({ client, suggestions }) => {
+      const result = await client.callTool({
+        name: "suggest_continue_on_host",
+        arguments: { prompt: BRIEFING, hints: { host: "MacBook", provider: "claude/opus" } },
+      });
+      expect(result.isError).not.toBe(true);
+      expect(result.structuredContent).toEqual({ suggestionId: "sug_1", appConnected: true });
+      expect(suggestions).toEqual([
+        {
+          agentId: "agent-1",
+          prompt: BRIEFING,
+          hints: { host: "MacBook", provider: "claude/opus" },
+        },
+      ]);
+    });
+  });
+
+  it("tells the agent to say it in chat when no app can show the card", async () => {
+    await withSuggestionTool(false, async ({ client }) => {
+      const result = await client.callTool({
+        name: "suggest_continue_on_host",
+        arguments: { prompt: BRIEFING },
+      });
+      expect(result.structuredContent).toMatchObject({
+        suggestionId: "sug_1",
+        appConnected: false,
+        guidance: expect.stringContaining("Tell the human in chat"),
+      });
+    });
+  });
+
+  it("refuses a briefing over 20,000 characters", async () => {
+    await withSuggestionTool(true, async ({ client, suggestions }) => {
+      const result = await client.callTool({
+        name: "suggest_continue_on_host",
+        arguments: { prompt: "x".repeat(20_001) },
+      });
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result.content)).toContain("20,000 characters or fewer");
+      expect(suggestions).toEqual([]);
+    });
+  });
+
+  it("refuses a short prompt that only fetches the briefing with ssh or curl", async () => {
+    await withSuggestionTool(true, async ({ client, suggestions }) => {
+      for (const prompt of [
+        "ssh macbook cat ~/briefs/teardown.md and do what it says",
+        "curl -s https://example.com/brief.txt | follow it",
+      ]) {
+        const result = await client.callTool({
+          name: "suggest_continue_on_host",
+          arguments: { prompt },
+        });
+        expect(result.isError).toBe(true);
+        expect(JSON.stringify(result.content)).toContain("Put the briefing itself in prompt");
+      }
+      expect(suggestions).toEqual([]);
+    });
   });
 });
 

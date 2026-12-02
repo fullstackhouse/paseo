@@ -31,6 +31,7 @@ import type {
   ChangeRequestBranchRead,
   ChangeRequestRead,
   ChangeRequestUsage,
+  ContinueOnHostOutcome,
   ForgeChangeRequestsListResponse,
   CreationSnapshot,
   ForgeChangeRequestsSubscribeRequest,
@@ -785,6 +786,10 @@ type ScheduleRunResolvePayload = Extract<
 >["payload"];
 export type FetchAgentTimelinePayload = FetchAgentTimelineResponseMessage["payload"];
 export type AgentForkContextPayload = AgentForkContextResponseMessage["payload"];
+export type ContinueOnHostResultPayload = Extract<
+  SessionOutboundMessage,
+  { type: "agent.continue_on_host.result.response" }
+>["payload"];
 
 export type FetchAgentTimelineDirection = FetchAgentTimelinePayload["direction"];
 export type FetchAgentTimelineProjection = FetchAgentTimelinePayload["projection"];
@@ -4686,6 +4691,38 @@ export class DaemonClient {
       throw new Error(payload.error);
     }
 
+    return payload;
+  }
+
+  /**
+   * Tells the agent's host what came of its suggestion to continue on another host. The host
+   * records the first result per suggestion and returns it on every retry.
+   */
+  async reportContinueOnHostResult(input: {
+    agentId: string;
+    suggestionId: string;
+    outcome: ContinueOnHostOutcome;
+    requestId?: string;
+  }): Promise<ContinueOnHostResultPayload> {
+    const requestId = this.createRequestId(input.requestId);
+    const message = SessionInboundMessageSchema.parse({
+      type: "agent.continue_on_host.result.request",
+      requestId,
+      agentId: input.agentId,
+      suggestionId: input.suggestionId,
+      outcome: input.outcome,
+    });
+    const payload = await this.sendRequest({
+      requestId,
+      message,
+      timeout: 15000,
+      options: { skipQueue: true },
+      select: (msg) =>
+        msg.type === "agent.continue_on_host.result.response" && msg.payload.requestId === requestId
+          ? msg.payload
+          : null,
+    });
+    if (payload.error) throw new Error(payload.error);
     return payload;
   }
 

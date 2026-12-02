@@ -56,6 +56,10 @@ export const CLIENT_CAPS = {
   // update subscriptions, because older apps auto-open a tab for every replicated root agent.
   backgroundAgents: "background_agents",
   browserHost: "browser_host",
+  // COMPAT(continueOnHost): FSH-only, added after v0.17.1, remove gate after 2027-06-02.
+  // The app advertises it: it renders `continue_on_host` timeline items and can start the
+  // suggested agent. The daemon sends those items only to sources that have it.
+  continueOnHost: "continue_on_host",
 } as const;
 
 export type ClientCapability = (typeof CLIENT_CAPS)[keyof typeof CLIENT_CAPS];
