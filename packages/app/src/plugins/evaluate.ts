@@ -1,6 +1,6 @@
 import { requirePluginText } from "@getpaseo/plugin/client/host";
 import type { createPluginHosts } from "./hosts";
-import { openExternalUrl } from "@/utils/open-external-url";
+import { openUrlInWorkspaceOrExternal } from "@/utils/open-file-url-link";
 import * as pluginUiRuntime from "./react-native/ui";
 import { useRevealedText } from "@/hooks/use-revealed-text";
 import { useSettings } from "./settings/use-settings";
@@ -1014,7 +1014,7 @@ export function runPluginClientBundle(
           useSettings(definition, id),
         useActionScope: shortcutRuntime.useActionScope,
         useActionHandler: shortcutRuntime.useActionHandler,
-        openExternalUrl,
+        openExternalUrl: openUrlInWorkspaceOrExternal,
         getPaseoClient: (serverId: string) => runtime.hosts.getPaseoClient(serverId),
         getPluginRpc: (serverId: string) => runtime.hosts.getPluginRpc(serverId),
         useBlockPanelSwipes: useBlockMobilePanelOpenGestures,

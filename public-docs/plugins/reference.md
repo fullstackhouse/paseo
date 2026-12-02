@@ -431,6 +431,9 @@ Call the function directly from a user interaction so the browser permits a new 
 | Browser web   | New tab with `noopener,noreferrer`; browser handles custom schemes | `undefined`                                      |
 | iOS / Android | OS URL handler for HTTP(S); consent sheet for custom app schemes   | `undefined`                                      |
 
+A `file://` link to a file inside an open workspace opens that file in the workspace, on every
+platform.
+
 Navigable `paseo://` links (such as `paseo://h/<serverId>/agent/<agentId>`) navigate inside Paseo on every platform instead of bouncing out to the OS.
 
 #### ExternalLink props

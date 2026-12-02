@@ -710,6 +710,11 @@ default; pass `--server <server-id>` when targeting another server.
 The Paseo MCP workspace tools and `create_agent` return
 `paseo://h/<server-id>/workspace/<workspace-id>` and `…/agent/<agent-id>` links
 as `url` so agents can link the workspaces they mention.
+A `file://` link to a file inside an open workspace, from a plugin or an
+`ExternalLink`, opens in that workspace's file tab
+(`packages/app/src/utils/open-file-url-link.ts`, FSH), on mobile too, since the
+daemon reads the file; HTML gets the sandboxed preview. The deepest workspace
+holding the path wins.
 
 ## Agent state
 
