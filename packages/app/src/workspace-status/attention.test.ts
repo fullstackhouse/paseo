@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PluginWorkspaceAgentCard } from "@getpaseo/plugin/client";
 import type { WorkspaceSummaryItem } from "@/plugins/workspace-summary/store";
-import type { MovementContext } from "./moving";
+import type { TurnMovement } from "./moving";
 import {
   deriveStatusCard,
   deriveWorkspaceAttention,
@@ -24,13 +24,13 @@ function item(fields: Partial<WorkspaceSummaryItem>): WorkspaceSummaryItem {
 }
 
 const NOW = 1_000_000_000;
-const IDLE: MovementContext = { runningAgentIds: new Set(), liveWork: false, now: NOW };
+const IDLE: TurnMovement = { runningAgentIds: new Set(), liveWork: false, now: NOW };
 
 function reportedOf(items: WorkspaceSummaryItem[]) {
   return deriveWorkspaceAttention(items, IDLE).reported;
 }
 
-function tallyOf(items: WorkspaceSummaryItem[], movement: MovementContext) {
+function tallyOf(items: WorkspaceSummaryItem[], movement: TurnMovement) {
   return deriveWorkspaceAttention(items, movement).inProgress;
 }
 
@@ -167,6 +167,14 @@ describe("nextAttentionChangeAt", () => {
       NOW + 10 * 60_000 + 1,
     );
   });
+
+  it("does not wake for an entry whose agent's card is live", () => {
+    const items = [
+      status(card("a", { live: true })),
+      asks({ inProgress: [inProgressAsk("A1", "a")] }),
+    ];
+    expect(nextAttentionChangeAt(items, NOW)).toBeNull();
+  });
 });
 
 describe("deriveWorkspaceAttention without cards", () => {
@@ -275,6 +283,19 @@ describe("deriveWorkspaceAttention in-progress tally", () => {
     expect(tallyOf([asksWith({ ...stale, agentId: "agent-1" })], running)?.work).toBe("working");
   });
 
+  it("keeps an entry moving while its agent's card is live, such as a child on another host", () => {
+    const held = { ...stale, agentId: "a" };
+    const working = [
+      asksWith(held),
+      status(card("a", { live: true, updatedAt: now - 20 * 60_000 })),
+    ];
+    expect(deriveWorkspaceAttention(working, idle).work).toBe("working");
+    const waiting = card("a", { state: "waiting_on_you", liveChildren: ["srv_b:c1"] });
+    expect(deriveWorkspaceAttention([asksWith(held), status(waiting)], idle).work).toBe("working");
+    const stopped = [asksWith(held), status(card("a", { updatedAt: now - 20 * 60_000 }))];
+    expect(deriveWorkspaceAttention(stopped, idle).work).toBe("needs_you");
+  });
+
   it("ignores waitingOnReview on an entry nothing watches", () => {
     const fresh = { title: "t", waitingOnReview: true, updatedAt: now };
     expect(tallyOf([asksWith(fresh)], idle)?.work).toBe("working");
@@ -317,6 +338,15 @@ describe("deriveStatusCard", () => {
     expect(deriveStatusCard(written1, [written1], (id) => titles[id] ?? null)?.blockedBy).toEqual([
       { kind: "agent", agentId: "c1", label: "Fix the flaky test" },
       { kind: "agent", agentId: "c2", label: "c2" },
+    ]);
+  });
+
+  it("names a child on another host by that host's title and points at that host", () => {
+    const written1 = statusItem(card("a", { state: "waiting_on_you", liveChildren: ["srv_b:c1"] }));
+    const title = (id: string, serverId: string | null) =>
+      serverId === "srv_b" && id === "c1" ? "Run the build" : null;
+    expect(deriveStatusCard(written1, [written1], title)?.blockedBy).toEqual([
+      { kind: "agent", agentId: "c1", serverId: "srv_b", label: "Run the build" },
     ]);
   });
 

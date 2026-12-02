@@ -4,7 +4,14 @@ import type {
   PluginWorkspaceStatus,
 } from "@getpaseo/plugin/client";
 import type { WorkspaceSummaryItem } from "@/plugins/workspace-summary/store";
-import { isEntryMoving, nextNothingMovingAt, type MovementContext } from "./moving";
+import {
+  isEntryMoving,
+  liveCardAgentIds,
+  movementOf,
+  nextNothingMovingAt,
+  type MovementContext,
+  type TurnMovement,
+} from "./moving";
 
 /**
  * Whether a workspace needs you, works, or is blocked or done, decided once from what plugins report.
@@ -196,8 +203,9 @@ function tallyInProgress(
  */
 export function deriveWorkspaceAttention(
   items: readonly WorkspaceSummaryItem[],
-  movement: MovementContext,
+  turn: TurnMovement,
 ): WorkspaceAttention {
+  const movement = movementOf(items, turn);
   const recorded = recordedAsks(items);
   let reported: ReportedWork | null = null;
   let updatedAt: number | null = null;
@@ -221,6 +229,7 @@ export function nextAttentionChangeAt(
   let next = nextNothingMovingAt(
     items.flatMap((item) => item.inProgress ?? []),
     now,
+    liveCardAgentIds(items),
   );
   for (const item of items) {
     for (const card of item.cards ?? []) {
@@ -241,7 +250,7 @@ export function nextAttentionChangeAt(
 export function deriveStatusCard(
   statusItem: WorkspaceSummaryItem | null,
   items: readonly WorkspaceSummaryItem[],
-  agentTitle: (agentId: string) => string | null = () => null,
+  agentTitle: AgentTitle = () => null,
 ): PluginWorkspaceStatus | null {
   const status = statusItem?.status ?? null;
   if (!status || status.state !== "waiting_on_you" || status.answered) return status;
@@ -269,16 +278,29 @@ function askBlockers(
   );
 }
 
-/** The card's children live elsewhere, by title. */
+/** An agent's title on the card's host (`serverId` null) or on another host. */
+export type AgentTitle = (agentId: string, serverId: string | null) => string | null;
+
+/**
+ * The card's children live elsewhere, by title. A child on a connected host comes as
+ * `<serverId>:<agentId>` (paseo-status); its row names and opens it on that host.
+ */
 function childBlockers(
   card: PluginWorkspaceAgentCard,
-  agentTitle: (agentId: string) => string | null,
+  agentTitle: AgentTitle,
 ): PluginWorkspaceBlocker[] {
-  return (card.liveChildren ?? []).map((agentId) => ({
-    kind: "agent",
-    agentId,
-    label: agentTitle(agentId) ?? agentId,
-  }));
+  return (card.liveChildren ?? []).map((child) => {
+    const split = child.indexOf(":");
+    const serverId = split > 0 ? child.slice(0, split) : null;
+    const agentId = serverId ? child.slice(split + 1) : child;
+    const blocker: PluginWorkspaceBlocker = {
+      kind: "agent",
+      agentId,
+      label: agentTitle(agentId, serverId) ?? agentId,
+    };
+    if (serverId) blocker.serverId = serverId;
+    return blocker;
+  });
 }
 
 function newestCard(

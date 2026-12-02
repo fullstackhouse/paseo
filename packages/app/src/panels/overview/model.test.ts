@@ -807,6 +807,9 @@ describe("Blocked by", () => {
     expect(
       blockerTarget({ kind: "agent", label: "Fix", agentId: "a1", workspaceId: "w1" }),
     ).toEqual({ kind: "agent", agentId: "a1" });
+    expect(
+      blockerTarget({ kind: "agent", label: "Fix", agentId: "a1", serverId: "srv_b" }),
+    ).toEqual({ kind: "agent", agentId: "a1", serverId: "srv_b" });
     expect(blockerTarget({ kind: "workspace", label: "DB", workspaceId: "w1" })).toEqual({
       kind: "workspace",
       workspaceId: "w1",
@@ -960,6 +963,13 @@ describe("deriveInProgress", () => {
       expect(flag({ items: [asks([stale])], agents })).toBe(false);
       // Another agent's turn moves nothing here.
       expect(flag({ items: [asks([{ ...stale, agentId: "other" }])], agents })).toBe(true);
+    });
+
+    it("doesn't flag it while its agent's card is live, such as a child on another host", () => {
+      const card = { agentId: "lead", state: "working" as const, updatedAt: minutes(30) };
+      const status = (live: boolean) => summaryItem({ cards: [{ ...card, live }] });
+      expect(flag({ items: [asks([stale]), status(true)] })).toBe(false);
+      expect(flag({ items: [asks([stale]), status(false)] })).toBe(true);
     });
 
     it("doesn't flag it while background work is live or something outside watches it", () => {
