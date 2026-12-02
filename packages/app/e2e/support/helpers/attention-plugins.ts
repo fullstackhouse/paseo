@@ -38,7 +38,7 @@ const run = promisify(execFile);
  * brings in. CI caches the prepared checkouts keyed by this file, so a bump re-prepares them once.
  */
 export const ATTENTION_PLUGINS = {
-  "paseo-status": { commit: "29de013fc167ad021ac3a985d063177099c8032f", dataDir: "status" },
+  "paseo-status": { commit: "30e8bd65188ea80efb7e3937bc7ea104fc0fc8a1", dataDir: "status" },
   "paseo-asks": { commit: "fbd702fdcce31dba8ce34666395b49e185f46b0f", dataDir: "asks" },
   "paseo-prs": { commit: "165fadc552e16d383592167f3315cb052b72b71b", dataDir: "prs" },
 } as const;
