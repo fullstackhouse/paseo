@@ -4,7 +4,7 @@ import { resolveWorkspaceMapKeyByIdentity } from "@/utils/workspace-identity";
 import { useMemo } from "react";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
-import { getHostRuntimeStore } from "@/runtime/host-runtime";
+import { getHostRuntimeStore, isHostRuntimeConnected } from "@/runtime/host-runtime";
 import { requestTimelineJump } from "@/agent-stream/timeline-jump/pending";
 
 import { getIsElectron } from "@/constants/platform";
@@ -35,10 +35,9 @@ export function usePluginHostNavigation(
         openWorkspace: navigateToWorkspace,
         createBrowser: createWorkspaceBrowser,
         focusHost: (targetServerId) => useSidebarViewStore.getState().focusHost(targetServerId),
-        findPlugin: ({ serverId: targetServerId, pluginId }) =>
-          pluginRegistry
-            .getSnapshot()
-            .find((plugin) => plugin.serverId === targetServerId && plugin.id === pluginId) ?? null,
+        isHostOnline: (targetServerId) =>
+          isHostRuntimeConnected(getHostRuntimeStore().getSnapshot(targetServerId)),
+        listPlugins: () => pluginRegistry.getSnapshot(),
         openScreen: ({ serverId: targetServerId, pluginId, screenId, params }) =>
           router.push(
             buildPluginSurfaceRoute(

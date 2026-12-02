@@ -92,7 +92,10 @@ export interface AgentTimelinePosition {
   readonly seq: number;
 }
 
-/** A screen of any plugin on a host; `serverId` defaults to the rendering host. */
+/**
+ * A screen of any plugin on a host; `serverId` defaults to the rendering host. Without `serverId`, a screen the
+ * rendering host lacks opens from another online host that has it, ignoring `workspaceId`.
+ */
 export interface PluginScreenTarget {
   readonly pluginId: string;
   readonly screenId: string;
