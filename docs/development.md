@@ -704,7 +704,12 @@ In chat, `paseo://h/<server-id>/workspace/<workspace-id>` and
 `paseo://h/<server-id>/agent/<agent-id>` links open in the app on every platform
 (`packages/app/src/utils/paseo-app-link.ts`); the OS never sees them. The Paseo
 MCP workspace tools and `create_agent` return these as `url` so agents can link
-the workspaces they mention.
+the workspaces they mention. Add `?file=<path>` to a workspace link to open a file
+in it, the path relative to the workspace and URL-encoded:
+`paseo://h/<server-id>/workspace/<workspace-id>?file=.ai%2Fprototypes%2Fx%2Findex.html`.
+HTML opens in the sandboxed preview, so an agent can hand a person a design atlas
+or report that opens on desktop and mobile alike. The link reads the file from the
+workspace's checkout, so it keeps working only while that checkout keeps the file.
 
 ## Agent state
 

@@ -6,7 +6,11 @@ import { requestWorkspaceRecoveryFromLink } from "@/workspace-recovery/link-requ
 
 export interface AppLinkNavigation {
   requestWorkspaceRecovery: (input: { serverId: string; workspaceId: string }) => void;
-  navigateToWorkspace: (input: { serverId: string; workspaceId: string }) => void;
+  navigateToWorkspace: (input: {
+    serverId: string;
+    workspaceId: string;
+    target?: { kind: "file"; path: string };
+  }) => void;
   navigateToAgent: (input: { serverId: string; agentId: string }) => void;
 }
 
@@ -21,7 +25,9 @@ export function openPaseoAppLinkWith(link: PaseoAppLink, navigation: AppLinkNavi
   if (link.kind === "workspace") {
     const target = { serverId: link.serverId, workspaceId: link.workspaceId };
     navigation.requestWorkspaceRecovery(target);
-    navigation.navigateToWorkspace(target);
+    navigation.navigateToWorkspace(
+      link.file ? { ...target, target: { kind: "file", path: link.file } } : target,
+    );
     return;
   }
   navigation.navigateToAgent({ serverId: link.serverId, agentId: link.agentId });

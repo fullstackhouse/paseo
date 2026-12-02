@@ -61,8 +61,8 @@ function recordingNavigation(): AppLinkNavigation & { calls: string[] } {
     requestWorkspaceRecovery: ({ serverId, workspaceId }) => {
       calls.push(`recovery ${serverId}/${workspaceId}`);
     },
-    navigateToWorkspace: ({ serverId, workspaceId }) => {
-      calls.push(`workspace ${serverId}/${workspaceId}`);
+    navigateToWorkspace: ({ serverId, workspaceId, target }) => {
+      calls.push(`workspace ${serverId}/${workspaceId}${target ? ` file ${target.path}` : ""}`);
     },
     navigateToAgent: ({ serverId, agentId }) => {
       calls.push(`agent ${serverId}/${agentId}`);
@@ -78,6 +78,18 @@ describe("openPaseoAppLinkWith", () => {
       navigation,
     );
     expect(navigation.calls).toEqual(["recovery srv_1/wks_1", "workspace srv_1/wks_1"]);
+  });
+
+  it("opens the linked file in the workspace", () => {
+    const navigation = recordingNavigation();
+    openPaseoAppLinkWith(
+      { kind: "workspace", serverId: "srv_1", workspaceId: "wks_1", file: "docs/a.html" },
+      navigation,
+    );
+    expect(navigation.calls).toEqual([
+      "recovery srv_1/wks_1",
+      "workspace srv_1/wks_1 file docs/a.html",
+    ]);
   });
 
   it("navigates to the agent", () => {
