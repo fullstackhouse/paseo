@@ -72,10 +72,10 @@ export function builtinSidebarNavShortcutAction(id: BuiltinSidebarItemId): strin
 }
 
 /**
- * Builtins that start hidden until the user turns them on: the Usage summary and Host load are
- * opt-in extra footer rows.
+ * Builtins that start hidden until the user turns them on: the Usage summary is opt-in. Host load
+ * shows by default so an overloaded host is visible without opening anything.
  */
-const HIDDEN_BY_DEFAULT: ReadonlySet<BuiltinSidebarItemId> = new Set(["usage", "host-load"]);
+const HIDDEN_BY_DEFAULT: ReadonlySet<BuiltinSidebarItemId> = new Set(["usage"]);
 
 function builtinVisibleByDefault(id: BuiltinSidebarItemId): boolean {
   return !HIDDEN_BY_DEFAULT.has(id);
