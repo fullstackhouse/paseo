@@ -512,6 +512,7 @@ export const HOST_SECTION_SLUGS = [
   "workspaces",
   "voice",
   "usage",
+  "load",
   "terminals",
   "plugins",
   "devices",

@@ -43,6 +43,7 @@ import Laptop from "lucide-react-native/icons/laptop";
 import Cable from "lucide-react-native/icons/cable";
 import { McpServerSettings } from "@/mcp-server";
 import { useHostFeature } from "@/runtime/host-features";
+import Activity from "lucide-react-native/icons/activity";
 import { DropdownTrigger } from "@/components/ui/dropdown-trigger";
 import { ComboboxTrigger, type ComboboxTriggerState } from "@/components/ui/combobox-trigger";
 import { SearchField } from "@/components/ui/search-field";
@@ -123,6 +124,7 @@ import {
   HostWorkspacesPage,
   HostProvidersPage,
   HostUsagePage,
+  HostLoadPage,
   HostTerminalsPage,
 } from "@/screens/settings/host-page";
 import { ClientHostDetailPage, ClientHostsSection } from "@/screens/settings/client-hosts-page";
@@ -137,6 +139,7 @@ import {
   PluginPage,
   type PluginPageSubject,
 } from "@/plugins/gallery";
+import { HostLoadInlineMeters } from "@/host-load";
 import { HostVoicePage } from "@/screens/settings/voice/voice-page";
 import ProjectsScreen from "@/screens/projects-screen";
 import ProjectSettingsScreen from "@/screens/project-settings-screen";
@@ -257,6 +260,7 @@ const HOST_SECTION_ITEMS: HostSectionItem[] = [
     labelKey: "settings.hostSections.usage",
     icon: builtinSidebarNavIcon("usage"),
   },
+  { id: "load", labelKey: "settings.hostSections.load", icon: Activity },
   { id: "terminals", labelKey: "settings.hostSections.terminals", icon: SquareTerminal },
   { id: "plugins", labelKey: "settings.hostSections.plugins", icon: Blocks },
   { id: "devices", labelKey: "devices.title", icon: Smartphone },
@@ -281,6 +285,8 @@ function renderHostSettingsContent(view: Extract<SettingsView, { kind: "host" }>
       return <HostVoicePage serverId={view.serverId} />;
     case "usage":
       return <HostUsagePage serverId={view.serverId} />;
+    case "load":
+      return <HostLoadPage serverId={view.serverId} />;
     case "terminals":
       return <HostTerminalsPage serverId={view.serverId} />;
     case "plugins":
@@ -2107,6 +2113,12 @@ const styles = StyleSheet.create((theme) => ({
   },
   scrollView: {
     flex: 1,
+  },
+  aboutHostRowHovered: {
+    backgroundColor: theme.colors.surface2,
+  },
+  aboutHostRowPressed: {
+    backgroundColor: theme.colors.surface3,
   },
   aboutValue: {
     color: theme.colors.foregroundMuted,
