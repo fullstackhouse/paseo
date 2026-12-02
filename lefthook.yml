@@ -7,6 +7,7 @@ pre-commit:
         - "package-lock.json"
         - "**/package-lock.json"
         - ".ai/prototypes/**"
+        - "tasks/*-ui-map.md"
       run: npm run format:check:files -- {staged_files}
     - name: lint
       glob: "*.{js,jsx,ts,tsx}"

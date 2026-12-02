@@ -17,6 +17,7 @@
     "**/*.gen.tsx",
     "**/*.icon/**",
     "packages/react-native-enriched-markdown/**",
-    ".ai/prototypes/**"
+    ".ai/prototypes/**",
+    "tasks/*-ui-map.md"
   ]
 }
