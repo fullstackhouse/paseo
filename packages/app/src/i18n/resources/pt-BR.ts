@@ -2640,6 +2640,10 @@ export const ptBR: TranslationResources = {
     updateHost: "Update this host to see its load",
     updateHostShort: "Update this host to see its load",
     errorTitle: "Unable to read host load",
+    history: {
+      start: "1 h atrás",
+      now: "Agora",
+    },
   },
   providerUsage: {
     checkUsage: "Consultar uso",

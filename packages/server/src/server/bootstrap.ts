@@ -221,6 +221,7 @@ import { type PersistedConfig } from "./persisted-config.js";
 import { createServiceProxySubsystem, type ServiceProxySubsystem } from "./service-proxy.js";
 import { releaseWorkspaceServicePortPlan } from "./workspace-service-port-registry.js";
 import { ScriptHealthMonitor } from "./script-health-monitor.js";
+import { getHostLoadHistory } from "./host-resources/host-load-history.js";
 import { createScriptStatusEmitter } from "./script-status-projection.js";
 import { WorkspaceScriptRuntimeStore } from "./workspace-script-runtime-store.js";
 import { createWorkspaceScriptsService } from "./session/workspace-scripts/workspace-scripts-service.js";
@@ -2134,6 +2135,12 @@ export async function createPaseoDaemon(
       // model loading doesn't block the server from accepting connections.
       speechService.start();
       scriptHealthMonitor.start();
+      getHostLoadHistory().start({
+        diskPaths: async () => [
+          config.paseoHome,
+          ...((await workspaceRegistry?.listActive()) ?? []).map((workspace) => workspace.cwd),
+        ],
+      });
     } catch (error) {
       localCredential = null;
       await deleteLocalCredential(config.paseoHome);
@@ -2166,6 +2173,7 @@ export async function createPaseoDaemon(
     await hubRelationships.stop();
     workspaceReconciliation.dispose();
     scriptHealthMonitor.stop();
+    getHostLoadHistory().stop();
     unsubscribeIdleRuntimeCleanup();
     await idleRuntimeCleanup.close();
     workspaceSnoozeWaker.close();

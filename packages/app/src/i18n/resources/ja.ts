@@ -2629,6 +2629,10 @@ export const ja: TranslationResources = {
     updateHost: "Update this host to see its load",
     updateHostShort: "Update this host to see its load",
     errorTitle: "Unable to read host load",
+    history: {
+      start: "1時間前",
+      now: "現在",
+    },
   },
   providerUsage: {
     checkUsage: "使用状況を確認",

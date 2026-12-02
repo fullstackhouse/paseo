@@ -13,6 +13,7 @@ import type { ManagedAgent } from "../../agent/agent-manager.js";
 import type { PersistedProjectRecord, PersistedWorkspaceRecord } from "../../workspace-registry.js";
 import type { HubRelationshipManagement } from "../../hub/relationship-controller.js";
 import type { DaemonConfigReloadResult } from "../../daemon-config-store.js";
+import { getHostLoadHistory } from "../../host-resources/host-load-history.js";
 import { getHostResourceSampler } from "../../host-resources/host-resource-sampler.js";
 
 export interface DaemonRuntimeConfig {
@@ -363,6 +364,15 @@ export class DaemonSession {
         },
       });
     }
+  }
+
+  async handleResourceHistoryRequest(
+    msg: Extract<SessionInboundMessage, { type: "daemon.get_resource_history.request" }>,
+  ): Promise<void> {
+    this.host.emit({
+      type: "daemon.get_resource_history.response",
+      payload: { requestId: msg.requestId, history: getHostLoadHistory().snapshot(), error: null },
+    });
   }
 
   async handleUpdateRequest(

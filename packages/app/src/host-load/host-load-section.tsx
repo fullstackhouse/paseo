@@ -1,4 +1,4 @@
-import { useCallback, type ReactNode } from "react";
+import { useCallback, useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View, type PressableStateCallbackType } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
@@ -8,23 +8,45 @@ import { PressHighlight } from "@/components/ui/press-highlight";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { settingsStyles } from "@/styles/settings";
-import { LoadMeterRow } from "./meters";
+import { HISTORY_WINDOW_MS, historySeries } from "./history-model";
+import { HistoryAxis, ResourceRow, type HistoryWindow } from "./resource-row";
 import {
   diskUsedPercent,
   formatBytes,
   formatCoreShare,
   formatLoadAverage,
-  formatPercent,
   memoryUsedPercent,
   type HostResourceGroup,
 } from "./model";
-import { useHostLoad } from "./queries";
+import { useHostLoad, useHostLoadHistory } from "./queries";
 
 /** A host's live CPU, memory, disks and the workspaces using them, for its settings page. */
 export function HostLoadSection({ serverId }: { serverId: string }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage;
   const { isConnected, supported, usage, error } = useHostLoad(serverId);
+  const history = useHostLoadHistory(serverId);
+  const lastAt = history?.points.at(-1)?.at;
+  const intervalMs = history?.intervalMs ?? 0;
+  // Charts once there is a line to draw; until then, and on hosts without history, bars.
+  const window: HistoryWindow | null = useMemo(
+    () =>
+      lastAt === undefined || (history?.points.length ?? 0) < 2
+        ? null
+        : { start: lastAt - HISTORY_WINDOW_MS, end: lastAt, gapMs: intervalMs * 3 },
+    [history?.points.length, intervalMs, lastAt],
+  );
+  const series = useMemo(
+    () =>
+      history && window
+        ? {
+            cpu: historySeries(history, { kind: "cpu" }),
+            memory: historySeries(history, { kind: "memory" }),
+            disk: (path: string) => historySeries(history, { kind: "disk", path }),
+          }
+        : null,
+    [history, window],
+  );
 
   if (!supported) return <LoadMessage text={t("hostLoad.updateHost")} />;
   if (!isConnected) return <LoadMessage text={t("hostLoad.offline")} />;
@@ -56,44 +78,45 @@ export function HostLoadSection({ serverId }: { serverId: string }) {
     <View testID="host-load-page">
       <SettingsSection title={t("hostLoad.resources")}>
         <View style={settingsStyles.card}>
-          <LoadMeterRow
+          <ResourceRow
             label={t("hostLoad.cpu")}
-            valueText={formatPercent(usage.cpu.usagePercent, locale)}
             percent={usage.cpu.usagePercent}
             hint={cpuHint}
+            history={series?.cpu ?? null}
+            window={window}
             showBorder={false}
             testID="host-load-cpu"
           />
-          <LoadMeterRow
+          <ResourceRow
             label={t("hostLoad.memory")}
-            valueText={formatPercent(memoryUsedPercent(usage), locale)}
             percent={memoryUsedPercent(usage)}
             hint={t("hostLoad.memoryDetail", { used: memoryUsed, total: memoryTotal })}
+            history={series?.memory ?? null}
+            window={window}
             showBorder
             testID="host-load-memory"
           />
-          {usage.disks.map((disk) => {
-            const percent = diskUsedPercent(disk);
-            return (
-              <LoadMeterRow
-                key={disk.path}
-                label={
-                  usage.disks.length > 1
-                    ? t("hostLoad.disk", { path: disk.path })
-                    : t("hostLoad.diskShort")
-                }
-                valueText={formatPercent(percent, locale)}
-                percent={percent}
-                hint={t("hostLoad.diskDetail", {
-                  used: formatBytes(disk.totalBytes - disk.freeBytes, locale),
-                  total: formatBytes(disk.totalBytes, locale),
-                  free: formatBytes(disk.freeBytes, locale),
-                })}
-                showBorder
-                testID="host-load-disk"
-              />
-            );
-          })}
+          {usage.disks.map((disk) => (
+            <ResourceRow
+              key={disk.path}
+              label={
+                usage.disks.length > 1
+                  ? t("hostLoad.disk", { path: disk.path })
+                  : t("hostLoad.diskShort")
+              }
+              percent={diskUsedPercent(disk)}
+              hint={t("hostLoad.diskDetail", {
+                used: formatBytes(disk.totalBytes - disk.freeBytes, locale),
+                total: formatBytes(disk.totalBytes, locale),
+                free: formatBytes(disk.freeBytes, locale),
+              })}
+              history={series?.disk(disk.path) ?? null}
+              window={window}
+              showBorder
+              testID="host-load-disk"
+            />
+          ))}
+          {window ? <HistoryAxis /> : null}
         </View>
       </SettingsSection>
       {usage.groups ? <GroupsSection serverId={serverId} groups={usage.groups} /> : null}
