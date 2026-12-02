@@ -15,8 +15,10 @@ import {
   resetFakeGitHub,
   setFakeGitHub,
 } from "../support/helpers/fake-github";
+import { startIsolatedHostDaemon } from "../support/helpers/isolated-host-daemon";
 import { gotoWorkspace } from "../support/helpers/launcher";
 import { seedMockAgentWorkspace, type MockAgentWorkspace } from "../support/helpers/mock-agent";
+import { seedWorkspace } from "../support/helpers/seed-client";
 import { getServerId } from "../support/helpers/server-id";
 import { selectSidebarStatusGrouping } from "../support/helpers/sidebar";
 import { waitForSidebarHydration } from "../support/helpers/workspace-ui";
@@ -220,6 +222,86 @@ test("a plugin nudge leaves a waiting card waiting; a person's reply answers it 
     ).toBeVisible();
   } finally {
     await agent.cleanup();
+  }
+});
+
+test("an idle agent whose child runs on a connected host stays Working past ten minutes", async ({
+  page,
+}) => {
+  // Daemon B is saved as a host of the e2e daemon (A). The child carries the labels
+  // `create_agent` with a `serverId` sets; paseo-status on A finds it by asking B.
+  const remote = await startIsolatedHostDaemon("attention-remote-child-host");
+  const parent = await seedAgent("Remote parent");
+  let registrationId: string | null = null;
+  const remoteWorkspace = await seedWorkspace({
+    repoPrefix: "attention-remote-",
+    port: remote.port,
+  });
+  try {
+    registrationId = (await client.addHost({ connection: `127.0.0.1:${remote.port}` }))
+      .registrationId;
+    await expect
+      .poll(
+        async () =>
+          (await client.listHosts()).hosts.find((host) => host.registrationId === registrationId)
+            ?.status,
+        { timeout: 30_000 },
+      )
+      .toBe("online");
+    const child = await remoteWorkspace.client.createAgent({
+      provider: "mock",
+      cwd: remoteWorkspace.repoPath,
+      workspaceId: remoteWorkspace.workspaceId,
+      title: "Remote child",
+      modeId: "load-test",
+      model: "thirty-minute-stream",
+      initialPrompt: "Run the long build",
+      labels: { "paseo.parent-agent-id": parent.agentId, "paseo.parent-server-id": getServerId() },
+    });
+    await remoteWorkspace.client.waitForAgentUpsert(
+      child.id,
+      (snapshot) => snapshot.status === "running",
+      15_000,
+    );
+    await callAgentTool("paseo-status", parent, "status_set", {
+      state: "working",
+      tldr: "Waiting on the build running on the other host.",
+    });
+    // The parent's own ask, in progress while it waits: before this fix it went "not moving"
+    // after ten minutes and the workspace read Ready to review.
+    const askId = askIdOf(
+      await callAgentTool("paseo-asks", parent, "ask_create", {
+        kind: "followup",
+        title: "Ship the build once it passes",
+      }),
+    );
+    await callAgentTool("paseo-asks", parent, "ask_update", { id: askId, status: "in_progress" });
+
+    await page.clock.install({ time: Date.now() });
+    await gotoAppShell(page);
+    await waitForSidebarHydration(page);
+    await selectSidebarStatusGrouping(page);
+    const rowIn = (group: string) =>
+      page
+        .getByTestId(`sidebar-status-group-rows-${group}`)
+        .getByTestId(`sidebar-workspace-row-${getServerId()}:${parent.workspaceId}`);
+    await expect(rowIn("running")).toBeVisible({ timeout: 30_000 });
+
+    // Past the ten-minute "not moving" mark and the five-minute working grace: only the remote
+    // child keeps the card live.
+    await page.clock.fastForward("11:00");
+    await expect(rowIn("running")).toBeVisible({ timeout: 30_000 });
+    const overview = await openOverview(page, parent.workspaceId);
+    await expect(overview.getByTestId(`overview-in-progress-entry-${askId}`)).toBeVisible();
+    await expect(overview.getByTestId("overview-your-move")).toHaveCount(0);
+
+    await remoteWorkspace.client.cancelAgent(child.id);
+    await expect(rowIn("attention")).toBeVisible({ timeout: 60_000 });
+  } finally {
+    if (registrationId) await client.removeHost(registrationId).catch(() => undefined);
+    await remoteWorkspace.cleanup();
+    await parent.cleanup();
+    await remote.close();
   }
 });
 

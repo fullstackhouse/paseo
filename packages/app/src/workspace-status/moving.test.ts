@@ -1,8 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { NOTHING_MOVING_AFTER_MS, isEntryMoving, nextNothingMovingAt } from "./moving";
+import {
+  NOTHING_MOVING_AFTER_MS,
+  isEntryMoving,
+  liveCardAgentIds,
+  nextNothingMovingAt,
+} from "./moving";
 
 const now = 1_000_000_000;
-const idle = { runningAgentIds: new Set<string>(), liveWork: false, now };
+const idle = {
+  runningAgentIds: new Set<string>(),
+  liveCardAgentIds: new Set<string>(),
+  liveWork: false,
+  now,
+};
 const entry = (updatedAt: number, extra: object = {}) => ({
   id: "A1",
   title: "t",
@@ -24,6 +34,30 @@ describe("isEntryMoving", () => {
     expect(isEntryMoving(entry(old, { agentId: "agent-1" }), running)).toBe(true);
     expect(isEntryMoving(entry(old, { agentId: "agent-2" }), running)).toBe(false);
   });
+
+  it("moves while its agent's card is live, such as a child running on another host", () => {
+    const old = now - 2 * NOTHING_MOVING_AFTER_MS;
+    const live = { ...idle, liveCardAgentIds: new Set(["agent-1"]) };
+    expect(isEntryMoving(entry(old, { agentId: "agent-1" }), live)).toBe(true);
+    expect(isEntryMoving(entry(old, { agentId: "agent-2" }), live)).toBe(false);
+  });
+});
+
+describe("liveCardAgentIds", () => {
+  it("names agents whose card is live or has live children", () => {
+    const card = (agentId: string, fields: object = {}) => ({
+      agentId,
+      state: "working" as const,
+      updatedAt: now,
+      ...fields,
+    });
+    const items = [
+      { cards: [card("live", { live: true }), card("idle")] },
+      {},
+      { cards: [card("waits", { state: "waiting_on_you", liveChildren: ["srv_b:c1"] })] },
+    ];
+    expect([...liveCardAgentIds(items)]).toEqual(["live", "waits"]);
+  });
 });
 
 describe("nextNothingMovingAt", () => {
@@ -34,6 +68,13 @@ describe("nextNothingMovingAt", () => {
         now,
       ),
     ).toBe(now - 120_000 + NOTHING_MOVING_AFTER_MS + 1);
+  });
+
+  it("skips entries whose agent's card is live: they keep moving until the card changes", () => {
+    const live = new Set(["agent-1"]);
+    expect(
+      nextNothingMovingAt([entry(now - 60_000, { agentId: "agent-1" })], now, live),
+    ).toBeNull();
   });
 
   it("is null when every entry already stopped or is watched", () => {
