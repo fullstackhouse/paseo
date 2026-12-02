@@ -1450,7 +1450,6 @@ export const ru: TranslationResources = {
     },
     footer: {
       usage: "Использование",
-      hostLoad: "Host load",
     },
     help: {
       trigger: "Помощь и поддержка",

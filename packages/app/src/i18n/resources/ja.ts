@@ -1447,7 +1447,6 @@ export const ja: TranslationResources = {
     },
     footer: {
       usage: "使用状況",
-      hostLoad: "Host load",
     },
     help: {
       trigger: "ヘルプとサポート",

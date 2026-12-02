@@ -94,7 +94,7 @@ import type { SidebarProjectIconTarget } from "@/utils/sidebar-project-row-model
 import { type SidebarGroupMode, useSidebarViewStore } from "@/stores/sidebar-view-store";
 import { useHosts } from "@/runtime/host-runtime";
 import { PluginSidebarItem } from "@/plugins/sidebar-items";
-import { builtinSidebarNavLabelKey, type SidebarNavItem } from "@/sidebar-nav/model";
+import { builtinSidebarNavLabelKey } from "@/sidebar-nav/model";
 import { useSidebarNavItems } from "@/sidebar-nav/use-sidebar-nav-items";
 import { usePanelStore } from "@/stores/panel-store";
 import { useOwnsWindowChromeCorner, WindowChromeSafeArea } from "@/utils/desktop-window";
@@ -104,7 +104,6 @@ import { MobilePanelOverlay } from "@/mobile-panels/presentation";
 import { buildSettingsHostSectionRoute } from "@/utils/host-routes";
 import { useActiveWorkspaceSelection } from "@/stores/navigation-active-workspace-store";
 import { openSettingsFromSidebar } from "@/navigation/settings-navigation";
-import { HostLoadSidebarItem, useHostLoadHostId } from "@/host-load";
 import { UsageSidebarItem, UsageSidebarRoot, useUsageSummary, useOpenSidebarUsage } from "@/usage";
 import { SidebarAgentListSkeleton } from "./sidebar-agent-list-skeleton";
 import { SidebarCalloutSlot } from "./sidebar-callout-slot";
@@ -393,6 +392,7 @@ function SidebarHostPicker({
       includeAddHost
       onAddHost={onAddHost}
       showActiveConnection
+      showLoad
       onOpenHostSettings={onOpenHostSettings}
       searchable
       desktopPlacement="top-start"
@@ -536,68 +536,37 @@ function SidebarUsageIcon({ label }: { label: string }) {
 }
 
 /**
- * The footer rows in the user's `sidebarFooterItems` order: the Usage and Host load items and
- * plugin rows. Usage is left out while it has no summary to show, Host load while no host reports it.
+ * The footer rows in the user's `sidebarFooterItems` order: the Usage item and plugin rows. The
+ * Usage item is left out while it has no summary to show.
  */
 function SidebarFooterRows({ onBeforeNavigate }: { onBeforeNavigate?: () => void }) {
   const { items } = useSidebarNavItems("footer");
   const usageSummary = useUsageSummary();
-  const hostLoadServerId = useHostLoadHostId();
   const rowsRef = useRef<View | null>(null);
   const visibleItems = items.filter(
-    (item) =>
-      item.visible &&
-      (item.kind === "plugin" ||
-        (item.id === "usage" && usageSummary.length > 0) ||
-        (item.id === "host-load" && hostLoadServerId !== null)),
+    (item) => item.visible && (item.kind === "plugin" || usageSummary.length > 0),
   );
   if (visibleItems.length === 0) return null;
   return (
     <>
       <View ref={rowsRef} collapsable={false} style={styles.footerRows}>
-        {visibleItems.map((item) => (
-          <SidebarFooterRow
-            key={item.key}
-            item={item}
-            usageSummary={usageSummary}
-            hostLoadServerId={hostLoadServerId}
-            rowsRef={rowsRef}
-            onBeforeNavigate={onBeforeNavigate}
-          />
-        ))}
+        {visibleItems.map((item) =>
+          item.kind === "plugin" ? (
+            <PluginSidebarItem
+              key={item.key}
+              group={item.group}
+              section="footer"
+              fallbackAnchorRef={rowsRef}
+              onBeforeNavigate={onBeforeNavigate}
+            />
+          ) : (
+            <UsageSidebarItem key={item.key} sources={usageSummary} />
+          ),
+        )}
       </View>
       <SidebarSeparator testID="sidebar-footer-separator" />
     </>
   );
-}
-
-function SidebarFooterRow({
-  item,
-  usageSummary,
-  hostLoadServerId,
-  rowsRef,
-  onBeforeNavigate,
-}: {
-  item: SidebarNavItem<"footer">;
-  usageSummary: ReturnType<typeof useUsageSummary>;
-  hostLoadServerId: string | null;
-  rowsRef: RefObject<View | null>;
-  onBeforeNavigate?: () => void;
-}) {
-  if (item.kind === "plugin") {
-    return (
-      <PluginSidebarItem
-        group={item.group}
-        section="footer"
-        fallbackAnchorRef={rowsRef}
-        onBeforeNavigate={onBeforeNavigate}
-      />
-    );
-  }
-  if (item.id === "host-load") {
-    return hostLoadServerId === null ? null : <HostLoadSidebarItem serverId={hostLoadServerId} />;
-  }
-  return <UsageSidebarItem sources={usageSummary} />;
 }
 
 function MobileSidebar({

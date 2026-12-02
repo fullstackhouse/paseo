@@ -1441,7 +1441,6 @@ export const en = {
     },
     footer: {
       usage: "Usage",
-      hostLoad: "Host load",
     },
     help: {
       trigger: "Help and support",

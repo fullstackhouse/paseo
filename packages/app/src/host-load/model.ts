@@ -69,22 +69,3 @@ export function formatLoadAverage(loadAverage: readonly number[] | undefined): s
   if (!loadAverage || loadAverage.length === 0) return null;
   return loadAverage.map((value) => value.toFixed(2)).join(" / ");
 }
-
-export interface HostLoadHost {
-  serverId: string;
-  isConnected: boolean;
-  supportsHostLoad: boolean;
-}
-
-/**
- * The host the sidebar item reads: the active workspace's host, else the first connected host
- * that reports load.
- */
-export function resolveHostLoadHostId(input: {
-  activeServerId: string | null;
-  hosts: readonly HostLoadHost[];
-}): string | null {
-  const reporting = input.hosts.filter((host) => host.isConnected && host.supportsHostLoad);
-  const active = reporting.find((host) => host.serverId === input.activeServerId);
-  return (active ?? reporting[0])?.serverId ?? null;
-}

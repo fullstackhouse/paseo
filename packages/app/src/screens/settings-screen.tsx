@@ -123,7 +123,8 @@ import {
   PluginPage,
   type PluginPageSubject,
 } from "@/plugins/gallery";
-import { HostLoadOverviewSection } from "@/host-load";
+import { HostLoadInlineMeters } from "@/host-load";
+import { PressHighlight } from "@/components/ui/press-highlight";
 import { MetadataGenerationPage } from "@/screens/settings/metadata-generation-page";
 import { HostVoicePage } from "@/screens/settings/voice/voice-page";
 import ProjectsScreen from "@/screens/projects-screen";
@@ -528,7 +529,6 @@ function AboutSection({ appVersion, appVersionText, isDesktopApp }: AboutSection
           {isDesktopApp ? <DesktopAppUpdateRow /> : null}
         </View>
       </SettingsSection>
-      <HostLoadOverviewSection />
       <ConnectedHostsSection clientVersion={appVersion} />
       <View style={styles.aboutCommunity}>
         <CommunityLinks />
@@ -609,8 +609,16 @@ function HostVersionRow({
     (state) => state.sessions[host.serverId]?.serverInfo?.version ?? null,
   );
 
-  const rowStyle = useMemo(
-    () => [settingsStyles.row, showBorder && settingsStyles.rowBorder],
+  const router = useRouter();
+  const openLoad = useCallback(() => {
+    router.push(buildSettingsHostSectionRoute(host.serverId, "load"));
+  }, [host.serverId, router]);
+  const rowStyle = useCallback(
+    ({ hovered }: PressableStateCallbackType & { hovered?: boolean }) => [
+      settingsStyles.row,
+      showBorder && settingsStyles.rowBorder,
+      Boolean(hovered) && styles.aboutHostRowHovered,
+    ],
     [showBorder],
   );
 
@@ -634,7 +642,14 @@ function HostVersionRow({
   );
 
   return (
-    <View style={rowStyle}>
+    <PressHighlight
+      onPress={openLoad}
+      accessibilityRole="button"
+      accessibilityLabel={`${host.label}, ${t("hostLoad.title")}`}
+      style={rowStyle}
+      highlightStyle={styles.aboutHostRowPressed}
+      testID={`about-host-row-${host.serverId}`}
+    >
       <View style={settingsStyles.rowContent}>
         <SettingsRevealText style={settingsStyles.rowTitle} numberOfLines={1}>
           {host.label}
@@ -642,9 +657,10 @@ function HostVersionRow({
         {isMismatch ? (
           <Text style={settingsStyles.rowHint}>{t("settings.about.versionDiffers")}</Text>
         ) : null}
+        <HostLoadInlineMeters serverId={host.serverId} />
       </View>
       <Text style={valueStyle}>{valueText}</Text>
-    </View>
+    </PressHighlight>
   );
 }
 
@@ -1758,6 +1774,12 @@ const styles = StyleSheet.create((theme) => ({
   },
   scrollView: {
     flex: 1,
+  },
+  aboutHostRowHovered: {
+    backgroundColor: theme.colors.surface2,
+  },
+  aboutHostRowPressed: {
+    backgroundColor: theme.colors.surface3,
   },
   aboutValue: {
     color: theme.colors.foregroundMuted,

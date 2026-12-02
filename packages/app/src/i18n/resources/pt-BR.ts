@@ -1458,7 +1458,6 @@ export const ptBR: TranslationResources = {
     },
     footer: {
       usage: "Uso",
-      hostLoad: "Host load",
     },
     help: {
       trigger: "Ajuda e suporte",

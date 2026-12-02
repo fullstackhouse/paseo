@@ -119,28 +119,8 @@ describe("resolveSidebarNavItems for the Usage item", () => {
     const resolve = (preferences: SidebarNavPreference[]) =>
       summarize(resolveSidebarNavItems({ section: "footer", pluginGroups: [], preferences }));
 
-    expect(resolve([])).toEqual([
-      { key: "usage", visible: false },
-      { key: "host-load", visible: true },
-    ]);
-    expect(resolve([{ key: "usage", visible: true }])).toEqual([
-      { key: "usage", visible: true },
-      { key: "host-load", visible: true },
-    ]);
-  });
-
-  it("shows Host load until it is turned off", () => {
-    const resolve = (preferences: SidebarNavPreference[]) =>
-      summarize(resolveSidebarNavItems({ section: "footer", pluginGroups: [], preferences }));
-
-    expect(resolve([{ key: "usage", visible: true }])).toContainEqual({
-      key: "host-load",
-      visible: true,
-    });
-    expect(resolve([{ key: "host-load", visible: false }])).toContainEqual({
-      key: "host-load",
-      visible: false,
-    });
+    expect(resolve([])).toEqual([{ key: "usage", visible: false }]);
+    expect(resolve([{ key: "usage", visible: true }])).toEqual([{ key: "usage", visible: true }]);
   });
 });
 
@@ -318,7 +298,6 @@ describe("footer section", () => {
 
     expect(summarize(items)).toEqual([
       { key: "usage", visible: false },
-      { key: "host-load", visible: true },
       { key: syncKey, visible: true },
     ]);
   });
@@ -330,10 +309,7 @@ describe("footer section", () => {
       preferences: [{ key: "history", visible: false }],
     });
 
-    expect(summarize(items)).toEqual([
-      { key: "usage", visible: false },
-      { key: "host-load", visible: true },
-    ]);
+    expect(summarize(items)).toEqual([{ key: "usage", visible: false }]);
   });
 
   it("ignores the footer icon buttons, which are fixed and not items", () => {
@@ -353,7 +329,6 @@ describe("footer section", () => {
     expect(summarize(items)).toEqual([
       { key: syncKey, visible: true },
       { key: "usage", visible: false },
-      { key: "host-load", visible: true },
     ]);
   });
 
@@ -380,9 +355,8 @@ describe("footer section", () => {
 
     expect(shown).toEqual([
       notesPreference,
-      { key: "usage", visible: true },
       { key: syncKey, visible: true },
-      { key: "host-load", visible: true },
+      { key: "usage", visible: true },
     ]);
   });
 });

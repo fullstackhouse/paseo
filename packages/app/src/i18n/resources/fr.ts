@@ -1462,7 +1462,6 @@ export const fr: TranslationResources = {
     },
     footer: {
       usage: "Utilisation",
-      hostLoad: "Host load",
     },
     help: {
       trigger: "Aide et assistance",

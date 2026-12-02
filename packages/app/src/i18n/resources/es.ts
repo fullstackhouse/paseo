@@ -1468,7 +1468,6 @@ export const es: TranslationResources = {
     },
     footer: {
       usage: "Uso",
-      hostLoad: "Host load",
     },
     help: {
       trigger: "Ayuda y soporte",

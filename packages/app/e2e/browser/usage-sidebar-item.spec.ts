@@ -466,10 +466,7 @@ test("without summary data the footer drops the Usage item and keeps the Usage i
       ],
     ],
   });
-  await seedSidebarFooterPreferences(page, [
-    { key: "usage", visible: true },
-    { key: "host-load", visible: false },
-  ]);
+  await seedSidebarFooterPreferences(page, [{ key: "usage", visible: true }]);
   await page.setViewportSize(WIDE);
   await gotoAppShell(page);
   await expect(page.locator('[data-testid="sidebar-usage-icon"]:visible')).toBeVisible({

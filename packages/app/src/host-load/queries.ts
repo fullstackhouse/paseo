@@ -1,21 +1,10 @@
-import { useMemo } from "react";
 import { skipToken } from "@tanstack/react-query";
 import type { HostResourceUsage } from "@getpaseo/protocol/messages";
 import { useFetchQuery } from "@/data/query";
 import { i18n } from "@/i18n/i18next";
 import { useAppVisible } from "@/hooks/use-app-visible";
-import { useHostFeature, useHostFeatureMap } from "@/runtime/host-features";
-import {
-  getHostRuntimeStore,
-  useHostRuntimeConnectionStatuses,
-  useHostRuntimeIsConnected,
-  useHosts,
-} from "@/runtime/host-runtime";
-import {
-  useActiveWorkspaceSelection,
-  useLastWorkspaceSelection,
-} from "@/stores/navigation-active-workspace-store";
-import { resolveHostLoadHostId, type HostLoadHost } from "./model";
+import { useHostFeature } from "@/runtime/host-features";
+import { getHostRuntimeStore, useHostRuntimeIsConnected } from "@/runtime/host-runtime";
 
 // The daemon caches a sample for a second and coalesces concurrent calls, so polling is cheap.
 const POLL_INTERVAL_MS = 3000;
@@ -65,32 +54,4 @@ export function useHostLoad(serverId: string | null, enabled = true): HostLoad {
     usage: isConnected && supported ? query.data : undefined,
     error: isConnected && supported ? query.error : null,
   };
-}
-
-/** Every host with whether it is connected and reports load, in host order. */
-export function useHostLoadHosts(): HostLoadHost[] {
-  const hosts = useHosts();
-  const serverIds = useMemo(() => hosts.map((host) => host.serverId), [hosts]);
-  const statuses = useHostRuntimeConnectionStatuses(serverIds);
-  const supported = useHostFeatureMap(serverIds, "hostResourceUsage");
-  return useMemo(
-    () =>
-      serverIds.map((serverId) => ({
-        serverId,
-        isConnected: statuses.get(serverId) === "online",
-        supportsHostLoad: supported.get(serverId) === true,
-      })),
-    [serverIds, statuses, supported],
-  );
-}
-
-/** The host the sidebar item reads, or null when none reports load. */
-export function useHostLoadHostId(): string | null {
-  const active = useActiveWorkspaceSelection();
-  const last = useLastWorkspaceSelection();
-  const hosts = useHostLoadHosts();
-  return resolveHostLoadHostId({
-    activeServerId: active?.serverId ?? last?.serverId ?? null,
-    hosts,
-  });
 }

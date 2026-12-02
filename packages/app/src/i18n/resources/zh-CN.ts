@@ -1421,7 +1421,6 @@ export const zhCN: TranslationResources = {
     },
     footer: {
       usage: "使用情况",
-      hostLoad: "Host load",
     },
     help: {
       trigger: "帮助与支持",

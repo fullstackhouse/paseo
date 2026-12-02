@@ -7,7 +7,6 @@ import {
   formatPercent,
   fullestDiskPercent,
   loadTone,
-  resolveHostLoadHostId,
   sharePercent,
 } from "./model";
 
@@ -80,32 +79,5 @@ describe("formatting", () => {
     expect(formatLoadAverage([1.5, 0.25, 0.1])).toBe("1.50 / 0.25 / 0.10");
     expect(formatLoadAverage(undefined)).toBeNull();
     expect(formatLoadAverage([])).toBeNull();
-  });
-});
-
-describe("resolveHostLoadHostId", () => {
-  const host = (serverId: string, isConnected = true, supportsHostLoad = true) => ({
-    serverId,
-    isConnected,
-    supportsHostLoad,
-  });
-
-  it("prefers the active workspace's host", () => {
-    expect(resolveHostLoadHostId({ activeServerId: "b", hosts: [host("a"), host("b")] })).toBe("b");
-  });
-
-  it("falls to the first connected host that reports load", () => {
-    expect(
-      resolveHostLoadHostId({
-        activeServerId: "b",
-        hosts: [host("a", false), host("b", true, false), host("c"), host("d")],
-      }),
-    ).toBe("c");
-  });
-
-  it("is null when no host reports load", () => {
-    expect(
-      resolveHostLoadHostId({ activeServerId: null, hosts: [host("a", true, false)] }),
-    ).toBeNull();
   });
 });

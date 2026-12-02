@@ -1437,7 +1437,6 @@ export const ko: TranslationResources = {
     },
     footer: {
       usage: "사용량",
-      hostLoad: "Host load",
     },
     help: {
       trigger: "도움말 및 지원",

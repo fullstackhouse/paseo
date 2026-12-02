@@ -1430,7 +1430,6 @@ export const ar: TranslationResources = {
     },
     footer: {
       usage: "الاستخدام",
-      hostLoad: "Host load",
     },
     help: {
       trigger: "المساعدة والدعم",
