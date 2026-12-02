@@ -2370,6 +2370,8 @@ export class VoiceAssistantWebSocketServer {
         agentConfigApply: true,
         // COMPAT(checkoutCreateInitialBranch): added in v0.15.4 (FSH fork), remove gate after 2027-05-20.
         checkoutCreateInitialBranch: true,
+        // COMPAT(hostResourceUsage): added in v0.17.2 (FSH fork), remove gate after 2027-06-02.
+        hostResourceUsage: true,
       },
     };
   }
