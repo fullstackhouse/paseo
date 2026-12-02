@@ -22,22 +22,24 @@ Map: [spec-host-load-ui-map.md](./spec-host-load-ui-map.md). Spec: [spec-host-lo
   holding Paseo's home or a workspace (used of total, free). Workspaces is a table of the processes the daemon and
   terminal worker started, grouped by the workspace whose directory they run in, highest CPU first. CPU is a share
   of one core, so 200% is two cores. "Paseo" is the daemon and terminal worker; "Other" is anything they started
-  outside every workspace. Last hour charts CPU and Memory over a fixed one-hour window, 0–100%, from one reading
-  every 10 s; the line breaks where readings are missing or more than 30 s apart. Hovering a chart shows the time
-  and value of the reading under the pointer.
+  outside every workspace. Each Resources row (CPU, Memory, every disk) charts its last hour under its reading, over
+  a fixed one-hour window, 0–100%, from one reading every 10 s; the line breaks where readings are missing or more
+  than 30 s apart. A "1 h ago … Now" axis closes the card. The reading turns warning at 80% and danger at 90%.
+  Hovering a chart turns its row's reading into the time and value under the pointer. Until two readings exist, or
+  on a host too old to keep history, the rows show bars instead and there is no axis.
 - **Feature.** `daemon.read`
 - **Get here.** A Connected hosts row on Settings → About; host settings → Load.
-- **Shows.** Title "Load"; Resources card with three meters; Last hour card with a CPU chart and a Memory chart,
-  each headed by its latest reading, and a "1 h ago … Now" axis; Workspaces section with an info tip and columns Name,
+- **Shows.** Title "Load"; Resources card, one row per resource: label, live reading, a 48px chart of the last
+  hour (bars without history), and the row's hint; Workspaces section with an info tip and columns Name,
   CPU, Memory, Procs, Agents.
 - **Scenarios.** A test suite pegs four cores in one worktree; a host at 94% memory with three agents running.
 - **Variants.** Normal load; one workspace busy (CPU danger); several disks; a quiet host (only the Paseo row);
-  first load; offline host; old host; a full hour of charts with a gap; a chart hovered (time · value); collecting
-  readings.
+  first load; offline host; old host; a full hour of charts with a gap; a chart hovered (time · value).
 - **Edge cases.** The host could not read its load → "Unable to read host load" with the reason. Offline → "Host
   is offline". Old host → "Update this host to see its load". A Windows host shows Resources only, without
-  Workspaces. Paseo and Other rows are not tappable. Fewer than two readings → the Last hour card says "Collecting
-  readings, one every 10 s". A host too old to keep history shows no Last hour section.
+  Workspaces. Paseo and Other rows are not tappable. Fewer than two readings, or a host too old to keep history →
+  bars in the rows and no axis, as in s1–s9.
+- **Unused states.** s12 (collecting readings: the bars show until two readings exist, as in normal load).
 
 ## E1 Settings · About (P1)
 

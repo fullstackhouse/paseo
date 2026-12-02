@@ -21,8 +21,9 @@ export function loadStates(kit) {
     .map((r) => `<div class="hl-tr"><span>${esc(r.name)}</span><span>${r.cpu}%</span><span>${esc(r.mem)}</span><span>${r.procs}</span><span>${r.agents}</span></div>`)
     .join('')}`, 'hl-rows')
   const resources = (rows) => section('Resources', card(rows.map(meterRow).join(''), 'hl-rows'))
-  // Last hour: one reading every 30 s over a fixed one-hour window ending at 15:00 (x = minutes, 0–60).
-  // The laptop slept 47–53 min, so both lines break there; CPU is busy 18–30 min.
+  // History: each Resources row charts its last hour under the reading, once two readings exist. One reading
+  // every 30 s here, over a fixed window ending at 15:00 (x = minutes, 0–60). The laptop slept 47–53 min, so every
+  // line breaks there; CPU is busy 18–30 min; the disk fills slowly.
   const wave = (i, a, b) => Math.sin(i * a) * b
   const SLEPT = (m) => m > 47 && m < 53
   const series = (fn) => Array.from({ length: 121 }, (_, i) => i / 2).map((m) => (SLEPT(m) ? null : { m, v: fn(m, m * 2) }))
@@ -32,36 +33,47 @@ export function loadStates(kit) {
     return Math.round(Math.max(2, Math.min(99, 12 + busy + wave(i, 2.3, 4) + wave(i, 0.9, 3))))
   })
   const MEM_H = series((m, i) => Math.round(44 + m * 0.07 + (m >= 18 && m <= 32 ? 6 : 0) + wave(i, 0.4, 1)))
+  const DISK_H = series((m) => Math.round((61 + m * 0.07) * 10) / 10)
   const at = (h, m) => h.find((r) => r && r.m === m)
+  const latest = (h) => Math.round(h.filter(Boolean).at(-1).v)
   const clock = (m) => `14:${String(m).padStart(2, '0')}`
   const W = 360
+  const H = 48
   const X = (m) => ((m / 60) * W).toFixed(1)
-  const Y = (v) => (56 - (v / 100) * 56).toFixed(1)
+  const Y = (v) => (H - (v / 100) * H).toFixed(1)
   const runs = (h) => h.reduce((acc, r) => { if (!r) acc.push([]); else acc[acc.length - 1].push(r); return acc }, [[]]).filter((r) => r.length > 1)
   const plot = (h, hover) => {
     const segs = runs(h)
-    const line = segs.map((r) => `M${r.map((p) => `${X(p.m)},${Y(p.v)}`).join('L')}`).join('')
-    const fill = segs.map((r) => `M${X(r[0].m)},56L${r.map((p) => `${X(p.m)},${Y(p.v)}`).join('L')}L${X(r[r.length - 1].m)},56Z`).join('')
+    const pts = (r) => r.map((p) => `${X(p.m)},${Y(p.v)}`).join('L')
+    const line = segs.map((r) => `M${pts(r)}`).join('')
+    const fill = segs.map((r) => `M${X(r[0].m)},${H}L${pts(r)}L${X(r[r.length - 1].m)},${H}Z`).join('')
     const hp = hover !== undefined ? at(h, hover) : null
-    return `<div class="hl-plot"><svg viewBox="0 0 ${W} 56" preserveAspectRatio="none">
-      <line class="hl-plot-rule" x1="0" x2="${W}" y1="0.5" y2="0.5"/><line class="hl-plot-rule" x1="0" x2="${W}" y1="55.5" y2="55.5"/>
+    return `<div class="hl-plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+      <line class="hl-plot-rule" x1="0" x2="${W}" y1="${H - 0.5}" y2="${H - 0.5}"/>
       <path class="hl-plot-fill" d="${fill}"/><path class="hl-plot-line" d="${line}"/>
-      ${hp ? `<line class="hl-plot-rule" x1="${X(hp.m)}" x2="${X(hp.m)}" y1="0" y2="56"/>` : ''}</svg>
-      ${hp ? `<i class="hl-plot-dot" style="left:${(hp.m / 60) * 100}%;top:${56 - (hp.v / 100) * 56}px"></i>` : ''}</div>`
+      ${hp ? `<line class="hl-plot-rule" x1="${X(hp.m)}" x2="${X(hp.m)}" y1="0" y2="${H}"/>` : ''}</svg>
+      ${hp ? `<i class="hl-plot-dot" style="left:${(hp.m / 60) * 100}%;top:${H - (hp.v / 100) * H}px"></i>` : ''}</div>`
   }
-  const latest = (h) => h.filter(Boolean).at(-1).v
-  const chart = (label, h, hover) => `<div class="hl-chart"><div class="hl-mrow-top"><span>${label}</span><span>${hover !== undefined ? `${clock(hover)} · ${at(h, hover).v}%` : `${latest(h)}%`}</span></div>${plot(h, hover)}</div>`
-  const lastHour = ({ hover, collecting = false } = {}) => section('Last hour', card(collecting
-    ? '<div class="hl-msg">Collecting readings, one every 10 s</div>'
-    : `${chart('CPU', CPU_H, hover)}<div class="hl-chart-div"></div>${chart('Memory', MEM_H)}<div class="hl-axis"><span>1 h ago</span><span>Now</span></div>`))
+  const toneText = (pct) => (pct >= 90 ? ' hl-t-text-danger' : pct >= 80 ? ' hl-t-text-warn' : '')
+  const chartRow = ({ label, sub, h, hover }) => {
+    const pct = latest(h)
+    const reading = hover !== undefined ? `${clock(hover)} · ${Math.round(at(h, hover).v)}%` : `${pct}%`
+    return `<div class="hl-mrow"><div class="hl-mrow-top"><span>${esc(label)}</span><span class="${toneText(hover !== undefined ? at(h, hover).v : pct)}">${reading}</span></div>${plot(h, hover)}
+      <div class="hl-mrow-sub">${esc(sub)}</div></div>`
+  }
+  const resourcesWithHistory = ({ hover }) => section('Resources', card(`${[
+    { label: 'CPU', sub: CPU_SUB, h: CPU_H, hover },
+    { label: 'Memory', sub: '67 GB of 128 GB', h: MEM_H },
+    { label: 'Disk', sub: DISK_SUB, h: DISK_H },
+  ].map(chartRow).join('')}<div class="hl-axis"><span>1 h ago</span><span>Now</span></div>`, 'hl-rows'))
 
   const loadPage = ({ cpu = 20, mem = 52, disks = [disk()], rows = WS, workspaces = true, history }) => settingsWindow({
     active: 'Load',
-    content: `${pageTitle('Load')}${resources([
+    content: `${pageTitle('Load')}${history ? resourcesWithHistory(history) : resources([
       { label: 'CPU', pct: cpu, sub: CPU_SUB },
       { label: 'Memory', pct: mem, sub: '67 GB of 128 GB' },
       ...disks,
-    ])}${history ? lastHour(history) : ''}${workspaces ? section('Workspaces', table(rows), { info: true }) : ''}`,
+    ])}${workspaces ? section('Workspaces', table(rows), { info: true }) : ''}`,
   })
   const loadMessage = (text, sub = '') => settingsWindow({
     active: 'Load',
@@ -86,9 +98,8 @@ export function loadStates(kit) {
     { id: 's7', caption: 'Old host', html: loadMessage('Update this host to see its load') },
     { id: 's8', caption: 'Host could not read its load', html: loadMessage('Unable to read host load', 'ps exited with code 1') },
     { id: 's9', caption: 'Windows host — Resources only', html: loadPage({ workspaces: false }) },
-    { id: 's10', caption: 'Last hour — a busy stretch on CPU and a gap where the laptop slept', html: loadPage({ cpu: latest(CPU_H), mem: latest(MEM_H), history: {} }), notes: ['Readings missing or more than 30 s apart break the line; it never bridges the gap.'] },
-    { id: 's11', caption: 'Last hour — CPU chart hovered: crosshair, dot, time and value', html: loadPage({ cpu: latest(CPU_H), mem: latest(MEM_H), history: { hover: 44 } }) },
-    { id: 's12', caption: 'Last hour — collecting on a freshly started host', html: loadPage({ cpu: 9, mem: 47, history: { collecting: true } }) },
+    { id: 's10', caption: 'A full hour — each row charts its last hour: busy CPU stretch, a gap where the laptop slept, disk filling slowly', html: loadPage({ history: {} }), notes: ['Readings missing or more than 30 s apart break the line; it never bridges the gap.'] },
+    { id: 's11', caption: 'CPU row hovered — crosshair, dot, and the reading becomes time · value', html: loadPage({ history: { hover: 44 } }) },
   ]
 
   // ── E1 ──────────────────────────────────────────────────────────────

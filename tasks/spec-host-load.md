@@ -28,3 +28,5 @@ workspace is the cause.
 - 2026-12-02: sidebar footer meter dropped; About's Connected hosts rows carry the meters and the Hosts menu shows
   each host's CPU and RAM (user feedback on PR #352).
 - 2026-12-02: Last hour CPU and Memory charts on the Load page (PR #355).
+- 2026-12-02: the Last hour section is folded into Resources: every row, disks included, charts its last hour
+  under its reading; bars remain until history exists (user feedback on PR #355).
