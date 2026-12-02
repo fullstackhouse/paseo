@@ -217,6 +217,21 @@ describe("createReportedWorkLookup in-progress work", () => {
     expect(lookup.inProgress?.("s", "nothing")).toBeNull();
   });
 
+  it("keeps an idle agent's workspace working past ten minutes while its card is live", () => {
+    const entry = { id: "A1", title: "t", agentId: "a", updatedAt: now - 30 * 60_000 };
+    const card = { agentId: "a", state: "working" as const, updatedAt: now - 30 * 60_000 };
+    const lookup = (live: boolean) =>
+      createReportedWorkLookup(
+        [
+          item({ pluginId: "paseo-asks", inProgress: [entry] }),
+          item({ cards: [{ ...card, ...(live ? { live } : {}) }] }),
+        ],
+        now,
+      )("s", "w");
+    expect(lookup(true)).toBe("working");
+    expect(lookup(false)).toBe("needs_you");
+  });
+
   it("ages entries by the time it was built, and counts a running workspace as live work", () => {
     const entry = { id: "A1", title: "t", updatedAt: now - 11 * 60_000 };
     const lookup = createReportedWorkLookup(
