@@ -16,7 +16,7 @@ you trust equally and wrong for a sandboxed box.
 **Top scenarios, ranked**
 
 1. Continue an agent's work on another of your hosts: same conversation context, a project there, one confirm.
-2. An agent (or a plugin) on host A proposes the move; you approve it from your phone without A ever reaching B.
+2. An agent on host A proposes the move; you approve it from your phone without A ever reaching B.
 3. Read and edit what the new agent gets before it starts.
 
 ## The rule that makes it safe for everybody
@@ -30,7 +30,7 @@ sequenceDiagram
   participant A as Host A (source)
   participant App as Paseo app
   participant B as Host B (destination)
-  App->>A: agent.fork_context.request (or a plugin's prompt)
+  App->>A: agent.fork_context.request (or the agent's suggested briefing)
   A-->>App: chat history as text
   App->>App: you pick host, project, agent; read and edit; confirm
   App->>B: create workspace + agent with that context
@@ -54,7 +54,7 @@ history (`fork` attaches up to 10) are read from host A by the app and attached 
 
 ## The sheet: Continue on another host
 
-Shared by Fork and by plugins (stage 2).
+Shared by Fork and by agent suggestions (stage 2).
 
 ```
 ┌ Continue on another host ────────────────┐
@@ -82,44 +82,43 @@ Shared by Fork and by plugins (stage 2).
   can edit it. The agent gets exactly what the box shows.
 
 On **Start agent** the app creates the workspace and agent on the destination with a request id derived from the
-source (host, agent, boundary or plugin request id), so retrying after a dropped connection can't start two. It then
+source (host, agent, and fork boundary or suggestion id), so retrying after a dropped connection can't start two. It then
 opens the new agent. Failure keeps the sheet open with the error; an unknown outcome offers **Check again** with the
 same id.
 
 Nothing is reported to the source agent in stage 1: you forked, the source keeps going.
 
-## Stage 2: plugins open the sheet
+## Stage 2: agents suggest the move
 
-`@getpaseo/plugin/client` gains:
+Every daemon's agent MCP gains `suggest_continue_on_host`:
 
 ```ts
-openContinueOnHost(input: {
-  sourceServerId: string;      // where the request came from; shown as "From <host>"
-  prompt: string;              // the context the new agent gets
+suggest_continue_on_host({
+  prompt: string;   // the full briefing the new agent gets (cap 20,000 characters)
   hints?: { host?: string; project?: string; provider?: string };  // preselect only
-  requestId: string;           // idempotency across retries
-}): Promise<{ started: false } | { started: true; serverId: string; agentId: string; workspaceId: string }>;
+}) → { suggestionId: string }
 ```
 
-It opens the same sheet. Hints only preselect; you can change everything. The plugin gets the result to report back
-on its own host. Undefined on apps older than the export.
+- The tool returns at once. It shows a card in the agent's chat: the first lines of the briefing and
+  **Continue on another host**, which opens the sheet with the briefing as context. The card stays until you start or
+  dismiss it, and it counts as waiting on you in the workspace's attention.
+- On start, the app tells the source daemon the result (`agent.continue_on_host.result.request` with the suggestion
+  id, destination host label and agent id). The daemon sends it to the agent as a message: "Started on MacBook:
+  agent …". Dismissing sends "Not moved". The source daemon learns a label and an id, never a route or credential.
+- The briefing must carry the task itself. The tool refuses a prompt under 200 characters that only names an
+  `ssh`/`curl` fetch: you'd confirm one line while the real task arrives unread.
+- The Paseo skill and agent instructions get one line: work that must run on another machine →
+  `suggest_continue_on_host` with the whole briefing.
 
-paseo-asks uses it for a `handoff` action (fullstackhouse/paseo-asks#125): an agent on a host that can't reach your
-other hosts writes the briefing into the action; the button opens this sheet; the result goes back to the agent as
-"Started on MacBook: agent …".
-
-## Stage 3 (open question): agents ask without a plugin
-
-An MCP tool `suggest_continue_on_host({ prompt, hints })` on every daemon would show a card in the agent's chat with
-**Continue on another host**, opening the same sheet. That makes scenario 2 work with no plugin. It needs a new
-timeline item and protocol support (`server_info.features.continueOnHost`). Recommendation: build stages 1 and 2
-first; add this if people without the asks plugin ask for it.
+Plugins need nothing new: a plugin that wants this tells its agent to call the tool.
 
 ## Compatibility
 
-- App-only in stages 1 and 2: it uses existing RPCs (`agent.fork_context.request`, workspace and agent create) on
-  both hosts. Fork context needs `agentForkContext` on the source, as Fork does today.
-- No protocol change until stage 3.
+- Stage 1 is app-only: existing RPCs (`agent.fork_context.request`, workspace and agent create) on both hosts. Fork
+  context needs `agentForkContext` on the source, as Fork does today.
+- Stage 2 adds a timeline item for the suggestion card and the result RPC, gated on
+  `server_info.features.continueOnHost`. Older apps don't show the card; the tool says so in its result when no
+  connected client supports it, so the agent falls back to telling you in chat.
 
 ## Out of scope
 
@@ -135,5 +134,6 @@ first; add this if people without the asks plugin ask for it.
 - Unit: target list (hidden with one host), project preselection by remote URL, agent preselection fallback, mode
   never copied, request id derivation.
 - App e2e: two isolated daemons connected to one app; fork on A → Another host → B; one agent on B with the history
-  text; retry with the same id creates nothing new.
+  text; retry with the same id creates nothing new. An agent on A calls `suggest_continue_on_host`; the card starts
+  an agent on B and A's agent gets the "Started on" message; dismiss sends "Not moved".
 - Manual: phone with a work box and a laptop; fork from the phone, open the agent on the laptop.
