@@ -5,7 +5,7 @@ import {
 } from "@/plugins/workspace-summary/store";
 import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
 import type { WorkspaceManualGroup } from "@getpaseo/protocol/messages";
-import type { MovementContext } from "./moving";
+import type { TurnMovement } from "./moving";
 import {
   deriveWorkspaceAttention,
   nextAttentionChangeAt,
@@ -105,7 +105,7 @@ export function applyManualGroup(
  * entry moving (its agent's turn, a background shell, a monitor) also holds the workspace's status
  * at running, so an idle workspace has none and a running one counts as live work throughout.
  */
-function sidebarMovement(turn: TurnStatus | undefined, now: number): MovementContext {
+function sidebarMovement(turn: TurnStatus | undefined, now: number): TurnMovement {
   return { runningAgentIds: NO_AGENTS, liveWork: turn?.status === "running", now };
 }
 

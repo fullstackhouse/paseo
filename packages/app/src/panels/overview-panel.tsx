@@ -189,7 +189,9 @@ function OverviewPanel(): ReactElement {
   const status = useMemo(() => {
     const item = partition.status;
     if (!item) return null;
-    const card = deriveStatusCard(item, summaryItems, (id) => agents?.get(id)?.title ?? null);
+    const card = deriveStatusCard(item, summaryItems, (id, host) =>
+      host ? remoteAgentTitle(host, id) : (agents?.get(id)?.title ?? null),
+    );
     return card === item.status ? item : { ...item, status: card };
   }, [agents, partition.status, summaryItems]);
   const agentRunning = useSessionStore((state) =>
@@ -552,8 +554,9 @@ function BlockerRow({
   const target = blockerTarget(blocker);
   const open = useCallback(() => {
     if (!target) return;
-    if (target.kind === "agent") navigateToAgent({ serverId, agentId: target.agentId });
-    else if (target.kind === "workspace") {
+    if (target.kind === "agent") {
+      navigateToAgent({ serverId: target.serverId ?? serverId, agentId: target.agentId });
+    } else if (target.kind === "workspace") {
       navigateToWorkspace({ serverId, workspaceId: target.workspaceId });
     } else void openExternalUrl(target.url);
   }, [serverId, target]);
@@ -1773,6 +1776,14 @@ function PluginContextRow({
   );
 }
 
+/**
+ * A child's title on a connected host, when this app is connected to that host too; read once, not
+ * subscribed: the row falls back to the agent id and a card update re-reads it.
+ */
+function remoteAgentTitle(serverId: string, agentId: string): string | null {
+  return useSessionStore.getState().sessions[serverId]?.agents.get(agentId)?.title ?? null;
+}
+
 function selectLineageWorkspace(workspace: WorkspaceDescriptor) {
   return {
     name: workspace.name,
@@ -1786,10 +1797,8 @@ function workspaceStateWord(
   summaryItems: (workspace: WorkspaceRef) => readonly WorkspaceSummaryItem[],
 ): WorkspaceStateWord {
   const items = summaryItems(workspace);
-  const status = deriveStatusCard(
-    partitionSummaryItems(items).status,
-    items,
-    (id) => agents?.get(id)?.title ?? null,
+  const status = deriveStatusCard(partitionSummaryItems(items).status, items, (id, host) =>
+    host ? remoteAgentTitle(host, id) : (agents?.get(id)?.title ?? null),
   );
   return deriveWorkspaceStateWord({
     status,

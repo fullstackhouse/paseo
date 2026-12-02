@@ -16,6 +16,12 @@ export interface AttentionDaemonClient {
   removePlugin(pluginId: string): Promise<void>;
   readChangeRequests(urls: string[]): Promise<unknown[]>;
   sendAgentMessage(agentId: string, text: string): Promise<unknown>;
+  listHosts(): Promise<{
+    self: { serverId: string };
+    hosts: { registrationId: string; serverId: string | null; status: string }[];
+  }>;
+  addHost(input: { connection: string; label?: string }): Promise<{ registrationId: string }>;
+  removeHost(registrationId: string): Promise<void>;
 }
 
 export function connectAttentionClient(): Promise<AttentionDaemonClient> {
@@ -32,7 +38,7 @@ const run = promisify(execFile);
  * brings in. CI caches the prepared checkouts keyed by this file, so a bump re-prepares them once.
  */
 export const ATTENTION_PLUGINS = {
-  "paseo-status": { commit: "8215548e8bdfbe04961ac3cac1ca49eaa4f798c0", dataDir: "status" },
+  "paseo-status": { commit: "29de013fc167ad021ac3a985d063177099c8032f", dataDir: "status" },
   "paseo-asks": { commit: "fbd702fdcce31dba8ce34666395b49e185f46b0f", dataDir: "asks" },
   "paseo-prs": { commit: "165fadc552e16d383592167f3315cb052b72b71b", dataDir: "prs" },
 } as const;
