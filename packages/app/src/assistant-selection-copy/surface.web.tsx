@@ -87,7 +87,8 @@ export function AssistantSelectionCopySurface({
 
   // The button follows the selection through scrolls (including the chat's own auto-scroll
   // while a reply streams) and goes away when the selection is cleared or scrolls out of view.
-  const isCiteShown = cite !== null;
+  // Gating on the panel too detaches the listeners before the freeze, not after the return.
+  const isCiteShown = cite !== null && isPanelActive;
   useEffect(() => {
     if (!isCiteShown) return;
     let frame = 0;

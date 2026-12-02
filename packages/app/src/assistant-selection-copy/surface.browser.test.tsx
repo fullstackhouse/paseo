@@ -1,14 +1,12 @@
-import React, { act } from "react";
+import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { RetainedPanelActivity } from "@/components/retained-panel";
+import { RetainedChatContent } from "@/panels/retained-chat-content.web";
 import { AssistantSelectionCopySurface } from "./surface.web";
 
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
-// App sources compile against the classic JSX runtime, which expects React on the global, as the
-// other browser tests here arrange.
-beforeEach(() => vi.stubGlobal("React", React));
 afterEach(() => {
   window.getSelection()?.removeAllRanges();
   document.body.innerHTML = "";
@@ -23,13 +21,15 @@ function ignoreCite() {}
 function render(active: boolean) {
   return (
     <RetainedPanelActivity active={active}>
-      <AssistantSelectionCopySurface onCite={ignoreCite}>
-        <div data-testid="assistant-message">
-          <div data-paseo-markdown-tag="p" id="cite-paragraph">
-            A sentence worth citing.
+      <RetainedChatContent>
+        <AssistantSelectionCopySurface onCite={ignoreCite}>
+          <div data-testid="assistant-message">
+            <div data-paseo-markdown-tag="p" id="cite-paragraph">
+              A sentence worth citing.
+            </div>
           </div>
-        </div>
-      </AssistantSelectionCopySurface>
+        </AssistantSelectionCopySurface>
+      </RetainedChatContent>
     </RetainedPanelActivity>
   );
 }
@@ -51,11 +51,11 @@ it("drops the Cite button when its chat stops showing, while the selection stays
   act(() => paragraph?.dispatchEvent(new MouseEvent("mouseup", { bubbles: true })));
   expect(citeButton()).not.toBeNull();
 
-  // Switching workspace hides the chat without touching the selection.
+  // Switching workspace hides and then freezes the chat without touching the selection.
   act(() => root.render(render(false)));
   expect(citeButton()).toBeNull();
 
-  // Coming back does not resurrect a button for a stale selection.
+  // Coming back from the frozen chat does not resurrect a button for a stale selection.
   act(() => root.render(render(true)));
   expect(citeButton()).toBeNull();
 
