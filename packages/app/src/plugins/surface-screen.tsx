@@ -7,8 +7,16 @@ import type {
 } from "@getpaseo/plugin/client";
 import type { PluginTheme } from "@getpaseo/plugin";
 import { X } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from "react";
 import { Text, View } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { HeaderIconBadge } from "@/components/headers/header-icon-badge";
 import { HeaderToggleButton } from "@/components/headers/header-toggle-button";
@@ -19,6 +27,7 @@ import { HostFilter } from "@/components/hosts/host-filter";
 import type { HostPickerHost } from "@/components/hosts/host-picker";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { useIsCompactFormFactor } from "@/constants/layout";
+import { isNative } from "@/constants/platform";
 import {
   useHostRuntimeClient,
   useHostRuntimeConnectionStatus,
@@ -78,6 +87,17 @@ function PluginSurfacePlaceholder({ status }: { status: PluginSurfacePlaceholder
     );
   }
   return <Text style={styles.errorText}>{SURFACE_ERRORS[status]}</Text>;
+}
+
+/** A screen can pin an input below its scroll view (the Asks card deck's reply bar): on native the
+ * body shrinks above the keyboard so the keyboard doesn't cover it. */
+function SurfaceBody({ children }: { children: ReactNode }) {
+  if (!isNative) return <View style={styles.body}>{children}</View>;
+  return (
+    <KeyboardAvoidingView behavior="padding" style={styles.body}>
+      {children}
+    </KeyboardAvoidingView>
+  );
 }
 
 function routeParam(value: string | string[] | undefined): string {
@@ -310,7 +330,7 @@ export function PluginSurfaceScreen() {
       ) : (
         <ScreenHeader left={headerLeft} right={headerRight} />
       )}
-      <View style={styles.body}>
+      <SurfaceBody>
         {plugin && surface && client ? (
           <SurfaceErrorBoundary
             key={`${serverId}/${pluginId}/${identity?.kind}/${contributionId}`}
@@ -330,7 +350,7 @@ export function PluginSurfaceScreen() {
         ) : (
           <PluginSurfacePlaceholder status={placeholderStatus} />
         )}
-      </View>
+      </SurfaceBody>
     </View>
   );
 }
