@@ -4163,10 +4163,19 @@ export class Session {
         return this.daemonSession.handleHubRelationshipRequest(msg);
       case "diagnostics.request":
         return this.daemonSession.handleDiagnosticsRequest(msg);
-      case "daemon.get_resource_usage.request":
-        return this.daemonSession.handleResourceUsageRequest(msg);
       case "daemon.update.request":
         return this.daemonSession.handleUpdateRequest(msg);
+      default:
+        return this.dispatchHostResourceMessage(msg);
+    }
+  }
+
+  private dispatchHostResourceMessage(msg: SessionInboundMessage): Promise<void> | undefined {
+    switch (msg.type) {
+      case "daemon.get_resource_usage.request":
+        return this.daemonSession.handleResourceUsageRequest(msg);
+      case "daemon.get_resource_history.request":
+        return this.daemonSession.handleResourceHistoryRequest(msg);
       default:
         return undefined;
     }

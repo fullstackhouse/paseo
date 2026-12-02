@@ -219,6 +219,7 @@ import { releaseWorkspaceServicePortPlan } from "./workspace-service-port-regist
 import { FileObserver } from "./file-explorer/observer.js";
 import { ProjectConfigStore } from "../utils/paseo-config-file.js";
 import { ScriptHealthMonitor } from "./script-health-monitor.js";
+import { getHostLoadHistory } from "./host-resources/host-load-history.js";
 import { createScriptStatusEmitter } from "./script-status-projection.js";
 import { WorkspaceScriptRuntimeStore } from "./workspace-script-runtime-store.js";
 import { createWorkspaceScriptsService } from "./session/workspace-scripts/workspace-scripts-service.js";
@@ -2520,6 +2521,12 @@ async function assemblePaseoDaemon({
       // model loading doesn't block the server from accepting connections.
       speechService.start();
       scriptHealthMonitor.start();
+      getHostLoadHistory().start({
+        diskPaths: async () => [
+          config.paseoHome,
+          ...((await workspaceRegistry?.listActive()) ?? []).map((workspace) => workspace.cwd),
+        ],
+      });
     } catch (error) {
       await scheduleService.stop().catch(() => undefined);
       agentMcpTokens.clear();
@@ -2574,6 +2581,7 @@ async function assemblePaseoDaemon({
       await hubRelationships.stop();
       workspaceReconciliation.dispose();
       scriptHealthMonitor.stop();
+      getHostLoadHistory().stop();
       unsubscribeIdleRuntimeCleanup();
       await idleRuntimeCleanup.close();
       workspaceSnoozeWaker.close();
