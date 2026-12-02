@@ -3463,8 +3463,6 @@ export class Session {
         return this.daemonSession.handleHubRelationshipRequest(msg);
       case "diagnostics.request":
         return this.daemonSession.handleDiagnosticsRequest(msg);
-      case "daemon.get_resource_usage.request":
-        return this.daemonSession.handleResourceUsageRequest(msg);
       case "daemon.update.request":
         return this.daemonSession.handleUpdateRequest(msg);
       case "set_daemon_config_request":
@@ -3481,6 +3479,17 @@ export class Session {
         return this.projectConfigSession.handleReadProjectConfigRequest(msg);
       case "write_project_config_request":
         return this.projectConfigSession.handleWriteProjectConfigRequest(msg);
+      default:
+        return this.dispatchHostResourceMessage(msg);
+    }
+  }
+
+  private dispatchHostResourceMessage(msg: SessionInboundMessage): Promise<void> | undefined {
+    switch (msg.type) {
+      case "daemon.get_resource_usage.request":
+        return this.daemonSession.handleResourceUsageRequest(msg);
+      case "daemon.get_resource_history.request":
+        return this.daemonSession.handleResourceHistoryRequest(msg);
       default:
         return undefined;
     }

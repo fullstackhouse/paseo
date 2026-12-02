@@ -2613,6 +2613,10 @@ export const ko: TranslationResources = {
     updateHost: "Update this host to see its load",
     updateHostShort: "Update this host to see its load",
     errorTitle: "Unable to read host load",
+    history: {
+      start: "1시간 전",
+      now: "지금",
+    },
   },
   providerUsage: {
     checkUsage: "사용량 확인",

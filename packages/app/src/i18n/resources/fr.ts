@@ -2656,6 +2656,10 @@ export const fr: TranslationResources = {
     updateHost: "Update this host to see its load",
     updateHostShort: "Update this host to see its load",
     errorTitle: "Unable to read host load",
+    history: {
+      start: "Il y a 1 h",
+      now: "Maintenant",
+    },
   },
   providerUsage: {
     checkUsage: "Vérifier l’utilisation",

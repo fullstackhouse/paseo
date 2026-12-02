@@ -2575,6 +2575,10 @@ export const zhCN: TranslationResources = {
     updateHost: "Update this host to see its load",
     updateHostShort: "Update this host to see its load",
     errorTitle: "Unable to read host load",
+    history: {
+      start: "1 小时前",
+      now: "现在",
+    },
   },
   providerUsage: {
     checkUsage: "检查用量",

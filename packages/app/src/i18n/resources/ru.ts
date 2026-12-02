@@ -2640,6 +2640,10 @@ export const ru: TranslationResources = {
     updateHost: "Update this host to see its load",
     updateHostShort: "Update this host to see its load",
     errorTitle: "Unable to read host load",
+    history: {
+      start: "1 ч назад",
+      now: "Сейчас",
+    },
   },
   providerUsage: {
     checkUsage: "Проверять использование",
