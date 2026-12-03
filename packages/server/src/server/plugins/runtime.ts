@@ -1226,6 +1226,9 @@ export class PluginRuntime {
             type: "initialize",
             pluginId,
             pluginDirectory: input.pluginDirectory,
+            dataDirectory: this.dependencies.settingsDirectory
+              ? path.join(this.dependencies.settingsDirectory, "..", "plugin-data", pluginId)
+              : undefined,
             appVersion: this.daemonVersion,
             bundle,
             settingsDirectory: this.dependencies.settingsDirectory

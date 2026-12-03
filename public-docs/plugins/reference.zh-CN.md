@@ -703,6 +703,12 @@ export default function contribute(client: PluginClientContext) {
 
 清理函数可以是异步的。请释放插件创建的计时器、监听器、套接字和其他资源。重新加载、停用和移除会销毁受影响的插件安装。停止服务端插件还会关闭它的 daemon 会话并停止其子进程。客户端安装遵循[主机与生命周期](#hosts-and-lifecycle)中的规则，包括在暂时断开连接时保留安装。
 
+### 服务端文件系统路径 {#server-filesystem-paths}
+
+`server.paths` 提供主机本地的绝对路径：`source` 是已安装插件的目录；`data` 是插件的存储目录，即 `<PASEO_HOME>/plugin-data/<plugin-id>`。从 `source` 读取随插件打包的资源。主机不会创建 `data`，请按文件需要的权限自行创建。它在插件重新加载和移除后仍会保留；凭据请保存在操作系统的凭据存储中。
+
+较旧的主机上 `paths` 不存在。如果你的插件依赖它，请在启动时检查一次，缺失时提示用户更新主机。需要在客户端之间共享的带类型设置，请使用[设置 API](#settings-screens)。
+
 ## 生命周期钩子 {#lifecycle-hooks}
 
 使用 `server.addHook(name, handler)` 注册异步处理函数。请参阅[钩子](/docs/plugins/hooks)，了解命名、载荷、顺序、错误处理和完整示例。
