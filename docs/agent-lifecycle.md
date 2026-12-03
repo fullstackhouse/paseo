@@ -32,6 +32,14 @@ opens connections and resumes every candidate in the background. A provider that
 holds back only its own agent; a failed reopen is logged. Graceful shutdown records intent before
 closing runtimes.
 
+Background work can't wait for shutdown to be recorded. Under systemd's default
+`KillMode=control-group`, a crash or a SIGKILL, the provider process dies before the daemon
+runs its shutdown step (or that step never runs), so its work is already gone from memory. Each
+agent's record therefore keeps `liveWork`: new work is saved when it starts, and finished work
+is dropped only 10 seconds after it ends (`LIVE_WORK_REMOVAL_GRACE_MS`). Startup treats any
+`liveWork` still listed as killed. Work that finishes in the last 10 seconds before a stop is
+resumed too, and the resume prompt asks the agent to check what each item left behind.
+
 This is best-effort continuation. A crash between saving intent and dispatching a prompt can lose
 or repeat a continuation. Provider resume owns conversation restoration; there is no recovery retry
 loop or exactly-once turn guarantee.
