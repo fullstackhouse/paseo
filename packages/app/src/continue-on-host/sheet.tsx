@@ -40,6 +40,7 @@ import {
 } from "@/runtime/host-runtime";
 import { useSessionStore } from "@/stores/session-store";
 import { normalizeAgentSnapshot } from "@/utils/agent-snapshots";
+import { runAfterNextRouteChange } from "@/navigation/workspace-route-navigation";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { useToast } from "@/contexts/toast-context";
 import type { ToastApi } from "@/components/toast-host";
@@ -287,13 +288,17 @@ function OpenContinueSheet({
       .rememberHost({ sourceServerId: source.serverId, destinationServerId });
     onClose();
     navigateToAgent({ serverId: destinationServerId, agentId: outcome.agent.id });
-    archiveSourceAfterMove({
-      source,
-      destinationLabel:
-        current.hosts.find((host) => host.serverId === destinationServerId)?.label ?? "",
-      toast,
-      t,
-    });
+    // The source workspace screen is still focused; archiving it now would send the app to New
+    // workspace instead of the new agent.
+    runAfterNextRouteChange(() =>
+      archiveSourceAfterMove({
+        source,
+        destinationLabel:
+          current.hosts.find((host) => host.serverId === destinationServerId)?.label ?? "",
+        toast,
+        t,
+      }),
+    );
   }, [model, onClose, source, t, toast]);
 
   const handleStart = useCallback(() => {
