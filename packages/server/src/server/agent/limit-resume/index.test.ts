@@ -159,7 +159,7 @@ test("a probe that hits the limit again re-arms from the new reset and resumes n
   resume.close();
 });
 
-test("any successful turn on the account probes its waiting agents before the reset", async () => {
+test("any successful turn on the account releases its waiting agents before the reset", async () => {
   for (const id of ["a", "b", "other"]) await addAgent(id);
   const resume = create();
   await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY });
@@ -167,23 +167,8 @@ test("any successful turn on the account probes its waiting agents before the re
   await resume.turnEnded({ agentId: "other", account: "another", error: WEEKLY });
   await resume.turnEnded({ agentId: "fresh", account: "acct" });
   await advance(STAGGER_MS);
-  // One probe first: a turn already in flight when the limit hit can still complete.
-  expect(dispatched).toEqual([`a:${PROMPT}`]);
-  await resume.turnEnded({ agentId: "a", account: "acct" });
-  await advance(0);
   expect(dispatched).toEqual([`a:${PROMPT}`, `b:${PROMPT}`]);
   expect((await storage.get("other"))?.limitWait).toBeDefined();
-  resume.close();
-});
-
-test("a completed turn while the limit still holds costs one refused probe, not every agent", async () => {
-  for (const id of ["a", "b", "c"]) await addAgent(id);
-  const resume = create();
-  for (const id of ["a", "b", "c"])
-    await resume.turnEnded({ agentId: id, account: "acct", error: WEEKLY });
-  await resume.turnEnded({ agentId: "inflight", account: "acct" });
-  await advance(STAGGER_MS * 3);
-  expect(dispatched).toEqual([`a:${PROMPT}`]);
   resume.close();
 });
 

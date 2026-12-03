@@ -55,8 +55,7 @@ There is no setting. Code: `packages/server/src/server/agent/limit-resume/`.
   otherwise it is read from the error text (`resets Dec 7 at 2pm (Europe/Warsaw)`, Codex's `try
 again at 3:05 PM`). With none, or behind a spend cap, the account is probed every 30 minutes, so
   raising the cap is picked up without waiting for the plan window.
-- **Early release.** Any turn that completes on the account starts a probe early. It doesn't
-  release everyone at once: a turn accepted just before the limit hit can complete after it.
+- **Early release.** Any turn that completes on the account releases its waiting agents.
 - **Restarts.** `limitWait` survives restarts, and restart recovery leaves those agents alone.
   One still running at a graceful stop (resumed by hand) loses its wait and gets the restart
   resume instead; a new refusal marks it again. Startup re-arms stored waits only when restart
