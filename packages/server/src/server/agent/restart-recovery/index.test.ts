@@ -110,6 +110,148 @@ test("opt-out consumes pending recovery and excludes archived, private, owned an
   }
 });
 
+// FSH: limit-resume owns an agent waiting on a usage limit; resuming it here too would send twice.
+test("an agent waiting on a usage limit is left to limit-resume", async () => {
+  const root = await mkdtemp(join(tmpdir(), "restart-recovery-"));
+  try {
+    const storage = new AgentStorage(root, createTestLogger());
+    const now = new Date().toISOString();
+    await storage.upsert(
+      parseStoredAgentRecord({
+        id: "limited",
+        lastStatus: "running",
+        resumeOnStartup: true,
+        limitWait: { account: "claude:x", since: now, retryAt: now },
+        provider: "claude",
+        cwd: root,
+        createdAt: now,
+        updatedAt: now,
+      }),
+    );
+    const dispatched: string[] = [];
+    const recovery = createRestartRecovery({
+      storage,
+      settings: () => ({ enabled: true, prompt: "Resume working." }),
+      eligible: async () => true,
+      dispatch: async (id) => {
+        dispatched.push(id);
+      },
+      report: () => {},
+    });
+    await recovery.prepareStartup();
+    recovery.resumePending();
+    await recovery.waitForResume("limited", new AbortController().signal);
+    expect(dispatched).toEqual([]);
+    expect(await storage.get("limited")).toMatchObject({
+      resumeOnStartup: false,
+      lastStatus: "closed",
+    });
+    expect((await storage.get("limited"))?.interruptedAt).toBeUndefined();
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a limit-waiting agent caught mid-turn at shutdown is resumed by restart recovery instead", async () => {
+  const root = await mkdtemp(join(tmpdir(), "restart-recovery-"));
+  try {
+    const storage = new AgentStorage(root, createTestLogger());
+    const now = new Date().toISOString();
+    for (const [id, lastStatus] of [
+      ["working", "running"],
+      ["waiting", "idle"],
+    ] as const) {
+      await storage.upsert(
+        parseStoredAgentRecord({
+          id,
+          lastStatus,
+          limitWait: { account: "claude:x", since: now, retryAt: now },
+          provider: "claude",
+          cwd: root,
+          createdAt: now,
+          updatedAt: now,
+        }),
+      );
+    }
+    const dispatched: string[] = [];
+    const recovery = createRestartRecovery({
+      storage,
+      settings: () => ({ enabled: true, prompt: "Resume working." }),
+      eligible: async () => true,
+      dispatch: async (id) => {
+        dispatched.push(id);
+      },
+      report: () => {},
+    });
+    await recovery.captureRunningAgents();
+    expect(await storage.get("working")).toMatchObject({ resumeOnStartup: true });
+    expect((await storage.get("working"))?.limitWait).toBeUndefined();
+    expect((await storage.get("waiting"))?.limitWait).toBeDefined();
+    await recovery.prepareStartup();
+    recovery.resumePending();
+    await recovery.waitForResume("working", new AbortController().signal);
+    expect(dispatched).toEqual(["working"]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+// FSH: a limit-waiting agent's killed background work isn't lost; limit-resume lists it.
+test("killed background work of a limit-waiting agent is kept for its limit resume", async () => {
+  const root = await mkdtemp(join(tmpdir(), "restart-recovery-"));
+  try {
+    const storage = new AgentStorage(root, createTestLogger());
+    const now = new Date().toISOString();
+    const limitWait = { account: "claude:x", since: now, retryAt: now };
+    for (const [id, liveWork] of [
+      ["crashed", ["Monitor: Watch the deploy"]],
+      ["stopped", undefined],
+    ] as const) {
+      await storage.upsert(
+        parseStoredAgentRecord({
+          id,
+          lastStatus: "idle",
+          limitWait,
+          ...(liveWork ? { liveWork } : {}),
+          provider: "claude",
+          cwd: root,
+          createdAt: now,
+          updatedAt: now,
+        }),
+      );
+    }
+    const dispatched: string[] = [];
+    const recovery = createRestartRecovery({
+      storage,
+      settings: () => ({ enabled: true, prompt: "Resume working." }),
+      eligible: async () => true,
+      dispatch: async (id) => {
+        dispatched.push(id);
+      },
+      report: () => {},
+      liveWork: (id) => (id === "stopped" ? ["Background shell: build"] : []),
+    });
+    // Graceful stop: the idle limit-waiting agent's live shell is recorded as killed.
+    await recovery.captureRunningAgents();
+    expect(await storage.get("stopped")).toMatchObject({
+      limitWait,
+      interruptedWork: ["Background shell: build"],
+    });
+    expect((await storage.get("stopped"))?.resumeOnStartup).toBeFalsy();
+    // Startup after a crash: saved live work becomes interrupted work, the wait stays.
+    await recovery.prepareStartup();
+    recovery.resumePending();
+    expect(await storage.get("crashed")).toMatchObject({
+      limitWait,
+      interruptedWork: ["Monitor: Watch the deploy"],
+    });
+    expect((await storage.get("crashed"))?.liveWork).toBeUndefined();
+    expect(dispatched).toEqual([]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 const bashAvailable =
   process.platform !== "win32" &&
   spawnSync("bash", ["-c", "true"], { stdio: "ignore" }).status === 0;

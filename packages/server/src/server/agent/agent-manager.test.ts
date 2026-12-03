@@ -13837,7 +13837,7 @@ test("turn_failed emits a system error assistant timeline message and keeps erro
   expect(systemErrors[0]?.text).toContain("invalid model id");
 });
 
-// FSH: paseo-limits keys its card off the reply; a "[System Error]" copy would hide it.
+// FSH: the reply already shows the error; a "[System Error]" copy would repeat it.
 test("turn_failed adds no system error row when the provider already showed that error", async () => {
   const workdir = mkdtempSync(join(tmpdir(), "agent-manager-turn-failed-shown-"));
   const storage = new AgentStorage(join(workdir, "agents"), logger);
