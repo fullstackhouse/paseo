@@ -40,13 +40,15 @@ sequenceDiagram
 ## Stage 1: Fork on another host
 
 Fork already has two targets: **Fork in a new tab** and **Fork in a new workspace** (`components/assistant-fork-menu.tsx`,
-`hooks/use-fork-agent.ts`). Add a third, **Fork on another host…**, shown when the app has two or more hosts.
+`hooks/use-fork-agent.ts`). Add **Fork on another host…** and **Move to another host…**, shown when the app has two
+or more hosts.
 
 ```
 Fork (turn footer)
   Fork in a new tab
   Fork in a new workspace
   Fork on another host…    → Continue on another host sheet
+  Move to another host…    → the same sheet; the source workspace is archived after the start
 ```
 
 The fork context is already plain text (`chat_history` text attachment), so it travels to any host. Images from the
@@ -86,7 +88,12 @@ source (host, agent, and fork boundary or suggestion id), so retrying after a dr
 opens the new agent. Failure keeps the sheet open with the error; an unknown outcome offers **Check again** with the
 same id.
 
-Nothing is reported to the source agent in stage 1: you forked, the source keeps going.
+Nothing is reported to the source agent in stage 1. After a Fork the source keeps going. After a **Move** (sheet title
+"Move to another host", button **Move agent**) the app archives the source workspace on the source host once the new
+agent has started, or only the source agent when it has no workspace. The archive goes through the app's own
+connection to the source, like the sidebar's Archive, with its Undo toast. It runs without the uncommitted-work confirm,
+so the sheet warns about that before you start. Move is for work that has finished on the source; Fork is for when
+both hosts keep working, say the backend on A while B runs browser QA.
 
 ## Stage 2: agents suggest the move
 

@@ -11,11 +11,17 @@ export interface ContinueBoundary {
   cursor: { epoch: string; seq: number } | null;
 }
 
+/** Fork leaves the source running; Move archives the source's workspace once the new agent starts. */
+export type ContinueIntent = "fork" | "move";
+
 /** What the sheet continues: the source agent and the context it hands over. */
 export interface ContinueSource {
+  intent: ContinueIntent;
   serverId: string;
   hostLabel: string;
   agentId: string;
+  /** Move archives this workspace, or only the agent when it has none. */
+  workspaceId: string | null;
   cwd: string;
   provider: AgentProvider | null;
   model: string | null;
@@ -118,7 +124,7 @@ export interface ContinueFormSnapshot {
   rememberedServerId: string | null;
 }
 
-/** Fork on another host… only makes sense with somewhere else to go. */
+/** Fork and Move to another host… only make sense with somewhere else to go. */
 export function canForkOnAnotherHost(hostCount: number): boolean {
   return hostCount >= 2;
 }
