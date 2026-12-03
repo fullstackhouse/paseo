@@ -1121,6 +1121,17 @@ export async function createPaseoDaemon(
     liveWork: (agentId) => describeLiveWork(agentManager, agentId),
   });
   await restartRecovery.prepareStartup();
+  // FSH fork: save live work as it changes, so a stop that skips the shutdown capture still knows.
+  agentManager.subscribe(
+    (event) => {
+      if (event.type === "background_work") restartRecovery.observeLiveWork(event.agentId);
+      else if (event.type === "provider_subagent" && event.event.type === "upsert")
+        restartRecovery.observeLiveWork(event.event.subagent.parentAgentId);
+      else if (event.type === "provider_subagent" && event.event.type === "remove")
+        restartRecovery.observeLiveWork(event.event.parentAgentId);
+    },
+    { replayState: false },
+  );
   logger.info({ elapsed: elapsed() }, "Agent storage initialized");
   await bootstrapWorkspaceRegistries({
     serverId,
