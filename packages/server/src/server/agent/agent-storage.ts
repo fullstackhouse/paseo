@@ -122,6 +122,12 @@ const RAW_STORED_AGENT_SCHEMA = z.object({
    * The restart resume prompt lists it; cleared when that resume is sent.
    */
   interruptedWork: z.array(z.string()).optional(),
+  /**
+   * FSH fork: the work that dies with the provider process (subagents, shells, monitors), saved as
+   * it starts so a stop that kills the provider before the daemon (systemd, a crash, SIGKILL) still
+   * leaves a record. Restart recovery turns it into `interruptedWork` at startup.
+   */
+  liveWork: z.array(z.string()).optional(),
   owner: AgentOwnerSchema.optional(),
 });
 
@@ -150,6 +156,7 @@ function carryInterruption(
   record.resumeOnStartup =
     Boolean(existing?.resumeOnStartup) &&
     ((lifecycle !== "idle" && lifecycle !== "error") || hasInterruptedWork);
+  if (existing?.liveWork) record.liveWork = existing.liveWork;
   if (lifecycle === "running") return;
   if (existing?.interruptedWork) record.interruptedWork = existing.interruptedWork;
   if (existing?.interruptedAt) record.interruptedAt = existing.interruptedAt;
@@ -713,6 +720,21 @@ export class AgentStorage {
       throw new Error(`Agent ${agentId} not found`);
     }
     await this.upsert({ ...record, title });
+  }
+
+  /** FSH: rewrites an existing agent's `liveWork` from what it holds now; writes only on change. */
+  async updateLiveWork(
+    agentId: string,
+    next: (saved: readonly string[]) => readonly string[],
+  ): Promise<void> {
+    await this.load();
+    await this.queueRecordMutation(agentId, (existing) => {
+      if (!existing) return null;
+      const saved = existing.liveWork ?? [];
+      const work = next(saved);
+      if (work.length === saved.length && work.every((label, i) => label === saved[i])) return null;
+      return { ...existing, liveWork: work.length > 0 ? [...work] : undefined };
+    });
   }
 
   async flush(): Promise<void> {
