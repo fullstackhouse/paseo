@@ -372,3 +372,17 @@ test("a probe whose send never settles still lets the rest go", async () => {
   expect(dispatched).toEqual([`a:${PROMPT}`, `b:${PROMPT}`, `c:${PROMPT}`]);
   resume.close();
 });
+
+test("after a restart, the retry floor still counts from the stored refusal", async () => {
+  const since = new Date(Date.now() - 60_000).toISOString();
+  const retryAt = new Date(Date.now() + 3 * 86_400_000).toISOString();
+  await addAgent("a", { limitWait: { account: "acct", since, retryAt } });
+  const resume = create();
+  await resume.start();
+  await resume.turnEnded({ agentId: "x", account: "acct" });
+  await advance(MIN_RETRY_MS - 60_000 - 1);
+  expect(dispatched).toEqual([]);
+  await advance(1);
+  expect(dispatched).toEqual([`a:${PROMPT}`]);
+  resume.close();
+});

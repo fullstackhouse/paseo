@@ -115,8 +115,8 @@ const LOGIN_ENV =
 
 /**
  * Which account a usage limit belongs to: agents of one provider family and model running under
- * the same login share it. Two config dirs signed in to the same account count as two, which only costs
- * an extra probe. Hashed, so no credential is stored.
+ * the same login share it. Two config dirs signed in to the same account count as two, which only
+ * costs an extra probe. Hashed, so no credential is stored.
  */
 export function limitAccount(
   provider: string,

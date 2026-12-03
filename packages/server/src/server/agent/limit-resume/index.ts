@@ -206,7 +206,11 @@ export function createLimitResume(deps: Dependencies) {
         const known = newest.get(wait.account);
         if (!known || wait.since > known.since) newest.set(wait.account, wait);
       }
-      for (const [account, wait] of newest) arm(account, Date.parse(wait.retryAt));
+      for (const [account, wait] of newest) {
+        // The retry floor counts from the stored refusal, not from the restart.
+        waiterFor(account).notBefore = Date.parse(wait.since) + MIN_RETRY_MS;
+        arm(account, Date.parse(wait.retryAt));
+      }
     },
 
     /** Called for every live turn end of a top-level agent. */
