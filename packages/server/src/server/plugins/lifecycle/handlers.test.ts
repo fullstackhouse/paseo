@@ -2,7 +2,9 @@ import { expect, test } from "vitest";
 import { createPaseoApi } from "@getpaseo/client";
 import { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import {
+  describeHookAgent,
   publishAgentStream,
+  validateBeforeRequest,
   validateBeforeResult,
   PluginHookHandlers,
   type PluginLifecycle,
@@ -405,19 +407,22 @@ test("session-open instructions compose, survive old hooks, and are ignored for 
 });
 
 test("schedule run finish hooks set attention but cannot change the run they describe", async () => {
-  const request = {
+  // Built the way the daemon builds it, so the schema can't drift from what plugins are sent.
+  const request = validateBeforeRequest("schedule.run.finish.before", {
     schedule: { id: "sched-1", name: "Weekly" },
     runId: "run-1",
-    agent: {
+    agent: describeHookAgent({
       id: "agent-1",
       workspaceId: "wks_1",
-      parentAgentId: null,
       provider: "claude",
       cwd: "/project",
       title: null,
-    },
+      background: false,
+      labels: {},
+      metadata: { "paseo-asks": { owner: true } },
+    }),
     attention: null,
-  };
+  });
   const flagged = { ...request, attention: { reason: "plugin" as const, message: "2 open asks" } };
   await expect(
     validateBeforeResult("schedule.run.finish.before", request, flagged),
