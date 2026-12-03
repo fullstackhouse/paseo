@@ -227,14 +227,22 @@ test("editing a failed New workspace submission starts without a request key con
     await fillComposerDraft(page, "Start original worktree task.");
     await page.getByRole("button", { name: "Create", exact: true }).click();
 
+    // FSH: an empty repository asks to create its first branch (#167). Cancelling rejects the
+    // creation before workspace_ready, which records the original request under the draft's key.
+    const initialBranchSheet = page.getByTestId("initial-branch-sheet");
+    await expect(initialBranchSheet).toBeVisible();
+    await page.getByTestId("initial-branch-sheet-cancel").click();
     const composerError = page.getByTestId("composer-error").filter({ visible: true }).first();
-    await expect(composerError).toContainText("Unable to resolve repository default branch");
+    await expect(composerError).toContainText("This repository has no commits yet");
     // The failure renders once in the composer alert, not duplicated in a top toast.
-    await expect(page.getByText("Unable to resolve repository default branch")).toHaveCount(1);
+    await expect(page.getByText("This repository has no commits yet")).toHaveCount(1);
 
-    await selectWorkspaceIsolation(page, "local");
+    // The edited worktree request reaches the daemon again instead of replaying the old key.
     await fillComposerDraft(page, "hi");
     await page.getByRole("button", { name: "Create", exact: true }).click();
+    await expect(initialBranchSheet).toBeVisible();
+    await expect(page.getByText(/request_key_conflict/)).toHaveCount(0);
+    await page.getByTestId("initial-branch-sheet-local").click();
 
     await expect(page).toHaveURL(/\/workspace\//);
     await expect(page.getByText(/request_key_conflict/)).toHaveCount(0);
