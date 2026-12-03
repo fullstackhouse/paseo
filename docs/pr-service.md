@@ -67,6 +67,8 @@ The cost goes to whoever listed the repository in the last minute. Gate on `serv
 
 Every read: `number`, `title`, `state`, `isDraft`, `mergeable`, `reviewDecision`, `checksState`, `checks` (name, state, url), `headSha`, `author`, `reviewRequestCount`, `viewerCanMergeAsAdmin`. The last three cost nothing extra and are optional on the wire, so older daemons simply omit them.
 
+`checksState` stays `pending` on a new head while a check the previous head ran hasn't appeared yet, for up to 10 minutes after the push. GitHub adds a workflow's checks only once its run is created, so right after a push a fast app check (Socket Security) can finish alone and GitHub's rollup reads `SUCCESS` before CI has started. Agent watches (`subscribe_change_request`) apply the same rule before saying "Checks passed".
+
 Opt-in with `include`:
 
 - `deployments`: the head commit's deployments, newest first: `{ environment, state, createdAt, url?, logUrl? }` with GitHub's raw `state` (`SUCCESS`, `IN_PROGRESS`, `FAILURE`, ...). Fetched only for PRs at least one subscriber asked deployments for.
