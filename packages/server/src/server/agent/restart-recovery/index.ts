@@ -37,43 +37,10 @@ export function describeInterruptedWork(prompt: string, work: readonly string[])
 export function createRestartRecovery(deps: Dependencies) {
   // Candidates are chosen at startup; each settles once its resume was sent or abandoned.
   const resuming = new Map<string, { promise: Promise<void>; resolve(): void }>();
-  // FSH fork: per agent, when each saved label stopped being live, and the timer for the earliest.
-  const missingSince = new Map<string, Map<string, number>>();
   const removals = new Map<string, ReturnType<typeof setTimeout>>();
   let capturing = false;
-  /** Saved labels: what is live now, plus what stopped less than the grace period ago. */
-  function nextLiveWork(agentId: string, saved: readonly string[]): readonly string[] {
-    // Read when the write runs, not when the event arrived: a history replay emits each old
-    // subagent as running before settling them all in the same tick.
-    if (capturing || !deps.liveWork) return saved;
-    const work = deps.liveWork(agentId);
-    const now = Date.now();
-    const previous = missingSince.get(agentId);
-    const missing = new Map<string, number>();
-    for (const label of saved) {
-      if (work.includes(label)) continue;
-      const since = previous?.get(label) ?? now;
-      if (now - since < LIVE_WORK_REMOVAL_GRACE_MS) missing.set(label, since);
-    }
-    if (missing.size > 0) missingSince.set(agentId, missing);
-    else missingSince.delete(agentId);
-    return union(work, [...missing.keys()]);
-  }
-  function scheduleRemoval(agentId: string) {
-    clearTimeout(removals.get(agentId));
-    removals.delete(agentId);
-    const missing = missingSince.get(agentId);
-    if (capturing || !missing) return;
-    const due = Math.min(...missing.values()) + LIVE_WORK_REMOVAL_GRACE_MS - Date.now();
-    const timer = setTimeout(() => saveLiveWork(agentId), Math.max(due, 0));
-    timer.unref?.();
-    removals.set(agentId, timer);
-  }
-  function saveLiveWork(agentId: string) {
-    void deps.storage
-      .updateLiveWork(agentId, (saved) => nextLiveWork(agentId, saved))
-      .then(() => scheduleRemoval(agentId))
-      .catch((error) => deps.report(agentId, error));
+  function saveLiveWork(agentId: string, next: (saved: readonly string[]) => readonly string[]) {
+    void deps.storage.updateLiveWork(agentId, next).catch((error) => deps.report(agentId, error));
   }
   const eligible = async (record: StoredAgentRecord) =>
     !record.archivedAt && !record.internal && !record.owner && (await deps.eligible(record));
@@ -139,17 +106,25 @@ export function createRestartRecovery(deps: Dependencies) {
       }
     },
     /**
-     * FSH fork: saves an agent's live work after it changed. New work is saved at once; each
-     * finished item stays saved for LIVE_WORK_REMOVAL_GRACE_MS after it stopped (see there).
+     * FSH fork: saves an agent's live work after it changed. New work is saved at once; finished
+     * work is dropped only after LIVE_WORK_REMOVAL_GRACE_MS (see there).
      */
     observeLiveWork(agentId: string) {
-      if (!capturing && deps.liveWork) saveLiveWork(agentId);
+      if (capturing || !deps.liveWork) return;
+      const work = deps.liveWork(agentId);
+      saveLiveWork(agentId, (saved) => union(saved, work));
+      clearTimeout(removals.get(agentId));
+      const timer = setTimeout(() => {
+        removals.delete(agentId);
+        if (!capturing) saveLiveWork(agentId, () => deps.liveWork?.(agentId) ?? []);
+      }, LIVE_WORK_REMOVAL_GRACE_MS);
+      timer.unref?.();
+      removals.set(agentId, timer);
     },
     async captureRunningAgents() {
       capturing = true;
       for (const timer of removals.values()) clearTimeout(timer);
       removals.clear();
-      missingSince.clear();
       await deps.storage.flush();
       // Shutdown recovery captures running state once before the daemon exits.
       const interruptedAt = new Date().toISOString();

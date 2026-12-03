@@ -388,7 +388,7 @@ async function withLiveWorkAgent(
   }) => Promise<void>,
 ) {
   const root = await mkdtemp(join(tmpdir(), "restart-recovery-"));
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
     const storage = new AgentStorage(root, createTestLogger());
     await storage.upsert(
@@ -424,7 +424,6 @@ test("resumes an idle agent whose work died before the daemon, even without a sh
   await withLiveWorkAgent(async ({ storage: before, root, work, start }) => {
     const dying = start();
     dying.observeLiveWork("waiting");
-    await before.flush();
     work.current = [];
     dying.observeLiveWork("waiting");
     await before.flush();
@@ -450,7 +449,6 @@ test("a shutdown right after the provider died still records its work", async ()
   await withLiveWorkAgent(async ({ storage, work, start }) => {
     const recovery = start();
     recovery.observeLiveWork("waiting");
-    await storage.flush();
     work.current = [];
     recovery.observeLiveWork("waiting");
     await recovery.captureRunningAgents();
@@ -478,35 +476,5 @@ test("work that finished more than the grace period ago is not resumed", async (
     await recovery.captureRunningAgents();
     await recovery.prepareStartup();
     expect((await storage.get("waiting"))?.resumeOnStartup).toBe(false);
-  });
-});
-
-test("each finished item leaves after its own grace period, however busy the rest is", async () => {
-  await withLiveWorkAgent(async ({ storage, work, start }) => {
-    const recovery = start();
-    work.current = ["Background shell: A", "Subagent: B"];
-    recovery.observeLiveWork("waiting");
-    work.current = ["Subagent: B"];
-    // B keeps reporting progress; each report must not hold A in the saved list.
-    for (let elapsed = 0; elapsed < 3 * LIVE_WORK_REMOVAL_GRACE_MS; elapsed += 2_000) {
-      recovery.observeLiveWork("waiting");
-      await vi.advanceTimersByTimeAsync(2_000);
-    }
-    await storage.flush();
-    expect((await storage.get("waiting"))?.liveWork).toEqual(["Subagent: B"]);
-  });
-});
-
-test("work that is live only while the event is dispatched is not saved", async () => {
-  await withLiveWorkAgent(async ({ storage, work, start }) => {
-    const recovery = start();
-    work.current = [];
-    await storage.flush();
-    // A history replay reports an old subagent as running and settles it in the same tick.
-    work.current = ["Subagent: replayed"];
-    recovery.observeLiveWork("waiting");
-    work.current = [];
-    await storage.flush();
-    expect((await storage.get("waiting"))?.liveWork).toBeUndefined();
   });
 });
