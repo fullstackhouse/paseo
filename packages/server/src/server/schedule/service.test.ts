@@ -1490,6 +1490,39 @@ describe("ScheduleService", () => {
       expect(workspace).toMatchObject({ background: false, archivedAt: null });
     });
 
+    test("a run whose archive fails shows up instead of lingering hidden", async () => {
+      const revealed: string[] = [];
+      const service = createScheduleService({
+        paseoHome: tempDir,
+        logger: createTestLogger(),
+        agentManager: new AgentManager({
+          logger: createTestLogger(),
+          clients: createTestAgentClients(),
+          registry: agentStorage,
+        }),
+        agentStorage,
+        providerSnapshotManager: NO_UNATTENDED_SCHEDULE_POLICY,
+        archiveWorkspace: async () => {
+          throw new Error("archive failed");
+        },
+        revealWorkspace: async (workspaceId) => {
+          revealed.push(workspaceId);
+        },
+        now: () => now,
+      });
+      const created = await service.create({
+        prompt: "check on things",
+        cadence: { type: "every", everyMs: 60_000 },
+        target: { type: "new-agent", config: { provider: "claude", cwd: tempDir } },
+        maxRuns: 1,
+      });
+      await service.tick();
+
+      const run = (await service.inspect(created.id)).runs[0]!;
+      expect(run.status).toBe("succeeded");
+      expect(revealed).toEqual([run.workspaceId]);
+    });
+
     test("worktree runs create a background worktree", async () => {
       const inputs: Array<{ background: boolean }> = [];
       const manager = new AgentManager({
@@ -1687,6 +1720,9 @@ describe("ScheduleService", () => {
       await t.waitForRevealed([run.workspaceId!]);
       session.complete("done");
       await tick;
+      await t.waitForRun(0, { status: "failed" });
+      // You took the run over, so it isn't archived from under you.
+      expect(t.archived).toEqual([]);
     });
 
     test("doesn't block later runs until it is answered, then does until its turn ends", async () => {
@@ -3454,6 +3490,73 @@ describe("ScheduleService", () => {
       agentId: associatedAgentId,
       error: "Daemon restarted before the scheduled run completed",
     });
+    await service2.stop();
+  });
+
+  test("startup recovery shows an interrupted run workspace it keeps", async () => {
+    const service1 = createScheduleService({
+      paseoHome: tempDir,
+      logger: createTestLogger(),
+      agentManager: new AgentManager({ logger: createTestLogger() }),
+      agentStorage,
+      providerSnapshotManager: NO_UNATTENDED_SCHEDULE_POLICY,
+      now: () => now,
+      runner: async () => ({ agentId: null, output: "ok" }),
+    });
+    // The run started hidden; Archive on finish was turned off before the restart.
+    const created = await service1.create({
+      prompt: "Interrupted after Archive on finish was turned off",
+      cadence: { type: "every", everyMs: 60_000 },
+      target: {
+        type: "new-agent",
+        config: { provider: "claude", cwd: tempDir, archiveOnFinish: false },
+      },
+      runOnCreate: false,
+    });
+    await service1.stop();
+
+    const interruptedAt = now.toISOString();
+    const workspaceId = "wks_interrupted_kept";
+    const store = new ScheduleStore(join(tempDir, "schedules"), createTestLogger());
+    await store.update(created.id, (schedule) => ({
+      ...schedule,
+      runs: [
+        {
+          id: "run-interrupted-kept",
+          scheduledFor: interruptedAt,
+          startedAt: interruptedAt,
+          endedAt: null,
+          status: "running",
+          agentId: "22222222-2222-4222-8222-222222222222",
+          workspaceId,
+          output: null,
+          error: null,
+        },
+      ],
+    }));
+
+    const archiveCalls: string[] = [];
+    const revealCalls: string[] = [];
+    const service2 = createScheduleService({
+      paseoHome: tempDir,
+      logger: createTestLogger(),
+      agentManager: new AgentManager({ logger: createTestLogger() }),
+      agentStorage,
+      providerSnapshotManager: NO_UNATTENDED_SCHEDULE_POLICY,
+      now: () => now,
+      runner: async () => ({ agentId: null, output: "ok" }),
+      archiveWorkspace: async (archivedWorkspaceId) => {
+        archiveCalls.push(archivedWorkspaceId);
+      },
+      revealWorkspace: async (revealedWorkspaceId) => {
+        revealCalls.push(revealedWorkspaceId);
+      },
+    });
+    await service2.start();
+
+    expect(archiveCalls).toEqual([]);
+    expect(revealCalls).toEqual([workspaceId]);
+    expect((await service2.inspect(created.id)).runs[0]?.status).toBe("failed");
     await service2.stop();
   });
 

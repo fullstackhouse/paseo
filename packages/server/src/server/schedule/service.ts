@@ -795,6 +795,8 @@ export class ScheduleService {
       agentId: string | null;
       runId: string;
     }> = [];
+    // An interrupted run's kept workspace may have started hidden; it needs you now.
+    const keptWorkspaces: Array<{ workspaceId: string; runId: string }> = [];
     await this.store.update(scheduleId, (current) => {
       let updated = { ...current };
       let dirty = false;
@@ -817,6 +819,8 @@ export class ScheduleService {
             agentId: run.agentId,
             runId: run.id,
           });
+        } else if (updated.target.type === "new-agent" && run.workspaceId) {
+          keptWorkspaces.push({ workspaceId: run.workspaceId, runId: run.id });
         }
       }
       if (interruptedRuns.length > 0) {
@@ -878,6 +882,9 @@ export class ScheduleService {
           "Failed to archive interrupted scheduled workspace after daemon restart",
         );
       }
+    }
+    for (const kept of keptWorkspaces) {
+      await this.createRunReveal(scheduleId, kept.runId, kept.workspaceId)();
     }
   }
 
@@ -1365,6 +1372,7 @@ export class ScheduleService {
     const background = config.archiveOnFinish ?? true;
     let reveal = async () => {};
     let stopRevealing = () => {};
+    let personJoined = false;
     try {
       workspace = await this.createScheduleRunWorkspace(config, schedule.prompt, background);
       if (background) reveal = this.createRunReveal(schedule.id, runId, workspace.workspaceId);
@@ -1406,7 +1414,9 @@ export class ScheduleService {
       }
       this.liveRuns.setAgent(schedule.id, runId, agent.id);
       stopTrackingPermissions = this.trackRunPermissions(schedule, runId, agent.id);
-      if (background) stopRevealing = this.revealRunWhenNeeded(agent.id, reveal);
+      stopRevealing = this.revealRunWhenNeeded(agent.id, reveal, () => {
+        personJoined = true;
+      });
       const { result, waitResult } = await this.runUntilTurnEnds(agent.id, schedule.prompt);
       if (result.canceled) {
         throw new Error(`Scheduled agent ${agent.id} was canceled`);
@@ -1419,7 +1429,7 @@ export class ScheduleService {
         waitResult,
       });
       // An agent whose turn ended with a prompt open stays, whatever plugins decide.
-      keepWorkspace = attention !== null || waitResult.permission !== null;
+      keepWorkspace = attention !== null || waitResult.permission !== null || personJoined;
       const timelineText = curateAgentActivity(result.timeline);
       return {
         agentId: agent.id,
@@ -1456,6 +1466,8 @@ export class ScheduleService {
             },
             "Failed to archive scheduled workspace after run",
           );
+          // Left hidden, it would linger where nobody can clean it up.
+          await reveal();
         }
       }
     }
@@ -1493,16 +1505,28 @@ export class ScheduleService {
     };
   }
 
-  /** Reveals a hidden run while it waits on a permission prompt or once you message its agent. */
-  private revealRunWhenNeeded(agentId: string, reveal: () => Promise<void>): () => void {
+  /**
+   * Reveals a hidden run while it waits on a permission prompt or once you message its agent. A
+   * run you messaged is yours, so it is kept when it ends.
+   */
+  private revealRunWhenNeeded(
+    agentId: string,
+    reveal: () => Promise<void>,
+    onPersonJoined: () => void,
+  ): () => void {
     return this.agentManager.subscribe(
       (event) => {
-        const needsYou =
-          (event.type === "agent_state" && event.agent.pendingPermissions.size > 0) ||
-          (event.type === "agent_stream" &&
-            event.event.type === "turn_started" &&
-            event.event.origin?.kind === "human");
-        if (needsYou) void reveal();
+        const personJoined =
+          event.type === "agent_stream" &&
+          event.event.type === "turn_started" &&
+          event.event.origin?.kind === "human";
+        if (personJoined) onPersonJoined();
+        if (
+          personJoined ||
+          (event.type === "agent_state" && event.agent.pendingPermissions.size > 0)
+        ) {
+          void reveal();
+        }
       },
       { agentId, replayState: true },
     );
