@@ -175,10 +175,8 @@ export function createLimitResume(deps: Dependencies) {
         since: new Date().toISOString(),
         retryAt: new Date(retryAt).toISOString(),
       });
-      // Re-arm unless something newer already armed the account (a refusal re-arms it; a
-      // release that ran meanwhile left nothing armed).
-      const current = waiters.get(account);
-      if (waiter.generation === generation || !current?.timer) arm(account, retryAt);
+      if (waiter.generation === generation) arm(account, retryAt);
+      else armIfIdle(account, retryAt);
     }
   }
 
@@ -199,11 +197,31 @@ export function createLimitResume(deps: Dependencies) {
       if (!current || current.limitWait?.account !== account) continue;
       await deps.storage.setLimitWait(record.id, undefined);
       // Not awaited: one agent slow to load holds back no one else.
-      void deps
-        .dispatch(record.id, resumePrompt(current))
-        .catch((error) => deps.report(record.id, error));
+      void deps.dispatch(record.id, resumePrompt(current)).catch(async (error) => {
+        deps.report(record.id, error);
+        // Someone started a turn on it first: that turn marks it again if refused.
+        if (deps.busy(record.id)) return;
+        const retryAt = Date.now() + SLOW_PROBE_MS;
+        await deps.storage.setLimitWait(record.id, {
+          account,
+          since: new Date().toISOString(),
+          retryAt: new Date(retryAt).toISOString(),
+        });
+        armIfIdle(account, retryAt);
+      });
     }
-    if (waiter.generation === generation) waiters.delete(account);
+    if (waiter.generation !== generation) return;
+    // A send that failed meanwhile put its wait back: try the account again later.
+    const { any } = await waiting(account);
+    if (waiter.generation !== generation) return;
+    if (any) arm(account, Date.now() + SLOW_PROBE_MS);
+    else waiters.delete(account);
+  }
+
+  /** Arm the account unless a timer or a running release already owns it. */
+  function armIfIdle(account: string, retryAt: number) {
+    const current = waiters.get(account);
+    if (!current?.timer && !current?.releasing) arm(account, retryAt);
   }
 
   function retryAtFor(end: LimitTurnEnd & { error: string }): number {

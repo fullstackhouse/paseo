@@ -564,3 +564,39 @@ test("paused for shutdown, refusals are still recorded but nothing is sent", asy
   expect(dispatched).toEqual([]);
   resume.close();
 });
+
+test("a probe send that fails late doesn't cut short a release already running", async () => {
+  for (const id of ["a", "b", "c"]) await addAgent(id);
+  const resume = create();
+  let failNow!: () => void;
+  lateFail.set(
+    "a",
+    new Promise<void>((resolve) => {
+      failNow = resolve;
+    }),
+  );
+  for (const id of ["a", "b", "c"])
+    await resume.turnEnded({ agentId: id, account: "acct", error: WEEKLY });
+  await advance(RESET + RESET_GRACE_MS - Date.now() + PROBE_SETTLE_MS);
+  expect(dispatched).toEqual([`a:${PROMPT}`, `b:${PROMPT}`]);
+  failNow();
+  await advance(STAGGER_MS);
+  expect(dispatched).toEqual([`a:${PROMPT}`, `b:${PROMPT}`, `c:${PROMPT}`]);
+  resume.close();
+});
+
+test("a release send that fails keeps that agent's wait for a later try", async () => {
+  for (const id of ["a", "b"]) await addAgent(id);
+  failDispatch.add("b");
+  const resume = create();
+  await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY });
+  await resume.turnEnded({ agentId: "b", account: "acct", error: WEEKLY });
+  await advance(RESET + RESET_GRACE_MS - Date.now());
+  await resume.turnEnded({ agentId: "a", account: "acct" });
+  await advance(0);
+  expect((await storage.get("b"))?.limitWait?.account).toBe("acct");
+  failDispatch.clear();
+  await advance(SLOW_PROBE_MS);
+  expect(dispatched).toEqual([`a:${PROMPT}`, `b:${PROMPT}`]);
+  resume.close();
+});
