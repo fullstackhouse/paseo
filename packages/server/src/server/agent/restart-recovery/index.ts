@@ -135,7 +135,8 @@ export function createRestartRecovery(deps: Dependencies) {
           ...(unresumed && !record.interruptedAt ? { interruptedAt: now } : {}),
           resumeOnStartup: pending,
           liveWork: undefined,
-          ...(candidate && lostWork.length > 0
+          // A limit-waiting agent keeps it too: limit-resume lists it in its resume prompt.
+          ...((candidate || record.limitWait) && lostWork.length > 0
             ? { interruptedWork: union(record.interruptedWork ?? [], lostWork) }
             : {}),
           lastStatus:
@@ -175,7 +176,15 @@ export function createRestartRecovery(deps: Dependencies) {
         // a moment ago; resumed here, a new refusal marks it again.
         const working = record.lastStatus === "running";
         const limitWait = working ? undefined : record.limitWait;
-        if ((working || work.length > 0) && (await eligible({ ...record, limitWait })))
+        if (!working && record.limitWait && work.length > 0 && (await recoverable(record)))
+          // FSH fork: an idle limit-waiting agent stays limit-resume's; its killed work is listed
+          // in that resume.
+          await deps.storage.upsert({
+            ...record,
+            liveWork: undefined,
+            interruptedWork: union(record.interruptedWork ?? [], work),
+          });
+        else if ((working || work.length > 0) && (await eligible({ ...record, limitWait })))
           await deps.storage.upsert({
             ...record,
             liveWork: undefined,

@@ -386,3 +386,27 @@ test("after a restart, the retry floor still counts from the stored refusal", as
   expect(dispatched).toEqual([`a:${PROMPT}`]);
   resume.close();
 });
+
+test("a resumed agent hears which background work a restart killed", async () => {
+  await addAgent("a", { interruptedWork: ["Monitor: Watch the deploy"] });
+  const resume = create();
+  await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY });
+  await advance(RESET + RESET_GRACE_MS - Date.now());
+  expect(dispatched).toHaveLength(1);
+  expect(dispatched[0]).toContain("a:Resume working.");
+  expect(dispatched[0]).toContain("- Monitor: Watch the deploy");
+  resume.close();
+});
+
+test("a dropped wait whose background work was killed is offered in Resume all", async () => {
+  const now = new Date().toISOString();
+  const limitWait = { account: "acct", since: now, retryAt: now };
+  await addAgent("lost", { limitWait, interruptedWork: ["Background shell: build"] });
+  await addAgent("plain", { limitWait });
+  const resume = create();
+  await resume.discardStored();
+  expect(await storage.get("lost")).toMatchObject({ interruptedAt: expect.any(String) });
+  expect((await storage.get("lost"))?.limitWait).toBeUndefined();
+  expect((await storage.get("plain"))?.interruptedAt).toBeUndefined();
+  resume.close();
+});

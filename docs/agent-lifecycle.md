@@ -71,8 +71,11 @@ again at 3:05 PM`). With none, or behind a spend cap, the account is probed ever
   line, and tries the account again in 30 minutes. It never moves on and drains the account.
 - **Restarts.** `limitWait` survives restarts, and restart recovery leaves those agents alone.
   One still running at a graceful stop (resumed by hand) loses its wait and gets the restart
-  resume instead; a new refusal marks it again. Startup re-arms stored waits only when restart
-  recovery is on; otherwise it drops them, so seeded dev homes never prompt copied agents.
+  resume instead; a new refusal marks it again. Background work the stop killed is recorded as
+  `interruptedWork` for limit-waiting agents too, and their limit resume lists it under the
+  prompt. Startup re-arms stored waits only when restart recovery is on; otherwise it drops them,
+  so seeded dev homes never prompt copied agents. A dropped wait whose background work was killed
+  is offered in **Resume all** instead.
 - The agent stays on its provider. Paseo never switches harness or provider because of a limit.
 
 ## Runtime residency

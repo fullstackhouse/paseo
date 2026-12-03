@@ -196,6 +196,62 @@ test("a limit-waiting agent caught mid-turn at shutdown is resumed by restart re
   }
 });
 
+// FSH: a limit-waiting agent's killed background work isn't lost; limit-resume lists it.
+test("killed background work of a limit-waiting agent is kept for its limit resume", async () => {
+  const root = await mkdtemp(join(tmpdir(), "restart-recovery-"));
+  try {
+    const storage = new AgentStorage(root, createTestLogger());
+    const now = new Date().toISOString();
+    const limitWait = { account: "claude:x", since: now, retryAt: now };
+    for (const [id, liveWork] of [
+      ["crashed", ["Monitor: Watch the deploy"]],
+      ["stopped", undefined],
+    ] as const) {
+      await storage.upsert(
+        parseStoredAgentRecord({
+          id,
+          lastStatus: "idle",
+          limitWait,
+          ...(liveWork ? { liveWork } : {}),
+          provider: "claude",
+          cwd: root,
+          createdAt: now,
+          updatedAt: now,
+        }),
+      );
+    }
+    const dispatched: string[] = [];
+    const recovery = createRestartRecovery({
+      storage,
+      settings: () => ({ enabled: true, prompt: "Resume working." }),
+      eligible: async () => true,
+      dispatch: async (id) => {
+        dispatched.push(id);
+      },
+      report: () => {},
+      liveWork: (id) => (id === "stopped" ? ["Background shell: build"] : []),
+    });
+    // Graceful stop: the idle limit-waiting agent's live shell is recorded as killed.
+    await recovery.captureRunningAgents();
+    expect(await storage.get("stopped")).toMatchObject({
+      limitWait,
+      interruptedWork: ["Background shell: build"],
+    });
+    expect((await storage.get("stopped"))?.resumeOnStartup).toBeFalsy();
+    // Startup after a crash: saved live work becomes interrupted work, the wait stays.
+    await recovery.prepareStartup();
+    recovery.resumePending();
+    expect(await storage.get("crashed")).toMatchObject({
+      limitWait,
+      interruptedWork: ["Monitor: Watch the deploy"],
+    });
+    expect((await storage.get("crashed"))?.liveWork).toBeUndefined();
+    expect(dispatched).toEqual([]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 const bashAvailable =
   process.platform !== "win32" &&
   spawnSync("bash", ["-c", "true"], { stdio: "ignore" }).status === 0;

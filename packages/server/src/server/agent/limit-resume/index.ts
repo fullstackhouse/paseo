@@ -1,5 +1,6 @@
 import { classifyAgentError } from "@getpaseo/protocol/agent-error-kind";
 import type { AgentStorage, StoredAgentRecord } from "../agent-storage.js";
+import { describeInterruptedWork } from "../restart-recovery/index.js";
 import { parseLimitReset } from "./limit-text.js";
 
 // FSH fork: resumes agents whose turn stopped on a usage or spend limit once the limit lifts.
@@ -39,7 +40,7 @@ export interface LimitTurnEnd {
 }
 
 interface Dependencies {
-  storage: Pick<AgentStorage, "get" | "listAll" | "setLimitWait">;
+  storage: Pick<AgentStorage, "get" | "listAll" | "setLimitWait" | "upsert">;
   eligible(record: StoredAgentRecord): Promise<boolean>;
   /** Whether the agent is working (someone resumed it already). */
   busy(agentId: string): boolean;
@@ -122,6 +123,11 @@ export function createLimitResume(deps: Dependencies) {
     return { records, any };
   }
 
+  // Background work a restart killed is listed, as restart recovery does; the running turn's
+  // snapshot then drops it.
+  const resumePrompt = (record: StoredAgentRecord) =>
+    describeInterruptedWork(deps.prompt(), record.interruptedWork ?? []);
+
   async function probe(account: string): Promise<void> {
     const waiter = waiterFor(account);
     const generation = waiter.generation;
@@ -140,7 +146,7 @@ export function createLimitResume(deps: Dependencies) {
     // Armed before the send, so a send that never settles still lets the rest go.
     later(account, generation, PROBE_SETTLE_MS, () => release(account));
     try {
-      await deps.dispatch(first.id, deps.prompt());
+      await deps.dispatch(first.id, resumePrompt(first));
     } catch (error) {
       deps.report(first.id, error);
       // Keep the wait, at the back of the line, and try the account later. Moving on to the next
@@ -171,7 +177,9 @@ export function createLimitResume(deps: Dependencies) {
       }
       await deps.storage.setLimitWait(record.id, undefined);
       // Not awaited: one agent slow to load holds back no one else.
-      void deps.dispatch(record.id, deps.prompt()).catch((error) => deps.report(record.id, error));
+      void deps
+        .dispatch(record.id, resumePrompt(record))
+        .catch((error) => deps.report(record.id, error));
     }
     if (waiter.generation === generation) waiters.delete(account);
   }
@@ -193,8 +201,17 @@ export function createLimitResume(deps: Dependencies) {
      * be prompted from here.
      */
     async discardStored() {
-      for (const record of await deps.storage.listAll())
-        if (record.limitWait) await deps.storage.setLimitWait(record.id, undefined);
+      const now = new Date().toISOString();
+      for (const record of await deps.storage.listAll()) {
+        if (!record.limitWait) continue;
+        // Killed background work would otherwise be lost silently: offer it in Resume all.
+        const lost = (record.interruptedWork?.length ?? 0) > 0;
+        await deps.storage.upsert({
+          ...record,
+          limitWait: undefined,
+          ...(lost ? { interruptedAt: record.interruptedAt ?? now } : {}),
+        });
+      }
     },
 
     /** Re-arm the waits stored on agent records (after a daemon restart). */
