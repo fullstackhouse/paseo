@@ -2,7 +2,7 @@
 
 Status: implemented · 2026-11-11
 
-Companion: [Open Explorer when entering a workspace](spec-explorer-auto-open.md) is a separate PR. It owns
+Companion: [Open Explorer when entering a workspace](SPEC-002-2026-11-11-explorer-auto-open.md) is a separate PR. It owns
 attention items and workspace summary items, which this tab reuses. Either can land first.
 
 ## Problem

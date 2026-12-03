@@ -1,6 +1,6 @@
 # Overview: work in progress — cards (O, E)
 
-Map: [spec-overview-in-progress-ui-map.md](./spec-overview-in-progress-ui-map.md). Spec: [spec-overview-in-progress.md](./spec-overview-in-progress.md).
+Map: [SPEC-007-2026-11-25-overview-in-progress-ui-map.md](./SPEC-007-2026-11-25-overview-in-progress-ui-map.md). Spec: [SPEC-007-2026-11-25-overview-in-progress.md](./SPEC-007-2026-11-25-overview-in-progress.md).
 
 ## Area-wide
 

@@ -1,6 +1,6 @@
 # Continue on another host — UI map
 
-Companion to [the spec](./spec-continue-on-another-host.md). Every view, every change to an existing screen, and how
+Companion to [the spec](./SPEC-010-2026-12-02-continue-on-another-host.md). Every view, every change to an existing screen, and how
 you move between them.
 
 ## Baseline

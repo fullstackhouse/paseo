@@ -1,6 +1,6 @@
 # Sidebar: work in progress — UI map
 
-Companion to [the spec](./spec-sidebar-in-progress.md). Every view, every change to an existing screen, and
+Companion to [the spec](./SPEC-008-2026-11-25-sidebar-in-progress.md). Every view, every change to an existing screen, and
 how you move between them.
 
 ## Baseline
