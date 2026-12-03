@@ -5,8 +5,8 @@ import { parseLimitReset } from "./limit-text.js";
 // FSH fork: resumes agents whose turn stopped on a usage or spend limit once the limit lifts.
 // One waiter per account. At the retry time it resumes one agent as a probe. If the probe gets
 // through, the rest follow a few seconds apart; if it hits the limit again, the waiter re-arms
-// from the new reset (never sooner than MIN_RETRY_MS). Any successful turn on the account releases
-// the waiting agents early, which catches a spend cap raised by hand. The wait lives on the agent record (`limitWait`), so
+// from the new reset (never sooner than MIN_RETRY_MS). Any successful turn on the account starts a
+// probe early, which catches a spend cap raised by hand. The wait lives on the agent record (`limitWait`), so
 // a daemon restart re-arms it. An agent never moves to another provider because of a limit.
 
 /** Reset times are printed to the hour or minute; trying right on them can still be refused. */
@@ -52,6 +52,8 @@ interface Dependencies {
 interface Waiter {
   timer?: ReturnType<typeof setTimeout>;
   probe?: string;
+  /** A release is resuming the rest; completed turns leave it alone. */
+  releasing?: boolean;
   /** Bumped by every re-arm or release, so stale timers and release loops stop. */
   generation: number;
 }
@@ -77,6 +79,7 @@ export function createLimitResume(deps: Dependencies) {
     if (waiter.timer) clearTimeout(waiter.timer);
     waiter.timer = undefined;
     waiter.probe = undefined;
+    waiter.releasing = false;
     return ++waiter.generation;
   }
 
@@ -144,6 +147,7 @@ export function createLimitResume(deps: Dependencies) {
   async function release(account: string): Promise<void> {
     const waiter = waiterFor(account);
     const generation = stop(waiter);
+    waiter.releasing = true;
     const { records } = await waiting(account);
     for (const [index, record] of records.entries()) {
       if (closed || waiter.generation !== generation) return;
@@ -213,7 +217,12 @@ export function createLimitResume(deps: Dependencies) {
         if (waiter?.probe === end.agentId) arm(end.account, Date.now() + SLOW_PROBE_MS);
         return;
       }
-      if (waiter) void release(end.account).catch((error) => deps.report(end.agentId, error));
+      if (!waiter || waiter.releasing) return;
+      // The probe got through: the rest follow. Any other completed turn only starts a probe,
+      // since it may have been accepted just before the limit hit.
+      if (waiter.probe === end.agentId)
+        void release(end.account).catch((error) => deps.report(end.agentId, error));
+      else if (!waiter.probe) arm(end.account, Date.now());
     },
 
     close() {
