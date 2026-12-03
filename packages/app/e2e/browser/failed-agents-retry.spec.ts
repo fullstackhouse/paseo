@@ -37,7 +37,9 @@ test.describe("Retrying failed agents", () => {
     await expect(failedAgentsCallout(page)).not.toContainText("Retry pill agent");
   });
 
-  test("Retry all restarts outage failures and leaves usage limits alone", async ({ page }) => {
+  test("Retry all restarts outage failures and leaves usage limits to the daemon", async ({
+    page,
+  }) => {
     const first = await seedFailedAgent({ title: "Outage agent one", error: NETWORK_ERROR });
     seeded.push(first);
     const second = await seedFailedAgent({ title: "Outage agent two", error: NETWORK_ERROR });
@@ -58,8 +60,10 @@ test.describe("Retrying failed agents", () => {
     await Promise.all([waitForAgentIdle(first), waitForAgentIdle(second)]);
     await expect(callout).toHaveCount(0);
 
-    await openAgentRoute(page, limited);
-    await expect(failedTurnPill(page)).toBeVisible({ timeout: 30_000 });
+    // Retry all never targets the usage limit (the callout above leaves it out). The daemon
+    // resumes it instead: the outage agents just completed turns on the same login, which says
+    // the limit is gone (mock agents share one account).
+    await waitForAgentIdle(limited);
   });
 
   test("Retry failed agents in the palette also restarts usage limits", async ({ page }) => {
