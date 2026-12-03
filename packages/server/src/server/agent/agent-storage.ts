@@ -46,6 +46,8 @@ const PERSISTENCE_HANDLE_SCHEMA = z
   .nullable()
   .optional();
 
+class MissingRecord extends Error {}
+
 const AgentTitleSourceSchema = z.enum(["manual", "automatic", "plugin"]);
 export type AgentTitleSource = z.infer<typeof AgentTitleSourceSchema>;
 
@@ -114,6 +116,14 @@ const RAW_STORED_AGENT_SCHEMA = z.object({
    * leaves a record. Restart recovery turns it into `interruptedWork` at startup.
    */
   liveWork: z.array(z.string()).optional(),
+  /**
+   * FSH fork: the agent's last turn stopped on a usage or spend limit. `account` groups agents
+   * that share the limit (see limit-resume); `retryAt` is when Paseo next tries the account.
+   * Survives restarts and snapshots; limit-resume clears it when it resumes the agent or the
+   * agent's next turn ends on anything but a limit; restart recovery clears it for an agent still
+   * running at a graceful stop.
+   */
+  limitWait: z.object({ account: z.string(), since: z.string(), retryAt: z.string() }).optional(),
   owner: AgentOwnerSchema.optional(),
 });
 
@@ -143,6 +153,8 @@ function carryInterruption(
     existing?.resumeOnStartup &&
     ((lifecycle !== "idle" && lifecycle !== "error") || hasInterruptedWork);
   if (existing?.liveWork) record.liveWork = existing.liveWork;
+  // FSH: a limit wait is set and cleared explicitly (limit-resume, restart recovery), never by a snapshot.
+  if (existing?.limitWait) record.limitWait = existing.limitWait;
   if (lifecycle === "running") return;
   if (existing?.interruptedWork) record.interruptedWork = existing.interruptedWork;
   if (existing?.interruptedAt) record.interruptedAt = existing.interruptedAt;
@@ -487,6 +499,25 @@ export class AgentStorage {
         await this.upsert({ ...record, background: undefined });
       }),
     );
+  }
+
+  /** FSH: sets or clears the agent's limit wait. False when the agent has no stored record. */
+  async setLimitWait(agentId: string, limitWait: StoredAgentRecord["limitWait"]): Promise<boolean> {
+    await this.load();
+    const cached = this.cache.get(agentId);
+    if (!cached) return false;
+    // Every turn end clears it; most agents never had one, and the record isn't rewritten.
+    if (!cached.limitWait && !limitWait) return true;
+    // In the record's write queue, so it can't put back a status a turn-end snapshot replaced.
+    let found = false;
+    await this.queueRecordMutation(agentId, (existing) => {
+      if (!existing) throw new MissingRecord();
+      found = true;
+      return { ...existing, limitWait };
+    }).catch((error) => {
+      if (!(error instanceof MissingRecord)) throw error;
+    });
+    return found;
   }
 
   /**

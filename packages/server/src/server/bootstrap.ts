@@ -1,6 +1,8 @@
 import { unarchiveWorkspaceAgents } from "./workspace-archive-service.js";
 import { setWorkspaceBackground } from "./workspace-background.js";
 import { createRestartRecovery } from "./agent/restart-recovery/index.js";
+import { createLimitResume } from "./agent/limit-resume/index.js";
+import { limitAccount } from "./agent/limit-resume/limit-text.js";
 import { describeLiveWork } from "./agent/restart-recovery/live-work.js";
 import { sendPromptToAgent, unarchiveAgentState } from "./agent/agent-prompt.js";
 import { createChangeRequestWatches } from "./agent/change-request-watches/index.js";
@@ -1097,11 +1099,12 @@ export async function createPaseoDaemon(
     agentStorage,
   );
   await agentStorage.initialize();
+  const resumePrompt = () => daemonConfigStore.get().resumePrompt ?? "Resume working.";
   const restartRecovery = createRestartRecovery({
     storage: agentStorage,
     settings: () => ({
       enabled: daemonConfigStore.get().resumeOnStartup !== false,
-      prompt: daemonConfigStore.get().resumePrompt ?? "Resume working.",
+      prompt: resumePrompt(),
     }),
     eligible: async (record) =>
       !record.workspaceId || !(await workspaceRegistry?.get(record.workspaceId))?.archivedAt,
@@ -1122,6 +1125,41 @@ export async function createPaseoDaemon(
     liveWork: (agentId) => describeLiveWork(agentManager, agentId),
   });
   await restartRecovery.prepareStartup();
+  // FSH fork: agents stopped by a usage or spend limit resume once it lifts.
+  const limitResume = createLimitResume({
+    storage: agentStorage,
+    eligible: async (record) =>
+      !record.workspaceId || !(await workspaceRegistry?.get(record.workspaceId))?.archivedAt,
+    busy: (agentId) => agentManager.getAgent(agentId)?.lifecycle === "running",
+    prompt: resumePrompt,
+    dispatch: (agentId, prompt) => {
+      if (!wsServer) throw new Error("Daemon is not accepting agent messages");
+      return sendPromptToAgent({
+        agentMessages: wsServer.agentMessages,
+        agentId,
+        prompt,
+        agentManager,
+        agentStorage,
+        logger,
+        unarchive: false,
+        runOptions: { origin: { kind: "system" } },
+      });
+    },
+    report: (subject, err) => logger.error({ subject, err }, "Limit resume failed"),
+  });
+  const unsubscribeLimitResume = agentManager.onTurnEnded((agentId, end) => {
+    const agent = agentManager.getAgent(agentId);
+    if (!agent || agent.internal) return;
+    const env = agentManager.usageSession(agentId)?.env ?? { ...process.env, ...agent.launchEnv };
+    void limitResume
+      .turnEnded({
+        agentId,
+        account: limitAccount(agent.provider, env, agent.config.model),
+        error: end.error,
+        resetsAt: end.limitResetsAt,
+      })
+      .catch((err) => logger.error({ agentId, err }, "Limit resume failed"));
+  });
   // FSH fork: save live work as it changes, so a stop that skips the shutdown capture still knows.
   agentManager.subscribe(
     (event) => {
@@ -2097,6 +2135,14 @@ export async function createPaseoDaemon(
             await pluginRuntime.start();
             providerSnapshotManager.settlePluginProviders();
             restartRecovery.resumePending();
+            // Waits stored before the restart follow the restart-recovery setting. Seeded dev
+            // homes turn it off, and their copied waits are dropped so those agents are never
+            // prompted.
+            void (
+              daemonConfigStore.get().resumeOnStartup !== false
+                ? limitResume.start()
+                : limitResume.discardStored()
+            ).catch((err) => logger.error({ err }, "Limit resume failed to start"));
             await finishSubscriptions.start();
             await changeRequestWatches.start();
             wsServer.beginAcceptingConnections();
@@ -2199,6 +2245,9 @@ export async function createPaseoDaemon(
     workspaceSnoozeWaker.close();
     workspaceManualGroupClearer.close();
     projectLastAgentSetupRecorder.close();
+    // Stopped before agent messages close: a probe firing after that would fail to send.
+    unsubscribeLimitResume();
+    limitResume.close();
     // Freeze both ingress and registration before taking the agent closure snapshot.
     wsServer?.prepareForShutdown();
     await changeRequestWatches.close();

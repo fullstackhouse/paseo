@@ -449,6 +449,28 @@ describe("AgentStorage", () => {
     expect((await storage.get(agentId))?.interruptedWork).toBeUndefined();
   });
 
+  // FSH fork: an agent stopped by a usage limit stays marked across snapshots until it runs.
+  test("a limit wait survives snapshots until it is cleared", async () => {
+    const agentId = "agent-limit-wait";
+    await storage.applySnapshot(createManagedAgent({ id: agentId, lifecycle: "idle" }));
+    const limitWait = {
+      account: "claude:abc",
+      since: "2026-12-03T09:00:00Z",
+      retryAt: "2026-12-03T14:00:00Z",
+    };
+    expect(await storage.setLimitWait(agentId, limitWait)).toBe(true);
+
+    await storage.applySnapshot(createManagedAgent({ id: agentId, lifecycle: "error" }));
+    expect((await storage.get(agentId))?.limitWait).toEqual(limitWait);
+
+    await storage.applySnapshot(createManagedAgent({ id: agentId, lifecycle: "running" }));
+    expect((await storage.get(agentId))?.limitWait).toEqual(limitWait);
+
+    await storage.setLimitWait(agentId, undefined);
+    expect((await storage.get(agentId))?.limitWait).toBeUndefined();
+    expect(await storage.setLimitWait("missing", limitWait)).toBe(false);
+  });
+
   // FSH fork: snapshots never drop saved live work; only restart recovery rewrites it.
   test("snapshots keep an agent's saved live work", async () => {
     const agentId = "agent-live-work";

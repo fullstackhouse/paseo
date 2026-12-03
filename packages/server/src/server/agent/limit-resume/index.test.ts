@@ -1,0 +1,412 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { parseStoredAgentRecord, type StoredAgentRecord } from "../agent-storage.js";
+import {
+  createLimitResume,
+  MIN_RETRY_MS,
+  PROBE_SETTLE_MS,
+  RESET_GRACE_MS,
+  SLOW_PROBE_MS,
+  STAGGER_MS,
+} from "./index.js";
+
+const START = Date.parse("2026-12-03T09:00:00Z");
+const WEEKLY = "You've hit your weekly limit · resets Dec 3 at 2pm (UTC)";
+const RESET = Date.parse("2026-12-03T14:00:00Z");
+const PROMPT = "Resume working.";
+
+// In memory: timers here are fake, and disk writes would not settle inside a fake tick.
+// agent-storage.test.ts covers the stored field.
+function memoryStorage() {
+  const records = new Map<string, StoredAgentRecord>();
+  return {
+    async upsert(record: StoredAgentRecord) {
+      records.set(record.id, record);
+    },
+    async get(id: string) {
+      return records.get(id) ?? null;
+    },
+    async listAll() {
+      return [...records.values()];
+    },
+    async setLimitWait(id: string, limitWait: StoredAgentRecord["limitWait"]) {
+      const record = records.get(id);
+      if (!record) return false;
+      records.set(id, { ...record, limitWait });
+      return true;
+    },
+  };
+}
+
+let storage: ReturnType<typeof memoryStorage>;
+let dispatched: string[];
+let busy: Set<string>;
+let failDispatch: Set<string>;
+let hangDispatch: Set<string>;
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  vi.setSystemTime(START);
+  storage = memoryStorage();
+  dispatched = [];
+  busy = new Set();
+  failDispatch = new Set();
+  hangDispatch = new Set();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+async function addAgent(id: string, extra: Record<string, unknown> = {}) {
+  await storage.upsert(
+    parseStoredAgentRecord({
+      id,
+      lastStatus: "idle",
+      provider: "claude",
+      cwd: "/tmp",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      ...extra,
+    }),
+  );
+}
+
+function create() {
+  return createLimitResume({
+    storage,
+    eligible: async () => true,
+    busy: (id) => busy.has(id),
+    prompt: () => PROMPT,
+    dispatch: async (id, prompt) => {
+      if (failDispatch.has(id)) throw new Error("gone");
+      dispatched.push(`${id}:${prompt}`);
+      if (hangDispatch.has(id)) await new Promise(() => {});
+    },
+    report: () => {},
+  });
+}
+
+async function advance(ms: number) {
+  await vi.advanceTimersByTimeAsync(ms);
+}
+
+test("a turn that ends on a limit marks the agent; other failures don't", async () => {
+  await addAgent("a");
+  await addAgent("b");
+  const resume = create();
+  await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY });
+  await resume.turnEnded({ agentId: "b", account: "acct", error: "Tool permission denied" });
+  expect((await storage.get("a"))?.limitWait).toEqual({
+    account: "acct",
+    since: new Date(START).toISOString(),
+    retryAt: new Date(RESET + RESET_GRACE_MS).toISOString(),
+  });
+  expect((await storage.get("b"))?.limitWait).toBeUndefined();
+  resume.close();
+});
+
+test("at the reset one agent probes, then the rest resume a few seconds apart", async () => {
+  for (const id of ["a", "b", "c"]) await addAgent(id);
+  const resume = create();
+  for (const id of ["a", "b", "c"]) {
+    await resume.turnEnded({ agentId: id, account: "acct", error: WEEKLY });
+    await advance(1000);
+  }
+  await advance(RESET + RESET_GRACE_MS - Date.now() - 1);
+  expect(dispatched).toEqual([]);
+  await advance(1);
+  expect(dispatched).toEqual([`a:${PROMPT}`]);
+  await advance(PROBE_SETTLE_MS - 1);
+  expect(dispatched).toHaveLength(1);
+  await advance(1);
+  expect(dispatched).toEqual([`a:${PROMPT}`, `b:${PROMPT}`]);
+  await advance(STAGGER_MS);
+  expect(dispatched).toEqual([`a:${PROMPT}`, `b:${PROMPT}`, `c:${PROMPT}`]);
+  expect((await storage.get("c"))?.limitWait).toBeUndefined();
+  resume.close();
+});
+
+test("a probe that completes releases the rest at once", async () => {
+  for (const id of ["a", "b"]) await addAgent(id);
+  const resume = create();
+  await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY });
+  await resume.turnEnded({ agentId: "b", account: "acct", error: WEEKLY });
+  await advance(RESET + RESET_GRACE_MS - Date.now());
+  expect(dispatched).toEqual([`a:${PROMPT}`]);
+  await resume.turnEnded({ agentId: "a", account: "acct" });
+  await advance(0);
+  expect(dispatched).toEqual([`a:${PROMPT}`, `b:${PROMPT}`]);
+  resume.close();
+});
+
+test("a probe that hits the limit again re-arms from the new reset and resumes no one else", async () => {
+  for (const id of ["a", "b"]) await addAgent(id);
+  const resume = create();
+  await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY });
+  await resume.turnEnded({ agentId: "b", account: "acct", error: WEEKLY });
+  await advance(RESET + RESET_GRACE_MS - Date.now());
+  expect(dispatched).toEqual([`a:${PROMPT}`]);
+  const later = "You've hit your weekly limit · resets Dec 4 at 2pm (UTC)";
+  await resume.turnEnded({ agentId: "a", account: "acct", error: later });
+  await advance(PROBE_SETTLE_MS + STAGGER_MS);
+  expect(dispatched).toEqual([`a:${PROMPT}`]);
+  expect((await storage.get("a"))?.limitWait?.retryAt).toBe(
+    new Date(RESET + 86_400_000 + RESET_GRACE_MS).toISOString(),
+  );
+  await advance(RESET + 86_400_000 + RESET_GRACE_MS - Date.now());
+  // The longest-waiting agent probes first.
+  expect(dispatched).toEqual([`a:${PROMPT}`, `b:${PROMPT}`]);
+  resume.close();
+});
+
+test("any successful turn on the account probes its waiting agents before the reset", async () => {
+  for (const id of ["a", "b", "other"]) await addAgent(id);
+  const resume = create();
+  await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY });
+  await resume.turnEnded({ agentId: "b", account: "acct", error: WEEKLY });
+  await resume.turnEnded({ agentId: "other", account: "another", error: WEEKLY });
+  await resume.turnEnded({ agentId: "fresh", account: "acct" });
+  await advance(MIN_RETRY_MS);
+  // One probe first, once the retry floor since the last refusal has passed: a turn already in
+  // flight when the limit hit can still complete.
+  expect(dispatched).toEqual([`a:${PROMPT}`]);
+  await resume.turnEnded({ agentId: "a", account: "acct" });
+  await advance(0);
+  expect(dispatched).toEqual([`a:${PROMPT}`, `b:${PROMPT}`]);
+  expect((await storage.get("other"))?.limitWait).toBeDefined();
+  resume.close();
+});
+
+test("a completed turn while the limit still holds costs one refused probe, not every agent", async () => {
+  for (const id of ["a", "b", "c"]) await addAgent(id);
+  const resume = create();
+  for (const id of ["a", "b", "c"])
+    await resume.turnEnded({ agentId: id, account: "acct", error: WEEKLY });
+  await resume.turnEnded({ agentId: "inflight", account: "acct" });
+  await advance(MIN_RETRY_MS + STAGGER_MS * 3);
+  expect(dispatched).toEqual([`a:${PROMPT}`]);
+  resume.close();
+});
+
+test("completed turns during a release don't interrupt it", async () => {
+  for (const id of ["a", "b", "c", "d"]) await addAgent(id);
+  const resume = create();
+  for (const id of ["a", "b", "c", "d"])
+    await resume.turnEnded({ agentId: id, account: "acct", error: WEEKLY });
+  await advance(RESET + RESET_GRACE_MS - Date.now());
+  await resume.turnEnded({ agentId: "a", account: "acct" });
+  await advance(0);
+  expect(dispatched).toEqual([`a:${PROMPT}`, `b:${PROMPT}`]);
+  await resume.turnEnded({ agentId: "b", account: "acct" });
+  await resume.turnEnded({ agentId: "elsewhere", account: "acct" });
+  await advance(STAGGER_MS * 2);
+  expect(dispatched).toEqual([`a:${PROMPT}`, `b:${PROMPT}`, `c:${PROMPT}`, `d:${PROMPT}`]);
+  resume.close();
+});
+
+test("a refusal whose reset already passed waits before probing again", async () => {
+  await addAgent("a");
+  const resume = create();
+  const past = new Date(Date.now() - 1000).toISOString();
+  await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY, resetsAt: past });
+  await advance(MIN_RETRY_MS - 1);
+  expect(dispatched).toEqual([]);
+  await advance(1);
+  expect(dispatched).toEqual([`a:${PROMPT}`]);
+  resume.close();
+});
+
+test("without start, waits stored by an earlier daemon are cleared and never resumed", async () => {
+  const now = new Date().toISOString();
+  await addAgent("copied", {
+    limitWait: { account: "acct", since: "2026-01-01T00:00:00Z", retryAt: now },
+  });
+  await addAgent("live");
+  const resume = create();
+  await resume.discardStored();
+  expect((await storage.get("copied"))?.limitWait).toBeUndefined();
+  await resume.turnEnded({ agentId: "live", account: "acct", error: WEEKLY });
+  await advance(RESET + RESET_GRACE_MS - Date.now() + PROBE_SETTLE_MS + STAGGER_MS);
+  expect(dispatched).toEqual([`live:${PROMPT}`]);
+  resume.close();
+});
+
+test("a spend limit probes every half hour, since raising the cap frees it before the reset", async () => {
+  await addAgent("a");
+  const resume = create();
+  const spend =
+    "You've hit your monthly spend limit · raise it at claude.ai/settings/usage · your weekly limit resets Dec 7 at 12pm (UTC)";
+  await resume.turnEnded({ agentId: "a", account: "acct", error: spend });
+  await advance(SLOW_PROBE_MS);
+  expect(dispatched).toEqual([`a:${PROMPT}`]);
+  await resume.turnEnded({ agentId: "a", account: "acct", error: spend });
+  await advance(SLOW_PROBE_MS);
+  expect(dispatched).toEqual([`a:${PROMPT}`, `a:${PROMPT}`]);
+  resume.close();
+});
+
+test("a limit with no reset time probes every half hour", async () => {
+  await addAgent("a");
+  const resume = create();
+  await resume.turnEnded({ agentId: "a", account: "acct", error: "Credit balance is too low" });
+  await advance(SLOW_PROBE_MS);
+  expect(dispatched).toEqual([`a:${PROMPT}`]);
+  resume.close();
+});
+
+test("the reset time the provider reported wins over the text", async () => {
+  await addAgent("a");
+  const resume = create();
+  const resetsAt = new Date(START + 3_600_000).toISOString();
+  await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY, resetsAt });
+  await advance(3_600_000 + RESET_GRACE_MS);
+  expect(dispatched).toEqual([`a:${PROMPT}`]);
+  resume.close();
+});
+
+test("waits survive a restart: start re-arms them, and a reset that passed fires at once", async () => {
+  const wait = (retryAt: number, since = START) => ({
+    limitWait: {
+      account: "acct",
+      since: new Date(since).toISOString(),
+      retryAt: new Date(retryAt).toISOString(),
+    },
+  });
+  await addAgent("old", wait(START - 60_000, START - 7_200_000));
+  await addAgent("archived", { ...wait(START - 60_000, START - 9_000_000), archivedAt: "x" });
+  await addAgent("later", wait(START + 600_000, START - 3_600_000));
+  const resume = create();
+  await resume.start();
+  await advance(0);
+  // The newest wait decides when the account is tried.
+  expect(dispatched).toEqual([]);
+  await advance(600_000);
+  expect(dispatched).toEqual([`old:${PROMPT}`]);
+  await advance(PROBE_SETTLE_MS);
+  expect(dispatched).toEqual([`old:${PROMPT}`, `later:${PROMPT}`]);
+  resume.close();
+});
+
+test("a probe that can't be sent keeps its wait, moves to the back, and the account retries later", async () => {
+  for (const id of ["a", "b"]) await addAgent(id);
+  failDispatch.add("a");
+  failDispatch.add("b");
+  const resume = create();
+  await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY });
+  await advance(1000);
+  await resume.turnEnded({ agentId: "b", account: "acct", error: WEEKLY });
+  await advance(RESET + RESET_GRACE_MS - Date.now() + STAGGER_MS);
+  // One failed send: no cascade through the account, and no wait erased.
+  expect((await storage.get("a"))?.limitWait?.account).toBe("acct");
+  expect((await storage.get("b"))?.limitWait?.account).toBe("acct");
+  failDispatch.clear();
+  await advance(SLOW_PROBE_MS);
+  // "a" went to the back of the line, so "b" probes next.
+  expect(dispatched).toEqual([`b:${PROMPT}`]);
+  resume.close();
+});
+
+test("a completed turn soon after a refusal waits out the retry floor", async () => {
+  for (const id of ["a", "b"]) await addAgent(id);
+  const resume = create();
+  const far = new Date(Date.now() + 3 * 86_400_000).toISOString();
+  await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY, resetsAt: far });
+  await resume.turnEnded({ agentId: "b", account: "acct", error: WEEKLY, resetsAt: far });
+  await resume.turnEnded({ agentId: "x", account: "acct" });
+  await advance(MIN_RETRY_MS);
+  expect(dispatched).toEqual([`a:${PROMPT}`]);
+  await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY, resetsAt: far });
+  await resume.turnEnded({ agentId: "y", account: "acct" });
+  await advance(MIN_RETRY_MS - 1);
+  expect(dispatched).toEqual([`a:${PROMPT}`]);
+  await advance(1);
+  expect(dispatched).toEqual([`a:${PROMPT}`, `b:${PROMPT}`]);
+  resume.close();
+});
+
+test("an agent the user already resumed is left alone", async () => {
+  for (const id of ["a", "b"]) await addAgent(id);
+  const resume = create();
+  await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY });
+  await resume.turnEnded({ agentId: "b", account: "acct", error: WEEKLY });
+  busy.add("a");
+  await advance(RESET + RESET_GRACE_MS - Date.now());
+  expect(dispatched).toEqual([`b:${PROMPT}`]);
+  resume.close();
+});
+
+test("a probe that fails on something else tries again in half an hour", async () => {
+  for (const id of ["a", "b"]) await addAgent(id);
+  const resume = create();
+  await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY });
+  await resume.turnEnded({ agentId: "b", account: "acct", error: WEEKLY });
+  await advance(RESET + RESET_GRACE_MS - Date.now());
+  await resume.turnEnded({ agentId: "a", account: "acct", error: "API Error: Connection error." });
+  await advance(PROBE_SETTLE_MS);
+  expect(dispatched).toEqual([`a:${PROMPT}`]);
+  await advance(SLOW_PROBE_MS - PROBE_SETTLE_MS);
+  expect(dispatched).toEqual([`a:${PROMPT}`, `b:${PROMPT}`]);
+  resume.close();
+});
+
+test("an agent's own turn that ends on anything but a limit clears its wait", async () => {
+  for (const id of ["a", "b"]) await addAgent(id);
+  const resume = create();
+  await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY });
+  await resume.turnEnded({ agentId: "b", account: "acct", error: WEEKLY });
+  // The user resumed "a" by hand and it failed on a tool error.
+  await resume.turnEnded({ agentId: "a", account: "acct", error: "Tool permission denied" });
+  expect((await storage.get("a"))?.limitWait).toBeUndefined();
+  expect((await storage.get("b"))?.limitWait).toBeDefined();
+  resume.close();
+});
+
+test("a probe whose send never settles still lets the rest go", async () => {
+  for (const id of ["a", "b", "c"]) await addAgent(id);
+  hangDispatch.add("a");
+  hangDispatch.add("b");
+  const resume = create();
+  for (const id of ["a", "b", "c"])
+    await resume.turnEnded({ agentId: id, account: "acct", error: WEEKLY });
+  await advance(RESET + RESET_GRACE_MS - Date.now() + PROBE_SETTLE_MS + STAGGER_MS);
+  expect(dispatched).toEqual([`a:${PROMPT}`, `b:${PROMPT}`, `c:${PROMPT}`]);
+  resume.close();
+});
+
+test("after a restart, the retry floor still counts from the stored refusal", async () => {
+  const since = new Date(Date.now() - 60_000).toISOString();
+  const retryAt = new Date(Date.now() + 3 * 86_400_000).toISOString();
+  await addAgent("a", { limitWait: { account: "acct", since, retryAt } });
+  const resume = create();
+  await resume.start();
+  await resume.turnEnded({ agentId: "x", account: "acct" });
+  await advance(MIN_RETRY_MS - 60_000 - 1);
+  expect(dispatched).toEqual([]);
+  await advance(1);
+  expect(dispatched).toEqual([`a:${PROMPT}`]);
+  resume.close();
+});
+
+test("a resumed agent hears which background work a restart killed", async () => {
+  await addAgent("a", { interruptedWork: ["Monitor: Watch the deploy"] });
+  const resume = create();
+  await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY });
+  await advance(RESET + RESET_GRACE_MS - Date.now());
+  expect(dispatched).toHaveLength(1);
+  expect(dispatched[0]).toContain("a:Resume working.");
+  expect(dispatched[0]).toContain("- Monitor: Watch the deploy");
+  resume.close();
+});
+
+test("a dropped wait whose background work was killed is offered in Resume all", async () => {
+  const now = new Date().toISOString();
+  const limitWait = { account: "acct", since: now, retryAt: now };
+  await addAgent("lost", { limitWait, interruptedWork: ["Background shell: build"] });
+  await addAgent("plain", { limitWait });
+  const resume = create();
+  await resume.discardStored();
+  expect(await storage.get("lost")).toMatchObject({ interruptedAt: expect.any(String) });
+  expect((await storage.get("lost"))?.limitWait).toBeUndefined();
+  expect((await storage.get("plain"))?.interruptedAt).toBeUndefined();
+  resume.close();
+});

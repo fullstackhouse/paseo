@@ -86,8 +86,11 @@ export function createRestartRecovery(deps: Dependencies) {
   function saveLiveWork(agentId: string) {
     void writeLiveWork(agentId).catch((error) => deps.report(agentId, error));
   }
-  const eligible = async (record: StoredAgentRecord) =>
+  const recoverable = async (record: StoredAgentRecord) =>
     !record.archivedAt && !record.internal && !record.owner && (await deps.eligible(record));
+  // FSH fork: an agent waiting on a usage limit is limit-resume's to resume.
+  const eligible = async (record: StoredAgentRecord) =>
+    !record.limitWait && (await recoverable(record));
   // FSH fork: interruptedAt feeds the app's Resume all callout, so only agents the daemon
   // won't resume itself get it. An automatic restart (e.g. an update) then asks nothing.
   async function markInterrupted(agentId: string) {
@@ -132,7 +135,8 @@ export function createRestartRecovery(deps: Dependencies) {
           ...(unresumed && !record.interruptedAt ? { interruptedAt: now } : {}),
           resumeOnStartup: pending,
           liveWork: undefined,
-          ...(candidate && lostWork.length > 0
+          // A limit-waiting agent keeps it too: limit-resume lists it in its resume prompt.
+          ...((candidate || record.limitWait) && lostWork.length > 0
             ? { interruptedWork: union(record.interruptedWork ?? [], lostWork) }
             : {}),
           lastStatus:
@@ -168,10 +172,23 @@ export function createRestartRecovery(deps: Dependencies) {
       for (const record of await deps.storage.listAll()) {
         // FSH fork: an idle agent waiting on background work loses it too.
         const work = union(record.liveWork ?? [], deps.liveWork?.(record.id) ?? []);
-        if ((record.lastStatus === "running" || work.length > 0) && (await eligible(record)))
+        // FSH fork: a limit-waiting agent still running was resumed by hand, or hit the limit
+        // a moment ago; resumed here, a new refusal marks it again.
+        const working = record.lastStatus === "running";
+        const limitWait = working ? undefined : record.limitWait;
+        if (!working && record.limitWait && work.length > 0 && (await recoverable(record)))
+          // FSH fork: an idle limit-waiting agent stays limit-resume's; its killed work is listed
+          // in that resume.
           await deps.storage.upsert({
             ...record,
             liveWork: undefined,
+            interruptedWork: union(record.interruptedWork ?? [], work),
+          });
+        else if ((working || work.length > 0) && (await eligible({ ...record, limitWait })))
+          await deps.storage.upsert({
+            ...record,
+            liveWork: undefined,
+            limitWait,
             resumeOnStartup: enabled,
             ...(work.length > 0 ? { interruptedWork: work } : {}),
             ...(enabled ? {} : { interruptedAt }),

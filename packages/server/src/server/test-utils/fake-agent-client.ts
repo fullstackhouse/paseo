@@ -837,6 +837,18 @@ class FakeAgentSession implements AgentSession {
         return;
       }
 
+      if (textPrompt.toLowerCase().includes("emit a usage limit")) {
+        const limited: AgentStreamEvent = {
+          type: "turn_failed",
+          provider: this.providerName,
+          error: "You've hit your session limit · resets 5pm (UTC)",
+          limitResetsAt: new Date(Date.now() + 3_600_000).toISOString(),
+        };
+        await this.appendHistoryEvent(limited);
+        this.notifySubscribers(limited);
+        return;
+      }
+
       if (textPrompt.toLowerCase().includes("emit a turn failure")) {
         const failed: AgentStreamEvent = {
           type: "turn_failed",
