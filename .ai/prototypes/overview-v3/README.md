@@ -1,6 +1,6 @@
 # Overview v3 — storyboard
 
-Static, pre-implementation storyboard for the simplified Overview tab (`tasks/spec-overview-simplify.md`): every state on one page, each at desktop (Explorer) and mobile (sheet), generated from one fixture set. All data is fictional. Read top to bottom; nothing needs clicking.
+Static, pre-implementation storyboard for the simplified Overview tab (`docs/specs/spec-overview-simplify.md`): every state on one page, each at desktop (Explorer) and mobile (sheet), generated from one fixture set. All data is fictional. Read top to bottom; nothing needs clicking.
 
 Supersedes `overview-v2`. Designed from the operator's questions, not from today's components:
 

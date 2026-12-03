@@ -20,7 +20,7 @@ const OUT = path.dirname(fileURLToPath(import.meta.url))
 
 runAtlas({
   outDir: OUT,
-  specsDir: path.resolve(OUT, '../../../tasks'),
+  specsDir: path.resolve(OUT, '../../../docs/specs'),
   // = the directory name; comments.js must declare the same id.
   prototypeId: 'sidebar-in-progress',
   title: 'Spec: sidebar groups a workspace by its work in progress — UI atlas',

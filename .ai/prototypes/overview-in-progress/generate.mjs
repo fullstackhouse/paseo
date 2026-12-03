@@ -20,7 +20,7 @@ const OUT = path.dirname(fileURLToPath(import.meta.url))
 
 runAtlas({
   outDir: OUT,
-  specsDir: path.resolve(OUT, '../../../tasks'),
+  specsDir: path.resolve(OUT, '../../../docs/specs'),
   // = the directory name; comments.js must declare the same id.
   prototypeId: 'overview-in-progress',
   title: 'Spec: Overview shows work in progress — UI atlas',

@@ -184,7 +184,7 @@ in a workspace with several agents the row tells which one Overview describes.
 
 ## Design
 
-Storyboard: [`.ai/prototypes/overview-v3/`](../.ai/prototypes/overview-v3/index.html), 11 states at desktop and mobile. It
+Storyboard: [`.ai/prototypes/overview-v3/`](../../.ai/prototypes/overview-v3/index.html), 11 states at desktop and mobile. It
 designs from the operator's questions rather than today's components: what is this (title, goal), where does it stand
 (state word, summary), what do I do (Your move, answered in place), then one-line context. Where it differs from the
 Desired state above, the storyboard wins once approved.

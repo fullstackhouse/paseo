@@ -1,6 +1,6 @@
 # Spec: Overview shows work in progress — UI atlas (illustrative only)
 
-Atlas for `../../tasks/spec-overview-in-progress.md`: every view of the feature, its card (from the markdown) and one low-fi
+Atlas for `../../../docs/specs/spec-overview-in-progress.md`: every view of the feature, its card (from the markdown) and one low-fi
 frame per state, with the flow between views. **Illustrative only**: the mockups decide
 anatomy, states and copy intent, not the final look. All names and data are fictional.
 

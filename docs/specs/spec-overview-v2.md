@@ -1,6 +1,6 @@
 # Spec: Overview v2: where am I, what's the status, what's my move
 
-Status: implemented · 2026-11-17 · storyboard: [`.ai/prototypes/overview-v2/`](../.ai/prototypes/overview-v2/index.html)
+Status: implemented · 2026-11-17 · storyboard: [`.ai/prototypes/overview-v2/`](../../.ai/prototypes/overview-v2/index.html)
 
 Supersedes the layout in [spec-explorer-overview.md](spec-explorer-overview.md). The next-step ladder and attention model stay.
 Scope: the Overview tab only. The other Explorer tabs (Files, Changes, PR, Asks, Lineage, Status) stay as they are and act as

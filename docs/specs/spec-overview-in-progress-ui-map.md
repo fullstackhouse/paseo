@@ -24,7 +24,7 @@ Where in-progress work shows today, none of it on Overview:
 ## Navigation
 
 Overview stays a tab in the Explorer sidebar on desktop and the workspace sheet on mobile
-([docs/explorer-sidebar.md](../docs/explorer-sidebar.md)). Nothing moves in the app's menus. The tab
+([docs/explorer-sidebar.md](../explorer-sidebar.md)). Nothing moves in the app's menus. The tab
 reads top to bottom, new and changed parts marked:
 
 1. Identity — title, goal (unchanged).

@@ -17,7 +17,7 @@ const OUT = path.dirname(fileURLToPath(import.meta.url))
 
 runAtlas({
   outDir: OUT,
-  specsDir: path.resolve(OUT, '../../../tasks'),
+  specsDir: path.resolve(OUT, '../../../docs/specs'),
   // = the directory name; comments.js must declare the same id.
   prototypeId: 'continue-on-another-host',
   title: 'Spec: continue on another host — UI atlas',

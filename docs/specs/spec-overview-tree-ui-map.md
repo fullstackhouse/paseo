@@ -6,7 +6,7 @@ you move between them.
 ## Navigation
 
 Overview is a tab in the Explorer sidebar on desktop and in the workspace sheet on mobile
-([docs/explorer-sidebar.md](../docs/explorer-sidebar.md)). Nothing moves in the app's menus. The tab
+([docs/explorer-sidebar.md](../explorer-sidebar.md)). Nothing moves in the app's menus. The tab
 reads top to bottom:
 
 1. Identity — title, goal (unchanged).
