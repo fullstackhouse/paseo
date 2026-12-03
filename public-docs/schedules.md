@@ -40,6 +40,8 @@ Both run on a cadence you set. To start an agent from an external event instead 
 
 Each new-agent schedule run creates a workspace. **Archive on finish** is on by default: when the run ends, Paseo archives that workspace and its agent. With worktree isolation, archiving also removes the worktree after its last active workspace is archived.
 
+While **Archive on finish** is on, a run's workspace stays out of the sidebar. It appears there when the run needs you: its agent waits on a permission prompt, the run fails, a plugin flags it (for example, it left open asks), or you message its agent. The Schedules view lists every run either way.
+
 To keep runs available, open the schedule in the app's Schedules view, turn off **Archive on finish**, and save. Paseo keeps each run's workspace and agent active until you archive them; runs that fail before creating an agent are still cleaned up. This option also applies to **Project directory** isolation; archiving that workspace leaves the project directory in place.
 
 The stored option is `target.config.archiveOnFinish`, a boolean that defaults to `true` when omitted. From the CLI, pass `--no-archive-on-finish` to `paseo schedule create` or `paseo schedule update`; over MCP, pass `archiveOnFinish: false` to `create_schedule` or `update_schedule`. Heartbeats use an existing agent and do not have this option.

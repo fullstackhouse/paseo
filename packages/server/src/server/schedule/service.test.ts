@@ -1,4 +1,5 @@
 import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { setWorkspaceBackground } from "../workspace-background.js";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -43,7 +44,11 @@ import {
 } from "./service.js";
 import { ScheduleStore } from "./store.js";
 import { ForegroundPromptStart } from "../agent/agent-run-state.js";
-import type { ScheduleExecutionResult, StoredSchedule } from "@getpaseo/protocol/schedule/types";
+import type {
+  ScheduleExecutionResult,
+  ScheduleRunAttentionInput,
+  StoredSchedule,
+} from "@getpaseo/protocol/schedule/types";
 import type { ScheduleRunFinishInput } from "./service.js";
 
 interface ScheduleServiceInternals {
@@ -107,7 +112,11 @@ let workspaceArchiveInProgress = false;
 
 type TestScheduleServiceOptions = Omit<
   ScheduleServiceOptions,
-  "createAgent" | "createDirectoryWorkspace" | "createPaseoWorktreeWorkspace" | "archiveWorkspace"
+  | "createAgent"
+  | "createDirectoryWorkspace"
+  | "createPaseoWorktreeWorkspace"
+  | "archiveWorkspace"
+  | "revealWorkspace"
 > & {
   agentManager: AgentManager;
   providerSnapshotManager: Pick<ProviderSnapshotManager, "resolveCreateConfig">;
@@ -115,6 +124,7 @@ type TestScheduleServiceOptions = Omit<
   createDirectoryWorkspace?: ScheduleServiceOptions["createDirectoryWorkspace"];
   createPaseoWorktreeWorkspace?: ScheduleServiceOptions["createPaseoWorktreeWorkspace"];
   archiveWorkspace?: ScheduleServiceOptions["archiveWorkspace"];
+  revealWorkspace?: ScheduleServiceOptions["revealWorkspace"];
 };
 
 function createScheduleService(options: TestScheduleServiceOptions): ScheduleService {
@@ -138,6 +148,7 @@ function createScheduleService(options: TestScheduleServiceOptions): ScheduleSer
       createdAt: timestamp,
       updatedAt: timestamp,
       archivedAt: null,
+      background: input.background,
     };
     workspaces.set(workspaceId, workspace);
     return workspace;
@@ -214,6 +225,12 @@ function createScheduleService(options: TestScheduleServiceOptions): ScheduleSer
         };
       }),
     archiveWorkspace: options.archiveWorkspace ?? archiveDefaultWorkspace,
+    revealWorkspace:
+      options.revealWorkspace ??
+      (async (workspaceId) => {
+        const workspace = workspaces.get(workspaceId);
+        if (workspace) workspaces.set(workspaceId, { ...workspace, background: false });
+      }),
   });
 }
 
@@ -225,6 +242,7 @@ async function createRegistryBackedScheduleWorkspaceDeps(rootDir: string): Promi
     agentStorage: AgentStorage;
     logger?: ScheduleServiceOptions["logger"];
   }) => ScheduleServiceOptions["archiveWorkspace"];
+  createRevealWorkspace: (agentManager: AgentManager) => ScheduleServiceOptions["revealWorkspace"];
 }> {
   const workspaceRegistry = new FileBackedWorkspaceRegistry(
     join(rootDir, "projects", "workspaces.json"),
@@ -250,7 +268,12 @@ async function createRegistryBackedScheduleWorkspaceDeps(rootDir: string): Promi
       return workspaceProvisioning.createWorkspaceForDirectory(
         input.cwd,
         input.firstAgentContext.prompt,
+        undefined,
+        { background: input.background },
       );
+    },
+    createRevealWorkspace: (agentManager) => async (workspaceId) => {
+      await setWorkspaceBackground({ workspaceRegistry, agentManager }, workspaceId, false);
     },
     createArchiveWorkspace:
       ({ agentManager, agentStorage, logger = createTestLogger() }) =>
@@ -1384,6 +1407,145 @@ describe("ScheduleService", () => {
     );
   });
 
+  describe("sidebar visibility", () => {
+    async function createVisibilitySchedule(
+      options: {
+        archiveOnFinish?: boolean;
+        attention?: ScheduleRunAttentionInput | null;
+      } = {},
+    ) {
+      const {
+        workspaceRegistry,
+        createDirectoryWorkspace,
+        createArchiveWorkspace,
+        createRevealWorkspace,
+      } = await createRegistryBackedScheduleWorkspaceDeps(tempDir);
+      const manager = new AgentManager({
+        logger: createTestLogger(),
+        clients: createTestAgentClients(),
+        registry: agentStorage,
+      });
+      const backgroundAtFinish: Array<boolean | undefined> = [];
+      const service = createScheduleService({
+        paseoHome: tempDir,
+        logger: createTestLogger(),
+        agentManager: manager,
+        agentStorage,
+        providerSnapshotManager: NO_UNATTENDED_SCHEDULE_POLICY,
+        createDirectoryWorkspace,
+        archiveWorkspace: createArchiveWorkspace({ agentManager: manager, agentStorage }),
+        revealWorkspace: createRevealWorkspace(manager),
+        resolveRunAttention: async (input) => {
+          backgroundAtFinish.push((await workspaceRegistry.get(input.workspaceId!))?.background);
+          return options.attention ?? null;
+        },
+        now: () => now,
+      });
+      const created = await service.create({
+        prompt: "check on things",
+        cadence: { type: "every", everyMs: 60_000 },
+        target: {
+          type: "new-agent",
+          config: {
+            provider: "claude",
+            model: "test-model",
+            cwd: tempDir,
+            isolation: "local",
+            archiveOnFinish: options.archiveOnFinish,
+          },
+        },
+        maxRuns: 1,
+      });
+      await service.tick();
+      const run = (await service.inspect(created.id)).runs[0]!;
+      const workspace = await workspaceRegistry.get(run.workspaceId!);
+      return { run, workspace, backgroundAtFinish };
+    }
+
+    test("a run that needs nothing stays hidden until it is archived", async () => {
+      const { run, workspace, backgroundAtFinish } = await createVisibilitySchedule();
+
+      expect(run.status).toBe("succeeded");
+      expect(backgroundAtFinish).toEqual([true]);
+      expect(workspace).toMatchObject({ background: true, archivedAt: expect.any(String) });
+    });
+
+    test("a run that needs you shows up in the sidebar when it ends", async () => {
+      const { run, workspace, backgroundAtFinish } = await createVisibilitySchedule({
+        attention: { reason: "plugin", message: "1 open ask" },
+      });
+
+      expect(run.attention?.reason).toBe("plugin");
+      expect(backgroundAtFinish).toEqual([true]);
+      expect(workspace).toMatchObject({ background: false, archivedAt: null });
+      expect((await agentStorage.get(run.agentId!))?.background ?? false).toBe(false);
+    });
+
+    test("a run kept with archiveOnFinish=false is visible from the start", async () => {
+      const { workspace, backgroundAtFinish } = await createVisibilitySchedule({
+        archiveOnFinish: false,
+      });
+
+      expect(backgroundAtFinish).toEqual([false]);
+      expect(workspace).toMatchObject({ background: false, archivedAt: null });
+    });
+
+    test("worktree runs create a background worktree", async () => {
+      const inputs: Array<{ background: boolean }> = [];
+      const manager = new AgentManager({
+        logger: createTestLogger(),
+        clients: createTestAgentClients(),
+        registry: agentStorage,
+      });
+      const service = createScheduleService({
+        paseoHome: tempDir,
+        logger: createTestLogger(),
+        agentManager: manager,
+        agentStorage,
+        providerSnapshotManager: NO_UNATTENDED_SCHEDULE_POLICY,
+        createPaseoWorktreeWorkspace: async (input) => {
+          inputs.push({ background: input.background });
+          const timestamp = new Date().toISOString();
+          const workspace: PersistedWorkspaceRecord = {
+            workspaceId: "wks_schedule_worktree",
+            projectId: "test-project",
+            cwd: input.cwd,
+            kind: "worktree",
+            displayName: "test-project",
+            title: null,
+            branch: "schedule-test",
+            baseBranch: "main",
+            createdAt: timestamp,
+            updatedAt: timestamp,
+            archivedAt: null,
+            background: input.background,
+          };
+          return {
+            workspace,
+            worktree: { branchName: "schedule-test", worktreePath: input.cwd },
+            intent: { kind: "branch-off", baseBranch: "main", branchName: "schedule-test" },
+            repoRoot: input.cwd,
+            created: true,
+          };
+        },
+        archiveWorkspace: async () => {},
+        now: () => now,
+      });
+      await service.create({
+        prompt: "check CI",
+        cadence: { type: "every", everyMs: 60_000 },
+        target: {
+          type: "new-agent",
+          config: { provider: "claude", model: "test-model", cwd: tempDir, isolation: "worktree" },
+        },
+        maxRuns: 1,
+      });
+      await service.tick();
+
+      expect(inputs).toEqual([{ background: true }]);
+    });
+  });
+
   describe("a run that stops on a permission prompt", () => {
     const ALLOW: AgentPermissionResponse = { behavior: "allow" };
 
@@ -1395,6 +1557,7 @@ describe("ScheduleService", () => {
       } = {},
     ) {
       const client = new PromptingScheduleClient();
+      const revealed: string[] = [];
       const manager = new AgentManager({
         logger: createTestLogger(),
         clients: { claude: client },
@@ -1411,6 +1574,9 @@ describe("ScheduleService", () => {
         createDirectoryWorkspace: options.createDirectoryWorkspace,
         archiveWorkspace: async (workspaceId) => {
           archived.push(workspaceId);
+        },
+        revealWorkspace: async (workspaceId) => {
+          revealed.push(workspaceId);
         },
         now: () => now,
       });
@@ -1435,7 +1601,20 @@ describe("ScheduleService", () => {
       };
       const waitForRun = (index: number, expected: object) =>
         vi.waitFor(async () => expect((await runs())[index]).toMatchObject(expected));
-      return { client, manager, service, id, archived, runs, startBlockedRun, waitForRun };
+      const waitForRevealed = (workspaceIds: string[]) =>
+        vi.waitFor(() => expect(revealed).toEqual(workspaceIds));
+      return {
+        client,
+        manager,
+        service,
+        id,
+        archived,
+        revealed,
+        runs,
+        startBlockedRun,
+        waitForRun,
+        waitForRevealed,
+      };
     }
 
     test("needs you and stays running until its turn ends, then is archived", async () => {
@@ -1480,6 +1659,34 @@ describe("ScheduleService", () => {
         expect.objectContaining({ runId: run.runId, agentId: run.agentId, attention: null }),
       ]);
       expect(t.archived).toEqual([run.workspaceId]);
+    });
+
+    test("shows its workspace while it waits, once, and keeps it shown after the answer", async () => {
+      const t = await createPromptingSchedule();
+      const run = await t.startBlockedRun(0);
+
+      await t.waitForRevealed([run.workspaceId]);
+      await t.manager.respondToPermission(run.agentId, "perm-0", ALLOW);
+      run.session.complete("all done");
+      await t.waitForRun(0, { status: "succeeded", attention: null });
+      expect(t.revealed).toEqual([run.workspaceId]);
+    });
+
+    test("shows a hidden run's workspace when you message its agent", async () => {
+      const t = await createPromptingSchedule();
+      const tick = t.service.tick();
+      const session = await t.client.turn(0);
+      await t.waitForRun(0, { agentId: expect.any(String) });
+      const run = (await t.runs())[0]!;
+      expect(t.revealed).toEqual([]);
+
+      await startAgentRun(t.manager, run.agentId!, "also check the docs", createTestLogger(), {
+        activeTurnBehavior: "steer",
+        runOptions: { origin: { kind: "human" } },
+      });
+      await t.waitForRevealed([run.workspaceId!]);
+      session.complete("done");
+      await tick;
     });
 
     test("doesn't block later runs until it is answered, then does until its turn ends", async () => {

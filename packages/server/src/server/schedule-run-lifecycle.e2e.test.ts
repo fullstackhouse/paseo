@@ -190,7 +190,10 @@ async function activeAgentIds(): Promise<Set<string>> {
 }
 
 async function archivedAgent(agentId: string) {
-  const agents = await ctx.client.fetchAgents({ filter: { includeArchived: true } });
+  // Runs that end without needing you ran in a background workspace.
+  const agents = await ctx.client.fetchAgents({
+    filter: { includeArchived: true, includeBackground: true },
+  });
   const entry = agents.entries.find((item) => item.agent.id === agentId);
   if (!entry) {
     throw new Error(`Expected archived agent list to contain ${agentId}`);
@@ -243,7 +246,7 @@ test("archiveOnFinish=false local scheduled run emits upserts and remains active
   events.stop();
 });
 
-test("archiveOnFinish=true scheduled run emits a workspace remove", async () => {
+test("archiveOnFinish=true scheduled run runs in a background workspace and emits its remove", async () => {
   const cwd = makeTempDir("schedule-run-archive-");
   const schedule = await createNewAgentSchedule({
     prompt: "Say done.",
@@ -260,6 +263,7 @@ test("archiveOnFinish=true scheduled run emits a workspace remove", async () => 
     runOnCreate: false,
   });
   await ctx.client.fetchWorkspaces({
+    filter: { includeBackground: true },
     subscribe: {},
   });
   const events = collectLifecycleUpdates();
@@ -270,6 +274,7 @@ test("archiveOnFinish=true scheduled run emits a workspace remove", async () => 
   const workspaceId = agent.workspaceId;
 
   expect(workspaceId).toMatch(/^wks_/);
+  expect(requireWorkspaceUpsert(events.workspaceUpdates, workspaceId!).background).toBe(true);
   await waitForWorkspaceRemove(events.workspaceUpdates, workspaceId!);
 
   events.stop();
@@ -297,6 +302,7 @@ test("worktree isolation creates a run worktree and archiveOnFinish removes it",
     runOnCreate: false,
   });
   await ctx.client.fetchWorkspaces({
+    filter: { includeBackground: true },
     subscribe: {},
   });
   const events = collectLifecycleUpdates();
