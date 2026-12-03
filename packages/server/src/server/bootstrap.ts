@@ -1,4 +1,5 @@
 import { unarchiveWorkspaceAgents } from "./workspace-archive-service.js";
+import { setWorkspaceBackground } from "./workspace-background.js";
 import { createRestartRecovery } from "./agent/restart-recovery/index.js";
 import { describeLiveWork } from "./agent/restart-recovery/live-work.js";
 import { sendPromptToAgent, unarchiveAgentState } from "./agent/agent-prompt.js";
@@ -1511,10 +1512,13 @@ export async function createPaseoDaemon(
   const createScheduleLocalWorkspaceExternal = async (input: {
     cwd: string;
     firstAgentContext: FirstAgentContext;
+    background: boolean;
   }) => {
     const workspace = await workspaceProvisioning.createWorkspaceForDirectory(
       input.cwd,
       resolveFirstAgentPromptTitle(input.firstAgentContext),
+      undefined,
+      { background: input.background },
     );
     workspaceAutoName.scheduleForDirectory({
       workspaceId: workspace.workspaceId,
@@ -1527,10 +1531,12 @@ export async function createPaseoDaemon(
   const createSchedulePaseoWorktreeExternal = async (input: {
     cwd: string;
     firstAgentContext: FirstAgentContext;
+    background: boolean;
   }) => {
     const result = await createPaseoWorktreeForTools({
       cwd: input.cwd,
       firstAgentContext: input.firstAgentContext,
+      background: input.background,
     });
     await emitWorkspaceUpdatesExternal([result.workspace.workspaceId]);
     return result;
@@ -1584,6 +1590,9 @@ export async function createPaseoDaemon(
     createDirectoryWorkspace: createScheduleLocalWorkspaceExternal,
     createPaseoWorktreeWorkspace: createSchedulePaseoWorktreeExternal,
     archiveWorkspace: archiveScheduleWorkspaceExternal,
+    revealWorkspace: async (workspaceId) => {
+      await setWorkspaceBackground({ workspaceRegistry, agentManager }, workspaceId, false);
+    },
     resolveRunAttention: async (input) => {
       const agent = agentManager.getAgent(input.agentId);
       if (!agent) return input.attention;

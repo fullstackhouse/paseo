@@ -280,6 +280,8 @@ function describePermissionAttention(
 interface ScheduleWorkspaceCreateInput {
   cwd: string;
   firstAgentContext: FirstAgentContext;
+  /** Hidden from the sidebar until the run needs you. */
+  background: boolean;
 }
 
 export interface ScheduleServiceOptions {
@@ -295,6 +297,8 @@ export interface ScheduleServiceOptions {
     input: ScheduleWorkspaceCreateInput,
   ) => Promise<CreatePaseoWorktreeWorkflowResult>;
   archiveWorkspace: (workspaceId: string) => Promise<void>;
+  /** Moves a run's background workspace into the sidebar. */
+  revealWorkspace: (workspaceId: string) => Promise<void>;
   /**
    * Lets plugins decide that a finished run needs a human (e.g. it left open asks). Runs once
    * per run that reached its agent; returns the attention to record, or null for none.
@@ -319,6 +323,7 @@ export class ScheduleService {
     input: ScheduleWorkspaceCreateInput,
   ) => Promise<CreatePaseoWorktreeWorkflowResult>;
   private readonly archiveWorkspace: (workspaceId: string) => Promise<void>;
+  private readonly revealWorkspace: (workspaceId: string) => Promise<void>;
   private readonly resolveRunAttentionHook: (
     input: ScheduleRunFinishInput,
   ) => Promise<ScheduleRunAttentionInput | null>;
@@ -350,6 +355,7 @@ export class ScheduleService {
     this.createDirectoryWorkspace = options.createDirectoryWorkspace;
     this.createPaseoWorktreeWorkspace = options.createPaseoWorktreeWorkspace;
     this.archiveWorkspace = options.archiveWorkspace;
+    this.revealWorkspace = options.revealWorkspace;
     this.resolveRunAttentionHook =
       options.resolveRunAttention ?? (async (input) => input.attention);
     this.now = options.now ?? (() => new Date());
@@ -789,6 +795,8 @@ export class ScheduleService {
       agentId: string | null;
       runId: string;
     }> = [];
+    // An interrupted run's kept workspace may have started hidden; it needs you now.
+    const keptWorkspaces: Array<{ workspaceId: string; runId: string }> = [];
     await this.store.update(scheduleId, (current) => {
       let updated = { ...current };
       let dirty = false;
@@ -811,6 +819,8 @@ export class ScheduleService {
             agentId: run.agentId,
             runId: run.id,
           });
+        } else if (updated.target.type === "new-agent" && run.workspaceId) {
+          keptWorkspaces.push({ workspaceId: run.workspaceId, runId: run.id });
         }
       }
       if (interruptedRuns.length > 0) {
@@ -872,6 +882,9 @@ export class ScheduleService {
           "Failed to archive interrupted scheduled workspace after daemon restart",
         );
       }
+    }
+    for (const kept of keptWorkspaces) {
+      await this.createRunReveal(scheduleId, kept.runId, kept.workspaceId)();
     }
   }
 
@@ -1355,8 +1368,14 @@ export class ScheduleService {
     // A run that needs a human keeps its workspace, so its agent stays reachable.
     let keepWorkspace = false;
     let stopTrackingPermissions = async () => {};
+    // A run that will be archived runs hidden, and shows up in the sidebar once it needs you.
+    const background = config.archiveOnFinish ?? true;
+    let reveal = async () => {};
+    let stopRevealing = () => {};
+    let personJoined = false;
     try {
-      workspace = await this.createScheduleRunWorkspace(config, schedule.prompt);
+      workspace = await this.createScheduleRunWorkspace(config, schedule.prompt, background);
+      if (background) reveal = this.createRunReveal(schedule.id, runId, workspace.workspaceId);
       await this.recordRunWorkspace({
         scheduleId: schedule.id,
         runId,
@@ -1395,6 +1414,9 @@ export class ScheduleService {
       }
       this.liveRuns.setAgent(schedule.id, runId, agent.id);
       stopTrackingPermissions = this.trackRunPermissions(schedule, runId, agent.id);
+      stopRevealing = this.revealRunWhenNeeded(agent.id, reveal, () => {
+        personJoined = true;
+      });
       const { result, waitResult } = await this.runUntilTurnEnds(agent.id, schedule.prompt);
       if (result.canceled) {
         throw new Error(`Scheduled agent ${agent.id} was canceled`);
@@ -1407,7 +1429,7 @@ export class ScheduleService {
         waitResult,
       });
       // An agent whose turn ended with a prompt open stays, whatever plugins decide.
-      keepWorkspace = attention !== null || waitResult.permission !== null;
+      keepWorkspace = attention !== null || waitResult.permission !== null || personJoined;
       const timelineText = curateAgentActivity(result.timeline);
       return {
         agentId: agent.id,
@@ -1423,7 +1445,9 @@ export class ScheduleService {
       keepWorkspace = agentId !== null;
       throw error;
     } finally {
+      stopRevealing();
       await stopTrackingPermissions();
+      if (keepWorkspace) await reveal();
       if (
         workspace &&
         !keepWorkspace &&
@@ -1442,6 +1466,8 @@ export class ScheduleService {
             },
             "Failed to archive scheduled workspace after run",
           );
+          // Left hidden, it would linger where nobody can clean it up.
+          await reveal();
         }
       }
     }
@@ -1450,15 +1476,60 @@ export class ScheduleService {
   private async createScheduleRunWorkspace(
     config: Extract<ScheduleTarget, { type: "new-agent" }>["config"],
     prompt: string,
+    background: boolean,
   ): Promise<PersistedWorkspaceRecord> {
-    const firstAgentContext = { prompt };
+    const input = { cwd: config.cwd, firstAgentContext: { prompt }, background };
     switch (config.isolation ?? "local") {
       case "local":
-        return this.createDirectoryWorkspace({ cwd: config.cwd, firstAgentContext });
+        return this.createDirectoryWorkspace(input);
       case "worktree":
-        return (await this.createPaseoWorktreeWorkspace({ cwd: config.cwd, firstAgentContext }))
-          .workspace;
+        return (await this.createPaseoWorktreeWorkspace(input)).workspace;
     }
+  }
+
+  /** Reveals a run's workspace once; a failure is logged, since the run goes on either way. */
+  private createRunReveal(
+    scheduleId: string,
+    runId: string,
+    workspaceId: string,
+  ): () => Promise<void> {
+    let revealed: Promise<void> | null = null;
+    return () => {
+      revealed ??= this.revealWorkspace(workspaceId).catch((error: unknown) => {
+        this.logger.warn(
+          { err: error, scheduleId, runId, workspaceId },
+          "Failed to show a scheduled run's workspace",
+        );
+      });
+      return revealed;
+    };
+  }
+
+  /**
+   * Reveals a hidden run while it waits on a permission prompt or once you message its agent. A
+   * run you messaged is yours, so it is kept when it ends.
+   */
+  private revealRunWhenNeeded(
+    agentId: string,
+    reveal: () => Promise<void>,
+    onPersonJoined: () => void,
+  ): () => void {
+    return this.agentManager.subscribe(
+      (event) => {
+        const personJoined =
+          event.type === "agent_stream" &&
+          event.event.type === "turn_started" &&
+          event.event.origin?.kind === "human";
+        if (personJoined) onPersonJoined();
+        if (
+          personJoined ||
+          (event.type === "agent_state" && event.agent.pendingPermissions.size > 0)
+        ) {
+          void reveal();
+        }
+      },
+      { agentId, replayState: true },
+    );
   }
 
   private async assertNewAgentCwdDirectory(cwd: string): Promise<void> {

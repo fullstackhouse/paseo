@@ -138,6 +138,7 @@ import { wakeWorkspace } from "./workspace-snooze/index.js";
 import { isPluginClientId } from "./plugins/plugin-session-identity.js";
 
 import { AgentManager, AgentRunCancellationError } from "./agent/agent-manager.js";
+import { setWorkspaceBackground } from "./workspace-background.js";
 import { buildTimelinePromptIndex } from "./agent/timeline-prompt-index.js";
 import { ProviderSnapshotManager } from "./agent/provider-snapshot-manager.js";
 import type {
@@ -5003,21 +5004,12 @@ export class Session {
     };
 
     try {
-      let changed = false;
-      const updated = await this.workspaceRegistry.update(workspaceId, (existing) => {
-        if (existing.background === background) return existing;
-        changed = true;
-        return { ...existing, background, updatedAt: new Date().toISOString() };
-      });
-      if (!updated) {
-        emitResponse(false, "Workspace not found");
-        return;
-      }
-      emitResponse(true, null);
-      if (!changed) return;
-      if (!background) await this.agentManager.clearWorkspaceAgentsBackground(workspaceId);
-      // Every session's agent lists filter on workspace visibility, so re-announce its agents.
-      await this.agentManager.republishWorkspaceAgents(workspaceId);
+      const found = await setWorkspaceBackground(
+        { workspaceRegistry: this.workspaceRegistry, agentManager: this.agentManager },
+        workspaceId,
+        background,
+      );
+      emitResponse(found, found ? null : "Workspace not found");
     } catch (error) {
       this.sessionLogger.error(
         { ...logContext, err: error },
