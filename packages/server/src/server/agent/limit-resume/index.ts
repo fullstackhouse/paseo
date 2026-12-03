@@ -1,0 +1,208 @@
+import { classifyAgentError } from "@getpaseo/protocol/agent-error-kind";
+import type { AgentStorage, StoredAgentRecord } from "../agent-storage.js";
+import { parseLimitReset } from "./limit-text.js";
+
+// FSH fork: resumes agents whose turn stopped on a usage or spend limit once the limit lifts.
+// One waiter per account. At the retry time it resumes one agent as a probe. If the probe gets
+// through, the rest follow a few seconds apart; if it hits the limit again, the waiter re-arms
+// from the new reset. Any successful turn on the account releases the waiting agents early,
+// which catches a spend cap raised by hand. The wait lives on the agent record (`limitWait`), so
+// a daemon restart re-arms it. An agent never moves to another provider because of a limit.
+
+/** Reset times are printed to the hour or minute; trying right on them can still be refused. */
+export const RESET_GRACE_MS = 60_000;
+/** How often an account with no usable reset time, or behind a spend cap, is tried. */
+export const SLOW_PROBE_MS = 30 * 60_000;
+/** A probe still not refused by then got through: a refusal comes back within seconds. */
+export const PROBE_SETTLE_MS = 2 * 60_000;
+/** Gap between resumes once the account works again. */
+export const STAGGER_MS = 5_000;
+// setTimeout overflows past ~24.8 days; longer waits re-arm in steps.
+const MAX_TIMER_MS = 6 * 3_600_000;
+
+// Raising the cap (or buying credits) lifts these before any reset.
+const SPEND_LIMIT = /spend limit|credit balance|out of credits|extra usage/i;
+
+export interface LimitTurnEnd {
+  agentId: string;
+  /** See limitAccount. */
+  account: string;
+  /** The failed turn's error; absent when the turn completed. */
+  error?: string;
+  /** When the limit resets, as the provider reported it. */
+  resetsAt?: string | null;
+}
+
+interface Dependencies {
+  storage: Pick<AgentStorage, "get" | "listAll" | "setLimitWait">;
+  eligible(record: StoredAgentRecord): Promise<boolean>;
+  /** Whether the agent is working (someone resumed it already). */
+  busy(agentId: string): boolean;
+  prompt(): string;
+  dispatch(agentId: string, prompt: string): Promise<unknown>;
+  /** `subject` is an agent id, or an account when no single agent failed. */
+  report(subject: string, error: unknown): void;
+}
+
+interface Waiter {
+  timer?: ReturnType<typeof setTimeout>;
+  probe?: string;
+  /** Bumped by every re-arm or release, so stale timers and release loops stop. */
+  generation: number;
+}
+
+export function isLimitError(error: string | undefined): error is string {
+  return error !== undefined && classifyAgentError(error) === "usage_limit";
+}
+
+export function createLimitResume(deps: Dependencies) {
+  const waiters = new Map<string, Waiter>();
+  let closed = false;
+
+  const waiterFor = (account: string) => {
+    let waiter = waiters.get(account);
+    if (!waiter) {
+      waiter = { generation: 0 };
+      waiters.set(account, waiter);
+    }
+    return waiter;
+  };
+
+  function stop(waiter: Waiter) {
+    if (waiter.timer) clearTimeout(waiter.timer);
+    waiter.timer = undefined;
+    waiter.probe = undefined;
+    return ++waiter.generation;
+  }
+
+  function later(account: string, generation: number, ms: number, run: () => Promise<void>) {
+    const waiter = waiterFor(account);
+    waiter.timer = setTimeout(() => {
+      if (closed || waiter.generation !== generation) return;
+      void run().catch((error) => deps.report(account, error));
+    }, ms);
+  }
+
+  function arm(account: string, retryAt: number) {
+    const waiter = waiterFor(account);
+    const generation = stop(waiter);
+    if (closed) return;
+    const delay = Math.min(Math.max(retryAt - Date.now(), 0), MAX_TIMER_MS);
+    later(account, generation, delay, async () =>
+      retryAt <= Date.now() ? probe(account) : arm(account, retryAt),
+    );
+  }
+
+  /** Agents waiting on the account that can be resumed now, longest-waiting first. */
+  async function waiting(account: string) {
+    const records: StoredAgentRecord[] = [];
+    let any = false;
+    for (const record of await deps.storage.listAll()) {
+      if (record.limitWait?.account !== account) continue;
+      if (record.archivedAt || record.internal || record.owner || !(await deps.eligible(record)))
+        continue;
+      any = true;
+      if (!deps.busy(record.id)) records.push(record);
+    }
+    records.sort((a, b) => a.limitWait!.since.localeCompare(b.limitWait!.since));
+    return { records, any };
+  }
+
+  async function probe(account: string): Promise<void> {
+    const waiter = waiterFor(account);
+    const generation = waiter.generation;
+    const { records, any } = await waiting(account);
+    if (waiter.generation !== generation) return;
+    const first = records[0];
+    if (!first) {
+      // Everyone left, or whoever's left is already working again.
+      if (any) arm(account, Date.now() + SLOW_PROBE_MS);
+      else waiters.delete(account);
+      return;
+    }
+    waiter.probe = first.id;
+    // A probe refused again is marked again by its turn end, which re-arms the waiter.
+    await deps.storage.setLimitWait(first.id, undefined);
+    // Armed before the send, so a send that never settles still lets the rest go.
+    later(account, generation, PROBE_SETTLE_MS, () => release(account));
+    try {
+      await deps.dispatch(first.id, deps.prompt());
+    } catch (error) {
+      deps.report(first.id, error);
+      if (waiter.generation !== generation) return;
+      stop(waiter);
+      await probe(account);
+    }
+  }
+
+  async function release(account: string): Promise<void> {
+    const waiter = waiterFor(account);
+    const generation = stop(waiter);
+    const { records } = await waiting(account);
+    for (const [index, record] of records.entries()) {
+      if (closed || waiter.generation !== generation) return;
+      if (index > 0) {
+        await new Promise((resolve) => setTimeout(resolve, STAGGER_MS));
+        if (closed || waiter.generation !== generation || deps.busy(record.id)) continue;
+        // Its wait may have ended meanwhile (resumed by hand, archived).
+        if ((await deps.storage.get(record.id))?.limitWait?.account !== account) continue;
+      }
+      await deps.storage.setLimitWait(record.id, undefined);
+      // Not awaited: one agent slow to load holds back no one else.
+      void deps.dispatch(record.id, deps.prompt()).catch((error) => deps.report(record.id, error));
+    }
+    if (waiter.generation === generation) waiters.delete(account);
+  }
+
+  function retryAtFor(end: LimitTurnEnd & { error: string }): number {
+    const now = Date.now();
+    const resetsAt = end.resetsAt ?? parseLimitReset(end.error, now);
+    const reset = resetsAt ? Date.parse(resetsAt) + RESET_GRACE_MS : Number.NaN;
+    const slow = now + SLOW_PROBE_MS;
+    if (Number.isNaN(reset)) return slow;
+    return SPEND_LIMIT.test(end.error) ? Math.min(reset, slow) : Math.max(reset, now);
+  }
+
+  return {
+    /** Re-arm the waits stored on agent records (after a daemon restart). */
+    async start() {
+      const newest = new Map<string, NonNullable<StoredAgentRecord["limitWait"]>>();
+      for (const record of await deps.storage.listAll()) {
+        const wait = record.limitWait;
+        if (!wait || record.archivedAt) continue;
+        const known = newest.get(wait.account);
+        if (!known || wait.since > known.since) newest.set(wait.account, wait);
+      }
+      for (const [account, wait] of newest) arm(account, Date.parse(wait.retryAt));
+    },
+
+    /** Called for every live turn end of a top-level agent. */
+    async turnEnded(end: LimitTurnEnd) {
+      if (closed) return;
+      if (isLimitError(end.error)) {
+        const retryAt = retryAtFor({ ...end, error: end.error });
+        await deps.storage.setLimitWait(end.agentId, {
+          account: end.account,
+          since: new Date().toISOString(),
+          retryAt: new Date(retryAt).toISOString(),
+        });
+        arm(end.account, retryAt);
+        return;
+      }
+      await deps.storage.setLimitWait(end.agentId, undefined);
+      const waiter = waiters.get(end.account);
+      if (end.error !== undefined) {
+        // The probe failed on something else: the limit may or may not be gone.
+        if (waiter?.probe === end.agentId) arm(end.account, Date.now() + SLOW_PROBE_MS);
+        return;
+      }
+      if (waiter) void release(end.account).catch((error) => deps.report(end.agentId, error));
+    },
+
+    close() {
+      closed = true;
+      for (const waiter of waiters.values()) stop(waiter);
+      waiters.clear();
+    },
+  };
+}

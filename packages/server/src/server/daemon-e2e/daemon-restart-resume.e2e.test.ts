@@ -359,3 +359,57 @@ test("a provider that is slow to reopen does not hold daemon startup", async () 
     await rm(root, { recursive: true, force: true });
   }
 }, 30000);
+
+// FSH: an agent stopped by a usage limit is resumed once it lifts, across a restart too.
+test("an agent stopped by a usage limit resumes once the limit lifts", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "limit-resume-process-"));
+  const processes: ChildProcess[] = [];
+  let client: DaemonClient | undefined;
+  const resumes = async () =>
+    (await readFile(path.join(root, "all-prompts.jsonl"), "utf8"))
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line).prompt)
+      .filter((prompt) => prompt === "Resume working.");
+  try {
+    const first = await restartFixture(root, { resumeOnStartup: true });
+    processes.push(first.child);
+    client = new DaemonClient({ url: `ws://127.0.0.1:${first.port}/ws`, appVersion: "0.13.0" });
+    await client.connect();
+    const limited = await client.createAgent({
+      provider: "claude",
+      cwd: first.cwd,
+      modeId: "full-access",
+    });
+    await client.sendMessage(limited.id, "Emit a usage limit");
+    const storage = () =>
+      new AgentStorage(path.join(first.paseoHome, "agents"), createTestLogger());
+    await expect
+      .poll(async () => (await storage().get(limited.id))?.limitWait?.account)
+      .toMatch(/^claude:/);
+    // Settled, as it is long before any real restart (one mid-turn goes to restart recovery).
+    await expect.poll(async () => (await storage().get(limited.id))?.lastStatus).toBe("error");
+    await client.close();
+    client = undefined;
+    await stopFixture(first.child, false);
+    expect(await resumes()).toHaveLength(0);
+
+    // The reset passed while the daemon was down.
+    const store = storage();
+    const record = await store.get(limited.id);
+    await store.upsert({
+      ...record!,
+      limitWait: { ...record!.limitWait!, retryAt: new Date(Date.now() - 1000).toISOString() },
+    });
+    await store.flush();
+
+    const second = await restartFixture(root, { resumeOnStartup: true });
+    processes.push(second.child);
+    await expect.poll(resumes, { timeout: 15000 }).toHaveLength(1);
+    await expect.poll(async () => (await storage().get(limited.id))?.limitWait).toBeUndefined();
+  } finally {
+    await client?.close();
+    for (const child of processes.toReversed()) await stopFixture(child, true);
+    await rm(root, { recursive: true, force: true });
+  }
+}, 30000);

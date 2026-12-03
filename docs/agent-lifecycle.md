@@ -36,6 +36,30 @@ This is best-effort continuation. A crash between saving intent and dispatching 
 or repeat a continuation. Provider resume owns conversation restoration; there is no recovery retry
 loop or exactly-once turn guarantee.
 
+## Usage-limit resume
+
+An agent whose turn fails on a usage or spend limit (`classifyAgentError` says `usage_limit`) is
+marked with `limitWait` on its record and resumed with the same resume prompt once the limit lifts.
+There is no setting. Code: `packages/server/src/server/agent/limit-resume/`.
+
+- **One waiter per account.** Agents share a waiter when they run the same provider family under
+  the same login environment (`HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, API keys and tokens, base
+  URLs; hashed). Two config dirs signed in to one account get two waiters, which costs one extra
+  probe.
+- **Probe, then the rest.** At the reset (plus a minute) the longest-waiting agent is resumed
+  alone. If no limit refusal comes back within two minutes, or its turn completes, the others
+  follow five seconds apart. A new refusal re-arms the waiter from the new reset instead.
+- **Reset time.** Claude's `rate_limit_event` with status (or overage status) `rejected` gives it;
+  otherwise it is read from the error text (`resets Dec 7 at 2pm (Europe/Warsaw)`, Codex's `try
+again at 3:05 PM`). With none, or behind a spend cap, the account is probed every 30 minutes, so
+  raising the cap is picked up without waiting for the plan window.
+- **Early release.** Any turn that completes on the account releases its waiting agents.
+- **Restarts.** `limitWait` survives restarts, and restart recovery leaves those agents alone.
+  One still running at a graceful stop (resumed by hand) loses its wait and gets the restart
+  resume instead; a new refusal marks it again. Startup re-arms stored waits only when restart
+  recovery is on, so seeded dev homes never prompt copied agents.
+- The agent stays on its provider. Paseo never switches harness or provider because of a limit.
+
 ## Runtime residency
 
 An unarchived agent may be `closed` without being deleted or archived. Closing releases its provider

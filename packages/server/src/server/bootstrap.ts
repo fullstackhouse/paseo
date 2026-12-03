@@ -1,5 +1,7 @@
 import { unarchiveWorkspaceAgents } from "./workspace-archive-service.js";
 import { createRestartRecovery } from "./agent/restart-recovery/index.js";
+import { createLimitResume } from "./agent/limit-resume/index.js";
+import { limitAccount } from "./agent/limit-resume/limit-text.js";
 import { describeLiveWork } from "./agent/restart-recovery/live-work.js";
 import { sendPromptToAgent, unarchiveAgentState } from "./agent/agent-prompt.js";
 import { createChangeRequestWatches } from "./agent/change-request-watches/index.js";
@@ -1096,11 +1098,12 @@ export async function createPaseoDaemon(
     agentStorage,
   );
   await agentStorage.initialize();
+  const resumePrompt = () => daemonConfigStore.get().resumePrompt ?? "Resume working.";
   const restartRecovery = createRestartRecovery({
     storage: agentStorage,
     settings: () => ({
       enabled: daemonConfigStore.get().resumeOnStartup !== false,
-      prompt: daemonConfigStore.get().resumePrompt ?? "Resume working.",
+      prompt: resumePrompt(),
     }),
     eligible: async (record) =>
       !record.workspaceId || !(await workspaceRegistry?.get(record.workspaceId))?.archivedAt,
@@ -1121,6 +1124,41 @@ export async function createPaseoDaemon(
     liveWork: (agentId) => describeLiveWork(agentManager, agentId),
   });
   await restartRecovery.prepareStartup();
+  // FSH fork: agents stopped by a usage or spend limit resume once it lifts.
+  const limitResume = createLimitResume({
+    storage: agentStorage,
+    eligible: async (record) =>
+      !record.workspaceId || !(await workspaceRegistry?.get(record.workspaceId))?.archivedAt,
+    busy: (agentId) => agentManager.getAgent(agentId)?.lifecycle === "running",
+    prompt: resumePrompt,
+    dispatch: (agentId, prompt) => {
+      if (!wsServer) throw new Error("Daemon is not accepting agent messages");
+      return sendPromptToAgent({
+        agentMessages: wsServer.agentMessages,
+        agentId,
+        prompt,
+        agentManager,
+        agentStorage,
+        logger,
+        unarchive: false,
+        runOptions: { origin: { kind: "system" } },
+      });
+    },
+    report: (subject, err) => logger.error({ subject, err }, "Limit resume failed"),
+  });
+  const unsubscribeLimitResume = agentManager.onTurnEnded((agentId, end) => {
+    const agent = agentManager.getAgent(agentId);
+    if (!agent || agent.internal) return;
+    const env = agentManager.usageSession(agentId)?.env ?? { ...process.env, ...agent.launchEnv };
+    void limitResume
+      .turnEnded({
+        agentId,
+        account: limitAccount(agent.provider, env),
+        error: end.error,
+        resetsAt: end.limitResetsAt,
+      })
+      .catch((err) => logger.error({ agentId, err }, "Limit resume failed"));
+  });
   logger.info({ elapsed: elapsed() }, "Agent storage initialized");
   await bootstrapWorkspaceRegistries({
     serverId,
@@ -2077,6 +2115,12 @@ export async function createPaseoDaemon(
             await pluginRuntime.start();
             providerSnapshotManager.settlePluginProviders();
             restartRecovery.resumePending();
+            // Waits stored before the restart follow the restart-recovery setting, which seeded
+            // dev homes turn off so copied agents are never prompted.
+            if (daemonConfigStore.get().resumeOnStartup !== false)
+              void limitResume
+                .start()
+                .catch((err) => logger.error({ err }, "Limit resume failed to start"));
             await finishSubscriptions.start();
             await changeRequestWatches.start();
             wsServer.beginAcceptingConnections();
@@ -2184,6 +2228,8 @@ export async function createPaseoDaemon(
     await changeRequestWatches.close();
     await finishSubscriptions.close();
     await wsServer?.agentMessages.close();
+    unsubscribeLimitResume();
+    limitResume.close();
     agentManager.prepareForShutdown();
     await restartRecovery.captureRunningAgents();
     await closeAllAgents(logger, agentManager);

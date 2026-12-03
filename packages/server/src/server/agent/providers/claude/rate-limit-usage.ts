@@ -58,3 +58,25 @@ function observedWindow(
     resetsAt: resetsAt === undefined ? null : new Date(resetsAt * 1000).toISOString(),
   };
 }
+
+const RateLimitRejectionSchema = z.object({
+  status: z.string().optional(),
+  resetsAt: z.number().finite().optional(),
+  overageStatus: z.string().optional(),
+  overageResetsAt: z.number().finite().optional(),
+});
+
+/**
+ * FSH: when the limit a `rate_limit_event` reports as refusing requests resets (ISO), or null
+ * when it refuses nothing. Past a spend cap the plan window is the one that is `rejected`;
+ * when only overage is, its own reset applies.
+ */
+export function readClaudeRateLimitRejection(info: unknown): string | null {
+  const parsed = RateLimitRejectionSchema.safeParse(info);
+  if (!parsed.success) return null;
+  const { status, resetsAt, overageStatus, overageResetsAt } = parsed.data;
+  let seconds: number | undefined;
+  if (status === "rejected") seconds = resetsAt;
+  else if (overageStatus === "rejected") seconds = overageResetsAt;
+  return seconds === undefined ? null : new Date(seconds * 1000).toISOString();
+}

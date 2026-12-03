@@ -61,7 +61,11 @@ import { withClaudeReplayHistory, type ClaudeReplayHistory } from "./transcript-
 import { ClaudeSidechainTracker } from "./sidechain-tracker.js";
 import { readClaudeSubagentHandback } from "./subagent-handback.js";
 import { ClaudeTaskState } from "./task-state.js";
-import { CLAUDE_USAGE_SOURCE_ID, readClaudeRateLimitUsage } from "./rate-limit-usage.js";
+import {
+  CLAUDE_USAGE_SOURCE_ID,
+  readClaudeRateLimitUsage,
+  readClaudeRateLimitRejection,
+} from "./rate-limit-usage.js";
 import {
   ClaudeTaskProtocolSource,
   type ClaudeHookObservationInput,
@@ -2577,6 +2581,11 @@ class ClaudeAgentSession implements AgentSession {
    * failed turn shows the same text as its error, so showing both would repeat it.
    */
   private withheldErrorReply: AgentTimelineItem[] = [];
+  /**
+   * FSH: when the limit that refused this query resets, from a `rate_limit_event` whose status
+   * (or overage status, past a spend cap) is `rejected`. The failed turn carries it to limit-resume.
+   */
+  private limitResetsAt: string | null = null;
   private readonly contextUsage: ClaudeContextUsageState;
   private userMessageIds: string[] = [];
   private readonly emittedUserMessageIds = new Set<string>();
@@ -4678,6 +4687,7 @@ class ClaudeAgentSession implements AgentSession {
    */
   private observeRateLimitUsage(message: SDKMessage): void {
     if (message.type !== "rate_limit_event") return;
+    this.limitResetsAt = readClaudeRateLimitRejection(message.rate_limit_info);
     const windows = readClaudeRateLimitUsage(message.rate_limit_info);
     if (!windows?.length) return;
     this.dispatchEvents([
@@ -5523,11 +5533,15 @@ class ClaudeAgentSession implements AgentSession {
       if (usage) events.push({ type: "usage_updated", provider: "claude", usage });
       events.push(...this.sidechainTracker.finishAll("failed"));
       // FSH: the reply stays in the chat as Claude wrote it, and the agent manager adds no
-      // "[System Error]" copy of the same text. paseo-limits matches the plain reply.
+      // "[System Error]" copy of the same text.
       for (const item of withheld) events.push({ type: "timeline", item, provider: "claude" });
-      events.push(this.buildTurnFailedEvent(resultText || withheldText || "Claude run failed"));
+      const failed = this.buildTurnFailedEvent(resultText || withheldText || "Claude run failed");
+      if (this.limitResetsAt) failed.limitResetsAt = this.limitResetsAt;
+      this.limitResetsAt = null;
+      events.push(failed);
       return;
     }
+    this.limitResetsAt = null;
     const releasedErrorReply = this.withheldErrorReply.length > 0;
     this.releaseWithheldErrorReply(events);
     if (message.subtype === "success") {

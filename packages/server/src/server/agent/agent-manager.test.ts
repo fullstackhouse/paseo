@@ -12573,7 +12573,7 @@ test("turn_failed emits a system error assistant timeline message and keeps erro
   expect(systemErrors[0]?.text).toContain("invalid model id");
 });
 
-// FSH: paseo-limits keys its card off the reply; a "[System Error]" copy would hide it.
+// FSH: the reply already shows the error; a "[System Error]" copy would repeat it.
 test("turn_failed adds no system error row when the provider already showed that error", async () => {
   const workdir = mkdtempSync(join(tmpdir(), "agent-manager-turn-failed-shown-"));
   const storage = new AgentStorage(join(workdir, "agents"), logger);
@@ -17187,3 +17187,47 @@ function dispatchStarted(dispatch: Awaited<ReturnType<typeof startAgentRun>>): P
   void dispatch.started.catch(() => undefined);
   return dispatch.started;
 }
+
+// FSH: limit-resume hears every live turn end, with the reset time a refused turn carried.
+test("reports each live turn end to turn-end listeners", async () => {
+  const workdir = mkdtempSync(join(tmpdir(), "agent-manager-turn-ended-"));
+  const storage = new AgentStorage(join(workdir, "agents"), logger);
+  let capturedSession: TestAgentSession | null = null;
+
+  class LiveEventClient extends TestAgentClient {
+    override async createSession(config: AgentSessionConfig): Promise<AgentSession> {
+      capturedSession = new TestAgentSession(config);
+      return capturedSession;
+    }
+  }
+
+  const manager = new AgentManager({
+    clients: { codex: new LiveEventClient() },
+    registry: storage,
+    logger,
+    idFactory: () => "00000000-0000-4000-8000-000000000936",
+  });
+  const ended: Array<[string, unknown]> = [];
+  const unsubscribe = manager.onTurnEnded((agentId, end) => ended.push([agentId, end]));
+  const snapshot = await manager.createAgent({ provider: "codex", cwd: workdir }, undefined, {
+    workspaceId: undefined,
+  });
+
+  capturedSession!.pushEvent({
+    type: "turn_failed",
+    provider: "codex",
+    error: "You've hit your weekly limit",
+    limitResetsAt: "2026-12-07T13:00:00.000Z",
+  });
+  capturedSession!.pushEvent({ type: "turn_completed", provider: "codex" });
+  await vi.waitFor(() => {
+    expect(ended).toEqual([
+      [
+        snapshot.id,
+        { error: "You've hit your weekly limit", limitResetsAt: "2026-12-07T13:00:00.000Z" },
+      ],
+      [snapshot.id, {}],
+    ]);
+  });
+  unsubscribe();
+});
