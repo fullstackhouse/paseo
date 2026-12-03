@@ -471,6 +471,27 @@ describe("AgentStorage", () => {
     expect(await storage.setLimitWait("missing", limitWait)).toBe(false);
   });
 
+  // FSH fork: dropping a wait at startup runs in the write queue and can offer Resume all.
+  test("dropLimitWait clears the wait and marks killed work for Resume all", async () => {
+    const limitWait = {
+      account: "a",
+      since: "2026-12-03T09:00:00Z",
+      retryAt: "2026-12-03T14:00:00Z",
+    };
+    await storage.applySnapshot(createManagedAgent({ id: "drop-lost", lifecycle: "idle" }));
+    await storage.applySnapshot(createManagedAgent({ id: "drop-plain", lifecycle: "idle" }));
+    const lost = await storage.get("drop-lost");
+    await storage.upsert({ ...lost!, limitWait, interruptedWork: ["Background shell: build"] });
+    await storage.setLimitWait("drop-plain", limitWait);
+
+    await storage.dropLimitWait("drop-lost", true);
+    await storage.dropLimitWait("drop-plain", true);
+    expect(await storage.get("drop-lost")).toMatchObject({ interruptedAt: expect.any(String) });
+    expect((await storage.get("drop-lost"))?.limitWait).toBeUndefined();
+    expect((await storage.get("drop-plain"))?.interruptedAt).toBeUndefined();
+    expect((await storage.get("drop-plain"))?.limitWait).toBeUndefined();
+  });
+
   // FSH fork: snapshots never drop saved live work; only restart recovery rewrites it.
   test("snapshots keep an agent's saved live work", async () => {
     const agentId = "agent-live-work";

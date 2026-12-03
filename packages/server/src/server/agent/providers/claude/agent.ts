@@ -2583,7 +2583,7 @@ class ClaudeAgentSession implements AgentSession {
   private withheldErrorReply: AgentTimelineItem[] = [];
   /**
    * FSH: when the limit that refused this query resets, from a `rate_limit_event` whose status
-   * (or overage status, past a spend cap) is `rejected`. The failed turn carries it to limit-resume.
+   * is `rejected`, kept until the result. The failed turn carries it to limit-resume.
    */
   private limitResetsAt: string | null = null;
   private readonly contextUsage: ClaudeContextUsageState;
@@ -4687,7 +4687,9 @@ class ClaudeAgentSession implements AgentSession {
    */
   private observeRateLimitUsage(message: SDKMessage): void {
     if (message.type !== "rate_limit_event") return;
-    this.limitResetsAt = readClaudeRateLimitRejection(message.rate_limit_info);
+    // Kept until the turn's result: another window's event later in the query refuses nothing.
+    this.limitResetsAt =
+      readClaudeRateLimitRejection(message.rate_limit_info) ?? this.limitResetsAt;
     const windows = readClaudeRateLimitUsage(message.rate_limit_info);
     if (!windows?.length) return;
     this.dispatchEvents([

@@ -2,7 +2,7 @@ import { unarchiveWorkspaceAgents } from "./workspace-archive-service.js";
 import { setWorkspaceBackground } from "./workspace-background.js";
 import { createRestartRecovery } from "./agent/restart-recovery/index.js";
 import { createLimitResume } from "./agent/limit-resume/index.js";
-import { limitAccount } from "./agent/limit-resume/limit-text.js";
+import { agentLimitAccount } from "./agent/limit-resume/limit-text.js";
 import { describeLiveWork } from "./agent/restart-recovery/live-work.js";
 import { sendPromptToAgent, unarchiveAgentState } from "./agent/agent-prompt.js";
 import { createChangeRequestWatches } from "./agent/change-request-watches/index.js";
@@ -1142,6 +1142,8 @@ export async function createPaseoDaemon(
         agentStorage,
         logger,
         unarchive: false,
+        // Never replace a turn someone started meanwhile.
+        idleOnly: true,
         runOptions: { origin: { kind: "system" } },
       });
     },
@@ -1149,13 +1151,14 @@ export async function createPaseoDaemon(
   });
   const unsubscribeLimitResume = agentManager.onTurnEnded((agentId, end) => {
     const agent = agentManager.getAgent(agentId);
-    if (!agent || agent.internal) return;
-    const env = agentManager.usageSession(agentId)?.env ?? { ...process.env, ...agent.launchEnv };
+    // Private helpers and Hub-owned runs keep their own lifecycle.
+    if (!agent || agent.internal || agent.owner) return;
     void limitResume
       .turnEnded({
         agentId,
-        account: limitAccount(agent.provider, env, agent.config.model),
+        account: agentLimitAccount(agent),
         error: end.error,
+        canceled: end.canceled,
         resetsAt: end.limitResetsAt,
       })
       .catch((err) => logger.error({ agentId, err }, "Limit resume failed"));
@@ -2245,15 +2248,17 @@ export async function createPaseoDaemon(
     workspaceSnoozeWaker.close();
     workspaceManualGroupClearer.close();
     projectLastAgentSetupRecorder.close();
-    // Stopped before agent messages close: a probe firing after that would fail to send.
-    unsubscribeLimitResume();
-    limitResume.close();
+    // Paused before agent messages close: a probe firing after that would fail to send. Refusals
+    // that land meanwhile are still recorded, until just before the capture.
+    limitResume.pause();
     // Freeze both ingress and registration before taking the agent closure snapshot.
     wsServer?.prepareForShutdown();
     await changeRequestWatches.close();
     await finishSubscriptions.close();
     await wsServer?.agentMessages.close();
     agentManager.prepareForShutdown();
+    unsubscribeLimitResume();
+    limitResume.close();
     await restartRecovery.captureRunningAgents();
     await closeAllAgents(logger, agentManager);
     await withTimeout({
