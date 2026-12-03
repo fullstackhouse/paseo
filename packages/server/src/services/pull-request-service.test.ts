@@ -250,6 +250,33 @@ describe("createPullRequestService", () => {
     ]);
   });
 
+  it("keeps waiting for the last head's checks when another push lands before they register", async () => {
+    const h = harness();
+    const check = (name: string) => ({ id: name, name, state: "passed" as const });
+    h.results.set(PR_A, result({ checks: [check("socket"), check("test")] }));
+    const { updates, onUpdate } = collect();
+    await h.service.subscribe("app", { urls: [PR_A], priority: "visible" }, onUpdate);
+
+    h.results.set(PR_A, result({ headSha: "def", checks: [check("socket")] }));
+    await h.advance(PULL_REQUEST_SLOW_INTERVAL_MS);
+    expect(updates.at(-1)!.results).toEqual([
+      expect.objectContaining({ headSha: "def", checksState: "pending" }),
+    ]);
+
+    // Pushed again before CI registered on def, so def never ran `test` either.
+    h.results.set(PR_A, result({ headSha: "ghi", checks: [check("socket")] }));
+    await h.advance(PULL_REQUEST_FAST_INTERVAL_MS);
+    expect(updates.at(-1)!.results).toEqual([
+      expect.objectContaining({ headSha: "ghi", checksState: "pending" }),
+    ]);
+
+    h.results.set(PR_A, result({ headSha: "ghi", checks: [check("socket"), check("test")] }));
+    await h.advance(PULL_REQUEST_FAST_INTERVAL_MS);
+    expect(updates.at(-1)!.results).toEqual([
+      expect.objectContaining({ headSha: "ghi", checksState: "passing" }),
+    ]);
+  });
+
   it("stops waiting for a check the new head never runs after the grace period", async () => {
     const h = harness();
     const check = (name: string) => ({ id: name, name, state: "passed" as const });
