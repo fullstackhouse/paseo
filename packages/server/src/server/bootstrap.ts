@@ -3,7 +3,7 @@ import { unarchiveWorkspaceAgents } from "./workspace-archive-service.js";
 import { setWorkspaceBackground } from "./workspace-background.js";
 import { createRestartRecovery } from "./agent/restart-recovery/index.js";
 import { createLimitResume } from "./agent/limit-resume/index.js";
-import { limitAccount } from "./agent/limit-resume/limit-text.js";
+import { agentLimitAccount } from "./agent/limit-resume/limit-text.js";
 import { describeLiveWork } from "./agent/restart-recovery/live-work.js";
 import { sendPromptToAgent, unarchiveAgentState } from "./agent/agent-prompt.js";
 import { createChangeRequestWatches } from "./agent/change-request-watches/index.js";
@@ -1189,7 +1189,8 @@ async function assemblePaseoDaemon({
     storage: agentStorage,
     eligible: async (record) =>
       !record.workspaceId || !(await workspaceRegistry?.get(record.workspaceId))?.archivedAt,
-    busy: (agentId) => agentManager.getAgent(agentId)?.lifecycle === "running",
+    // What the idle-only send itself refuses on, so "busy" means the same thing in both places.
+    busy: (agentId) => agentManager.hasInFlightRun(agentId),
     prompt: resumePrompt,
     dispatch: (agentId, prompt) => {
       if (!wsServer) throw new Error("Daemon is not accepting agent messages");
@@ -1201,6 +1202,8 @@ async function assemblePaseoDaemon({
         agentStorage,
         logger,
         unarchive: false,
+        // Never replace a turn someone started meanwhile.
+        idleOnly: true,
         runOptions: { origin: { kind: "system" } },
       });
     },
@@ -1208,13 +1211,14 @@ async function assemblePaseoDaemon({
   });
   const unsubscribeLimitResume = agentManager.onTurnEnded((agentId, end) => {
     const agent = agentManager.getAgent(agentId);
-    if (!agent || agent.internal) return;
-    const env = agentManager.usageSession(agentId)?.env ?? { ...process.env, ...agent.launchEnv };
+    // Private helpers and Hub-owned runs keep their own lifecycle.
+    if (!agent || agent.internal || agent.owner) return;
     void limitResume
       .turnEnded({
         agentId,
-        account: limitAccount(agent.provider, env, agent.config.model),
+        account: agentLimitAccount(agent),
         error: end.error,
+        canceled: end.canceled,
         resetsAt: end.limitResetsAt,
       })
       .catch((err) => logger.error({ agentId, err }, "Limit resume failed"));
@@ -2428,12 +2432,13 @@ async function assemblePaseoDaemon({
       scriptHealthMonitor.stop();
       getHostLoadHistory().stop();
       unsubscribeIdleRuntimeCleanup();
-      unsubscribeLimitResume();
-      limitResume.close();
       await idleRuntimeCleanup.close();
       workspaceSnoozeWaker.close();
       workspaceManualGroupClearer.close();
       projectLastAgentSetupRecorder.close();
+      // Paused before agent messages close: a probe firing after that would fail to send. Refusals
+      // that land meanwhile are still recorded, until just before the capture.
+      limitResume.pause();
       // Freeze both ingress and registration before taking the agent closure snapshot.
       wsServer?.prepareForShutdown();
       await changeRequestWatches.close();
@@ -2447,6 +2452,8 @@ async function assemblePaseoDaemon({
         logger.warn({ err: error }, "Agent message dispatches did not finish before shutdown"),
       );
       agentManager.prepareForShutdown();
+      unsubscribeLimitResume();
+      limitResume.close();
       await restartRecovery.captureRunningAgents();
       await closeAllAgents(logger, agentManager);
       await withTimeout({

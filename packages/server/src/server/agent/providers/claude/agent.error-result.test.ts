@@ -14,7 +14,7 @@ interface ScriptedTurn {
   after?: string;
   isError: boolean;
   // A rate_limit_event Claude Code sends before the turn's result.
-  rateLimit?: Record<string, unknown>;
+  rateLimit?: Record<string, unknown> | Record<string, unknown>[];
   subtype?:
     | "error_max_turns"
     | "error_during_execution"
@@ -30,12 +30,14 @@ interface ScriptedTurn {
 
 function* rateLimitEvent(turn: ScriptedTurn, index: number) {
   if (!turn.rateLimit) return;
-  yield {
-    type: "rate_limit_event",
-    session_id: "error-session",
-    uuid: `rate-${index}`,
-    rate_limit_info: turn.rateLimit,
-  };
+  const infos = Array.isArray(turn.rateLimit) ? turn.rateLimit : [turn.rateLimit];
+  for (const [n, info] of infos.entries())
+    yield {
+      type: "rate_limit_event",
+      session_id: "error-session",
+      uuid: `rate-${index}-${n}`,
+      rate_limit_info: info,
+    };
 }
 
 // A query dependency that speaks Claude Code's stream interface, one scripted turn per prompt.
@@ -245,18 +247,39 @@ test.each([
 // FSH: limit-resume waits for the reset Claude reported when it refused the request.
 test("a turn refused by a usage limit carries the reset time Claude reported", async () => {
   const resetsAt = 1796900000;
-  const [refused, spend, later] = await runTurns([
+  const [refused, spend, overageOnly, later, mixed] = await runTurns([
     {
       rateLimit: { status: "rejected", rateLimitType: "five_hour", resetsAt },
       errorReply: LIMIT,
       isError: true,
     },
     {
-      rateLimit: { status: "allowed", overageStatus: "rejected", overageResetsAt: resetsAt + 60 },
+      // Past a spend cap: the plan window is refused, and overage too.
+      rateLimit: {
+        status: "rejected",
+        resetsAt: resetsAt + 60,
+        overageStatus: "rejected",
+        overageResetsAt: resetsAt + 9_999,
+      },
       errorReply: LIMIT,
       isError: true,
     },
+    {
+      // Overage refused while the plan window still allows: nothing is being refused.
+      rateLimit: { status: "allowed", overageStatus: "rejected", overageResetsAt: resetsAt + 60 },
+      errorReply: "API Error: 429 rate_limit_error",
+      isError: true,
+    },
     { rateLimit: { status: "allowed", resetsAt }, errorReply: LIMIT, isError: true },
+    {
+      // A refusal followed by an event for another window in the same query keeps the refusal.
+      rateLimit: [
+        { status: "rejected", rateLimitType: "seven_day", resetsAt: resetsAt + 120 },
+        { status: "allowed", rateLimitType: "five_hour", resetsAt },
+      ],
+      errorReply: LIMIT,
+      isError: true,
+    },
   ]);
   expect(terminal(refused)).toMatchObject({
     type: "turn_failed",
@@ -266,5 +289,10 @@ test("a turn refused by a usage limit carries the reset time Claude reported", a
     type: "turn_failed",
     limitResetsAt: new Date((resetsAt + 60) * 1000).toISOString(),
   });
+  expect(terminal(overageOnly)).not.toHaveProperty("limitResetsAt");
   expect(terminal(later)).not.toHaveProperty("limitResetsAt");
+  expect(terminal(mixed)).toMatchObject({
+    type: "turn_failed",
+    limitResetsAt: new Date((resetsAt + 120) * 1000).toISOString(),
+  });
 });

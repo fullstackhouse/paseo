@@ -111,7 +111,7 @@ test("opt-out consumes pending recovery and excludes archived, private, owned an
 });
 
 // FSH: limit-resume owns an agent waiting on a usage limit; resuming it here too would send twice.
-test("an agent waiting on a usage limit is left to limit-resume", async () => {
+test("an idle agent waiting on a usage limit is left to limit-resume", async () => {
   const root = await mkdtemp(join(tmpdir(), "restart-recovery-"));
   try {
     const storage = new AgentStorage(root, createTestLogger());
@@ -119,7 +119,7 @@ test("an agent waiting on a usage limit is left to limit-resume", async () => {
     await storage.upsert(
       parseStoredAgentRecord({
         id: "limited",
-        lastStatus: "running",
+        lastStatus: "idle",
         resumeOnStartup: true,
         limitWait: { account: "claude:x", since: now, retryAt: now },
         provider: "claude",
@@ -144,7 +144,7 @@ test("an agent waiting on a usage limit is left to limit-resume", async () => {
     expect(dispatched).toEqual([]);
     expect(await storage.get("limited")).toMatchObject({
       resumeOnStartup: false,
-      lastStatus: "closed",
+      limitWait: { account: "claude:x" },
     });
     expect((await storage.get("limited"))?.interruptedAt).toBeUndefined();
   } finally {
@@ -247,6 +247,84 @@ test("killed background work of a limit-waiting agent is kept for its limit resu
     });
     expect((await storage.get("crashed"))?.liveWork).toBeUndefined();
     expect(dispatched).toEqual([]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("after a crash, a limit-waiting agent's saved live work is kept; owned agents are skipped", async () => {
+  const root = await mkdtemp(join(tmpdir(), "restart-recovery-"));
+  try {
+    const storage = new AgentStorage(root, createTestLogger());
+    const now = new Date().toISOString();
+    const limitWait = { account: "claude:x", since: now, retryAt: now };
+    for (const [id, extra] of [
+      ["mine", {}],
+      ["owned", { owner: { kind: "daemon", daemonId: "hub", executionId: "run" } }],
+    ] as const) {
+      await storage.upsert(
+        parseStoredAgentRecord({
+          id,
+          lastStatus: "idle",
+          limitWait,
+          liveWork: ["Monitor: Watch the deploy"],
+          provider: "claude",
+          cwd: root,
+          createdAt: now,
+          updatedAt: now,
+          ...extra,
+        }),
+      );
+    }
+    const recovery = createRestartRecovery({
+      storage,
+      settings: () => ({ enabled: false, prompt: "Resume working." }),
+      eligible: async () => true,
+      dispatch: async () => {},
+      report: () => {},
+    });
+    // No graceful capture: straight to startup, as after a crash.
+    await recovery.prepareStartup();
+    expect(await storage.get("mine")).toMatchObject({
+      limitWait,
+      interruptedWork: ["Monitor: Watch the deploy"],
+    });
+    expect((await storage.get("mine"))?.liveWork).toBeUndefined();
+    expect((await storage.get("owned"))?.interruptedWork).toBeUndefined();
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("after a crash, a limit-waiting agent that was running is recovered like any running agent", async () => {
+  const root = await mkdtemp(join(tmpdir(), "restart-recovery-"));
+  try {
+    const storage = new AgentStorage(root, createTestLogger());
+    const now = new Date().toISOString();
+    await storage.upsert(
+      parseStoredAgentRecord({
+        id: "resumed-by-hand",
+        lastStatus: "running",
+        limitWait: { account: "claude:x", since: now, retryAt: now },
+        provider: "claude",
+        cwd: root,
+        createdAt: now,
+        updatedAt: now,
+      }),
+    );
+    const recovery = createRestartRecovery({
+      storage,
+      settings: () => ({ enabled: false, prompt: "Resume working." }),
+      eligible: async () => true,
+      dispatch: async () => {},
+      report: () => {},
+    });
+    await recovery.prepareStartup();
+    expect(await storage.get("resumed-by-hand")).toMatchObject({
+      interruptedAt: expect.any(String),
+      lastStatus: "closed",
+    });
+    expect((await storage.get("resumed-by-hand"))?.limitWait).toBeUndefined();
   } finally {
     await rm(root, { recursive: true, force: true });
   }
