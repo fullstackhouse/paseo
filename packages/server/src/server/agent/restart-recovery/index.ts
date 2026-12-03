@@ -122,17 +122,23 @@ export function createRestartRecovery(deps: Dependencies) {
       for (const record of await deps.storage.listAll()) {
         // FSH fork: saved live work still listed means the stop killed it before shutdown saw it.
         const lostWork = record.liveWork ?? [];
+        // FSH fork: a limit-waiting agent that was running (resumed by hand) when the daemon died
+        // is recovered like any running agent, as a graceful stop would have; a new refusal marks
+        // it again.
+        const limitWait = record.lastStatus === "running" ? undefined : record.limitWait;
         const candidate =
           (record.resumeOnStartup === true ||
             record.lastStatus === "running" ||
             lostWork.length > 0) &&
-          (await eligible(record));
+          (await eligible({ ...record, limitWait }));
+        // A limit-waiting agent keeps its killed work too: limit-resume lists it when it resumes.
+        const keepsLostWork =
+          lostWork.length > 0 &&
+          (candidate || (limitWait !== undefined && (await recoverable(record))));
         const pending = deps.settings().enabled && candidate;
         // FSH fork: a candidate that won't be resumed is offered in the Resume all callout.
         const unresumed = candidate && !pending;
         const markInterrupted = unresumed && !record.interruptedAt;
-        // A limit-waiting agent keeps it too: limit-resume lists it in its resume prompt.
-        const addsInterruptedWork = (candidate || Boolean(record.limitWait)) && lostWork.length > 0;
         const lastStatus =
           record.lastStatus === "running" || record.lastStatus === "initializing"
             ? "closed"
@@ -141,8 +147,9 @@ export function createRestartRecovery(deps: Dependencies) {
         // ends, so skip records that would not change. Large histories are mostly archived agents.
         if (
           markInterrupted ||
-          addsInterruptedWork ||
+          keepsLostWork ||
           record.liveWork !== undefined ||
+          limitWait !== record.limitWait ||
           Boolean(record.resumeOnStartup) !== pending ||
           record.lastStatus !== lastStatus
         ) {
@@ -151,7 +158,8 @@ export function createRestartRecovery(deps: Dependencies) {
             ...(markInterrupted ? { interruptedAt: now } : {}),
             resumeOnStartup: pending,
             liveWork: undefined,
-            ...(addsInterruptedWork
+            limitWait,
+            ...(keepsLostWork
               ? { interruptedWork: union(record.interruptedWork ?? [], lostWork) }
               : {}),
             lastStatus,

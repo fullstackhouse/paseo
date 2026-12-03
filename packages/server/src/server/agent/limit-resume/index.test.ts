@@ -26,22 +26,47 @@ function memoryStorage() {
       return records.get(id) ?? null;
     },
     async listAll() {
-      return [...records.values()];
+      const snapshot = [...records.values()];
+      await afterListAll?.();
+      return snapshot;
     },
     async setLimitWait(id: string, limitWait: StoredAgentRecord["limitWait"]) {
+      await beforeWrite?.(id, limitWait);
       const record = records.get(id);
       if (!record) return false;
       records.set(id, { ...record, limitWait });
       return true;
     },
+    async dropLimitWait(id: string, offerResume: boolean) {
+      const record = records.get(id);
+      if (!record) return;
+      const lost = offerResume && (record.interruptedWork?.length ?? 0) > 0;
+      records.set(id, {
+        ...record,
+        limitWait: undefined,
+        ...(lost ? { interruptedAt: record.interruptedAt ?? new Date().toISOString() } : {}),
+      });
+    },
   };
 }
+
+// Runs inside each setLimitWait, before it writes: lets a test act while a write is in flight.
+let beforeWrite:
+  | ((id: string, limitWait: StoredAgentRecord["limitWait"]) => Promise<void>)
+  | undefined;
+// Runs after listAll took its snapshot: lets a write land that the snapshot then misses.
+let afterListAll: (() => Promise<void>) | undefined;
+let reported: string[];
 
 let storage: ReturnType<typeof memoryStorage>;
 let dispatched: string[];
 let busy: Set<string>;
 let failDispatch: Set<string>;
+// Someone starts a turn on these just as the resume is sent, so the send is refused as busy.
+let startsBusy: Set<string>;
 let hangDispatch: Set<string>;
+// Sends that start, then fail once their promise resolves.
+let lateFail: Map<string, Promise<void>>;
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
@@ -50,7 +75,12 @@ beforeEach(async () => {
   dispatched = [];
   busy = new Set();
   failDispatch = new Set();
+  startsBusy = new Set();
   hangDispatch = new Set();
+  lateFail = new Map();
+  beforeWrite = undefined;
+  afterListAll = undefined;
+  reported = [];
 });
 
 afterEach(() => {
@@ -71,18 +101,30 @@ async function addAgent(id: string, extra: Record<string, unknown> = {}) {
   );
 }
 
-function create() {
+function create(eligible: (record: StoredAgentRecord) => boolean = () => true) {
   return createLimitResume({
     storage,
-    eligible: async () => true,
+    eligible: async (record) => eligible(record),
     busy: (id) => busy.has(id),
     prompt: () => PROMPT,
     dispatch: async (id, prompt) => {
+      if (startsBusy.has(id)) {
+        busy.add(id);
+        throw new Error("Agent is running");
+      }
       if (failDispatch.has(id)) throw new Error("gone");
       dispatched.push(`${id}:${prompt}`);
       if (hangDispatch.has(id)) await new Promise(() => {});
+      const late = lateFail.get(id);
+      if (late) {
+        lateFail.delete(id);
+        await late;
+        throw new Error("load failed");
+      }
     },
-    report: () => {},
+    report: (subject) => {
+      reported.push(subject);
+    },
   });
 }
 
@@ -408,5 +450,240 @@ test("a dropped wait whose background work was killed is offered in Resume all",
   expect(await storage.get("lost")).toMatchObject({ interruptedAt: expect.any(String) });
   expect((await storage.get("lost"))?.limitWait).toBeUndefined();
   expect((await storage.get("plain"))?.interruptedAt).toBeUndefined();
+  resume.close();
+});
+
+test("a cancelled turn clears the agent's wait, and a cancelled probe doesn't release the rest", async () => {
+  for (const id of ["a", "b", "c"]) await addAgent(id);
+  const resume = create();
+  for (const id of ["a", "b", "c"])
+    await resume.turnEnded({ agentId: id, account: "acct", error: WEEKLY });
+  // The user resumed "c" by hand, then stopped it.
+  await resume.turnEnded({ agentId: "c", account: "acct", canceled: true });
+  expect((await storage.get("c"))?.limitWait).toBeUndefined();
+  await advance(RESET + RESET_GRACE_MS - Date.now());
+  expect(dispatched).toEqual([`a:${PROMPT}`]);
+  // The user stops the probe: nothing says the limit lifted.
+  await resume.turnEnded({ agentId: "a", account: "acct", canceled: true });
+  await advance(PROBE_SETTLE_MS + STAGGER_MS);
+  expect(dispatched).toEqual([`a:${PROMPT}`]);
+  await advance(SLOW_PROBE_MS);
+  expect(dispatched).toEqual([`a:${PROMPT}`, `b:${PROMPT}`]);
+  resume.close();
+});
+
+test("a refusal that lands while the probe's wait is being cleared stops the probe", async () => {
+  for (const id of ["a", "b"]) await addAgent(id);
+  const resume = create();
+  await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY });
+  await resume.turnEnded({ agentId: "b", account: "acct", error: WEEKLY });
+  beforeWrite = async (id) => {
+    if (id !== "a") return;
+    beforeWrite = undefined;
+    await resume.turnEnded({ agentId: "b", account: "acct", error: WEEKLY });
+  };
+  await advance(RESET + RESET_GRACE_MS - Date.now());
+  expect(dispatched).toEqual([]);
+  resume.close();
+});
+
+test("a probe refused under another account key (its model changed) still re-arms its waiter", async () => {
+  for (const id of ["a", "b"]) await addAgent(id);
+  const resume = create();
+  await resume.turnEnded({ agentId: "a", account: "acct1", error: WEEKLY });
+  await resume.turnEnded({ agentId: "b", account: "acct1", error: WEEKLY });
+  await advance(RESET + RESET_GRACE_MS - Date.now());
+  expect(dispatched).toEqual([`a:${PROMPT}`]);
+  await resume.turnEnded({ agentId: "a", account: "acct2", error: WEEKLY });
+  await advance(PROBE_SETTLE_MS + STAGGER_MS);
+  expect(dispatched).toEqual([`a:${PROMPT}`]);
+  resume.close();
+});
+
+test("a send that fails after the release began still leaves the account armed", async () => {
+  await addAgent("a");
+  const resume = create();
+  let failNow!: () => void;
+  lateFail.set(
+    "a",
+    new Promise<void>((resolve) => {
+      failNow = resolve;
+    }),
+  );
+  await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY });
+  await advance(RESET + RESET_GRACE_MS - Date.now() + PROBE_SETTLE_MS + 1);
+  failNow();
+  await advance(0);
+  expect((await storage.get("a"))?.limitWait?.account).toBe("acct");
+  await advance(SLOW_PROBE_MS);
+  expect(dispatched).toEqual([`a:${PROMPT}`, `a:${PROMPT}`]);
+  resume.close();
+});
+
+test("dropping stored waits offers Resume all only to agents limit-resume would have resumed", async () => {
+  const now = new Date().toISOString();
+  const limitWait = { account: "acct", since: now, retryAt: now };
+  const lost = { limitWait, interruptedWork: ["Background shell: build"] };
+  await addAgent("mine", lost);
+  await addAgent("owned", {
+    ...lost,
+    owner: { kind: "daemon", daemonId: "hub", executionId: "run" },
+  });
+  await addAgent("archived-ws", { ...lost, workspaceId: "gone" });
+  const resume = create((record) => record.workspaceId !== "gone");
+  await resume.discardStored();
+  expect(await storage.get("mine")).toMatchObject({ interruptedAt: expect.any(String) });
+  for (const id of ["owned", "archived-ws"]) {
+    expect((await storage.get(id))?.interruptedAt).toBeUndefined();
+    expect((await storage.get(id))?.limitWait).toBeUndefined();
+  }
+  resume.close();
+});
+
+test("a stored wait with an unreadable time still lets a completed turn probe", async () => {
+  const retryAt = new Date(Date.now() + 3 * 86_400_000).toISOString();
+  await addAgent("a", { limitWait: { account: "acct", since: "garbage", retryAt } });
+  const resume = create();
+  await resume.start();
+  await resume.turnEnded({ agentId: "x", account: "acct" });
+  await advance(0);
+  expect(dispatched).toEqual([`a:${PROMPT}`]);
+  resume.close();
+});
+
+test("a release builds each prompt from the agent's record as it is when its turn comes", async () => {
+  await addAgent("a");
+  await addAgent("c");
+  await addAgent("b", { interruptedWork: ["Monitor: Watch the deploy"] });
+  const resume = create();
+  for (const id of ["a", "c", "b"]) {
+    await resume.turnEnded({ agentId: id, account: "acct", error: WEEKLY });
+    await advance(1000);
+  }
+  await advance(RESET + RESET_GRACE_MS - Date.now());
+  await resume.turnEnded({ agentId: "a", account: "acct" });
+  await advance(0);
+  expect(dispatched).toEqual([`a:${PROMPT}`, `c:${PROMPT}`]);
+  // "b" ran meanwhile (its snapshot dropped the list) and is waiting again before its turn.
+  const b = await storage.get("b");
+  await storage.upsert({ ...b!, interruptedWork: undefined });
+  await advance(STAGGER_MS);
+  expect(dispatched).toEqual([`a:${PROMPT}`, `c:${PROMPT}`, `b:${PROMPT}`]);
+  resume.close();
+});
+
+test("paused for shutdown, refusals are still recorded but nothing is sent", async () => {
+  await addAgent("a");
+  const resume = create();
+  resume.pause();
+  await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY });
+  expect((await storage.get("a"))?.limitWait?.account).toBe("acct");
+  await advance(RESET + RESET_GRACE_MS - Date.now() + PROBE_SETTLE_MS);
+  expect(dispatched).toEqual([]);
+  resume.close();
+});
+
+test("a probe send that fails late doesn't cut short a release already running", async () => {
+  for (const id of ["a", "b", "c"]) await addAgent(id);
+  const resume = create();
+  let failNow!: () => void;
+  lateFail.set(
+    "a",
+    new Promise<void>((resolve) => {
+      failNow = resolve;
+    }),
+  );
+  for (const id of ["a", "b", "c"])
+    await resume.turnEnded({ agentId: id, account: "acct", error: WEEKLY });
+  await advance(RESET + RESET_GRACE_MS - Date.now() + PROBE_SETTLE_MS);
+  expect(dispatched).toEqual([`a:${PROMPT}`, `b:${PROMPT}`]);
+  failNow();
+  await advance(STAGGER_MS);
+  expect(dispatched).toEqual([`a:${PROMPT}`, `b:${PROMPT}`, `c:${PROMPT}`]);
+  // The failed probe agent keeps its wait and is tried again later.
+  expect((await storage.get("a"))?.limitWait?.account).toBe("acct");
+  await advance(SLOW_PROBE_MS);
+  expect(dispatched).toEqual([`a:${PROMPT}`, `b:${PROMPT}`, `c:${PROMPT}`, `a:${PROMPT}`]);
+  resume.close();
+});
+
+test("a release send that fails keeps that agent's wait for a later try", async () => {
+  for (const id of ["a", "b"]) await addAgent(id);
+  failDispatch.add("b");
+  const resume = create();
+  await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY });
+  await resume.turnEnded({ agentId: "b", account: "acct", error: WEEKLY });
+  await advance(RESET + RESET_GRACE_MS - Date.now());
+  await resume.turnEnded({ agentId: "a", account: "acct" });
+  await advance(0);
+  expect((await storage.get("b"))?.limitWait?.account).toBe("acct");
+  failDispatch.clear();
+  await advance(SLOW_PROBE_MS);
+  expect(dispatched).toEqual([`a:${PROMPT}`, `b:${PROMPT}`]);
+  resume.close();
+});
+
+test("a failed release send whose record write also fails is reported, never left unhandled", async () => {
+  for (const id of ["a", "b"]) await addAgent(id);
+  failDispatch.add("b");
+  const resume = create();
+  await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY });
+  await resume.turnEnded({ agentId: "b", account: "acct", error: WEEKLY });
+  await advance(RESET + RESET_GRACE_MS - Date.now());
+  beforeWrite = async (id, wait) => {
+    if (id === "b" && wait) throw new Error("ENOSPC");
+  };
+  await resume.turnEnded({ agentId: "a", account: "acct" });
+  await advance(0);
+  expect(reported.filter((subject) => subject === "b")).toHaveLength(2);
+  resume.close();
+});
+
+test("a wait put back just after the release's last read still gets the account tried again", async () => {
+  for (const id of ["a", "b"]) await addAgent(id);
+  failDispatch.add("b");
+  const resume = create();
+  await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY });
+  await resume.turnEnded({ agentId: "b", account: "acct", error: WEEKLY });
+  await advance(RESET + RESET_GRACE_MS - Date.now());
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  // b's failed send puts its wait back only once the release's final read has its snapshot.
+  beforeWrite = async (id, wait) => {
+    if (id === "b" && wait) await gate;
+  };
+  let reads = 0;
+  afterListAll = async () => {
+    reads += 1;
+    // The release's first read lists who to resume; its second (final) one checks who is left.
+    if (reads === 2) {
+      release();
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+  };
+  await resume.turnEnded({ agentId: "a", account: "acct" });
+  await advance(0);
+  expect((await storage.get("b"))?.limitWait?.account).toBe("acct");
+  failDispatch.clear();
+  afterListAll = undefined;
+  await advance(SLOW_PROBE_MS);
+  expect(dispatched).toEqual([`a:${PROMPT}`, `b:${PROMPT}`]);
+  resume.close();
+});
+
+test("an agent someone started just as its resume went out doesn't get its wait back", async () => {
+  for (const id of ["a", "b"]) await addAgent(id);
+  startsBusy.add("b");
+  const resume = create();
+  await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY });
+  await resume.turnEnded({ agentId: "b", account: "acct", error: WEEKLY });
+  await advance(RESET + RESET_GRACE_MS - Date.now());
+  await resume.turnEnded({ agentId: "a", account: "acct" });
+  await advance(0);
+  // Its own turn marks it again if the limit refuses it.
+  expect((await storage.get("b"))?.limitWait).toBeUndefined();
   resume.close();
 });
