@@ -17220,6 +17220,7 @@ test("reports each live turn end to turn-end listeners", async () => {
     limitResetsAt: "2026-12-07T13:00:00.000Z",
   });
   capturedSession!.pushEvent({ type: "turn_completed", provider: "codex" });
+  capturedSession!.pushEvent({ type: "turn_canceled", provider: "codex", reason: "Stopped" });
   await vi.waitFor(() => {
     expect(ended).toEqual([
       [
@@ -17227,6 +17228,7 @@ test("reports each live turn end to turn-end listeners", async () => {
         { error: "You've hit your weekly limit", limitResetsAt: "2026-12-07T13:00:00.000Z" },
       ],
       [snapshot.id, {}],
+      [snapshot.id, { canceled: true }],
     ]);
   });
   unsubscribe();

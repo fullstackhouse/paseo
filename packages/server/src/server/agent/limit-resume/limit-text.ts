@@ -13,6 +13,10 @@ const RESETS_PATTERN =
   /(?:resets|try again at)\s+(?:([A-Za-z]{3})[a-z]*\s+(\d{1,2})\s+at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)(?:\s*\(([^)]+)\))?/gi;
 // Older Claude Code: "Claude AI usage limit reached|<epoch seconds>".
 const EPOCH_PATTERN = /usage limit reached\|(\d{9,11})/i;
+// Codex on another day: "try again at Dec 5th, 2026 3:05 PM" (codex-rs format_retry_timestamp),
+// in the zone of the machine running it.
+const CODEX_DATED_PATTERN =
+  /try again at ([A-Za-z]{3})[a-z]* (\d{1,2})(?:st|nd|rd|th)?, (\d{4}) (\d{1,2}):(\d{2}) ?(am|pm)/i;
 
 /**
  * When the limit in a failed turn's text resets, as an ISO time, or null when the text names none.
@@ -25,6 +29,16 @@ export function parseLimitReset(
 ): string | null {
   const epoch = EPOCH_PATTERN.exec(text);
   if (epoch) return new Date(Number(epoch[1]) * 1000).toISOString();
+  const dated = CODEX_DATED_PATTERN.exec(text);
+  if (dated && isTimeZone(defaultTimeZone)) {
+    const [, monthName, day, year, hourText, minute, meridiem] = dated;
+    const month = MONTHS.indexOf(monthName!.toLowerCase());
+    const hour = (Number(hourText) % 12) + (meridiem!.toLowerCase() === "pm" ? 12 : 0);
+    if (month >= 0)
+      return new Date(
+        zonedTime(Number(year), month, Number(day), hour, Number(minute), defaultTimeZone),
+      ).toISOString();
+  }
   const matches = [...text.matchAll(RESETS_PATTERN)];
   const match = matches.at(-1);
   if (!match) return null;
@@ -135,4 +149,20 @@ export function limitAccount(
     .digest("hex")
     .slice(0, 16);
   return `${family}:${hash}`;
+}
+
+/**
+ * The account of a live agent: the daemon's env under the agent's own launch env, and its
+ * configured model. Not the open session's env, which some providers report empty and others
+ * fill from runtime settings, so a closed and an open session of one agent would differ.
+ */
+export function agentLimitAccount(
+  agent: {
+    provider: string;
+    launchEnv?: Readonly<Record<string, string>>;
+    config: { model?: string | null };
+  },
+  baseEnv: Readonly<Record<string, string | undefined>> = process.env,
+): string {
+  return limitAccount(agent.provider, { ...baseEnv, ...agent.launchEnv }, agent.config.model);
 }

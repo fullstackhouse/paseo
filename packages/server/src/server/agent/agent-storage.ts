@@ -504,16 +504,42 @@ export class AgentStorage {
   /** FSH: sets or clears the agent's limit wait. False when the agent has no stored record. */
   async setLimitWait(agentId: string, limitWait: StoredAgentRecord["limitWait"]): Promise<boolean> {
     await this.load();
+    // After queued writes land, so a set still in flight isn't mistaken for nothing to clear.
+    await this.waitForPendingWrite(agentId);
     const cached = this.cache.get(agentId);
     if (!cached) return false;
     // Every turn end clears it; most agents never had one, and the record isn't rewritten.
     if (!cached.limitWait && !limitWait) return true;
-    // In the record's write queue, so it can't put back a status a turn-end snapshot replaced.
+    return this.mutateLimitWait(agentId, (existing) => ({ ...existing, limitWait }));
+  }
+
+  /**
+   * FSH: drops the agent's limit wait (restart recovery is off). With `offerResume`, a record
+   * whose killed background work would otherwise be lost gets `interruptedAt` for Resume all.
+   */
+  async dropLimitWait(agentId: string, offerResume: boolean): Promise<void> {
+    await this.load();
+    const now = new Date().toISOString();
+    await this.mutateLimitWait(agentId, (existing) => {
+      const lost = offerResume && (existing.interruptedWork?.length ?? 0) > 0;
+      return {
+        ...existing,
+        limitWait: undefined,
+        ...(lost ? { interruptedAt: existing.interruptedAt ?? now } : {}),
+      };
+    });
+  }
+
+  /** In the record's write queue, so it can't put back a status a turn-end snapshot replaced. */
+  private async mutateLimitWait(
+    agentId: string,
+    mutate: (existing: StoredAgentRecord) => StoredAgentRecord,
+  ): Promise<boolean> {
     let found = false;
     await this.queueRecordMutation(agentId, (existing) => {
       if (!existing) throw new MissingRecord();
       found = true;
-      return { ...existing, limitWait };
+      return mutate(existing);
     }).catch((error) => {
       if (!(error instanceof MissingRecord)) throw error;
     });

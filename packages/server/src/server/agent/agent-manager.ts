@@ -308,10 +308,10 @@ export type AgentManagerEvent =
       timestamp?: string;
     };
 
-/** FSH: a live turn ended; `error` is set when it failed. See limit-resume. */
+/** FSH: a live turn ended; `error` is set when it failed, `canceled` when it was stopped. */
 export type TurnEndedListener = (
   agentId: string,
-  end: { error?: string; limitResetsAt?: string },
+  end: { error?: string; limitResetsAt?: string; canceled?: boolean },
 ) => void;
 
 export type AgentSubscriber = (event: AgentManagerEvent) => void;
@@ -1324,7 +1324,7 @@ export class AgentManager {
     return () => this.usageListeners.delete(listener);
   }
 
-  /** FSH: every live turn that completed or failed, foreground or autonomous. */
+  /** FSH: every live turn that completed, failed or was canceled, foreground or autonomous. */
   onTurnEnded(listener: TurnEndedListener): () => void {
     this.turnEndedListeners.add(listener);
     return () => this.turnEndedListeners.delete(listener);
@@ -6113,6 +6113,7 @@ export class AgentManager {
       "agent.manager.turn.canceled",
     );
     if (terminalDisposition === "stale") return;
+    if (!options?.fromHistory) this.notifyTurnEnded(agent.id, { canceled: true });
     if (!isForegroundEvent && !agent.activeForegroundTurnId && !agent.pendingReplacement) {
       agent.lifecycle = "idle";
     }
