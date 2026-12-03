@@ -105,6 +105,8 @@ Schedules wait for the next matching cron tick by default. Pass `--run-now` on c
 
 Each schedule run creates a workspace. **Archive on finish** is on by default: when the run ends, Paseo archives that workspace and its agent session, and removes a Paseo-managed worktree once its last active workspace is archived.
 
+While **Archive on finish** is on, a run's workspace stays out of the sidebar. It appears there when the run needs you: its agent waits on a permission prompt, the run fails, a plugin flags it (for example, it left open asks), or you message its agent. The Schedules view lists every run either way.
+
 To keep run workspaces active until you archive them yourself, turn off **Archive on finish**:
 
 - **In the app:** open the schedule in the **Schedules** view, turn off **Archive on finish**, and save.
