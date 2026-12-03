@@ -923,6 +923,11 @@ export default function contribute(client: PluginClientContext) {
 ```
 
 处理函数接收 `PluginCommandCapabilities`（`paseo`、`rpc`、`openScreen`、`composers`、`openSettings`）、`navigation.openAgent`、`navigation.openWorkspace` 以及 `event: { type: "opened", notificationId, data }`。注册 `onNotificationOpen` 后，该处理函数会接管此插件的所有通知点击。通过通知点击冷启动应用时，Paseo 会等待目标主机的插件目录加载完成后再调用你的处理函数；若插件未注册处理函数、所有已注册处理函数均抛出错误，或目录未能在时限内加载完成，Paseo 会回退到通知的声明式 `open` 目标。完整示例见 `plugin-examples/notifications`。
+### 服务端文件系统路径 {#server-filesystem-paths}
+
+`server.paths` 提供主机本地的绝对路径：`source` 是已安装插件的目录；`data` 是插件的存储目录，即 `<PASEO_HOME>/plugin-data/<plugin-id>`。从 `source` 读取随插件打包的资源。主机不会创建 `data`，请按文件需要的权限自行创建。它在插件重新加载和移除后仍会保留；凭据请保存在操作系统的凭据存储中。
+
+较旧的主机上 `paths` 不存在。如果你的插件依赖它，请在启动时检查一次，缺失时提示用户更新主机。需要在客户端之间共享的带类型设置，请使用[设置 API](#settings-screens)。
 
 ## 生命周期钩子 {#lifecycle-hooks}
 

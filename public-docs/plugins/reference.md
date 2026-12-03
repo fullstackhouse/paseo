@@ -1203,6 +1203,17 @@ export default function contribute(client: PluginClientContext) {
 ```
 
 The handler receives `PluginCommandCapabilities` (`paseo`, `rpc`, `openScreen`, `composers`, `openSettings`), `navigation.openAgent`, `navigation.openWorkspace`, and `event: { type: "opened", notificationId, data }`. Registering `onNotificationOpen` takes ownership of all notification taps for that plugin. On cold launch from a notification tap, Paseo waits for the target host's plugin catalog to finish loading before invoking your handler; if the plugin has no registered handler, every registered handler throws, or the catalog cannot load in time, Paseo falls back to the notification's declarative `open` target. See `plugin-examples/notifications`.
+### Server filesystem paths {#server-filesystem-paths}
+
+`server.paths` provides host-local absolute paths: `source` is the installed plugin directory;
+`data` is the plugin's storage directory, `<PASEO_HOME>/plugin-data/<plugin-id>`. Read bundled
+resources from `source`. The host doesn't create `data`; create it with the permissions your files
+need. It survives plugin reloads and removal; keep credentials in the operating system's credential
+store.
+
+`paths` is optional for older hosts. If your plugin requires it, check once at startup and ask the
+user to update the host when it is absent. Use the [settings API](#settings-screens) for typed
+settings shared with clients.
 
 ## Lifecycle hooks
 
