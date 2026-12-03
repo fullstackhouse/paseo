@@ -114,7 +114,8 @@ const RAW_STORED_AGENT_SCHEMA = z.object({
    * FSH fork: the agent's last turn stopped on a usage or spend limit. `account` groups agents
    * that share the limit (see limit-resume); `retryAt` is when Paseo next tries the account.
    * Survives restarts and snapshots; limit-resume clears it when it resumes the agent or the
-   * agent's next turn ends on anything but a limit.
+   * agent's next turn ends on anything but a limit; restart recovery clears it for an agent still
+   * running at a graceful stop.
    */
   limitWait: z.object({ account: z.string(), since: z.string(), retryAt: z.string() }).optional(),
   owner: AgentOwnerSchema.optional(),
@@ -145,7 +146,7 @@ function carryInterruption(
   record.resumeOnStartup =
     existing?.resumeOnStartup &&
     ((lifecycle !== "idle" && lifecycle !== "error") || hasInterruptedWork);
-  // FSH: limit-resume alone sets and clears a limit wait.
+  // FSH: a limit wait is set and cleared explicitly (limit-resume, restart recovery), never by a snapshot.
   if (existing?.limitWait) record.limitWait = existing.limitWait;
   if (lifecycle === "running") return;
   if (existing?.interruptedWork) record.interruptedWork = existing.interruptedWork;

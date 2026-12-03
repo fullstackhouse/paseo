@@ -2115,12 +2115,14 @@ export async function createPaseoDaemon(
             await pluginRuntime.start();
             providerSnapshotManager.settlePluginProviders();
             restartRecovery.resumePending();
-            // Waits stored before the restart follow the restart-recovery setting, which seeded
-            // dev homes turn off so copied agents are never prompted.
-            if (daemonConfigStore.get().resumeOnStartup !== false)
-              void limitResume
-                .start()
-                .catch((err) => logger.error({ err }, "Limit resume failed to start"));
+            // Waits stored before the restart follow the restart-recovery setting. Seeded dev
+            // homes turn it off, and their copied waits are dropped so those agents are never
+            // prompted.
+            void (
+              daemonConfigStore.get().resumeOnStartup !== false
+                ? limitResume.start()
+                : limitResume.discardStored()
+            ).catch((err) => logger.error({ err }, "Limit resume failed to start"));
             await finishSubscriptions.start();
             await changeRequestWatches.start();
             wsServer.beginAcceptingConnections();

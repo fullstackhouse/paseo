@@ -48,16 +48,19 @@ There is no setting. Code: `packages/server/src/server/agent/limit-resume/`.
   probe.
 - **Probe, then the rest.** At the reset (plus a minute) the longest-waiting agent is resumed
   alone. If no limit refusal comes back within two minutes, or its turn completes, the others
-  follow five seconds apart. A new refusal re-arms the waiter from the new reset instead.
+  follow five seconds apart. A new refusal re-arms the waiter from the new reset instead, never
+  sooner than five minutes, so a reset that already passed (clock skew, a limit lifted late)
+  doesn't re-probe back to back.
 - **Reset time.** Claude's `rate_limit_event` with status (or overage status) `rejected` gives it;
   otherwise it is read from the error text (`resets Dec 7 at 2pm (Europe/Warsaw)`, Codex's `try
 again at 3:05 PM`). With none, or behind a spend cap, the account is probed every 30 minutes, so
   raising the cap is picked up without waiting for the plan window.
-- **Early release.** Any turn that completes on the account releases its waiting agents.
+- **Early release.** Any turn that completes on the account starts a probe early. It doesn't
+  release everyone at once: a turn accepted just before the limit hit can complete after it.
 - **Restarts.** `limitWait` survives restarts, and restart recovery leaves those agents alone.
   One still running at a graceful stop (resumed by hand) loses its wait and gets the restart
   resume instead; a new refusal marks it again. Startup re-arms stored waits only when restart
-  recovery is on, so seeded dev homes never prompt copied agents.
+  recovery is on; otherwise it drops them, so seeded dev homes never prompt copied agents.
 - The agent stays on its provider. Paseo never switches harness or provider because of a limit.
 
 ## Runtime residency

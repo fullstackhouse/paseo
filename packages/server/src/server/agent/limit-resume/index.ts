@@ -5,8 +5,8 @@ import { parseLimitReset } from "./limit-text.js";
 // FSH fork: resumes agents whose turn stopped on a usage or spend limit once the limit lifts.
 // One waiter per account. At the retry time it resumes one agent as a probe. If the probe gets
 // through, the rest follow a few seconds apart; if it hits the limit again, the waiter re-arms
-// from the new reset. Any successful turn on the account releases the waiting agents early,
-// which catches a spend cap raised by hand. The wait lives on the agent record (`limitWait`), so
+// from the new reset (never sooner than MIN_RETRY_MS). Any successful turn on the account starts a
+// probe early, which catches a spend cap raised by hand. The wait lives on the agent record (`limitWait`), so
 // a daemon restart re-arms it. An agent never moves to another provider because of a limit.
 
 /** Reset times are printed to the hour or minute; trying right on them can still be refused. */
@@ -15,6 +15,11 @@ export const RESET_GRACE_MS = 60_000;
 export const SLOW_PROBE_MS = 30 * 60_000;
 /** A probe still not refused by then got through: a refusal comes back within seconds. */
 export const PROBE_SETTLE_MS = 2 * 60_000;
+/**
+ * The soonest a refused account is tried again. A reset that already passed (clock skew, a
+ * provider late to lift its limit) would otherwise re-probe back to back.
+ */
+export const MIN_RETRY_MS = 5 * 60_000;
 /** Gap between resumes once the account works again. */
 export const STAGGER_MS = 5_000;
 // setTimeout overflows past ~24.8 days; longer waits re-arm in steps.
@@ -87,6 +92,7 @@ export function createLimitResume(deps: Dependencies) {
     const waiter = waiterFor(account);
     const generation = stop(waiter);
     if (closed) return;
+    if (!Number.isFinite(retryAt)) retryAt = Date.now() + SLOW_PROBE_MS;
     const delay = Math.min(Math.max(retryAt - Date.now(), 0), MAX_TIMER_MS);
     later(account, generation, delay, async () =>
       retryAt <= Date.now() ? probe(account) : arm(account, retryAt),
@@ -160,10 +166,21 @@ export function createLimitResume(deps: Dependencies) {
     const reset = resetsAt ? Date.parse(resetsAt) + RESET_GRACE_MS : Number.NaN;
     const slow = now + SLOW_PROBE_MS;
     if (Number.isNaN(reset)) return slow;
-    return SPEND_LIMIT.test(end.error) ? Math.min(reset, slow) : Math.max(reset, now);
+    const target = SPEND_LIMIT.test(end.error) ? Math.min(reset, slow) : reset;
+    return Math.max(target, now + MIN_RETRY_MS);
   }
 
   return {
+    /**
+     * Drop the waits stored on agent records instead of re-arming them: restart recovery is off,
+     * or the records were copied from another home (a seeded dev home), whose agents must never
+     * be prompted from here.
+     */
+    async discardStored() {
+      for (const record of await deps.storage.listAll())
+        if (record.limitWait) await deps.storage.setLimitWait(record.id, undefined);
+    },
+
     /** Re-arm the waits stored on agent records (after a daemon restart). */
     async start() {
       const newest = new Map<string, NonNullable<StoredAgentRecord["limitWait"]>>();
@@ -196,7 +213,12 @@ export function createLimitResume(deps: Dependencies) {
         if (waiter?.probe === end.agentId) arm(end.account, Date.now() + SLOW_PROBE_MS);
         return;
       }
-      if (waiter) void release(end.account).catch((error) => deps.report(end.agentId, error));
+      if (!waiter) return;
+      // The probe got through: the rest follow. Any other completed turn only starts a probe,
+      // since it may have been accepted just before the limit hit.
+      if (waiter.probe === end.agentId)
+        void release(end.account).catch((error) => deps.report(end.agentId, error));
+      else if (!waiter.probe) arm(end.account, Date.now());
     },
 
     close() {

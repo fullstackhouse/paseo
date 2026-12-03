@@ -44,9 +44,11 @@ export function parseLimitReset(
     }
     return null;
   }
+  // A time up to an hour ago just passed (printed to the minute, read seconds later); earlier
+  // than that it means tomorrow.
   for (const offsetDays of [0, 1]) {
     const at = zonedTime(today.year, today.month, today.day + offsetDays, hour, minute, timeZone);
-    if (at > now) return new Date(at).toISOString();
+    if (at > now - 3_600_000) return new Date(at).toISOString();
   }
   return null;
 }

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { parseStoredAgentRecord, type StoredAgentRecord } from "../agent-storage.js";
 import {
   createLimitResume,
+  MIN_RETRY_MS,
   PROBE_SETTLE_MS,
   RESET_GRACE_MS,
   SLOW_PROBE_MS,
@@ -158,7 +159,7 @@ test("a probe that hits the limit again re-arms from the new reset and resumes n
   resume.close();
 });
 
-test("any successful turn on the account releases its waiting agents before the reset", async () => {
+test("any successful turn on the account probes its waiting agents before the reset", async () => {
   for (const id of ["a", "b", "other"]) await addAgent(id);
   const resume = create();
   await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY });
@@ -166,8 +167,50 @@ test("any successful turn on the account releases its waiting agents before the 
   await resume.turnEnded({ agentId: "other", account: "another", error: WEEKLY });
   await resume.turnEnded({ agentId: "fresh", account: "acct" });
   await advance(STAGGER_MS);
+  // One probe first: a turn already in flight when the limit hit can still complete.
+  expect(dispatched).toEqual([`a:${PROMPT}`]);
+  await resume.turnEnded({ agentId: "a", account: "acct" });
+  await advance(0);
   expect(dispatched).toEqual([`a:${PROMPT}`, `b:${PROMPT}`]);
   expect((await storage.get("other"))?.limitWait).toBeDefined();
+  resume.close();
+});
+
+test("a completed turn while the limit still holds costs one refused probe, not every agent", async () => {
+  for (const id of ["a", "b", "c"]) await addAgent(id);
+  const resume = create();
+  for (const id of ["a", "b", "c"])
+    await resume.turnEnded({ agentId: id, account: "acct", error: WEEKLY });
+  await resume.turnEnded({ agentId: "inflight", account: "acct" });
+  await advance(STAGGER_MS * 3);
+  expect(dispatched).toEqual([`a:${PROMPT}`]);
+  resume.close();
+});
+
+test("a refusal whose reset already passed waits before probing again", async () => {
+  await addAgent("a");
+  const resume = create();
+  const past = new Date(Date.now() - 1000).toISOString();
+  await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY, resetsAt: past });
+  await advance(MIN_RETRY_MS - 1);
+  expect(dispatched).toEqual([]);
+  await advance(1);
+  expect(dispatched).toEqual([`a:${PROMPT}`]);
+  resume.close();
+});
+
+test("without start, waits stored by an earlier daemon are cleared and never resumed", async () => {
+  const now = new Date().toISOString();
+  await addAgent("copied", {
+    limitWait: { account: "acct", since: "2026-01-01T00:00:00Z", retryAt: now },
+  });
+  await addAgent("live");
+  const resume = create();
+  await resume.discardStored();
+  expect((await storage.get("copied"))?.limitWait).toBeUndefined();
+  await resume.turnEnded({ agentId: "live", account: "acct", error: WEEKLY });
+  await advance(RESET + RESET_GRACE_MS - Date.now() + PROBE_SETTLE_MS + STAGGER_MS);
+  expect(dispatched).toEqual([`live:${PROMPT}`]);
   resume.close();
 });
 

@@ -29,6 +29,8 @@ describe("parseLimitReset", () => {
       "You've hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro) or try again at 3:05 PM.",
       "2026-12-03T15:05:00.000Z",
     ],
+    // Just passed (printed to the minute, read seconds later): that instant, not tomorrow.
+    ["You've hit your session limit · resets 9:55am (Europe/Warsaw)", "2026-12-03T08:55:00.000Z"],
   ])("%s → %s", (text, expected) => {
     expect(parseLimitReset(text, NOW, "UTC")).toBe(expected);
   });
