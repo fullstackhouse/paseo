@@ -210,6 +210,9 @@ const beforeSchemas = {
           provider: z.string(),
           cwd: z.string(),
           title: z.string().nullable(),
+          // Every field describeHookAgent sends: strict() rejects the whole request otherwise.
+          background: z.boolean(),
+          metadata: z.record(z.string(), z.custom<JsonValue>()),
         })
         .strip(),
       attention: z
