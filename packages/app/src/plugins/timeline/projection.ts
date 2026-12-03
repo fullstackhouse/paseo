@@ -66,6 +66,7 @@ function sourceTimelineItem(item: StreamItem): AgentTimelineItem | null {
         ...(item.preTokens !== undefined ? { preTokens: item.preTokens } : {}),
       };
     case "plugin":
+    case "continue_suggestion":
     case "turn_summary":
       return null;
   }

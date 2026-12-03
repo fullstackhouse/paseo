@@ -101,13 +101,15 @@ function summaryRow(
 }
 
 /**
- * Plugin rows are widgets the reader may need to act on, such as an ask's buttons. A plugin row
- * that renders an assistant message is that message, so it folds like one.
+ * Plugin rows are widgets the reader may need to act on, such as an ask's buttons, and so is a
+ * suggestion card. A plugin row that renders an assistant message is that message, so it folds
+ * like one.
  */
 function staysVisibleWhenCollapsed(item: StreamItem): boolean {
   return (
     isTurnTrigger(item) ||
     item.kind === "compaction" ||
+    item.kind === "continue_suggestion" ||
     (item.kind === "plugin" && item.sourceKind !== "assistant_message")
   );
 }

@@ -412,6 +412,7 @@ export class WorkspaceDirectory {
         ? deriveAgentStateBucket({
             status: agent.status,
             pendingPermissionCount: agent.pendingPermissions?.length ?? 0,
+            waitingSuggestionCount: agent.waitingSuggestionCount,
             requiresAttention: agent.requiresAttention,
             attentionReason: agent.attentionReason ?? null,
             backgroundWork: agent.backgroundWork,
@@ -573,6 +574,7 @@ export class WorkspaceDirectory {
         const derived = deriveAgentStateBucket({
           status: agent.status,
           pendingPermissionCount: agent.pendingPermissions?.length ?? 0,
+          waitingSuggestionCount: agent.waitingSuggestionCount,
           requiresAttention: agent.requiresAttention,
           attentionReason: agent.attentionReason ?? null,
           backgroundWork: agent.backgroundWork,

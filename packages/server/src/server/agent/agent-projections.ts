@@ -165,6 +165,7 @@ export function toAgentPayload(
       : {}),
     controls: normalizeControls(agent.controls),
     pendingPermissions: sanitizePendingPermissions(agent.pendingPermissions),
+    ...waitingSuggestionField(agent.waitingSuggestionIds),
     persistence: projectPersistenceHandleForWire(agent.persistence),
     title: options?.title ?? null,
     labels: agent.labels,
@@ -670,4 +671,10 @@ function sanitizeRuntimeInfo(
     };
   }
   return sanitized;
+}
+
+function waitingSuggestionField(ids: readonly string[] | undefined): {
+  waitingSuggestionCount?: number;
+} {
+  return ids?.length ? { waitingSuggestionCount: ids.length } : {};
 }

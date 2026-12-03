@@ -42,6 +42,7 @@ export function buildWorkspaceAgentActivityIndex(
       status: workspaceAgentStatus(agent),
       backgroundWork: agent.backgroundWork,
       pendingPermissionCount: agent.pendingPermissions.length,
+      waitingSuggestionCount: agent.waitingSuggestionCount,
       requiresAttention: agent.requiresAttention,
       attentionReason: agent.attentionReason,
     });

@@ -64,4 +64,24 @@ describe("buildContinueWorkspaceOptions", () => {
     });
     expect(options.agent).not.toHaveProperty("images");
   });
+
+  it("sends an agent's briefing as the new agent's prompt under the suggestion's key", () => {
+    const options = buildContinueWorkspaceOptions({
+      target: {
+        ...TARGET,
+        source: { ...TARGET.source, suggestion: { id: "sug_1", hints: null } },
+        context: "Profile the nightly import on the GPU box.",
+      },
+      images: [],
+    });
+    expect(options).toEqual({
+      idempotencyKey: "continue-on-host:work-box:agent-1:suggestion:sug_1:0",
+      source: { kind: "worktree", cwd: "/Users/me/src/shop-api", projectId: "prj-1" },
+      firstAgentContext: { prompt: "Profile the nightly import on the GPU box.", attachments: [] },
+      agent: {
+        config: { provider: "claude", cwd: "/Users/me/src/shop-api", model: "opus" },
+        initialPrompt: "Profile the nightly import on the GPU box.",
+      },
+    });
+  });
 });

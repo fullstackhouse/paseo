@@ -158,7 +158,8 @@ function mergeIdentityEntries(existing: WorkingEntry, entry: WorkingEntry): Work
         ...mergeIdentityMetadata(existing, entry, "tool_lifecycle"),
       };
     case "plugin":
-      if (existing.item.type !== "plugin") return null;
+    case "continue_on_host":
+      if (existing.item.type !== entry.item.type) return null;
       return {
         ...entry,
         seqStart: existing.seqStart,

@@ -11,6 +11,8 @@ Call `list_hosts` to discover the calling daemon (`self`) and its registered des
 
 `create_workspace`, `list_workspaces`, `create_agent`, `send_agent_prompt`, `get_agent_status`, `get_agent_activity`, and `list_agents` accept `serverId`. Omit it for the calling daemon. Other MCP tools operate on the calling daemon.
 
+Work that must run on another machine: call `list_hosts`; if the destination is there, delegate with `create_agent` and its `serverId`; otherwise call `suggest_continue_on_host` with the whole briefing as `prompt`, and the human starts it there from the app.
+
 Keep an agent's `{ serverId, agentId }` together. For example, call `send_agent_prompt` with:
 
 ```json

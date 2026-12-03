@@ -43,6 +43,32 @@ export function buildContinueWorkspaceOptions(input: {
 }): CreateWorkspaceRequestOptions {
   const { target } = input;
   const { project } = target;
+  const suggestionId = target.source.suggestion?.id ?? null;
+  const idempotencyKey = deriveContinueRequestKey({
+    sourceServerId: target.source.serverId,
+    agentId: target.source.agentId,
+    boundary: target.source.boundary,
+    attempt: target.attempt,
+    suggestionId,
+  });
+  const workspaceSource: CreateWorkspaceRequestOptions["source"] =
+    target.where === "worktree"
+      ? { kind: "worktree", cwd: project.rootPath, projectId: project.projectId }
+      : { kind: "directory", path: project.rootPath, projectId: project.projectId };
+  const config = {
+    provider: target.agent.provider,
+    cwd: project.rootPath,
+    model: target.agent.model,
+  };
+  if (suggestionId) {
+    // An agent's briefing is a prompt, not history: the new agent acts on it.
+    return {
+      idempotencyKey,
+      source: workspaceSource,
+      firstAgentContext: { prompt: target.context, attachments: [] },
+      agent: { config, initialPrompt: target.context },
+    };
+  }
   const history: AgentAttachment = {
     type: "text",
     mimeType: "text/plain",
@@ -51,19 +77,11 @@ export function buildContinueWorkspaceOptions(input: {
     text: target.context,
   };
   return {
-    idempotencyKey: deriveContinueRequestKey({
-      sourceServerId: target.source.serverId,
-      agentId: target.source.agentId,
-      boundary: target.source.boundary,
-      attempt: target.attempt,
-    }),
-    source:
-      target.where === "worktree"
-        ? { kind: "worktree", cwd: project.rootPath, projectId: project.projectId }
-        : { kind: "directory", path: project.rootPath, projectId: project.projectId },
+    idempotencyKey,
+    source: workspaceSource,
     firstAgentContext: { attachments: [history] },
     agent: {
-      config: { provider: target.agent.provider, cwd: project.rootPath, model: target.agent.model },
+      config,
       attachments: [history],
       ...(input.images.length > 0 ? { images: [...input.images] } : {}),
     },

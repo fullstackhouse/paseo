@@ -113,6 +113,7 @@ export async function fetchAgentHistoryPage(input: {
       workspaceId: agent.workspaceId,
       provider: agent.provider,
       pendingPermissionCount: agent.pendingPermissions.length,
+      waitingSuggestionCount: agent.waitingSuggestionCount,
       requiresAttention: agent.requiresAttention,
       attentionReason: agent.attentionReason,
       attentionTimestamp: agent.attentionTimestamp ?? null,

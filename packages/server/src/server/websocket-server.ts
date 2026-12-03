@@ -161,7 +161,11 @@ import {
   CLIENT_SHUTDOWN_RPC_REASON,
   normalizeClientRestartRpcReason,
 } from "./lifecycle-reasons.js";
-import { CLIENT_CAPS } from "@getpaseo/protocol/client-capabilities";
+import { CLIENT_CAPS, type ClientCapability } from "@getpaseo/protocol/client-capabilities";
+import {
+  createContinueOnHostSuggestions,
+  type ContinueOnHostSuggestions,
+} from "./agent/continue-on-host.js";
 
 import type { SecurityMode } from "@getpaseo/relay/e2ee";
 import type { BrowserToolsBroker } from "./browser-tools/broker.js";
@@ -619,6 +623,7 @@ export class VoiceAssistantWebSocketServer {
   private readonly agentStorage: AgentStorage;
   private readonly messageReceipts: MessageReceipts;
   readonly agentMessages: AgentMessageDelivery;
+  readonly continueOnHost: ContinueOnHostSuggestions;
   private readonly creationService: CreationService;
   private readonly projectRegistry: ProjectRegistry;
   private readonly workspaceRegistry: WorkspaceRegistry;
@@ -824,6 +829,11 @@ export class VoiceAssistantWebSocketServer {
           { err, agentId: batch.recipientId, messageIds: batch.messageIds },
           "Agent message batch dispatch failed",
         ),
+    });
+    this.continueOnHost = createContinueOnHostSuggestions({
+      agentManager,
+      messages: () => this.agentMessages,
+      hasCapableClient: () => this.hasClientCapability(CLIENT_CAPS.continueOnHost),
     });
     this.messageReceipts = new MessageReceipts(join(paseoHome, "agent-requests"));
     this.creationService = new CreationService(
@@ -1121,6 +1131,11 @@ export class VoiceAssistantWebSocketServer {
       return;
     }
     this.sendMessageToSockets(this.sessions.keys(), message);
+  }
+
+  /** Some connected client advertises the capability. */
+  public hasClientCapability(capability: ClientCapability): boolean {
+    return this.listSessions().some((session) => session.anySourceSupports(capability));
   }
 
   public listSessions(): Session[] {
@@ -1771,6 +1786,7 @@ export class VoiceAssistantWebSocketServer {
       agentStorage: this.agentStorage,
       messageReceipts: this.messageReceipts,
       agentMessages: this.agentMessages,
+      continueOnHost: this.continueOnHost,
       creationService: this.creationService,
       projectRegistry: this.projectRegistry,
       workspaceRegistry: this.workspaceRegistry,
@@ -2204,6 +2220,8 @@ export class VoiceAssistantWebSocketServer {
         pluginThemes: true,
         pluginSettings: true,
         pluginTimelineItems: true,
+        // COMPAT(continueOnHost): FSH-only, added after v0.17.1, remove gate after 2027-06-02.
+        continueOnHost: true,
         // COMPAT(pluginSubscriptions): added in v0.15.0, remove gate after 2027-05-02.
         pluginSubscriptions: true,
         // COMPAT(pluginNotifications): FSH-only, added after v0.13.0, remove gate after 2027-05-05.

@@ -19,6 +19,11 @@ const sourceSchema = z.discriminatedUnion("kind", [
     kind: z.literal("plugin-message"),
     pluginId: z.string().min(1),
   }),
+  // The app's answer to the agent's suggest_continue_on_host: started elsewhere, or not moved.
+  z.object({
+    kind: z.literal("continue-on-host"),
+    suggestionId: z.string().min(1),
+  }),
   z.object({
     kind: z.literal("agent-message"),
     agentId: agentIdSchema,
@@ -97,6 +102,9 @@ export function formatAgentMessage(message: AgentMessage): string {
       `kind="plugin-message" source-plugin-id="${escapeXml(source.pluginId)}"`,
     );
   }
+  if (source?.kind === "continue-on-host") {
+    return `<paseo-system version="1" kind="continue-on-host" suggestion-id="${escapeXml(source.suggestionId)}" message-id="${escapeXml(message.id)}">\n${escapeXml(message.text)}\n</paseo-system>`;
+  }
   const attributes = source
     ? `kind="${source.kind}" source-agent-id="${escapeXml(source.agentId)}"`
     : 'kind="user-message"';
@@ -133,6 +141,7 @@ export function parseAgentMessage(text: string): AgentMessage | null {
     title: attributes.get("source-agent-title"),
     url: attributes.get("source-url"),
     pluginId: attributes.get("source-plugin-id"),
+    suggestionId: attributes.get("suggestion-id"),
   });
   if (!source.success) return null;
   // Updates from before quiet turns have no suffix.
@@ -246,6 +255,16 @@ function projectAgentMessage(item: AgentTimelineItem): AgentTimelineItem | null 
       clientMessageId: message.id,
       origin: { kind: "plugin", pluginId: source.pluginId },
       automated: true,
+    };
+  }
+  if (source.kind === "continue-on-host") {
+    return {
+      type: "tool_call",
+      callId: `paseo-continue-on-host:${message.id}`,
+      name: "continue_on_host_result",
+      status: "completed",
+      error: null,
+      detail: { type: "plain_text", text: message.text, icon: "sparkles" },
     };
   }
   if (source.kind === "change-request-update") {

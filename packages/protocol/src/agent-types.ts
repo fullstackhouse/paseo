@@ -397,6 +397,29 @@ export interface PluginTimelineItem {
   data: JsonValue;
 }
 
+/** The agent's preselection for the Continue on another host sheet; never binding. */
+export interface ContinueOnHostHints {
+  host?: string;
+  project?: string;
+  provider?: string;
+}
+
+/**
+ * An agent's suggestion to continue its work on another host (`suggest_continue_on_host`).
+ * Rows with the same `suggestionId` replace each other: waiting, then started or dismissed.
+ * `version` bumps when an app needs new code to start one; older apps then ask for an update.
+ */
+export interface ContinueOnHostTimelineItem {
+  type: "continue_on_host";
+  suggestionId: string;
+  version: number;
+  prompt: string;
+  hints?: ContinueOnHostHints;
+  status: "waiting" | "started" | "dismissed";
+  /** Set when started: the destination's label and the new agent's id, nothing else. */
+  started?: { hostLabel: string; agentId: string };
+}
+
 export interface AgentTaskItem {
   text: string;
   completed: boolean;
@@ -438,7 +461,8 @@ export type AgentTimelineItem =
       message: string;
     }
   | CompactionTimelineItem
-  | PluginTimelineItem;
+  | PluginTimelineItem
+  | ContinueOnHostTimelineItem;
 
 export type AgentStreamEvent =
   | { type: "thread_started"; sessionId: string; provider: AgentProvider }

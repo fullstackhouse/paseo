@@ -87,6 +87,7 @@ export function projectAgentSnapshot(agent: Agent): AgentSnapshotPayload {
     currentModeId: agent.currentModeId,
     availableModes: agent.availableModes,
     pendingPermissions: agent.pendingPermissions,
+    ...waitingSuggestionField(agent.waitingSuggestionCount),
     persistence: agent.persistence,
     ...(agent.runtimeInfo ? { runtimeInfo: agent.runtimeInfo } : {}),
     ...(agent.usageScopeKey ? { usageScopeKey: agent.usageScopeKey } : {}),
@@ -146,6 +147,7 @@ export function normalizeAgentSnapshot(snapshot: AgentSnapshotPayload, serverId:
     currentModeId: snapshot.currentModeId,
     availableModes: snapshot.availableModes ?? [],
     pendingPermissions: snapshot.pendingPermissions ?? [],
+    ...waitingSuggestionField(snapshot.waitingSuggestionCount),
     persistence: snapshot.persistence ?? null,
     runtimeInfo: snapshot.runtimeInfo,
     usageScopeKey: snapshot.usageScopeKey,
@@ -168,4 +170,8 @@ export function normalizeAgentSnapshot(snapshot: AgentSnapshotPayload, serverId:
     labels: snapshot.labels,
     metadata: snapshot.metadata,
   };
+}
+
+function waitingSuggestionField(count: number | undefined): { waitingSuggestionCount?: number } {
+  return count ? { waitingSuggestionCount: count } : {};
 }

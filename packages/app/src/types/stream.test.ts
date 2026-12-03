@@ -157,6 +157,44 @@ describe("plugin timeline rows", () => {
   });
 });
 
+describe("continue-on-host suggestion rows", () => {
+  it("updates the card in place when the suggestion's outcome arrives", () => {
+    const suggestion = {
+      type: "continue_on_host" as const,
+      suggestionId: "sug_1",
+      version: 1,
+      prompt: "Profile the import on the GPU box.",
+      status: "waiting" as const,
+    };
+    const waiting = reduceStreamUpdate(
+      [],
+      { type: "timeline", provider: "claude", item: suggestion },
+      new Date(1),
+    );
+    const started = reduceStreamUpdate(
+      waiting,
+      {
+        type: "timeline",
+        provider: "claude",
+        item: {
+          ...suggestion,
+          status: "started",
+          started: { hostLabel: "MacBook", agentId: "b1" },
+        },
+      },
+      new Date(2),
+    );
+
+    expect(started).toHaveLength(1);
+    expect(started[0]).toMatchObject({
+      kind: "continue_suggestion",
+      id: timelineItemIdentity(suggestion),
+      status: "started",
+      started: { hostLabel: "MacBook", agentId: "b1" },
+    });
+  });
+});
+
 describe("user message identity", () => {
   it("replaces provisional optimistic turn membership with canonical membership", () => {
     const optimistic = createUserMessage({

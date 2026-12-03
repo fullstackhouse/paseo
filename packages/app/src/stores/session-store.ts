@@ -100,6 +100,8 @@ export interface Agent {
   currentModeId: string | null;
   availableModes: AgentMode[];
   pendingPermissions: AgentPermissionRequest[];
+  /** Continue on another host suggestions waiting on you. */
+  waitingSuggestionCount?: number;
   persistence: AgentPersistenceHandle | null;
   runtimeInfo?: AgentRuntimeInfo;
   usageScopeKey?: string;
@@ -2045,6 +2047,7 @@ export const useSessionStore = create<SessionStore>()(
             cwd: agent.cwd,
             provider: agent.provider,
             pendingPermissionCount: agent.pendingPermissions.length,
+            waitingSuggestionCount: agent.waitingSuggestionCount,
             requiresAttention: agent.requiresAttention ?? false,
             attentionReason: agent.attentionReason ?? null,
             attentionTimestamp: agent.attentionTimestamp ?? null,

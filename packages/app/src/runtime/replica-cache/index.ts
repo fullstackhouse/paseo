@@ -179,6 +179,22 @@ const StoredTimelineItemSchema = z.discriminatedUnion("kind", [
     version: z.number().int().positive(),
     data: PluginTimelineDataSchema,
   }),
+  z.strictObject({
+    ...TimelineItemBaseShape,
+    kind: z.literal("continue_suggestion"),
+    suggestionId: z.string(),
+    version: z.number(),
+    prompt: z.string(),
+    hints: z
+      .strictObject({
+        host: z.string().optional(),
+        project: z.string().optional(),
+        provider: z.string().optional(),
+      })
+      .optional(),
+    status: z.enum(["waiting", "started", "dismissed"]),
+    started: z.strictObject({ hostLabel: z.string(), agentId: z.string() }).optional(),
+  }),
 ]);
 
 const AgentCapabilitiesSchema = z.strictObject({
@@ -547,6 +563,17 @@ function serializeTimelineItem(item: StreamItem): StoredTimelineItem | null {
         version: item.version,
         data: item.data,
       };
+    case "continue_suggestion":
+      return {
+        ...base,
+        kind: item.kind,
+        suggestionId: item.suggestionId,
+        version: item.version,
+        prompt: item.prompt,
+        hints: item.hints,
+        status: item.status,
+        started: item.started,
+      };
     // A folded turn's summary row is presentation, not timeline.
     case "turn_summary":
       return null;
@@ -568,11 +595,24 @@ function deserializeTimelineItem(item: StoredTimelineItem): StreamItem {
       data: item.data,
     };
   }
+  if (item.kind === "continue_suggestion") return deserializeContinueSuggestion(item);
   return deserializeBuiltinTimelineItem(item);
 }
 
+function deserializeContinueSuggestion(
+  item: Extract<StoredTimelineItem, { kind: "continue_suggestion" }>,
+): StreamItem {
+  const { timelineCursor, turnId, timestamp, ...fields } = item;
+  return {
+    ...fields,
+    ...(timelineCursor ? { timelineCursor } : {}),
+    ...(turnId ? { turnId } : {}),
+    timestamp: new Date(timestamp),
+  };
+}
+
 function deserializeBuiltinTimelineItem(
-  item: Exclude<StoredTimelineItem, { kind: "plugin" }>,
+  item: Exclude<StoredTimelineItem, { kind: "plugin" | "continue_suggestion" }>,
 ): StreamItem {
   const base = {
     id: item.id,

@@ -183,6 +183,7 @@ async function connect(input: {
   timelineReplacementInvalidation?: boolean;
   timelineNotifications?: boolean;
   pluginTimelineItems?: boolean;
+  continueOnHost?: boolean;
   workspaceSetupBlocked?: boolean;
   ownedSubscriptions?: boolean;
 }): Promise<ConnectedClient> {
@@ -198,6 +199,7 @@ async function connect(input: {
       [CLIENT_CAPS.ownedSubscriptions]: input.ownedSubscriptions ?? false,
       [CLIENT_CAPS.selectiveAgentTimeline]: input.selective,
       [CLIENT_CAPS.pluginTimelineItems]: input.pluginTimelineItems ?? false,
+      ...(input.continueOnHost ? { [CLIENT_CAPS.continueOnHost]: true } : {}),
       [CLIENT_CAPS.workspaceSetupBlocked]: input.workspaceSetupBlocked ?? false,
       ...(input.timelineNotifications === undefined
         ? {}
@@ -884,3 +886,96 @@ function rewindMessageId(
     throw new Error("Expected rewind target");
   return target.item.messageId;
 }
+
+test("continue-on-host suggestions reach only capable apps and record the first result", async () => {
+  await startDaemonWithMockAgents();
+  const app = await connect({ clientId: "coh-app", selective: false, continueOnHost: true });
+  const cli = await connect({ clientId: "coh-cli", selective: false });
+  expect(app.client.getLastServerInfoMessage()?.features?.continueOnHost).toBe(true);
+  const agent = await app.client.createAgent({
+    provider: "mock",
+    cwd: "/tmp",
+    title: "Suggests a move",
+    model: "ten-second-stream",
+  });
+  app.clear();
+  cli.clear();
+
+  await daemon.daemon.agentManager.appendTimelineItem(agent.id, {
+    type: "continue_on_host",
+    suggestionId: "sug_1",
+    version: 1,
+    prompt: "Sign up for the trial in a browser and walk checkout.",
+    hints: { host: "MacBook" },
+    status: "waiting",
+  });
+  await daemon.daemon.agentManager.appendTimelineItem(agent.id, {
+    type: "assistant_message",
+    text: "Visible to every client",
+  });
+  await Promise.all([app.barrier("coh-app"), cli.barrier("coh-cli")]);
+  const liveItems = (connected: ConnectedClient) =>
+    connected.messages.flatMap((message) =>
+      message.type === "agent_stream" && message.payload.event.type === "timeline"
+        ? [message.payload.event.item]
+        : [],
+    );
+  expect(liveItems(app).some((item) => item.type === "continue_on_host")).toBe(true);
+  expect(liveItems(cli).some((item) => item.type === "continue_on_host")).toBe(false);
+  expect(liveItems(cli)).toContainEqual(
+    expect.objectContaining({ type: "assistant_message", text: "Visible to every client" }),
+  );
+  const cliTimeline = await cli.client.fetchAgentTimeline(agent.id, { direction: "tail" });
+  expect(cliTimeline.entries.some((entry) => entry.item.type === "continue_on_host")).toBe(false);
+
+  // While it waits, the agent needs you.
+  expect(daemon.daemon.agentManager.getAgent(agent.id)?.waitingSuggestionIds).toEqual(["sug_1"]);
+
+  const started = await app.client.reportContinueOnHostResult({
+    agentId: agent.id,
+    suggestionId: "sug_1",
+    outcome: { kind: "started", hostLabel: "MacBook", agentId: "agent-on-b" },
+  });
+  expect(started.status).toBe("started");
+  const repeat = await app.client.reportContinueOnHostResult({
+    agentId: agent.id,
+    suggestionId: "sug_1",
+    outcome: { kind: "dismissed" },
+  });
+  expect(repeat.status).toBe("started");
+  await expect(
+    app.client.reportContinueOnHostResult({
+      agentId: agent.id,
+      suggestionId: "sug_missing",
+      outcome: { kind: "dismissed" },
+    }),
+  ).rejects.toThrow("Unknown suggestion 'sug_missing'");
+  expect(daemon.daemon.agentManager.getAgent(agent.id)?.waitingSuggestionIds).toBeUndefined();
+
+  // The card's row reads started, and the agent got exactly one message saying where.
+  const timeline = await app.client.fetchAgentTimeline(agent.id, {
+    direction: "tail",
+    projection: "projected",
+  });
+  const cards = timeline.entries.filter((entry) => entry.item.type === "continue_on_host");
+  expect(cards).toHaveLength(1);
+  expect(cards[0]?.item).toMatchObject({
+    status: "started",
+    started: { hostLabel: "MacBook", agentId: "agent-on-b" },
+  });
+  await expect
+    .poll(
+      async () => {
+        const rows = await daemon.daemon.agentManager.getTimelineRows(agent.id);
+        return rows.flatMap((row) =>
+          row.item.type === "tool_call" && row.item.name === "continue_on_host_result"
+            ? [row.item.detail]
+            : [],
+        );
+      },
+      { timeout: 10_000 },
+    )
+    .toEqual([
+      { type: "plain_text", text: "Started on MacBook: agent agent-on-b", icon: "sparkles" },
+    ]);
+});

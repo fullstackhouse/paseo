@@ -559,6 +559,8 @@ interface ManagedAgentBase {
   labels: Record<string, string>;
   /** Plugin-owned data. Paseo persists and forwards it and never reads a key. */
   metadata: AgentMetadata;
+  /** Continue on another host suggestions waiting on you, from this agent's timeline. */
+  waitingSuggestionIds?: readonly string[];
 }
 
 type ManagedAgentWithSession = ManagedAgentBase & {
@@ -3395,6 +3397,10 @@ export class AgentManager {
     item = limitAgentTimelineItemContent(item);
     this.touchUpdatedAt(agent);
     const row = this.recordTimeline(agentId, item);
+    if (item.type === "continue_on_host") {
+      agent.waitingSuggestionIds = applySuggestionStatus(agent.waitingSuggestionIds, item);
+      this.emitState(agent, { persist: false });
+    }
     this.dispatchStream(
       agentId,
       {
@@ -4801,6 +4807,9 @@ export class AgentManager {
       this.runtimeCleanupIdentities.set(session, Object.freeze({ openedAt: Date.now() }));
       this.agents.set(resolvedAgentId, managed);
       registered = true;
+      managed.waitingSuggestionIds = collectWaitingSuggestions(
+        this.timelineStore.getItems(resolvedAgentId),
+      );
       // Initialize previousStatus to track transitions
       this.previousStatuses.set(resolvedAgentId, managed.lifecycle);
       if (session.initialTimeline?.length) {
@@ -7173,4 +7182,24 @@ function withoutMcpServers(config: AgentSessionConfig, names: string[]): AgentSe
         ? { ...config.toolPolicy, preapproved }
         : undefined,
   };
+}
+
+/** The suggestions whose newest row still waits on you. */
+function collectWaitingSuggestions(
+  items: readonly AgentTimelineItem[],
+): readonly string[] | undefined {
+  let waiting: readonly string[] | undefined;
+  for (const item of items) {
+    if (item.type === "continue_on_host") waiting = applySuggestionStatus(waiting, item);
+  }
+  return waiting;
+}
+
+function applySuggestionStatus(
+  waiting: readonly string[] | undefined,
+  item: Extract<AgentTimelineItem, { type: "continue_on_host" }>,
+): readonly string[] | undefined {
+  const next = (waiting ?? []).filter((id) => id !== item.suggestionId);
+  if (item.status === "waiting") next.push(item.suggestionId);
+  return next.length > 0 ? next : undefined;
 }
