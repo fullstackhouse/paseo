@@ -388,7 +388,7 @@ async function withLiveWorkAgent(
   }) => Promise<void>,
 ) {
   const root = await mkdtemp(join(tmpdir(), "restart-recovery-"));
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
   try {
     const storage = new AgentStorage(root, createTestLogger());
     await storage.upsert(
@@ -508,5 +508,19 @@ test("work that is live only while the event is dispatched is not saved", async 
     work.current = [];
     await storage.flush();
     expect((await storage.get("waiting"))?.liveWork).toBeUndefined();
+  });
+});
+
+test("deleting an agent while finished work is in its grace period leaves no timer behind", async () => {
+  await withLiveWorkAgent(async ({ storage, work, start }) => {
+    const recovery = start();
+    recovery.observeLiveWork("waiting");
+    await storage.flush();
+    work.current = [];
+    recovery.observeLiveWork("waiting");
+    await storage.flush();
+    await storage.remove("waiting");
+    await vi.advanceTimersByTimeAsync(2 * LIVE_WORK_REMOVAL_GRACE_MS);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

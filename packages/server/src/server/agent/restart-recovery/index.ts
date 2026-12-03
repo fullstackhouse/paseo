@@ -47,7 +47,7 @@ export function createRestartRecovery(deps: Dependencies) {
     // subagent as running before settling them all in the same tick.
     if (capturing || !deps.liveWork) return saved;
     const work = deps.liveWork(agentId);
-    const now = Date.now();
+    const now = performance.now();
     const previous = missingSince.get(agentId);
     const missing = new Map<string, number>();
     for (const label of saved) {
@@ -57,23 +57,34 @@ export function createRestartRecovery(deps: Dependencies) {
     }
     if (missing.size > 0) missingSince.set(agentId, missing);
     else missingSince.delete(agentId);
-    return union(work, [...missing.keys()]);
+    // Keep the saved order so an unchanged set never rewrites the record.
+    return union(
+      saved.filter((label) => work.includes(label) || missing.has(label)),
+      work,
+    );
   }
   function scheduleRemoval(agentId: string) {
     clearTimeout(removals.get(agentId));
     removals.delete(agentId);
     const missing = missingSince.get(agentId);
     if (capturing || !missing) return;
-    const due = Math.min(...missing.values()) + LIVE_WORK_REMOVAL_GRACE_MS - Date.now();
+    const due = Math.min(...missing.values()) + LIVE_WORK_REMOVAL_GRACE_MS - performance.now();
     const timer = setTimeout(() => saveLiveWork(agentId), Math.max(due, 0));
     timer.unref?.();
     removals.set(agentId, timer);
   }
+  async function writeLiveWork(agentId: string) {
+    let ran = false;
+    await deps.storage.updateLiveWork(agentId, (saved) => {
+      ran = true;
+      return nextLiveWork(agentId, saved);
+    });
+    // A deleted agent's record is gone, so nothing will ever trim its pending removals.
+    if (!ran) missingSince.delete(agentId);
+    scheduleRemoval(agentId);
+  }
   function saveLiveWork(agentId: string) {
-    void deps.storage
-      .updateLiveWork(agentId, (saved) => nextLiveWork(agentId, saved))
-      .then(() => scheduleRemoval(agentId))
-      .catch((error) => deps.report(agentId, error));
+    void writeLiveWork(agentId).catch((error) => deps.report(agentId, error));
   }
   const eligible = async (record: StoredAgentRecord) =>
     !record.archivedAt && !record.internal && !record.owner && (await deps.eligible(record));
