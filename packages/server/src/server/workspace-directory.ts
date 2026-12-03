@@ -839,10 +839,8 @@ export function resolveWorkspaceRootAgent(
       return null;
     }
     const parent = activeAgentsById.get(parentAgentId);
-    if (!parent) {
-      return null;
-    }
-    if (parent.workspaceId !== current.workspaceId) {
+    // An archived or gone parent leaves no one to report to (a handoff's source): the child is root.
+    if (!parent || parent.workspaceId !== current.workspaceId) {
       return current;
     }
     seen.add(parentAgentId);

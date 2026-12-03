@@ -356,7 +356,7 @@ describe("WorkspaceDirectory", () => {
   test("uses root agent activity, not delegated child activity, for workspace status", async () => {
     const workspace = new WorkspaceStatus();
 
-    workspace.hasRootAgent({ id: "root-agent", status: "running" });
+    workspace.hasRootAgent({ id: "parent-agent", status: "running" });
     workspace.hasDelegatedAgent({
       id: "child-needs-input",
       status: "idle",
@@ -507,6 +507,23 @@ describe("WorkspaceDirectory", () => {
       status: "running",
       statusEnteredAt: "2026-03-01T12:01:00.000Z",
     });
+  });
+
+  test("an agent whose parent is archived is its workspace's root", async () => {
+    const running = new WorkspaceStatus();
+    running.hasRootAgent({ id: "parent-agent", status: "idle", archivedAt: NOW });
+    running.hasDelegatedAgent({ id: "handoff-agent", status: "idle" });
+    running.hasProviderSubagent({
+      parentAgentId: "handoff-agent",
+      status: "running",
+      updatedAt: "2026-03-01T12:01:00.000Z",
+    });
+    await expect(running.workspaceStatus()).resolves.toBe("running");
+
+    const waiting = new WorkspaceStatus();
+    waiting.hasRootAgent({ id: "parent-agent", status: "idle", archivedAt: NOW });
+    waiting.hasDelegatedAgent({ id: "handoff-agent", status: "idle", requiresAttention: true });
+    await expect(waiting.workspaceStatus()).resolves.toBe("attention");
   });
 
   test("marks running held only by an idle agent's background shells", async () => {
