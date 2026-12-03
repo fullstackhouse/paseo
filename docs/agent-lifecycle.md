@@ -42,10 +42,10 @@ An agent whose turn fails on a usage or spend limit (`classifyAgentError` says `
 marked with `limitWait` on its record and resumed with the same resume prompt once the limit lifts.
 There is no setting. Code: `packages/server/src/server/agent/limit-resume/`.
 
-- **One waiter per account.** Agents share a waiter when they run the same provider family under
-  the same login environment (`HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, API keys and tokens, base
-  URLs; hashed). Two config dirs signed in to one account get two waiters, which costs one extra
-  probe.
+- **One waiter per account.** Agents share a waiter when they run the same provider family and
+  model under the same login environment (`HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, API keys and
+  tokens, base URLs; hashed). The model is part of it because Claude's weekly limits can be per
+  model. Two config dirs signed in to one account get two waiters, which costs one extra probe.
 - **Probe, then the rest.** At the reset (plus a minute) the longest-waiting agent is resumed
   alone. If no limit refusal comes back within two minutes, or its turn completes, the others
   follow five seconds apart. A new refusal re-arms the waiter from the new reset instead, never
@@ -55,9 +55,12 @@ There is no setting. Code: `packages/server/src/server/agent/limit-resume/`.
   otherwise it is read from the error text (`resets Dec 7 at 2pm (Europe/Warsaw)`, Codex's `try
 again at 3:05 PM`). With none, or behind a spend cap, the account is probed every 30 minutes, so
   raising the cap is picked up without waiting for the plan window.
-- **Early release.** Any turn that completes on the account starts a probe early, so a raised
-  spend cap is picked up at once. It doesn't release everyone, because a turn accepted just before
-  the limit hit can complete after it. Turns completing during a release leave the release alone.
+- **Early release.** Any turn that completes on the account starts a probe early (still no sooner
+  than five minutes after the last refusal), so a raised spend cap is picked up quickly. It doesn't
+  release everyone, because a turn accepted just before the limit hit can complete after it. Turns
+  completing during a release leave the release alone.
+- **A send that fails** (the agent can't load) keeps that agent's wait, moves it to the back of the
+  line, and tries the account again in 30 minutes. It never moves on and drains the account.
 - **Restarts.** `limitWait` survives restarts, and restart recovery leaves those agents alone.
   One still running at a graceful stop (resumed by hand) loses its wait and gets the restart
   resume instead; a new refusal marks it again. Startup re-arms stored waits only when restart

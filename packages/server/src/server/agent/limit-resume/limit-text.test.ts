@@ -57,4 +57,10 @@ describe("limitAccount", () => {
     );
     expect(limitAccount("claude", base)).not.toContain("/home/a");
   });
+
+  it("keeps models apart, since Claude has per-model weekly limits", () => {
+    const base = { HOME: "/home/a" };
+    expect(limitAccount("claude", base, "opus")).not.toBe(limitAccount("claude", base, "sonnet"));
+    expect(limitAccount("claude", base, "opus")).toBe(limitAccount("claude", base, "opus"));
+  });
 });

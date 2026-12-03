@@ -1153,7 +1153,7 @@ export async function createPaseoDaemon(
     void limitResume
       .turnEnded({
         agentId,
-        account: limitAccount(agent.provider, env),
+        account: limitAccount(agent.provider, env, agent.config.model),
         error: end.error,
         resetsAt: end.limitResetsAt,
       })
@@ -2225,13 +2225,14 @@ export async function createPaseoDaemon(
     workspaceSnoozeWaker.close();
     workspaceManualGroupClearer.close();
     projectLastAgentSetupRecorder.close();
+    // Stopped before agent messages close: a probe firing after that would fail to send.
+    unsubscribeLimitResume();
+    limitResume.close();
     // Freeze both ingress and registration before taking the agent closure snapshot.
     wsServer?.prepareForShutdown();
     await changeRequestWatches.close();
     await finishSubscriptions.close();
     await wsServer?.agentMessages.close();
-    unsubscribeLimitResume();
-    limitResume.close();
     agentManager.prepareForShutdown();
     await restartRecovery.captureRunningAgents();
     await closeAllAgents(logger, agentManager);

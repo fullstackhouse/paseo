@@ -166,8 +166,9 @@ test("any successful turn on the account probes its waiting agents before the re
   await resume.turnEnded({ agentId: "b", account: "acct", error: WEEKLY });
   await resume.turnEnded({ agentId: "other", account: "another", error: WEEKLY });
   await resume.turnEnded({ agentId: "fresh", account: "acct" });
-  await advance(STAGGER_MS);
-  // One probe first: a turn already in flight when the limit hit can still complete.
+  await advance(MIN_RETRY_MS);
+  // One probe first, once the retry floor since the last refusal has passed: a turn already in
+  // flight when the limit hit can still complete.
   expect(dispatched).toEqual([`a:${PROMPT}`]);
   await resume.turnEnded({ agentId: "a", account: "acct" });
   await advance(0);
@@ -182,7 +183,7 @@ test("a completed turn while the limit still holds costs one refused probe, not 
   for (const id of ["a", "b", "c"])
     await resume.turnEnded({ agentId: id, account: "acct", error: WEEKLY });
   await resume.turnEnded({ agentId: "inflight", account: "acct" });
-  await advance(STAGGER_MS * 3);
+  await advance(MIN_RETRY_MS + STAGGER_MS * 3);
   expect(dispatched).toEqual([`a:${PROMPT}`]);
   resume.close();
 });
@@ -286,15 +287,40 @@ test("waits survive a restart: start re-arms them, and a reset that passed fires
   resume.close();
 });
 
-test("a probe that can't be sent drops that agent and probes the next", async () => {
+test("a probe that can't be sent keeps its wait, moves to the back, and the account retries later", async () => {
   for (const id of ["a", "b"]) await addAgent(id);
   failDispatch.add("a");
+  failDispatch.add("b");
   const resume = create();
   await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY });
+  await advance(1000);
   await resume.turnEnded({ agentId: "b", account: "acct", error: WEEKLY });
-  await advance(RESET + RESET_GRACE_MS - Date.now());
+  await advance(RESET + RESET_GRACE_MS - Date.now() + STAGGER_MS);
+  // One failed send: no cascade through the account, and no wait erased.
+  expect((await storage.get("a"))?.limitWait?.account).toBe("acct");
+  expect((await storage.get("b"))?.limitWait?.account).toBe("acct");
+  failDispatch.clear();
+  await advance(SLOW_PROBE_MS);
+  // "a" went to the back of the line, so "b" probes next.
   expect(dispatched).toEqual([`b:${PROMPT}`]);
-  expect((await storage.get("a"))?.limitWait).toBeUndefined();
+  resume.close();
+});
+
+test("a completed turn soon after a refusal waits out the retry floor", async () => {
+  for (const id of ["a", "b"]) await addAgent(id);
+  const resume = create();
+  const far = new Date(Date.now() + 3 * 86_400_000).toISOString();
+  await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY, resetsAt: far });
+  await resume.turnEnded({ agentId: "b", account: "acct", error: WEEKLY, resetsAt: far });
+  await resume.turnEnded({ agentId: "x", account: "acct" });
+  await advance(MIN_RETRY_MS);
+  expect(dispatched).toEqual([`a:${PROMPT}`]);
+  await resume.turnEnded({ agentId: "a", account: "acct", error: WEEKLY, resetsAt: far });
+  await resume.turnEnded({ agentId: "y", account: "acct" });
+  await advance(MIN_RETRY_MS - 1);
+  expect(dispatched).toEqual([`a:${PROMPT}`]);
+  await advance(1);
+  expect(dispatched).toEqual([`a:${PROMPT}`, `b:${PROMPT}`]);
   resume.close();
 });
 

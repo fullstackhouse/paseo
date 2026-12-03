@@ -114,16 +114,25 @@ const LOGIN_ENV =
   /^(HOME|USERPROFILE|CLAUDE_CONFIG_DIR|CODEX_HOME|.+_API_KEY|.+_AUTH_TOKEN|.+_OAUTH_TOKEN|.+_BASE_URL)$/;
 
 /**
- * Which account a usage limit belongs to: agents of one provider family running under the same
- * login share it. Two config dirs signed in to the same account count as two, which only costs
+ * Which account a usage limit belongs to: agents of one provider family and model running under
+ * the same login share it. Two config dirs signed in to the same account count as two, which only costs
  * an extra probe. Hashed, so no credential is stored.
  */
-export function limitAccount(provider: string, env: Readonly<Record<string, string | undefined>>) {
+export function limitAccount(
+  provider: string,
+  env: Readonly<Record<string, string | undefined>>,
+  model?: string | null,
+) {
   const family = provider.split("/")[0]!;
   const login = Object.keys(env)
     .filter((key) => LOGIN_ENV.test(key) && env[key])
     .sort()
     .map((key) => `${key}=${env[key]}`);
-  const hash = createHash("sha256").update(JSON.stringify(login)).digest("hex").slice(0, 16);
+  // Per model too: Claude's weekly limits can be per model, and a Sonnet turn that completes
+  // says nothing about an Opus limit.
+  const hash = createHash("sha256")
+    .update(JSON.stringify([login, model ?? null]))
+    .digest("hex")
+    .slice(0, 16);
   return `${family}:${hash}`;
 }

@@ -54,6 +54,10 @@ interface Waiter {
   probe?: string;
   /** A release is resuming the rest; completed turns leave it alone. */
   releasing?: boolean;
+  /** When the armed timer fires. */
+  retryAt?: number;
+  /** No probe before this: the last refusal plus MIN_RETRY_MS. */
+  notBefore?: number;
   /** Bumped by every re-arm or release, so stale timers and release loops stop. */
   generation: number;
 }
@@ -96,6 +100,7 @@ export function createLimitResume(deps: Dependencies) {
     const generation = stop(waiter);
     if (closed) return;
     if (!Number.isFinite(retryAt)) retryAt = Date.now() + SLOW_PROBE_MS;
+    waiter.retryAt = retryAt;
     const delay = Math.min(Math.max(retryAt - Date.now(), 0), MAX_TIMER_MS);
     later(account, generation, delay, async () =>
       retryAt <= Date.now() ? probe(account) : arm(account, retryAt),
@@ -138,9 +143,16 @@ export function createLimitResume(deps: Dependencies) {
       await deps.dispatch(first.id, deps.prompt());
     } catch (error) {
       deps.report(first.id, error);
-      if (waiter.generation !== generation) return;
-      stop(waiter);
-      await probe(account);
+      // Keep the wait, at the back of the line, and try the account later. Moving on to the next
+      // agent would erase every wait on the account when sends fail across the board (a missing
+      // CLI, a daemon shutting down).
+      const retryAt = Date.now() + SLOW_PROBE_MS;
+      await deps.storage.setLimitWait(first.id, {
+        account,
+        since: new Date().toISOString(),
+        retryAt: new Date(retryAt).toISOString(),
+      });
+      if (waiter.generation === generation) arm(account, retryAt);
     }
   }
 
@@ -202,6 +214,7 @@ export function createLimitResume(deps: Dependencies) {
       if (closed) return;
       if (isLimitError(end.error)) {
         const retryAt = retryAtFor({ ...end, error: end.error });
+        waiterFor(end.account).notBefore = Date.now() + MIN_RETRY_MS;
         await deps.storage.setLimitWait(end.agentId, {
           account: end.account,
           since: new Date().toISOString(),
@@ -222,7 +235,10 @@ export function createLimitResume(deps: Dependencies) {
       // since it may have been accepted just before the limit hit.
       if (waiter.probe === end.agentId)
         void release(end.account).catch((error) => deps.report(end.agentId, error));
-      else if (!waiter.probe) arm(end.account, Date.now());
+      else if (!waiter.probe) {
+        const at = Math.max(Date.now(), waiter.notBefore ?? 0);
+        if (waiter.retryAt === undefined || at < waiter.retryAt) arm(end.account, at);
+      }
     },
 
     close() {
