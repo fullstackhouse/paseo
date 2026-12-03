@@ -20,6 +20,7 @@ import {
   archiveWorkspaceWithUndo,
   presentWorkspaceDirectoryLeftBehindNotice,
   supportsWorkspaceArchiveUndo,
+  type UndoableWorkspaceArchiveClient,
 } from "@/workspace/archive-undo";
 import { parseWorkspaceRef } from "@/workspace/ref";
 import {
@@ -44,6 +45,32 @@ function purgeArchivedWorkspaceState(input: { serverId: string; workspaceId: str
   if (workspaceKey) {
     useWorkspaceLayoutStore.getState().purgeWorkspace(workspaceKey);
   }
+}
+
+/**
+ * Archives the workspace on its host, with an Undo toast where the host supports it. No confirm:
+ * callers that need the uncommitted-work warning ask first.
+ */
+export async function archiveWorkspaceRecord(input: {
+  client: UndoableWorkspaceArchiveClient;
+  workspace: WorkspaceArchiveTarget;
+  toast: ToastApi;
+  force?: boolean;
+}): Promise<void> {
+  const { client, workspace, toast, force } = input;
+  if (supportsWorkspaceArchiveUndo(workspace.serverId)) {
+    await archiveWorkspaceWithUndo({
+      client,
+      workspace,
+      force,
+      toast,
+      onArchiveCommitted: () => purgeArchivedWorkspaceState(workspace),
+    });
+    return;
+  }
+  // COMPAT(workspaceArchiveUndo): hosts before v0.15.3 cannot undo; remove after 2027-05-06.
+  await archiveWorkspaceOptimistically({ client, workspace, force });
+  purgeArchivedWorkspaceState(workspace);
 }
 
 export interface ArchiveWorkspaceInput {
@@ -192,6 +219,36 @@ function startWorkspaceArchive(request: WorkspaceArchiveRequest, confirm: Confir
   });
 }
 
+/**
+ * Archives the workspace on its host, with an Undo toast where the host supports it. No confirm:
+ * callers that need the host's warnings ask first. A host that finds a new risk rejects with
+ * `WorkspaceArchiveBlockedError`.
+ */
+export async function archiveWorkspaceOnHost(input: {
+  client: UndoableWorkspaceArchiveClient;
+  workspace: WorkspaceArchiveTarget;
+  toast: ToastApi;
+  force?: boolean;
+}): Promise<void> {
+  const { client, workspace, toast, force } = input;
+  if (supportsWorkspaceArchiveUndo(workspace.serverId)) {
+    await archiveWorkspaceWithUndo({
+      client,
+      workspace,
+      force,
+      toast,
+      onArchiveCommitted: () => purgeArchivedWorkspaceState(workspace),
+    });
+    return;
+  }
+  // COMPAT(workspaceArchiveUndo): hosts before v0.15.3 cannot undo; remove after 2027-05-06.
+  const outcome = await archiveWorkspaceOptimistically({ client, workspace, force });
+  if (outcome.status === "archived" && outcome.directoryLeftBehind) {
+    presentWorkspaceDirectoryLeftBehindNotice(toast, outcome.directoryLeftBehind);
+  }
+  purgeArchivedWorkspaceState(workspace);
+}
+
 async function archiveWorkspaceRecord(
   request: WorkspaceArchiveRequest,
   options?: { force: boolean },
@@ -206,26 +263,7 @@ async function archiveWorkspaceRecord(
   request.onSetHiding?.(true);
   try {
     request.onArchiveStarted(workspace);
-    if (supportsWorkspaceArchiveUndo(serverId)) {
-      await archiveWorkspaceWithUndo({
-        client,
-        workspace,
-        force: options?.force,
-        toast,
-        onArchiveCommitted: () => purgeArchivedWorkspaceState(workspace),
-      });
-    } else {
-      // COMPAT(workspaceArchiveUndo): hosts before v0.15.3 cannot undo; remove after 2027-05-06.
-      const outcome = await archiveWorkspaceOptimistically({
-        client,
-        workspace,
-        force: options?.force,
-      });
-      if (outcome.status === "archived" && outcome.directoryLeftBehind) {
-        presentWorkspaceDirectoryLeftBehindNotice(toast, outcome.directoryLeftBehind);
-      }
-      purgeArchivedWorkspaceState(workspace);
-    }
+    await archiveWorkspaceOnHost({ client, workspace, toast, force: options?.force });
   } catch (error) {
     if (error instanceof WorkspaceArchiveBlockedError) {
       // Something changed on the host after the inspect. The row is back; ask again with the
