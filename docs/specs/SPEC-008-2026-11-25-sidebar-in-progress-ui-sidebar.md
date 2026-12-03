@@ -1,6 +1,6 @@
 # Sidebar: work in progress — cards (S)
 
-Map: [spec-sidebar-in-progress-ui-map.md](./spec-sidebar-in-progress-ui-map.md). Spec: [spec-sidebar-in-progress.md](./spec-sidebar-in-progress.md).
+Map: [SPEC-008-2026-11-25-sidebar-in-progress-ui-map.md](./SPEC-008-2026-11-25-sidebar-in-progress-ui-map.md). Spec: [SPEC-008-2026-11-25-sidebar-in-progress.md](./SPEC-008-2026-11-25-sidebar-in-progress.md).
 
 ## Area-wide
 
