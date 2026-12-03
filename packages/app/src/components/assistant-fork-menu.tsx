@@ -1,7 +1,7 @@
 import { memo, useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
-import { Split } from "lucide-react-native";
+import { ArrowRightLeft, Split } from "lucide-react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import {
   DropdownMenu,
@@ -14,7 +14,7 @@ import { canForkOnAnotherHost } from "@/continue-on-host/form-model";
 import { useHosts } from "@/runtime/host-runtime";
 import { ICON_SIZE, type Theme } from "@/styles/theme";
 
-export type AssistantForkTarget = "tab" | "workspace" | "host";
+export type AssistantForkTarget = "tab" | "workspace" | "host" | "host-move";
 
 interface AssistantForkMenuProps {
   onFork: (target: AssistantForkTarget) => Promise<void> | void;
@@ -22,6 +22,7 @@ interface AssistantForkMenuProps {
 }
 
 const ThemedSplit = withUnistyles(Split);
+const ThemedArrowRightLeft = withUnistyles(ArrowRightLeft);
 
 const foregroundColorMapping = (theme: Theme) => ({ color: theme.colors.foreground });
 const foregroundMutedColorMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
@@ -74,6 +75,11 @@ export const AssistantForkMenu = memo(function AssistantForkMenu({
 
   const forkIcon = useMemo(
     () => <ThemedSplit size={ICON_SIZE.sm} uniProps={foregroundColorMapping} />,
+    [],
+  );
+
+  const moveIcon = useMemo(
+    () => <ThemedArrowRightLeft size={ICON_SIZE.sm} uniProps={foregroundColorMapping} />,
     [],
   );
 
@@ -131,6 +137,18 @@ export const AssistantForkMenu = memo(function AssistantForkMenu({
             testID={`${testID}-another-host`}
           >
             {t("message.actions.forkOnAnotherHost")}
+          </DropdownMenuItem>
+        ) : null}
+        {showHostTarget ? (
+          <DropdownMenuItem
+            closeOnSelect={false}
+            disabled={isLocked && pendingTarget !== "host-move"}
+            leading={moveIcon}
+            onSelect={handleSelect("host-move")}
+            status={pendingTarget === "host-move" ? "pending" : undefined}
+            testID={`${testID}-move-to-host`}
+          >
+            {t("message.actions.moveToAnotherHost")}
           </DropdownMenuItem>
         ) : null}
       </DropdownMenuContent>

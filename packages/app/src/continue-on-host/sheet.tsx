@@ -41,7 +41,12 @@ import {
 import { useSessionStore } from "@/stores/session-store";
 import { normalizeAgentSnapshot } from "@/utils/agent-snapshots";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
+import { useToast } from "@/contexts/toast-context";
+import type { ToastApi } from "@/components/toast-host";
+import { toErrorMessage } from "@/utils/error-messages";
 import { applyLegacyDaemonWorkspaceOwnership } from "@/workspace/legacy-daemon-workspaces";
+import { archiveWorkspaceRecord } from "@/workspace/use-workspace-archive";
+import { archiveMovedSource } from "./archive-source";
 import {
   CONTEXT_CHAR_LIMIT,
   openContinueForm,
@@ -61,7 +66,7 @@ import { useContinueOnHostStore } from "./store";
 const KEY_CONFLICT_ERROR = /_request_key_conflict$/;
 const LOADING_PROJECTS: ContinueProjectsLoad = { status: "loading" };
 
-/** Mounted once at the app root; opens when Fork on another host… fills the store. */
+/** Mounted once at the app root; opens when Fork or Move to another host… fills the store. */
 export function ContinueOnHostSheet(): ReactElement | null {
   const sheet = useContinueOnHostStore((state) => state.sheet);
   const close = useContinueOnHostStore((state) => state.close);
@@ -171,6 +176,36 @@ function describeFailure(input: {
   return input.t("continueOnHost.failed", { host: input.host, reason });
 }
 
+/** Runs after the sheet closes, so failures surface as a toast on the new agent. */
+function archiveSourceAfterMove(input: {
+  source: ContinueSource;
+  destinationLabel: string;
+  toast: ToastApi;
+  t: ReturnType<typeof useTranslation>["t"];
+}): void {
+  const { source, toast, t } = input;
+  if (source.intent !== "move") return;
+  const reportFailure = (reason: string) =>
+    toast.error(
+      t("continueOnHost.archiveFailed", {
+        host: input.destinationLabel,
+        source: source.hostLabel,
+        reason,
+      }),
+    );
+  const client = getHostRuntimeStore().getClient(source.serverId);
+  if (!client) {
+    reportFailure(t("sidebar.workspace.toasts.hostDisconnected"));
+    return;
+  }
+  void archiveMovedSource(source, {
+    archiveWorkspace: (workspace) => archiveWorkspaceRecord({ client, workspace, toast }),
+    archiveAgent: async (agentId) => {
+      await client.archiveAgent(agentId);
+    },
+  }).catch((error: unknown) => reportFailure(toErrorMessage(error)));
+}
+
 function OpenContinueSheet({
   source,
   visible,
@@ -183,6 +218,8 @@ function OpenContinueSheet({
   onDismiss: () => void;
 }): ReactElement {
   const { t } = useTranslation();
+  const toast = useToast();
+  const isMove = source.intent === "move";
   const hostInputs = useHostInputs();
   const model = useContinueFormModel({ source, hosts: hostInputs });
   const state = useSyncExternalStore(model.subscribe, model.getState, model.getState);
@@ -250,13 +287,23 @@ function OpenContinueSheet({
       .rememberHost({ sourceServerId: source.serverId, destinationServerId });
     onClose();
     navigateToAgent({ serverId: destinationServerId, agentId: outcome.agent.id });
-  }, [model, onClose, source]);
+    archiveSourceAfterMove({
+      source,
+      destinationLabel:
+        current.hosts.find((host) => host.serverId === destinationServerId)?.label ?? "",
+      toast,
+      t,
+    });
+  }, [model, onClose, source, t, toast]);
 
   const handleStart = useCallback(() => {
     void start();
   }, [start]);
 
-  const header = useMemo<SheetHeader>(() => ({ title: t("continueOnHost.title") }), [t]);
+  const header = useMemo<SheetHeader>(
+    () => ({ title: t(isMove ? "continueOnHost.moveTitle" : "continueOnHost.title") }),
+    [isMove, t],
+  );
   const footer = useMemo(
     () => (
       <View style={styles.footer}>
@@ -277,11 +324,11 @@ function OpenContinueSheet({
           loading={isStarting}
           testID="continue-on-host-start"
         >
-          {t("continueOnHost.start")}
+          {t(isMove ? "continueOnHost.move" : "continueOnHost.start")}
         </Button>
       </View>
     ),
-    [handleStart, isStarting, onClose, state.canStart, t],
+    [handleStart, isMove, isStarting, onClose, state.canStart, t],
   );
 
   return (
@@ -293,6 +340,13 @@ function OpenContinueSheet({
       footer={footer}
       testID="continue-on-host-sheet"
     >
+      {isMove ? (
+        <Alert
+          variant="warning"
+          description={t("continueOnHost.moveNotice", { host: source.hostLabel })}
+          testID="continue-on-host-move-notice"
+        />
+      ) : null}
       <StartBanner state={state} destinationLabel={destinationLabel} onCheckAgain={handleStart} />
       <HostField model={model} state={state} destination={destination} />
       <ProjectField model={model} state={state} destinationLabel={destinationLabel} />

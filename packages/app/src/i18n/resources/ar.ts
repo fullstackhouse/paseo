@@ -410,6 +410,7 @@ export const ar: TranslationResources = {
       forkInNewTab: "تفريع في تبويب جديد",
       forkInNewWorkspace: "تفريع في مساحة عمل جديدة",
       forkOnAnotherHost: "تفريع على مضيف آخر…",
+      moveToAnotherHost: "نقل إلى مضيف آخر…",
       forkUnavailable: "حدّث المضيف لاستخدام هذا.",
       forkMissingWorkspace: "هذا الوكيل ليس في مساحة عمل.",
       forkFailed: "فشل تفريع المحادثة",
@@ -2598,6 +2599,12 @@ export const ar: TranslationResources = {
     reasonAlreadyStarted: "هذا الدور بدأ وكيلًا هناك بإعدادات أخرى. ابدأ مرة أخرى لإنشاء وكيل جديد",
     unknown: "لم يستجب {{host}}. ربما بدأ الوكيل.",
     checkAgain: "تحقّق مرة أخرى",
+    moveTitle: "نقل إلى مضيف آخر",
+    move: "نقل الوكيل",
+    moveNotice:
+      "بمجرد بدء الوكيل الجديد، تتم أرشفة مساحة عمل هذه الدردشة على {{host}}. ادفع ما تحتاجه أولاً: يتم حذف العمل غير المحفوظ هناك.",
+    archiveFailed:
+      "بدأ على {{host}}، لكن تعذرت أرشفة مساحة العمل القديمة على {{source}}: {{reason}}",
   },
   hostLoad: {
     title: "Host load",
