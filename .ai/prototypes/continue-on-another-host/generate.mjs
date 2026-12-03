@@ -17,13 +17,13 @@ const OUT = path.dirname(fileURLToPath(import.meta.url))
 
 runAtlas({
   outDir: OUT,
-  specsDir: path.resolve(OUT, '../../../tasks'),
+  specsDir: path.resolve(OUT, '../../../docs/specs'),
   // = the directory name; comments.js must declare the same id.
   prototypeId: 'continue-on-another-host',
   title: 'Spec: continue on another host — UI atlas',
-  mapFile: 'spec-continue-on-another-host-ui-map.md',
+  mapFile: 'SPEC-010-2026-12-02-continue-on-another-host-ui-map.md',
   areaFiles: [
-    { file: 'spec-continue-on-another-host-ui-continue.md', areas: ['C', 'E'], title: 'Continue on another host', mockups: true },
+    { file: 'SPEC-010-2026-12-02-continue-on-another-host-ui-continue.md', areas: ['C', 'E'], title: 'Continue on another host', mockups: true },
   ],
   mockupAreas: ['C', 'E'],
   frameLabel: 'Phone · 390',

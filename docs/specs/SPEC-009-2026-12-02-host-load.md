@@ -1,7 +1,7 @@
 # Spec: host load
 
-Implemented in [PR #352](https://github.com/fullstackhouse/paseo/pull/352). UI: [map](./spec-host-load-ui-map.md),
-[cards](./spec-host-load-ui-load.md).
+Implemented in [PR #352](https://github.com/fullstackhouse/paseo/pull/352). UI: [map](./SPEC-009-2026-12-02-host-load-ui-map.md),
+[cards](./SPEC-009-2026-12-02-host-load-ui-load.md).
 
 ## Problem
 

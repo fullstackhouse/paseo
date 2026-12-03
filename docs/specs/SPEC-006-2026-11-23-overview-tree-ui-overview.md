@@ -1,6 +1,6 @@
 # Overview: tree and PRs — cards (O, E)
 
-Map: [spec-overview-tree-ui-map.md](./spec-overview-tree-ui-map.md). Spec: [spec-overview-tree.md](./spec-overview-tree.md).
+Map: [SPEC-006-2026-11-23-overview-tree-ui-map.md](./SPEC-006-2026-11-23-overview-tree-ui-map.md). Spec: [SPEC-006-2026-11-23-overview-tree.md](./SPEC-006-2026-11-23-overview-tree.md).
 
 ## Area-wide
 

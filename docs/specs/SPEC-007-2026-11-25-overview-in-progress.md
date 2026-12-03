@@ -2,7 +2,7 @@
 
 Status: host implementation in review (fsh PR); paseo-asks side in fullstackhouse/paseo-asks#91 · 2026-11-25 · 2026-11-25
 
-Follows [spec-overview-tree.md](spec-overview-tree.md). UI map: [spec-overview-in-progress-ui-map.md](spec-overview-in-progress-ui-map.md).
+Follows [SPEC-006-2026-11-23-overview-tree.md](SPEC-006-2026-11-23-overview-tree.md). UI map: [SPEC-007-2026-11-25-overview-in-progress-ui-map.md](SPEC-007-2026-11-25-overview-in-progress-ui-map.md).
 
 ## Problem
 
@@ -32,7 +32,7 @@ grouping (Ready to review vs Working), which may follow in a later spec.
 
 Identity → Status → Waiting on → Your move → Tree → Context → Pull requests. None of them lists a running
 agent, subagents, background shells or in-progress asks. Inventory of where in-progress work shows
-elsewhere: [UI map → Baseline](spec-overview-in-progress-ui-map.md#baseline).
+elsewhere: [UI map → Baseline](SPEC-007-2026-11-25-overview-in-progress-ui-map.md#baseline).
 
 ## Mechanism
 

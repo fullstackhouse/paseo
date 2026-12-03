@@ -1,6 +1,6 @@
 # Continue on another host
 
-Status: spec only; not built. Upstreamable: nothing here is FSH-specific. UI: [map](./spec-continue-on-another-host-ui-map.md), [cards](./spec-continue-on-another-host-ui-continue.md), atlas `.ai/prototypes/continue-on-another-host/`.
+Status: spec only; not built. Upstreamable: nothing here is FSH-specific. UI: [map](./SPEC-010-2026-12-02-continue-on-another-host-ui-map.md), [cards](./SPEC-010-2026-12-02-continue-on-another-host-ui-continue.md), atlas `.ai/prototypes/continue-on-another-host/`.
 
 ## Context
 

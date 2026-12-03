@@ -1,12 +1,12 @@
 # Overview: tree and PRs — UI map
 
-Companion to [the spec](./spec-overview-tree.md). Every view, every change to an existing screen, and how
+Companion to [the spec](./SPEC-006-2026-11-23-overview-tree.md). Every view, every change to an existing screen, and how
 you move between them.
 
 ## Navigation
 
 Overview is a tab in the Explorer sidebar on desktop and in the workspace sheet on mobile
-([docs/explorer-sidebar.md](../docs/explorer-sidebar.md)). Nothing moves in the app's menus. The tab
+([docs/explorer-sidebar.md](../explorer-sidebar.md)). Nothing moves in the app's menus. The tab
 reads top to bottom:
 
 1. Identity — title, goal (unchanged).

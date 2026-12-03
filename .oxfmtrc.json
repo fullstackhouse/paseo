@@ -16,6 +16,6 @@
     "**/*.gen.ts",
     "**/*.gen.tsx",
     ".ai/prototypes/**",
-    "tasks/*-ui-map.md"
+    "docs/specs/*-ui-map.md"
   ]
 }

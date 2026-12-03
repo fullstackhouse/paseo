@@ -1,6 +1,6 @@
 # Host load — cards (L, E)
 
-Map: [spec-host-load-ui-map.md](./spec-host-load-ui-map.md). Spec: [spec-host-load.md](./spec-host-load.md).
+Map: [SPEC-009-2026-12-02-host-load-ui-map.md](./SPEC-009-2026-12-02-host-load-ui-map.md). Spec: [SPEC-009-2026-12-02-host-load.md](./SPEC-009-2026-12-02-host-load.md).
 
 ## Area-wide
 
