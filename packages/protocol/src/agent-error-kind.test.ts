@@ -18,6 +18,9 @@ describe("classifyAgentError", () => {
 
   it.each([
     "You've hit your limit · resets 5pm (Europe/Warsaw)",
+    "You've hit your weekly limit · resets Dec 7 at 2pm (Europe/Warsaw)",
+    "You've hit your session limit · resets 5:10pm (Europe/Warsaw)",
+    "You've hit your monthly spend limit · raise it at claude.ai/settings · your weekly limit resets Dec 4 at 12pm",
     "Claude AI usage limit reached|1764000000",
     'API Error: 429 {"type":"error","error":{"type":"rate_limit_error"}}',
     "Credit balance is too low",

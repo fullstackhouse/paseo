@@ -509,6 +509,12 @@ export type AgentManagerEvent =
       timestamp?: string;
     };
 
+/** FSH: a live turn ended; `error` is set when it failed. See limit-resume. */
+export type TurnEndedListener = (
+  agentId: string,
+  end: { error?: string; limitResetsAt?: string },
+) => void;
+
 export type AgentSubscriber = (event: AgentManagerEvent) => void;
 
 export interface SubscribeOptions {
@@ -1480,6 +1486,7 @@ export class AgentManager {
     onForegroundTurnFinalized: (agentId: string) => void;
   } | null = null;
   private readonly usageListeners = new Set<UsageObservedListener>();
+  private readonly turnEndedListeners = new Set<TurnEndedListener>();
   private readonly idFactory: () => string;
   private readonly registry?: AgentStorage;
   private readonly previousStatuses = new Map<string, AgentLifecycleStatus>();
@@ -2106,6 +2113,22 @@ export class AgentManager {
   onUsageObserved(listener: UsageObservedListener): () => void {
     this.usageListeners.add(listener);
     return () => this.usageListeners.delete(listener);
+  }
+
+  /** FSH: every live turn that completed or failed, foreground or autonomous. */
+  onTurnEnded(listener: TurnEndedListener): () => void {
+    this.turnEndedListeners.add(listener);
+    return () => this.turnEndedListeners.delete(listener);
+  }
+
+  private notifyTurnEnded(agentId: string, end: Parameters<TurnEndedListener>[1]): void {
+    for (const listener of this.turnEndedListeners) {
+      try {
+        listener(agentId, end);
+      } catch (error) {
+        this.logger.error({ err: error, agentId }, "Turn end listener failed");
+      }
+    }
   }
 
   subscribe(callback: AgentSubscriber, options?: SubscribeOptions): () => void {
@@ -8675,6 +8698,7 @@ export class AgentManager {
       "agent.manager.turn.completed",
     );
     if (terminalDisposition === "stale") return;
+    this.notifyTurnEnded(agent.id, {});
     if (event.usage) {
       agent.lastUsage = { ...agent.lastUsage, ...event.usage };
     }
@@ -8795,6 +8819,11 @@ export class AgentManager {
       "handleStreamEvent: turn_failed",
     );
     if (terminalDisposition === "stale") return;
+    if (!options?.fromHistory)
+      this.notifyTurnEnded(agent.id, {
+        error: event.error,
+        ...(event.limitResetsAt ? { limitResetsAt: event.limitResetsAt } : {}),
+      });
     if (!isForegroundEvent && !agent.activeForegroundTurnId) {
       agent.lifecycle = "error";
     }

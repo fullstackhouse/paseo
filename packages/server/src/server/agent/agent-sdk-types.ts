@@ -523,6 +523,8 @@ export type AgentStreamEvent =
       code?: string;
       diagnostic?: string;
       turnId?: string;
+      /** FSH: when the usage limit that refused the turn resets (ISO), if the provider said. */
+      limitResetsAt?: string;
     }
   | {
       type: "turn_canceled";

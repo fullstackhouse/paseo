@@ -2,6 +2,8 @@ import { createRealpathAwarePathMatcher } from "../utils/path.js";
 import { unarchiveWorkspaceAgents } from "./workspace-archive-service.js";
 import { setWorkspaceBackground } from "./workspace-background.js";
 import { createRestartRecovery } from "./agent/restart-recovery/index.js";
+import { createLimitResume } from "./agent/limit-resume/index.js";
+import { limitAccount } from "./agent/limit-resume/limit-text.js";
 import { describeLiveWork } from "./agent/restart-recovery/live-work.js";
 import { sendPromptToAgent, unarchiveAgentState } from "./agent/agent-prompt.js";
 import { createChangeRequestWatches } from "./agent/change-request-watches/index.js";
@@ -1245,11 +1247,12 @@ async function assemblePaseoDaemon({
     agentStorage,
   );
   await agentStorage.initialize();
+  const resumePrompt = () => daemonConfigStore.get().resumePrompt ?? "Resume working.";
   const restartRecovery = createRestartRecovery({
     storage: agentStorage,
     settings: () => ({
       enabled: daemonConfigStore.get().resumeOnStartup !== false,
-      prompt: daemonConfigStore.get().resumePrompt ?? "Resume working.",
+      prompt: resumePrompt(),
     }),
     eligible: async (record) =>
       !record.workspaceId || !(await workspaceRegistry?.get(record.workspaceId))?.archivedAt,
@@ -1271,6 +1274,41 @@ async function assemblePaseoDaemon({
     liveWork: (agentId) => describeLiveWork(agentManager, agentId),
   });
   await restartRecovery.prepareStartup();
+  // FSH fork: agents stopped by a usage or spend limit resume once it lifts.
+  const limitResume = createLimitResume({
+    storage: agentStorage,
+    eligible: async (record) =>
+      !record.workspaceId || !(await workspaceRegistry?.get(record.workspaceId))?.archivedAt,
+    busy: (agentId) => agentManager.getAgent(agentId)?.lifecycle === "running",
+    prompt: resumePrompt,
+    dispatch: (agentId, prompt) => {
+      if (!wsServer) throw new Error("Daemon is not accepting agent messages");
+      return sendPromptToAgent({
+        agentMessages: wsServer.agentMessages,
+        agentId,
+        prompt,
+        agentManager,
+        agentStorage,
+        logger,
+        unarchive: false,
+        runOptions: { origin: { kind: "system" } },
+      });
+    },
+    report: (subject, err) => logger.error({ subject, err }, "Limit resume failed"),
+  });
+  const unsubscribeLimitResume = agentManager.onTurnEnded((agentId, end) => {
+    const agent = agentManager.getAgent(agentId);
+    if (!agent || agent.internal) return;
+    const env = agentManager.usageSession(agentId)?.env ?? { ...process.env, ...agent.launchEnv };
+    void limitResume
+      .turnEnded({
+        agentId,
+        account: limitAccount(agent.provider, env, agent.config.model),
+        error: end.error,
+        resetsAt: end.limitResetsAt,
+      })
+      .catch((err) => logger.error({ agentId, err }, "Limit resume failed"));
+  });
   // FSH fork: save live work as it changes, so a stop that skips the shutdown capture still knows.
   agentManager.subscribe(
     (event) => {
@@ -2475,6 +2513,14 @@ async function assemblePaseoDaemon({
                 restartRecovery.waitForResume(agentId, new AbortController().signal),
             });
             restartRecovery.resumePending();
+            // Waits stored before the restart follow the restart-recovery setting. Seeded dev
+            // homes turn it off, and their copied waits are dropped so those agents are never
+            // prompted.
+            void (
+              daemonConfigStore.get().resumeOnStartup !== false
+                ? limitResume.start()
+                : limitResume.discardStored()
+            ).catch((err) => logger.error({ err }, "Limit resume failed to start"));
             // Restore PR watches before subscriptions evaluate whether targets have settled.
             await changeRequestWatches.start();
             await agentSubscriptions.start();
@@ -2601,6 +2647,8 @@ async function assemblePaseoDaemon({
       scriptHealthMonitor.stop();
       getHostLoadHistory().stop();
       unsubscribeIdleRuntimeCleanup();
+      unsubscribeLimitResume();
+      limitResume.close();
       await idleRuntimeCleanup.close();
       workspaceSnoozeWaker.close();
       workspaceManualGroupClearer.close();
