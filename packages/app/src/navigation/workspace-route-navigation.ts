@@ -159,3 +159,24 @@ function flushPendingIntent(): void {
   pendingIntent = null;
   if (!dispatchHostWorkspacePopTo(route, navigation)) deps.dismissTo(route);
 }
+
+const ROUTE_CHANGE_FALLBACK_MS = 2_000;
+
+/**
+ * Runs `run` once the navigation just dispatched has committed. Removing the workspace a focused
+ * screen shows makes that screen leave for New workspace (`useLeaveRemovedWorkspace`), which
+ * replaces a navigation still in flight. Falls back after a moment when no route change comes.
+ */
+export function runAfterNextRouteChange(run: () => void): void {
+  let done = false;
+  let unsubscribe: (() => void) | undefined;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    unsubscribe?.();
+    clearTimeout(timer);
+    run();
+  };
+  const timer = setTimeout(finish, ROUTE_CHANGE_FALLBACK_MS);
+  unsubscribe = rootNavigationRef?.addListener("state", finish);
+}

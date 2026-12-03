@@ -2192,6 +2192,65 @@ export default function contribute(server) {
   }
 });
 
+it("provides worker source and data paths that survive a plugin reload", async () => {
+  const home = await mkdtemp(path.join(tmpdir(), "paseo-plugin-paths-"));
+  temporaryDirectories.push(home);
+  const marker = path.join(home, "observed.json");
+  const directory = await createPlugin(
+    "worker-paths",
+    `
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+export default function contribute(server) {
+  const { source, data } = server.paths;
+  mkdirSync(data, { recursive: true, mode: 0o700 });
+  const counterPath = join(data, "counter.json");
+  const count = existsSync(counterPath) ? JSON.parse(readFileSync(counterPath, "utf8")) + 1 : 1;
+  writeFileSync(counterPath, JSON.stringify(count), { mode: 0o600 });
+  writeFileSync(${JSON.stringify(marker)}, JSON.stringify({ source, data, count, resource: readFileSync(join(source, "resource.txt"), "utf8") }));
+  return () => {};
+}
+`,
+  );
+  await writeFile(path.join(directory, "resource.txt"), "synthetic source resource");
+  const runtime = createTestRuntime({ settingsDirectory: path.join(home, "plugin-settings") });
+  try {
+    await runtime.startPlugin("worker-paths", directory);
+    const expected = {
+      source: directory,
+      data: path.join(home, "plugin-data", "worker-paths"),
+      count: 1,
+      resource: "synthetic source resource",
+    };
+    expect(JSON.parse(await readFile(marker, "utf8"))).toEqual(expected);
+    expect(await readdir(directory)).not.toContain("counter.json");
+    await runtime.stopPluginById("worker-paths");
+    await runtime.startPlugin("worker-paths", directory);
+    expect(JSON.parse(await readFile(marker, "utf8"))).toEqual({ ...expected, count: 2 });
+  } finally {
+    await runtime.stopAll();
+  }
+});
+
+it("leaves worker paths absent when no host storage root is configured", async () => {
+  const directory = await createPlugin(
+    "worker-paths-absent",
+    `
+export default function contribute(server) {
+  if (server.paths !== undefined) throw new Error("Unexpected storage paths");
+  return () => {};
+}
+`,
+  );
+  const runtime = createTestRuntime();
+  try {
+    await runtime.startPlugin("worker-paths-absent", directory);
+    expect(runtime.catalog()).toMatchObject([{ id: "worker-paths-absent" }]);
+  } finally {
+    await runtime.stopAll();
+  }
+});
+
 const examplesDirectory = fileURLToPath(
   new URL("../../../../../plugin-examples/", import.meta.url),
 );

@@ -2,7 +2,7 @@
 
 Status: implemented in PR #143 · 2026-11-20 · reviewed: `fsh` @ 3e3340aae (`packages/app/src/panels/overview-panel.tsx`)
 
-Follows [spec-overview-v2.md](spec-overview-v2.md). Its section order stays. This spec removes what repeats and puts the
+Follows [SPEC-004-2026-11-17-overview-v2.md](SPEC-004-2026-11-17-overview-v2.md). Its section order stays. This spec removes what repeats and puts the
 four things the operator reads on entering a workspace at the top, with nothing between them.
 
 ## Context
@@ -184,7 +184,7 @@ in a workspace with several agents the row tells which one Overview describes.
 
 ## Design
 
-Storyboard: [`.ai/prototypes/overview-v3/`](../.ai/prototypes/overview-v3/index.html), 11 states at desktop and mobile. It
+Storyboard: [`.ai/prototypes/overview-v3/`](../../.ai/prototypes/overview-v3/index.html), 11 states at desktop and mobile. It
 designs from the operator's questions rather than today's components: what is this (title, goal), where does it stand
 (state word, summary), what do I do (Your move, answered in place), then one-line context. Where it differs from the
 Desired state above, the storyboard wins once approved.

@@ -1,7 +1,7 @@
 # Continue on another host — cards (C, E)
 
-Map: [spec-continue-on-another-host-ui-map.md](./spec-continue-on-another-host-ui-map.md). Spec:
-[spec-continue-on-another-host.md](./spec-continue-on-another-host.md).
+Map: [SPEC-010-2026-12-02-continue-on-another-host-ui-map.md](./SPEC-010-2026-12-02-continue-on-another-host-ui-map.md). Spec:
+[SPEC-010-2026-12-02-continue-on-another-host.md](./SPEC-010-2026-12-02-continue-on-another-host.md).
 
 ## Area-wide
 

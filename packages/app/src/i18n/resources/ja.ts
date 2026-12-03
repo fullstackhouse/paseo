@@ -418,6 +418,7 @@ export const ja: TranslationResources = {
       forkInNewTab: "新しいタブにフォーク",
       forkInNewWorkspace: "新しいワークスペースにフォーク",
       forkOnAnotherHost: "別のホストでフォーク…",
+      moveToAnotherHost: "別のホストへ移動…",
       forkUnavailable: "これを使用するにはホストを更新してください。",
       forkMissingWorkspace: "このエージェントはワークスペース内にありません。",
       forkFailed: "チャットのフォークに失敗しました",
@@ -2628,6 +2629,12 @@ export const ja: TranslationResources = {
       "このターンは別の設定ですでにエージェントを開始しています。もう一度開始すると新しいエージェントを作成します",
     unknown: "{{host}} から応答がありません。開始されている可能性があります。",
     checkAgain: "もう一度確認",
+    moveTitle: "別のホストへ移動",
+    move: "エージェントを移動",
+    moveNotice:
+      "新しいエージェントが起動すると、{{host}} 上のこのチャットのワークスペースはアーカイブされます。必要なものは先にプッシュしてください。未コミットの作業は削除されます。",
+    archiveFailed:
+      "{{host}} で開始しましたが、{{source}} の古いワークスペースをアーカイブできませんでした: {{reason}}",
   },
   hostLoad: {
     title: "Host load",

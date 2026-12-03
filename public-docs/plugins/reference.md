@@ -906,6 +906,18 @@ export default function contribute(client: PluginClientContext) {
 
 Cleanup can be async. Release timers, watchers, sockets, and other resources created by the plugin. Reload, disable, and removal dispose the affected installation. Stopping a server plugin also closes its daemon session and stops its subprocess. Client installations follow [Hosts and lifecycle](#hosts-and-lifecycle), including retention during a temporary disconnect.
 
+### Server filesystem paths {#server-filesystem-paths}
+
+`server.paths` provides host-local absolute paths: `source` is the installed plugin directory;
+`data` is the plugin's storage directory, `<PASEO_HOME>/plugin-data/<plugin-id>`. Read bundled
+resources from `source`. The host doesn't create `data`; create it with the permissions your files
+need. It survives plugin reloads and removal; keep credentials in the operating system's credential
+store.
+
+`paths` is optional for older hosts. If your plugin requires it, check once at startup and ask the
+user to update the host when it is absent. Use the [settings API](#settings-screens) for typed
+settings shared with clients.
+
 ## Lifecycle hooks
 
 Register async handlers with `server.addHook(name, handler)`. See [Hooks](/docs/plugins/hooks) for names, payloads, ordering, errors, and complete examples.

@@ -4,9 +4,11 @@ import { buildContinueWorkspaceOptions } from "./start";
 
 const TARGET: ContinueStartTarget = {
   source: {
+    intent: "fork",
     serverId: "work-box",
     hostLabel: "work-box",
     agentId: "agent-1",
+    workspaceId: "ws-1",
     cwd: "/home/me/shop-api",
     provider: "claude",
     model: "opus",

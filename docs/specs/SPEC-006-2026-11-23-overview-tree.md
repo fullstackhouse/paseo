@@ -2,7 +2,7 @@
 
 Status: design approved (atlas `.ai/prototypes/overview-tree/`) · 2026-11-23
 
-Follows [spec-overview-simplify.md](spec-overview-simplify.md). UI map: [spec-overview-tree-ui-map.md](spec-overview-tree-ui-map.md). Cards: [spec-overview-tree-ui-overview.md](spec-overview-tree-ui-overview.md).
+Follows [SPEC-005-2026-11-20-overview-simplify.md](SPEC-005-2026-11-20-overview-simplify.md). UI map: [SPEC-006-2026-11-23-overview-tree-ui-map.md](SPEC-006-2026-11-23-overview-tree-ui-map.md). Cards: [SPEC-006-2026-11-23-overview-tree-ui-overview.md](SPEC-006-2026-11-23-overview-tree-ui-overview.md).
 
 ## Problem
 

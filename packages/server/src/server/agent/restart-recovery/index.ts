@@ -12,6 +12,17 @@ interface Dependencies {
   liveWork?(agentId: string): string[];
 }
 
+/**
+ * FSH fork: how long a finished piece of live work stays in the saved list. A stop that signals the
+ * provider before the daemon (systemd's default KillMode, a crash) makes the work look finished a
+ * moment before the daemon dies; within this window that removal is never saved.
+ */
+export const LIVE_WORK_REMOVAL_GRACE_MS = 10_000;
+
+function union(a: readonly string[], b: readonly string[]): string[] {
+  return [...new Set([...a, ...b])];
+}
+
 /** FSH fork: tells a resumed agent which background work the restart stopped. */
 export function describeInterruptedWork(prompt: string, work: readonly string[]): string {
   if (work.length === 0) return prompt;
@@ -26,6 +37,55 @@ export function describeInterruptedWork(prompt: string, work: readonly string[])
 export function createRestartRecovery(deps: Dependencies) {
   // Candidates are chosen at startup; each settles once its resume was sent or abandoned.
   const resuming = new Map<string, { promise: Promise<void>; resolve(): void }>();
+  // FSH fork: per agent, when each saved label stopped being live, and the timer for the earliest.
+  const missingSince = new Map<string, Map<string, number>>();
+  const removals = new Map<string, ReturnType<typeof setTimeout>>();
+  let capturing = false;
+  /** Saved labels: what is live now, plus what stopped less than the grace period ago. */
+  function nextLiveWork(agentId: string, saved: readonly string[]): readonly string[] {
+    // Read when the write runs, not when the event arrived: a history replay emits each old
+    // subagent as running before settling them all in the same tick.
+    if (capturing || !deps.liveWork) return saved;
+    const work = deps.liveWork(agentId);
+    const now = performance.now();
+    const previous = missingSince.get(agentId);
+    const missing = new Map<string, number>();
+    for (const label of saved) {
+      if (work.includes(label)) continue;
+      const since = previous?.get(label) ?? now;
+      if (now - since < LIVE_WORK_REMOVAL_GRACE_MS) missing.set(label, since);
+    }
+    if (missing.size > 0) missingSince.set(agentId, missing);
+    else missingSince.delete(agentId);
+    // Keep the saved order so an unchanged set never rewrites the record.
+    return union(
+      saved.filter((label) => work.includes(label) || missing.has(label)),
+      work,
+    );
+  }
+  function scheduleRemoval(agentId: string) {
+    clearTimeout(removals.get(agentId));
+    removals.delete(agentId);
+    const missing = missingSince.get(agentId);
+    if (capturing || !missing) return;
+    const due = Math.min(...missing.values()) + LIVE_WORK_REMOVAL_GRACE_MS - performance.now();
+    const timer = setTimeout(() => saveLiveWork(agentId), Math.max(due, 0));
+    timer.unref?.();
+    removals.set(agentId, timer);
+  }
+  async function writeLiveWork(agentId: string) {
+    let ran = false;
+    await deps.storage.updateLiveWork(agentId, (saved) => {
+      ran = true;
+      return nextLiveWork(agentId, saved);
+    });
+    // A deleted agent's record is gone, so nothing will ever trim its pending removals.
+    if (!ran) missingSince.delete(agentId);
+    scheduleRemoval(agentId);
+  }
+  function saveLiveWork(agentId: string) {
+    void writeLiveWork(agentId).catch((error) => deps.report(agentId, error));
+  }
   const recoverable = async (record: StoredAgentRecord) =>
     !record.archivedAt && !record.internal && !record.owner && (await deps.eligible(record));
   // FSH fork: an agent waiting on a usage limit is limit-resume's to resume.
@@ -60,8 +120,12 @@ export function createRestartRecovery(deps: Dependencies) {
       // Startup recovery repairs persisted running status once before agents are restored.
       const now = new Date().toISOString();
       for (const record of await deps.storage.listAll()) {
+        // FSH fork: saved live work still listed means the stop killed it before shutdown saw it.
+        const lostWork = record.liveWork ?? [];
         const candidate =
-          (record.resumeOnStartup === true || record.lastStatus === "running") &&
+          (record.resumeOnStartup === true ||
+            record.lastStatus === "running" ||
+            lostWork.length > 0) &&
           (await eligible(record));
         const pending = deps.settings().enabled && candidate;
         // FSH fork: a candidate that won't be resumed is offered in the Resume all callout.
@@ -70,6 +134,10 @@ export function createRestartRecovery(deps: Dependencies) {
           ...record,
           ...(unresumed && !record.interruptedAt ? { interruptedAt: now } : {}),
           resumeOnStartup: pending,
+          liveWork: undefined,
+          ...(candidate && lostWork.length > 0
+            ? { interruptedWork: union(record.interruptedWork ?? [], lostWork) }
+            : {}),
           lastStatus:
             record.lastStatus === "running" || record.lastStatus === "initializing"
               ? "closed"
@@ -84,14 +152,25 @@ export function createRestartRecovery(deps: Dependencies) {
         }
       }
     },
+    /**
+     * FSH fork: saves an agent's live work after it changed. New work is saved at once; each
+     * finished item stays saved for LIVE_WORK_REMOVAL_GRACE_MS after it stopped (see there).
+     */
+    observeLiveWork(agentId: string) {
+      if (!capturing && deps.liveWork) saveLiveWork(agentId);
+    },
     async captureRunningAgents() {
+      capturing = true;
+      for (const timer of removals.values()) clearTimeout(timer);
+      removals.clear();
+      missingSince.clear();
       await deps.storage.flush();
       // Shutdown recovery captures running state once before the daemon exits.
       const interruptedAt = new Date().toISOString();
       const enabled = deps.settings().enabled;
       for (const record of await deps.storage.listAll()) {
         // FSH fork: an idle agent waiting on background work loses it too.
-        const work = deps.liveWork?.(record.id) ?? [];
+        const work = union(record.liveWork ?? [], deps.liveWork?.(record.id) ?? []);
         // FSH fork: a limit-waiting agent still running was resumed by hand, or hit the limit
         // a moment ago; resumed here, a new refusal marks it again.
         const working = record.lastStatus === "running";
@@ -99,6 +178,7 @@ export function createRestartRecovery(deps: Dependencies) {
         if ((working || work.length > 0) && (await eligible({ ...record, limitWait })))
           await deps.storage.upsert({
             ...record,
+            liveWork: undefined,
             limitWait,
             resumeOnStartup: enabled,
             ...(work.length > 0 ? { interruptedWork: work } : {}),

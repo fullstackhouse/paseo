@@ -11,6 +11,7 @@ import {
   type ChangeRequestReadResult,
   type ChangeRequestStatus,
 } from "./change-request-source.js";
+import { type CheckBaseline, holdUnregisteredChecks } from "./check-registration.js";
 import type { ChangeRequestRouter } from "./change-request-router.js";
 import { createOpenPullRequestLists, type OpenPullRequestList } from "./open-pull-request-lists.js";
 
@@ -229,6 +230,8 @@ interface Entry {
   lastPushed: string | null;
   /** One-shot readers and when, for accounting. */
   readers: Map<string, number>;
+  /** Checks the current head is expected to run, so passing checks wait for CI to register. */
+  checkBaseline: CheckBaseline | null;
 }
 
 interface BranchEntry {
@@ -494,6 +497,7 @@ export function createPullRequestService({
         branches: new Set(),
         lastPushed: null,
         readers: new Map(),
+        checkBaseline: null,
       };
       entries.set(key, entry);
     }
@@ -547,7 +551,14 @@ export function createPullRequestService({
       const paused = outcome instanceof ChangeRequestReadError && outcome.reason === "paused";
       if (!paused) entry.consecutiveErrors += 1;
     } else {
-      entry.result = outcome;
+      const held = holdUnregisteredChecks({
+        baseline: entry.checkBaseline,
+        previous: entry.result,
+        next: outcome,
+        at,
+      });
+      entry.checkBaseline = held.baseline;
+      entry.result = held.next;
       entry.failure = null;
       entry.consecutiveErrors = 0;
       entry.readAt = at;

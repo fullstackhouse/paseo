@@ -417,6 +417,7 @@ export const fr: TranslationResources = {
       forkInNewTab: "Forker dans un nouvel onglet",
       forkInNewWorkspace: "Forker dans un nouvel espace de travail",
       forkOnAnotherHost: "Forker sur un autre hôte…",
+      moveToAnotherHost: "Déplacer vers un autre hôte…",
       forkUnavailable: "Mettez à jour l’hôte pour utiliser cette fonction.",
       forkMissingWorkspace: "Cet agent n’est dans aucun espace de travail.",
       forkFailed: "Impossible de forker la conversation",
@@ -2655,6 +2656,12 @@ export const fr: TranslationResources = {
       "ce tour y a déjà démarré un agent avec d'autres réglages. Redémarrez pour en créer un nouveau",
     unknown: "{{host}} n'a pas répondu. Il a peut-être démarré.",
     checkAgain: "Vérifier à nouveau",
+    moveTitle: "Déplacer vers un autre hôte",
+    move: "Déplacer l'agent",
+    moveNotice:
+      "Dès que le nouvel agent démarre, l'espace de travail de ce chat sur {{host}} est archivé. Poussez d'abord ce dont vous avez besoin : le travail non commité y est supprimé.",
+    archiveFailed:
+      "Démarré sur {{host}}, mais impossible d'archiver l'ancien espace de travail sur {{source}} : {{reason}}",
   },
   hostLoad: {
     title: "Host load",

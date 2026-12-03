@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { mkdtemp, rm, mkdir, writeFile, readdir, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { AgentStorage, parseStoredAgentRecord } from "../agent-storage.js";
 import { createTestLogger } from "../../../test-utils/test-logger.js";
 import { readPersistedConfig } from "../../persisted-config.js";
-import { createRestartRecovery } from "./index.js";
+import { createRestartRecovery, LIVE_WORK_REMOVAL_GRACE_MS } from "./index.js";
 
 test("recovery saves intent before normalization, clears before dispatch, and resumes each agent independently", async () => {
   const root = await mkdtemp(join(tmpdir(), "restart-recovery-"));
@@ -461,4 +461,152 @@ test("resumes idle agents whose background work a stop killed, listing that work
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+// FSH fork: systemd's default KillMode signals the provider with the daemon, so its work is gone
+// from memory before shutdown runs; a crash or SIGKILL skips shutdown entirely.
+async function withLiveWorkAgent(
+  run: (input: {
+    storage: AgentStorage;
+    root: string;
+    work: { current: string[] };
+    start(): ReturnType<typeof createRestartRecovery>;
+  }) => Promise<void>,
+) {
+  const root = await mkdtemp(join(tmpdir(), "restart-recovery-"));
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
+  try {
+    const storage = new AgentStorage(root, createTestLogger());
+    await storage.upsert(
+      parseStoredAgentRecord({
+        id: "waiting",
+        lastStatus: "idle",
+        provider: "claude",
+        cwd: root,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }),
+    );
+    const work = { current: ["Background shell: Run the 1M benchmark"] };
+    const start = () =>
+      createRestartRecovery({
+        storage,
+        settings: () => ({ enabled: true, prompt: "Resume working." }),
+        eligible: async () => true,
+        dispatch: async () => {},
+        report: (_id, error) => {
+          throw error;
+        },
+        liveWork: () => work.current,
+      });
+    await run({ storage, root, work, start });
+  } finally {
+    vi.useRealTimers();
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+test("resumes an idle agent whose work died before the daemon, even without a shutdown capture", async () => {
+  await withLiveWorkAgent(async ({ storage: before, root, work, start }) => {
+    const dying = start();
+    dying.observeLiveWork("waiting");
+    await before.flush();
+    work.current = [];
+    dying.observeLiveWork("waiting");
+    await before.flush();
+    // The daemon dies here: no captureRunningAgents. The next one reads the files fresh.
+    const storage = new AgentStorage(root, createTestLogger());
+    const after = createRestartRecovery({
+      storage,
+      settings: () => ({ enabled: true, prompt: "Resume working." }),
+      eligible: async () => true,
+      dispatch: async () => {},
+      report: () => {},
+    });
+    await after.prepareStartup();
+    expect(await storage.get("waiting")).toMatchObject({
+      resumeOnStartup: true,
+      interruptedWork: ["Background shell: Run the 1M benchmark"],
+    });
+    expect((await storage.get("waiting"))?.liveWork).toBeUndefined();
+  });
+});
+
+test("a shutdown right after the provider died still records its work", async () => {
+  await withLiveWorkAgent(async ({ storage, work, start }) => {
+    const recovery = start();
+    recovery.observeLiveWork("waiting");
+    await storage.flush();
+    work.current = [];
+    recovery.observeLiveWork("waiting");
+    await recovery.captureRunningAgents();
+    await storage.flush();
+    expect(await storage.get("waiting")).toMatchObject({
+      resumeOnStartup: true,
+      interruptedWork: ["Background shell: Run the 1M benchmark"],
+    });
+  });
+});
+
+test("work that finished more than the grace period ago is not resumed", async () => {
+  await withLiveWorkAgent(async ({ storage, work, start }) => {
+    const recovery = start();
+    recovery.observeLiveWork("waiting");
+    await storage.flush();
+    expect((await storage.get("waiting"))?.liveWork).toEqual([
+      "Background shell: Run the 1M benchmark",
+    ]);
+    work.current = [];
+    recovery.observeLiveWork("waiting");
+    await vi.advanceTimersByTimeAsync(LIVE_WORK_REMOVAL_GRACE_MS);
+    await storage.flush();
+    expect((await storage.get("waiting"))?.liveWork).toBeUndefined();
+    await recovery.captureRunningAgents();
+    await recovery.prepareStartup();
+    expect((await storage.get("waiting"))?.resumeOnStartup).toBe(false);
+  });
+});
+
+test("each finished item leaves after its own grace period, however busy the rest is", async () => {
+  await withLiveWorkAgent(async ({ storage, work, start }) => {
+    const recovery = start();
+    work.current = ["Background shell: A", "Subagent: B"];
+    recovery.observeLiveWork("waiting");
+    work.current = ["Subagent: B"];
+    // B keeps reporting progress; each report must not hold A in the saved list.
+    for (let elapsed = 0; elapsed < 3 * LIVE_WORK_REMOVAL_GRACE_MS; elapsed += 2_000) {
+      recovery.observeLiveWork("waiting");
+      await vi.advanceTimersByTimeAsync(2_000);
+    }
+    await storage.flush();
+    expect((await storage.get("waiting"))?.liveWork).toEqual(["Subagent: B"]);
+  });
+});
+
+test("work that is live only while the event is dispatched is not saved", async () => {
+  await withLiveWorkAgent(async ({ storage, work, start }) => {
+    const recovery = start();
+    work.current = [];
+    await storage.flush();
+    // A history replay reports an old subagent as running and settles it in the same tick.
+    work.current = ["Subagent: replayed"];
+    recovery.observeLiveWork("waiting");
+    work.current = [];
+    await storage.flush();
+    expect((await storage.get("waiting"))?.liveWork).toBeUndefined();
+  });
+});
+
+test("deleting an agent while finished work is in its grace period leaves no timer behind", async () => {
+  await withLiveWorkAgent(async ({ storage, work, start }) => {
+    const recovery = start();
+    recovery.observeLiveWork("waiting");
+    await storage.flush();
+    work.current = [];
+    recovery.observeLiveWork("waiting");
+    await storage.flush();
+    await storage.remove("waiting");
+    await vi.advanceTimersByTimeAsync(2 * LIVE_WORK_REMOVAL_GRACE_MS);
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });

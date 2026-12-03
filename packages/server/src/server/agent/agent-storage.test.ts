@@ -471,6 +471,17 @@ describe("AgentStorage", () => {
     expect(await storage.setLimitWait("missing", limitWait)).toBe(false);
   });
 
+  // FSH fork: snapshots never drop saved live work; only restart recovery rewrites it.
+  test("snapshots keep an agent's saved live work", async () => {
+    const agentId = "agent-live-work";
+    await storage.applySnapshot(createManagedAgent({ id: agentId, lifecycle: "idle" }));
+    await storage.updateLiveWork(agentId, () => ["Monitor: Watch the deploy"]);
+    for (const lifecycle of ["running", "idle", "closed"] as const) {
+      await storage.applySnapshot(createManagedAgent({ id: agentId, lifecycle }));
+      expect((await storage.get(agentId))?.liveWork).toEqual(["Monitor: Watch the deploy"]);
+    }
+  });
+
   test("stores titles independently of snapshots", async () => {
     await storage.applySnapshot(
       createManagedAgent({

@@ -1,6 +1,7 @@
 import { useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
+import type { ToastApi } from "@/components/toast-host";
 import { useToast } from "@/contexts/toast-context";
 import {
   confirmRiskyWorktreeArchive,
@@ -12,7 +13,11 @@ import {
 import type { WorkspaceDescriptor } from "@/stores/session-store";
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
-import { archiveWorkspaceWithUndo, supportsWorkspaceArchiveUndo } from "@/workspace/archive-undo";
+import {
+  archiveWorkspaceWithUndo,
+  supportsWorkspaceArchiveUndo,
+  type UndoableWorkspaceArchiveClient,
+} from "@/workspace/archive-undo";
 import {
   archiveWorkspaceOptimistically,
   runWorkspaceArchiveAttempt,
@@ -24,6 +29,30 @@ function purgeArchivedWorkspaceState(input: { serverId: string; workspaceId: str
   if (workspaceKey) {
     useWorkspaceLayoutStore.getState().purgeWorkspace(workspaceKey);
   }
+}
+
+/**
+ * Archives the workspace on its host, with an Undo toast where the host supports it. No confirm:
+ * callers that need the uncommitted-work warning ask first.
+ */
+export async function archiveWorkspaceRecord(input: {
+  client: UndoableWorkspaceArchiveClient;
+  workspace: WorkspaceArchiveTarget;
+  toast: ToastApi;
+}): Promise<void> {
+  const { client, workspace, toast } = input;
+  if (supportsWorkspaceArchiveUndo(workspace.serverId)) {
+    await archiveWorkspaceWithUndo({
+      client,
+      workspace,
+      toast,
+      onArchiveCommitted: () => purgeArchivedWorkspaceState(workspace),
+    });
+    return;
+  }
+  // COMPAT(workspaceArchiveUndo): hosts before v0.15.3 cannot undo; remove after 2027-05-06.
+  await archiveWorkspaceOptimistically({ client, workspace });
+  purgeArchivedWorkspaceState(workspace);
 }
 
 export interface ArchiveWorkspaceInput {
@@ -65,7 +94,7 @@ export function useWorkspaceArchive(input: ArchiveWorkspaceInput): WorkspaceArch
   const onArchiveStartedRef = useRef(onArchiveStarted);
   onArchiveStartedRef.current = onArchiveStarted;
 
-  const archiveWorkspaceRecord = useCallback(async () => {
+  const archiveRecord = useCallback(async () => {
     const client = getHostRuntimeStore().getClient(serverId);
     if (!client) {
       toast.error(t("sidebar.workspace.toasts.hostDisconnected"));
@@ -75,18 +104,7 @@ export function useWorkspaceArchive(input: ArchiveWorkspaceInput): WorkspaceArch
     onSetHiding?.(true);
     try {
       onArchiveStartedRef.current(workspace);
-      if (supportsWorkspaceArchiveUndo(serverId)) {
-        await archiveWorkspaceWithUndo({
-          client,
-          workspace,
-          toast,
-          onArchiveCommitted: () => purgeArchivedWorkspaceState(workspace),
-        });
-      } else {
-        // COMPAT(workspaceArchiveUndo): hosts before v0.15.3 cannot undo; remove after 2027-05-06.
-        await archiveWorkspaceOptimistically({ client, workspace });
-        purgeArchivedWorkspaceState(workspace);
-      }
+      await archiveWorkspaceRecord({ client, workspace, toast });
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : t("sidebar.workspace.toasts.archiveFailed"),
@@ -125,9 +143,9 @@ export function useWorkspaceArchive(input: ArchiveWorkspaceInput): WorkspaceArch
     void runWorkspaceArchiveAttempt({
       workspace: { serverId, workspaceId },
       confirm: workspaceKind === "worktree" ? confirmWorktreeArchive : undefined,
-      archive: archiveWorkspaceRecord,
+      archive: archiveRecord,
     });
-  }, [archiveWorkspaceRecord, confirmWorktreeArchive, serverId, workspaceId, workspaceKind]);
+  }, [archiveRecord, confirmWorktreeArchive, serverId, workspaceId, workspaceKind]);
 
   return {
     archive,

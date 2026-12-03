@@ -542,3 +542,48 @@ test("watches multiple forges concurrently with forge-native descriptions and cu
     await rm(home, { recursive: true, force: true });
   }
 });
+
+test("announces passing checks on a new head only once the checks the last head ran register", async () => {
+  vi.useFakeTimers();
+  const home = await createTestHome();
+  const h = createHarness(home);
+  try {
+    await h.watches.start();
+    await h.watches.subscribe("first", url);
+    const observer = h.observations.get(url)!;
+    const check = (name: string) => ({ id: name, name, state: "passed" as const });
+    await observer.snapshot({
+      ...initial,
+      checksState: "passed",
+      checks: [check("socket"), check("test")],
+    });
+    await vi.advanceTimersByTimeAsync(40_000);
+    h.idle("first");
+    const prompts = () => h.turns.map(({ prompt }) => prompt);
+    expect(prompts()).toContainEqual(expect.stringContaining("Checks passed on aaa"));
+
+    // The push's fast app check finished; CI's workflow has not been created yet.
+    await observer.snapshot({
+      ...initial,
+      headSha: "bbb",
+      checksState: "passed",
+      checks: [check("socket")],
+    });
+    await vi.advanceTimersByTimeAsync(40_000);
+    h.idle("first");
+    expect(prompts()).not.toContainEqual(expect.stringContaining("Checks passed on bbb"));
+
+    await observer.snapshot({
+      ...initial,
+      headSha: "bbb",
+      checksState: "passed",
+      checks: [check("socket"), check("test")],
+    });
+    await vi.advanceTimersByTimeAsync(40_000);
+    h.idle("first");
+    expect(prompts()).toContainEqual(expect.stringContaining("Checks passed on bbb"));
+  } finally {
+    await h.close();
+    await rm(home, { recursive: true, force: true });
+  }
+});
