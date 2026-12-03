@@ -58,6 +58,8 @@ test.describe("Retrying failed agents", () => {
     await Promise.all([waitForAgentIdle(first), waitForAgentIdle(second)]);
     await expect(callout).toHaveCount(0);
 
+    // Retry all left the usage limit failed. The daemon resumes it later, no sooner than five
+    // minutes after its refusal, long after this test ends.
     await openAgentRoute(page, limited);
     await expect(failedTurnPill(page)).toBeVisible({ timeout: 30_000 });
   });

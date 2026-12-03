@@ -13,6 +13,8 @@ interface ScriptedTurn {
   before?: string;
   after?: string;
   isError: boolean;
+  // A rate_limit_event Claude Code sends before the turn's result.
+  rateLimit?: Record<string, unknown>;
   subtype?:
     | "error_max_turns"
     | "error_during_execution"
@@ -23,6 +25,16 @@ interface ScriptedTurn {
     cachedInputTokens: number;
     outputTokens: number;
     totalCostUsd: number;
+  };
+}
+
+function* rateLimitEvent(turn: ScriptedTurn, index: number) {
+  if (!turn.rateLimit) return;
+  yield {
+    type: "rate_limit_event",
+    session_id: "error-session",
+    uuid: `rate-${index}`,
+    rate_limit_info: turn.rateLimit,
   };
 }
 
@@ -57,6 +69,7 @@ function scriptedQuery(turns: ScriptedTurn[]): ClaudeQueryFactory {
           permissionMode: "default",
           model: "claude-opus-5-5",
         };
+        yield* rateLimitEvent(turn, index);
         if (turn.before) yield assistant(`before-${index}`, turn.before);
         if (turn.errorReply) yield assistant(`error-${index}`, turn.errorReply, "rate_limit");
         if (turn.after) yield assistant(`after-${index}`, turn.after);
@@ -132,7 +145,7 @@ function terminal(events: Awaited<ReturnType<typeof runTurns>>[number]) {
   );
 }
 
-// FSH: the error stays a plain reply (paseo-limits matches it); the agent manager skips its copy.
+// FSH: the error stays a plain reply; the agent manager skips its copy.
 test("a turn Claude Code ends on an API error fails and keeps the error as its reply", async () => {
   const [limited, overloaded, next] = await runTurns([
     { errorReply: LIMIT, isError: true },
@@ -227,4 +240,31 @@ test.each([
   expect(assistantTexts(failed)).toEqual(["Running the command."]);
   expect(terminal(next)).toMatchObject({ type: "turn_completed" });
   expect(assistantTexts(next)).toEqual(["Done."]);
+});
+
+// FSH: limit-resume waits for the reset Claude reported when it refused the request.
+test("a turn refused by a usage limit carries the reset time Claude reported", async () => {
+  const resetsAt = 1796900000;
+  const [refused, spend, later] = await runTurns([
+    {
+      rateLimit: { status: "rejected", rateLimitType: "five_hour", resetsAt },
+      errorReply: LIMIT,
+      isError: true,
+    },
+    {
+      rateLimit: { status: "allowed", overageStatus: "rejected", overageResetsAt: resetsAt + 60 },
+      errorReply: LIMIT,
+      isError: true,
+    },
+    { rateLimit: { status: "allowed", resetsAt }, errorReply: LIMIT, isError: true },
+  ]);
+  expect(terminal(refused)).toMatchObject({
+    type: "turn_failed",
+    limitResetsAt: new Date(resetsAt * 1000).toISOString(),
+  });
+  expect(terminal(spend)).toMatchObject({
+    type: "turn_failed",
+    limitResetsAt: new Date((resetsAt + 60) * 1000).toISOString(),
+  });
+  expect(terminal(later)).not.toHaveProperty("limitResetsAt");
 });

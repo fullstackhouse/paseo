@@ -4,7 +4,7 @@ export type AgentErrorKind = "transient" | "usage_limit" | "other";
 
 // Checked first: a usage limit or 429 won't clear by retrying now, even when it mentions the API.
 const USAGE_LIMIT_PATTERN =
-  /usage limit|hit your (?:usage )?limit|rate[ _-]?limit|too many requests|\b429\b|quota exceeded|insufficient_quota|credit balance is too low/i;
+  /usage limit|hit your (?:[\w-]+ ){0,3}limit|rate[ _-]?limit|too many requests|\b429\b|quota exceeded|insufficient_quota|credit balance is too low/i;
 
 // The network dropped, DNS failed, or the provider's API was briefly down or overloaded.
 const TRANSIENT_PATTERN =
