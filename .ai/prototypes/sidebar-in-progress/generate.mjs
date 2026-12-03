@@ -24,13 +24,13 @@ runAtlas({
   // = the directory name; comments.js must declare the same id.
   prototypeId: 'sidebar-in-progress',
   title: 'Spec: sidebar groups a workspace by its work in progress — UI atlas',
-  mapFile: 'spec-sidebar-in-progress-ui-map.md',
+  mapFile: 'SPEC-008-2026-11-25-sidebar-in-progress-ui-map.md',
   // Stage 2: one entry per cards file, in the order the atlas shows them. `mockups: false`
   // renders the cards with "mockups pending"; `overview: true` (one file at most) puts that
   // file's area-wide rules and decisions on the overview page instead of an area page.
   areaFiles: [
-    { file: 'spec-sidebar-in-progress-ui-sidebar.md', areas: ['S'], title: 'Sidebar', mockups: true },
-    { file: 'spec-sidebar-in-progress-ui-placement.md', areas: ['V'], title: 'Placement options', mockups: true },
+    { file: 'SPEC-008-2026-11-25-sidebar-in-progress-ui-sidebar.md', areas: ['S'], title: 'Sidebar', mockups: true },
+    { file: 'SPEC-008-2026-11-25-sidebar-in-progress-ui-placement.md', areas: ['V'], title: 'Placement options', mockups: true },
   ],
   // Stage 3: areas whose every card needs states (and every state a card).
   mockupAreas: ['S', 'V'],

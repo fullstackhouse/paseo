@@ -1,6 +1,6 @@
 # Host load — UI map
 
-Companion to [the spec](./spec-host-load.md). Every view, every change to an existing screen, and how you move
+Companion to [the spec](./SPEC-009-2026-12-02-host-load.md). Every view, every change to an existing screen, and how you move
 between them.
 
 ## Baseline

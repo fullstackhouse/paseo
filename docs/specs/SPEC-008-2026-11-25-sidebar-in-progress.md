@@ -2,8 +2,8 @@
 
 Status: host in review (fullstackhouse/paseo#240), paseo-asks side in fullstackhouse/paseo-asks#92 · 2026-11-25
 
-Follows [spec-overview-in-progress.md](spec-overview-in-progress.md) (shipped in fullstackhouse/paseo#237 and
-fullstackhouse/paseo-asks#91). UI map: [spec-sidebar-in-progress-ui-map.md](spec-sidebar-in-progress-ui-map.md).
+Follows [SPEC-007-2026-11-25-overview-in-progress.md](SPEC-007-2026-11-25-overview-in-progress.md) (shipped in fullstackhouse/paseo#237 and
+fullstackhouse/paseo-asks#91). UI map: [SPEC-008-2026-11-25-sidebar-in-progress-ui-map.md](SPEC-008-2026-11-25-sidebar-in-progress-ui-map.md).
 
 ## Problem
 

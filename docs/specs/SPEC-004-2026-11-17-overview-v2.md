@@ -2,7 +2,7 @@
 
 Status: implemented · 2026-11-17 · storyboard: [`.ai/prototypes/overview-v2/`](../../.ai/prototypes/overview-v2/index.html)
 
-Supersedes the layout in [spec-explorer-overview.md](spec-explorer-overview.md). The next-step ladder and attention model stay.
+Supersedes the layout in [SPEC-003-2026-11-11-explorer-overview.md](SPEC-003-2026-11-11-explorer-overview.md). The next-step ladder and attention model stay.
 Scope: the Overview tab only. The other Explorer tabs (Files, Changes, PR, Asks, Lineage, Status) stay as they are and act as
 "more detail" behind the Overview's rows.
 

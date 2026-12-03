@@ -22,12 +22,12 @@ runAtlas({
   // = the directory name; comments.js must declare the same id.
   prototypeId: 'overview-tree',
   title: 'Overview: tree and PRs — UI atlas',
-  mapFile: 'spec-overview-tree-ui-map.md',
+  mapFile: 'SPEC-006-2026-11-23-overview-tree-ui-map.md',
   // Stage 2: one entry per cards file, in the order the atlas shows them. `mockups: false`
   // renders the cards with "mockups pending"; `overview: true` (one file at most) puts that
   // file's area-wide rules and decisions on the overview page instead of an area page.
   areaFiles: [
-    { file: 'spec-overview-tree-ui-overview.md', areas: ['O', 'E'], title: 'Overview tab', mockups: true },
+    { file: 'SPEC-006-2026-11-23-overview-tree-ui-overview.md', areas: ['O', 'E'], title: 'Overview tab', mockups: true },
   ],
   // Stage 3: areas whose every card needs states (and every state a card).
   mockupAreas: ['O', 'E'],

@@ -2,7 +2,7 @@
 
 Status: implemented in PR #143 · 2026-11-20 · reviewed: `fsh` @ 3e3340aae (`packages/app/src/panels/overview-panel.tsx`)
 
-Follows [spec-overview-v2.md](spec-overview-v2.md). Its section order stays. This spec removes what repeats and puts the
+Follows [SPEC-004-2026-11-17-overview-v2.md](SPEC-004-2026-11-17-overview-v2.md). Its section order stays. This spec removes what repeats and puts the
 four things the operator reads on entering a workspace at the top, with nothing between them.
 
 ## Context

@@ -1,6 +1,6 @@
 # Overview V2 — storyboard
 
-Static, pre-implementation storyboard for `docs/specs/spec-overview-v2.md`: one page, every state of the
+Static, pre-implementation storyboard for `docs/specs/SPEC-004-2026-11-17-overview-v2.md`: one page, every state of the
 screen, each at desktop (1280) and mobile (390), generated from one fixture set. Read it top to
 bottom; nothing needs clicking. All data is fictional.
 

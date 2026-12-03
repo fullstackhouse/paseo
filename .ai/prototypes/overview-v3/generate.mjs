@@ -353,7 +353,7 @@ ${sprite()}
 <div class="doc">
 <header class="doc-head">
   <h1>Overview v3 — every state, both widths</h1>
-  <p class="muted" style="max-width:70ch;margin:0">Storyboard for <code class="t-mono">docs/specs/spec-overview-simplify.md</code>. Each section is one state, rendered at desktop (1280) and mobile (390) from one fixture set. All data is fictional. Read top to bottom; nothing needs clicking.</p>
+  <p class="muted" style="max-width:70ch;margin:0">Storyboard for <code class="t-mono">docs/specs/SPEC-005-2026-11-20-overview-simplify.md</code>. Each section is one state, rendered at desktop (1280) and mobile (390) from one fixture set. All data is fictional. Read top to bottom; nothing needs clicking.</p>
 </header>
 ${screens.map((s, i) => `
 <section class="screen" id="${s.id}">

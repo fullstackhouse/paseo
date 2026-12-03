@@ -1,6 +1,6 @@
 # Overview: tree and PRs — UI map
 
-Companion to [the spec](./spec-overview-tree.md). Every view, every change to an existing screen, and how
+Companion to [the spec](./SPEC-006-2026-11-23-overview-tree.md). Every view, every change to an existing screen, and how
 you move between them.
 
 ## Navigation

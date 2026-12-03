@@ -1,11 +1,11 @@
 # Overview: work in progress — UI map
 
-Companion to [the spec](./spec-overview-in-progress.md). Every view, every change to an existing screen,
+Companion to [the spec](./SPEC-007-2026-11-25-overview-in-progress.md). Every view, every change to an existing screen,
 and how you move between them.
 
 ## Baseline
 
-Paseo FSH fork `fsh` at b245e51ae (2026-11-24), Overview as approved in [spec-overview-tree](./spec-overview-tree-ui-map.md).
+Paseo FSH fork `fsh` at b245e51ae (2026-11-24), Overview as approved in [spec-overview-tree](./SPEC-006-2026-11-23-overview-tree-ui-map.md).
 
 Where in-progress work shows today, none of it on Overview:
 

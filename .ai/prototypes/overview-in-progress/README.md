@@ -1,6 +1,6 @@
 # Spec: Overview shows work in progress — UI atlas (illustrative only)
 
-Atlas for `../../../docs/specs/spec-overview-in-progress.md`: every view of the feature, its card (from the markdown) and one low-fi
+Atlas for `../../../docs/specs/SPEC-007-2026-11-25-overview-in-progress.md`: every view of the feature, its card (from the markdown) and one low-fi
 frame per state, with the flow between views. **Illustrative only**: the mockups decide
 anatomy, states and copy intent, not the final look. All names and data are fictional.
 
@@ -23,7 +23,7 @@ element of a frame; threads stay in your browser until **Export for repository**
 
 ## Single source of truth
 
-Text lives in the markdown, never in the generator: the UI map `spec-overview-in-progress-ui-map.md` (areas, view
+Text lives in the markdown, never in the generator: the UI map `SPEC-007-2026-11-25-overview-in-progress-ui-map.md` (areas, view
 list, mermaid flow) and one cards file per area (configured in `generate.mjs`). The mockup
 modules own only fixtures, renderers and states. Generation fails when a mockup-stage view
 has no states, states have no card, map and card disagree on a name, or a card lacks a field.

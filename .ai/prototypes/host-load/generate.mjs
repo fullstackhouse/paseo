@@ -27,12 +27,12 @@ runAtlas({
   // = the directory name; comments.js must declare the same id.
   prototypeId: 'host-load',
   title: 'Spec: host load — UI atlas',
-  mapFile: 'spec-host-load-ui-map.md',
+  mapFile: 'SPEC-009-2026-12-02-host-load-ui-map.md',
   // Stage 2: one entry per cards file, in the order the atlas shows them. `mockups: false`
   // renders the cards with "mockups pending"; `overview: true` (one file at most) puts that
   // file's area-wide rules and decisions on the overview page instead of an area page.
   areaFiles: [
-    { file: 'spec-host-load-ui-load.md', areas: ['L', 'E'], title: 'Host load', mockups: true },
+    { file: 'SPEC-009-2026-12-02-host-load-ui-load.md', areas: ['L', 'E'], title: 'Host load', mockups: true },
   ],
   // Stage 3: areas whose every card needs states (and every state a card).
   mockupAreas: ['L', 'E'],

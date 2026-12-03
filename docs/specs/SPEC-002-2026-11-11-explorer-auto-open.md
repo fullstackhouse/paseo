@@ -2,7 +2,7 @@
 
 Status: implemented · 2026-11-11
 
-Companion: [Overview tab](spec-explorer-overview.md) is a separate PR. Either can land first.
+Companion: [Overview tab](SPEC-003-2026-11-11-explorer-overview.md) is a separate PR. Either can land first.
 
 ## Problem
 
