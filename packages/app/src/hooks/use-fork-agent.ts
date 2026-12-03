@@ -9,7 +9,11 @@ import type { AssistantForkTarget } from "@/components/assistant-fork-menu";
 import type { ToastApi } from "@/components/toast-host";
 import type { AgentScreenAgent } from "@/hooks/use-agent-screen-state-machine";
 import { useStableEvent } from "@/hooks/use-stable-event";
-import { type ContinueSource, withContinuePrompt } from "@/continue-on-host/form-model";
+import {
+  type ContinueIntent,
+  type ContinueSource,
+  withContinuePrompt,
+} from "@/continue-on-host/form-model";
 import { useContinueOnHostStore } from "@/continue-on-host/store";
 import { useHostFeature } from "@/runtime/host-features";
 import { useHosts } from "@/runtime/host-runtime";
@@ -93,7 +97,6 @@ function buildChatHistoryAttachment(input: {
   };
 }
 
-/** Fork on another host… hands the chat history to the Continue on another host sheet. */
 /**
  * The source project's equivalence key (`remote:host/path` for git remotes), which matches the same
  * repo on other hosts. The agent's placement names the host-local project id, so read the key from
@@ -112,8 +115,11 @@ function resolveSourceProjectKey(input: {
   return (projectId ? session?.projects.get(projectId)?.projectKey : null) ?? placementKey;
 }
 
+/** Fork and Move to another host… hand the chat history to the Continue on another host sheet. */
 function buildContinueSource(input: {
+  intent: ContinueIntent;
   serverId: string;
+  workspaceId: string | null;
   hostLabel: string;
   agentId: string;
   agent: ForkAgentSource;
@@ -127,7 +133,9 @@ function buildContinueSource(input: {
     throw new Error(input.missingAttachmentMessage);
   }
   return {
+    intent: input.intent,
     serverId: input.serverId,
+    workspaceId: input.workspaceId,
     hostLabel: input.hostLabel,
     agentId: input.agentId,
     cwd: agent.cwd,
@@ -140,6 +148,13 @@ function buildContinueSource(input: {
     context: withContinuePrompt(payload.attachment.text, input.continuePrompt),
     contextTitle: payload.attachment.title ?? null,
   };
+}
+
+/** The two another-host targets open the Continue on another host sheet; the rest fork on this host. */
+function resolveContinueIntent(target: AssistantForkTarget): ContinueIntent | null {
+  if (target === "host") return "fork";
+  if (target === "host-move") return "move";
+  return null;
 }
 
 function buildForkDraftSetup(agent: ForkAgentSource): WorkspaceDraftTabSetup | undefined {
@@ -189,11 +204,14 @@ export function useForkAgent(
       if (!client) {
         throw new Error(t("workspace.terminal.hostDisconnected"));
       }
-      if (target === "host") {
+      const continueIntent = resolveContinueIntent(target);
+      if (continueIntent) {
         const payload = await client.buildAgentForkContext(agentId, boundary);
         useContinueOnHostStore.getState().open(
           buildContinueSource({
+            intent: continueIntent,
             serverId,
+            workspaceId: workspaceId ?? null,
             hostLabel: sourceHostLabel,
             agentId,
             agent,
