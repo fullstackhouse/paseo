@@ -621,6 +621,9 @@ export function createPluginWorker(options: {
         )
       : null;
     const contributedCleanup = contribute({
+      paths: message.dataDirectory
+        ? { source: message.pluginDirectory, data: message.dataDirectory }
+        : undefined,
       handle,
       registerProvider,
       registerUsageSource,
