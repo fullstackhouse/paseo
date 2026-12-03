@@ -68,9 +68,10 @@ There is no setting. Code: `packages/server/src/server/agent/limit-resume/`.
   than five minutes after the last refusal), so a raised spend cap is picked up quickly. It doesn't
   release everyone, because a turn accepted just before the limit hit can complete after it. Turns
   completing during a release leave the release alone.
-- **A send that fails** (the agent can't load, or someone started a turn on it first; the resume
-  never replaces a running turn) keeps that agent's wait, moves it to the back of the line, and
-  tries the account again in 30 minutes. It never moves on and drains the account.
+- **A send that fails** (the agent can't load) keeps that agent's wait, moves it to the back of the
+  line, and tries the account again in 30 minutes, for the probe and the release alike. It never
+  moves on and drains the account. The resume never replaces a running turn: an agent someone
+  started meanwhile is skipped, and its own turn marks it again if the limit refuses it.
 - **Stop.** A turn you stop clears that agent's wait, so it is not resumed behind your back. A
   stopped probe says nothing about the limit; the account is tried again in 30 minutes.
 - **Restarts.** `limitWait` survives restarts, and restart recovery leaves those agents alone.

@@ -57,6 +57,8 @@ interface Waiter {
   probe?: string;
   /** A release is resuming the rest; completed turns leave it alone. */
   releasing?: boolean;
+  /** A send failed during the release and put its wait back: arm for this when it ends. */
+  retryAfterRelease?: number;
   /** When the armed timer fires. */
   retryAt?: number;
   /** No probe before this: the last refusal plus MIN_RETRY_MS. */
@@ -89,6 +91,7 @@ export function createLimitResume(deps: Dependencies) {
     waiter.timer = undefined;
     waiter.probe = undefined;
     waiter.releasing = false;
+    waiter.retryAfterRelease = undefined;
     return ++waiter.generation;
   }
 
@@ -165,20 +168,13 @@ export function createLimitResume(deps: Dependencies) {
     try {
       await deps.dispatch(first.id, resumePrompt(first));
     } catch (error) {
-      deps.report(first.id, error);
-      // Keep the wait, at the back of the line, and try the account later. Moving on to the next
-      // agent would erase every wait on the account when sends fail across the board (a missing
-      // CLI, a daemon shutting down).
-      const retryAt = Date.now() + SLOW_PROBE_MS;
-      await deps.storage.setLimitWait(first.id, {
-        account,
-        since: new Date().toISOString(),
-        retryAt: new Date(retryAt).toISOString(),
-      });
-      // Re-arm unless something newer already armed the account (a refusal re-arms it; a
-      // release that ran meanwhile left nothing armed).
-      const current = waiters.get(account);
-      if (waiter.generation === generation || !current?.timer) arm(account, retryAt);
+      // Never move on to the next agent: when sends fail across the board (a missing CLI, a
+      // daemon shutting down) that would erase every wait on the account. A probe that still
+      // owns the waiter drops its settle timer, which would otherwise release everyone.
+      const own = waiter.generation === generation;
+      if (own) stop(waiter);
+      await keepWaitAfterFailedSend(account, first.id, error);
+      if (own) armIfIdle(account, Date.now() + SLOW_PROBE_MS);
     }
   }
 
@@ -201,9 +197,41 @@ export function createLimitResume(deps: Dependencies) {
       // Not awaited: one agent slow to load holds back no one else.
       void deps
         .dispatch(record.id, resumePrompt(current))
+        .catch((error) => keepWaitAfterFailedSend(account, record.id, error))
         .catch((error) => deps.report(record.id, error));
     }
-    if (waiter.generation === generation) waiters.delete(account);
+    if (waiter.generation !== generation) return;
+    // A send that failed meanwhile put its wait back: try the account again later.
+    const { any } = await waiting(account);
+    if (waiter.generation !== generation) return;
+    const retryAt = waiter.retryAfterRelease ?? (any ? Date.now() + SLOW_PROBE_MS : undefined);
+    if (retryAt !== undefined) arm(account, retryAt);
+    else waiters.delete(account);
+  }
+
+  /**
+   * After a resume send failed: the agent keeps its wait, at the back of the line, and the
+   * account is tried again later. Someone who started a turn on it first is left to that turn,
+   * which marks it again if the limit refuses it.
+   */
+  async function keepWaitAfterFailedSend(account: string, agentId: string, error: unknown) {
+    deps.report(agentId, error);
+    if (deps.busy(agentId)) return;
+    const retryAt = Date.now() + SLOW_PROBE_MS;
+    await deps.storage.setLimitWait(agentId, {
+      account,
+      since: new Date().toISOString(),
+      retryAt: new Date(retryAt).toISOString(),
+    });
+    armIfIdle(account, retryAt);
+  }
+
+  /** Arm the account unless a timer owns it; a running release arms it when it ends. */
+  function armIfIdle(account: string, retryAt: number) {
+    const current = waiters.get(account);
+    if (current?.releasing)
+      current.retryAfterRelease = Math.min(current.retryAfterRelease ?? retryAt, retryAt);
+    else if (!current?.timer) arm(account, retryAt);
   }
 
   function retryAtFor(end: LimitTurnEnd & { error: string }): number {

@@ -1130,7 +1130,8 @@ export async function createPaseoDaemon(
     storage: agentStorage,
     eligible: async (record) =>
       !record.workspaceId || !(await workspaceRegistry?.get(record.workspaceId))?.archivedAt,
-    busy: (agentId) => agentManager.getAgent(agentId)?.lifecycle === "running",
+    // What the idle-only send itself refuses on, so "busy" means the same thing in both places.
+    busy: (agentId) => agentManager.hasInFlightRun(agentId),
     prompt: resumePrompt,
     dispatch: (agentId, prompt) => {
       if (!wsServer) throw new Error("Daemon is not accepting agent messages");
