@@ -8,6 +8,10 @@ import {
   changeRequestStatusSchema,
   type ChangeRequestSnapshot,
 } from "../../../services/change-request-source.js";
+import {
+  checkBaselineSchema,
+  holdUnregisteredChecks,
+} from "../../../services/check-registration.js";
 import type { AgentMessageDelivery } from "../agent-messages/index.js";
 import type {
   DaemonBackgroundWorkInput,
@@ -23,6 +27,8 @@ const persistedWatchGroupSchema = z.object({
   url: z.url(),
   snapshot: changeRequestStatusSchema,
   seenActivity: z.array(z.string()),
+  /** Absent in files written before checks waited for CI to register. */
+  checkBaseline: checkBaselineSchema.optional(),
   watchers: z.array(z.object({ agentId: z.string(), startedAt: z.string().optional() })),
 });
 type PersistedWatchGroup = z.infer<typeof persistedWatchGroupSchema>;
@@ -277,11 +283,22 @@ export function createChangeRequestWatches(deps: Dependencies) {
             resolve(snapshot);
             return;
           }
-          const { changes, seenActivity } = describeUpdate(group, snapshot);
-          const { activity: _activity, ...status } = snapshot;
+          const held = holdUnregisteredChecks({
+            baseline: group.checkBaseline ?? null,
+            previous: group.snapshot,
+            next: snapshot,
+            at: Date.now(),
+          });
+          // A head that expects no checks needs no baseline, so restoring a watch writes nothing.
+          const checkBaseline = held.baseline.expected.length ? held.baseline : undefined;
+          const { changes, seenActivity } = describeUpdate(group, held.next);
+          const { activity: _activity, ...status } = held.next;
           if (!changes.length) {
-            if (JSON.stringify(status) !== JSON.stringify(group.snapshot)) {
-              await commit({ ...group, snapshot: status });
+            if (
+              JSON.stringify(status) !== JSON.stringify(group.snapshot) ||
+              JSON.stringify(checkBaseline) !== JSON.stringify(group.checkBaseline)
+            ) {
+              await commit({ ...group, snapshot: status, checkBaseline });
             }
             observation.stale = false;
             resolve(snapshot);
@@ -291,6 +308,7 @@ export function createChangeRequestWatches(deps: Dependencies) {
           await commit({
             ...group,
             snapshot: status,
+            checkBaseline,
             seenActivity,
             watchers: status.state === "open" ? group.watchers : [],
           });

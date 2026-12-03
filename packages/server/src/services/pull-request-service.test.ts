@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChangeRequestRouter } from "./change-request-router.js";
+import { CHECK_REGISTRATION_GRACE_MS } from "./check-registration.js";
 import {
   ChangeRequestReadError,
   type ChangeRequestBranchEntry,
@@ -225,6 +226,44 @@ describe("createPullRequestService", () => {
         url: "https://github.com/ACME/widgets/pull/1",
         checksState: "failing",
       }),
+    ]);
+  });
+
+  it("reads a new head's passing checks as pending until the checks the last head ran register", async () => {
+    const h = harness();
+    const check = (name: string) => ({ id: name, name, state: "passed" as const });
+    h.results.set(PR_A, result({ checks: [check("socket"), check("test")] }));
+    const { updates, onUpdate } = collect();
+    await h.service.subscribe("app", { urls: [PR_A], priority: "visible" }, onUpdate);
+
+    // Only the fast app check has reported on the push; CI's workflow is not created yet.
+    h.results.set(PR_A, result({ headSha: "def", checks: [check("socket")] }));
+    await h.advance(PULL_REQUEST_SLOW_INTERVAL_MS);
+    expect(updates.at(-1)!.results).toEqual([
+      expect.objectContaining({ headSha: "def", checksState: "pending" }),
+    ]);
+
+    h.results.set(PR_A, result({ headSha: "def", checks: [check("socket"), check("test")] }));
+    await h.advance(PULL_REQUEST_FAST_INTERVAL_MS);
+    expect(updates.at(-1)!.results).toEqual([
+      expect.objectContaining({ headSha: "def", checksState: "passing" }),
+    ]);
+  });
+
+  it("stops waiting for a check the new head never runs after the grace period", async () => {
+    const h = harness();
+    const check = (name: string) => ({ id: name, name, state: "passed" as const });
+    h.results.set(PR_A, result({ checks: [check("socket"), check("docs")] }));
+    const { updates, onUpdate } = collect();
+    await h.service.subscribe("app", { urls: [PR_A], priority: "visible" }, onUpdate);
+
+    h.results.set(PR_A, result({ headSha: "def", checks: [check("socket")] }));
+    await h.advance(PULL_REQUEST_SLOW_INTERVAL_MS);
+    expect(updates.at(-1)!.results).toEqual([expect.objectContaining({ checksState: "pending" })]);
+
+    await h.advance(CHECK_REGISTRATION_GRACE_MS);
+    expect(updates.at(-1)!.results).toEqual([
+      expect.objectContaining({ headSha: "def", checksState: "passing" }),
     ]);
   });
 
