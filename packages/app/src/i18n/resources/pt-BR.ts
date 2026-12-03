@@ -416,6 +416,7 @@ export const ptBR: TranslationResources = {
       forkInNewTab: "Bifurcar em uma nova aba",
       forkInNewWorkspace: "Bifurcar em um novo workspace",
       forkOnAnotherHost: "Bifurcar em outro host…",
+      moveToAnotherHost: "Mover para outro host…",
       forkUnavailable: "Atualize o host para usar isto.",
       forkMissingWorkspace: "Este agente não está em um workspace.",
       forkFailed: "Falha ao bifurcar o chat",
@@ -2639,6 +2640,12 @@ export const ptBR: TranslationResources = {
       "este turno já iniciou um agente lá com outras configurações. Inicie de novo para criar outro",
     unknown: "{{host}} não respondeu. Ele pode ter iniciado.",
     checkAgain: "Verificar novamente",
+    moveTitle: "Mover para outro host",
+    move: "Mover agente",
+    moveNotice:
+      "Quando o novo agente iniciar, o workspace deste chat em {{host}} será arquivado. Envie antes o que precisar: o trabalho não commitado lá será excluído.",
+    archiveFailed:
+      "Iniciado em {{host}}, mas não foi possível arquivar o workspace antigo em {{source}}: {{reason}}",
   },
   hostLoad: {
     title: "Host load",

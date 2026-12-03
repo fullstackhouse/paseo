@@ -410,6 +410,7 @@ export const en = {
       forkInNewTab: "Fork in a new tab",
       forkInNewWorkspace: "Fork in a new workspace",
       forkOnAnotherHost: "Fork on another host…",
+      moveToAnotherHost: "Move to another host…",
       forkUnavailable: "Update the host to use this.",
       forkMissingWorkspace: "This agent is not in a workspace.",
       forkFailed: "Failed to fork chat",
@@ -2650,6 +2651,12 @@ export const en = {
       "this turn already started an agent there with other settings. Start again to make a new one",
     unknown: "{{host}} didn't answer. It may have started.",
     checkAgain: "Check again",
+    moveTitle: "Move to another host",
+    move: "Move agent",
+    moveNotice:
+      "Once the new agent starts, this chat's workspace on {{host}} is archived. Push what you need first: uncommitted work there is deleted.",
+    archiveFailed:
+      "Started on {{host}}, but couldn't archive the old workspace on {{source}}: {{reason}}",
   },
   hostLoad: {
     title: "Host load",

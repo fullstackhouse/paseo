@@ -409,6 +409,7 @@ export const zhCN: TranslationResources = {
       forkInNewTab: "分叉到新标签页",
       forkInNewWorkspace: "分叉到新工作区",
       forkOnAnotherHost: "在另一台主机上分叉…",
+      moveToAnotherHost: "移动到另一台主机…",
       forkUnavailable: "请更新主机以使用此功能。",
       forkMissingWorkspace: "此 Agent 不在工作区中。",
       forkFailed: "分叉聊天失败",
@@ -2573,6 +2574,11 @@ export const zhCN: TranslationResources = {
     reasonAlreadyStarted: "此轮次已在那里以其他设置启动过代理。再次启动将创建新代理",
     unknown: "{{host}} 没有响应，代理可能已经启动。",
     checkAgain: "再次检查",
+    moveTitle: "移动到另一台主机",
+    move: "移动代理",
+    moveNotice:
+      "新代理启动后，此聊天在 {{host}} 上的工作区将被归档。请先推送需要的内容：那里未提交的工作会被删除。",
+    archiveFailed: "已在 {{host}} 上启动，但无法归档 {{source}} 上的旧工作区：{{reason}}",
   },
   hostLoad: {
     title: "Host load",

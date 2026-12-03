@@ -411,6 +411,7 @@ export const ko: TranslationResources = {
       forkInNewTab: "새 탭으로 분기",
       forkInNewWorkspace: "새 워크스페이스로 분기",
       forkOnAnotherHost: "다른 호스트로 분기…",
+      moveToAnotherHost: "다른 호스트로 이동…",
       forkUnavailable: "이를 사용하려면 호스트를 업데이트하세요.",
       forkMissingWorkspace: "이 에이전트는 워크스페이스에 속해 있지 않습니다.",
       forkFailed: "채팅을 분기하지 못했습니다.",
@@ -2612,6 +2613,12 @@ export const ko: TranslationResources = {
       "이 턴은 이미 다른 설정으로 그곳에서 에이전트를 시작했습니다. 다시 시작하면 새 에이전트를 만듭니다",
     unknown: "{{host}}이(가) 응답하지 않았습니다. 시작되었을 수 있습니다.",
     checkAgain: "다시 확인",
+    moveTitle: "다른 호스트로 이동",
+    move: "에이전트 이동",
+    moveNotice:
+      "새 에이전트가 시작되면 {{host}}에 있는 이 채팅의 워크스페이스가 보관됩니다. 필요한 것은 먼저 푸시하세요. 커밋하지 않은 작업은 삭제됩니다.",
+    archiveFailed:
+      "{{host}}에서 시작했지만 {{source}}의 이전 워크스페이스를 보관하지 못했습니다: {{reason}}",
   },
   hostLoad: {
     title: "Host load",
