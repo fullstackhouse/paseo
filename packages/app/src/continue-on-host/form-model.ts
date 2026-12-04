@@ -1,10 +1,12 @@
 import type { CreateWorkspaceRequestOptions } from "@getpaseo/client/internal/daemon-client";
 import type { AgentProvider, ProviderSnapshotEntry } from "@getpaseo/protocol/agent-types";
+import { MAX_FORK_CONTEXT_CHARS } from "@getpaseo/protocol/fork-context-limits";
 import { filterSelectableModels, findModelByReference } from "@/provider-selection/model-catalog";
 import { resolveDefaultModelId } from "@/provider-selection/resolve-agent-form";
 
-export const CONTEXT_CHAR_LIMIT = 20_000;
-const CONTEXT_WARN_FROM = 18_000;
+/** The longest history the daemon hands over, plus room for the ask typed under it. */
+export const CONTEXT_CHAR_LIMIT = MAX_FORK_CONTEXT_CHARS + 10_000;
+const CONTEXT_WARN_FROM = CONTEXT_CHAR_LIMIT - 5_000;
 
 export interface ContinueBoundary {
   messageId: string | null;

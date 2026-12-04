@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ProviderSnapshotEntry } from "@getpaseo/protocol/agent-types";
+import { MAX_FORK_CONTEXT_CHARS } from "@getpaseo/protocol/fork-context-limits";
 import {
   canForkOnAnotherHost,
   CONTEXT_CHAR_LIMIT,
@@ -198,9 +199,14 @@ describe("deriveContinueRequestKey", () => {
 describe("measureContext", () => {
   it("warns near the cap and refuses past it", () => {
     expect(measureContext("x".repeat(100))).toBe("ok");
-    expect(measureContext("x".repeat(18_500))).toBe("warn");
+    expect(measureContext("x".repeat(CONTEXT_CHAR_LIMIT - 1_000))).toBe("warn");
     expect(measureContext("x".repeat(CONTEXT_CHAR_LIMIT))).toBe("warn");
     expect(measureContext("x".repeat(CONTEXT_CHAR_LIMIT + 1))).toBe("over");
+  });
+
+  it("accepts the longest history the daemon hands over, plus an ask", () => {
+    const history = "x".repeat(MAX_FORK_CONTEXT_CHARS);
+    expect(measureContext(withContinuePrompt(history, "y".repeat(2_000)))).not.toBe("over");
   });
 });
 
