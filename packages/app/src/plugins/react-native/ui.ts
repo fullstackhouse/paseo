@@ -31,6 +31,7 @@ export { Modal } from "./modal";
 export { ScrollView, FlatList } from "./scroll-view";
 export { useRevealInScroll } from "@/components/ui/reveal-in-scroll";
 export { TextInput } from "./text-input";
+export { useImagePicker } from "./images";
 export { copyText } from "./clipboard";
 export { useToast } from "./toast";
 export { StreamedText } from "./streamed-text";
