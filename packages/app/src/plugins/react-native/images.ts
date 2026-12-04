@@ -12,12 +12,6 @@ import type { PickedImageAttachmentInput } from "@/hooks/image-attachment-picker
 
 export type { PluginImage };
 
-const persister = {
-  persistFromBlob: persistAttachmentFromBlob,
-  persistFromDataUrl: persistAttachmentFromDataUrl,
-  persistFromFileUri: persistAttachmentFromFileUri,
-};
-
 /**
  * Reads picked or pasted images through the composer's attachment store, which already knows every
  * platform's source (blob, file URI, data URL), then deletes the stored copies: plugins keep the bytes.
@@ -26,7 +20,14 @@ export async function encodePluginImages(
   picked: readonly PickedImageAttachmentInput[],
 ): Promise<PluginImage[]> {
   if (picked.length === 0) return [];
-  const stored = await pickAndPersistImages({ pickImages: async () => [...picked], persister });
+  const stored = await pickAndPersistImages({
+    pickImages: async () => [...picked],
+    persister: {
+      persistFromBlob: persistAttachmentFromBlob,
+      persistFromDataUrl: persistAttachmentFromDataUrl,
+      persistFromFileUri: persistAttachmentFromFileUri,
+    },
+  });
   try {
     return (await encodeAttachmentsForSend(stored)) ?? [];
   } finally {
