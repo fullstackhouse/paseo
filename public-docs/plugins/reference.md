@@ -367,6 +367,7 @@ A text box that sends something, such as a question or a reply, sends on the sam
 ```tsx
 import { useSendKeys } from "@getpaseo/plugin/client";
 import { TextInput } from "@getpaseo/plugin/client/ui";
+import { useState } from "react";
 
 function QuestionBox({ onAsk }: { onAsk: (text: string) => void }) {
   const [text, setText] = useState("");
