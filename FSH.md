@@ -294,6 +294,10 @@ Agents that already existed when a plugin was installed don't get its MCP tools.
   and publishes a release for the desktop pair and one for Android (`fsh-*`, `fsh-android-*`). The desktop release
   waits for both: if one build fails, nothing ships, so macOS and Linux stay on the same commit. For a flaky build, use
   **Re-run failed jobs**.
+- **Rollout**: a release reaches installed desktops through the [updater](#install-the-desktop-app-and-plugins-macos-fedora).
+  Macs with Settings → About → **Install updates when idle** on, as FSH's are, install it by themselves. So don't
+  write anyone a manual "update Paseo on your Mac" step: name the release that carries the change, and say it
+  arrives with the next update. Servers (the work box, the agent box) update separately.
 - **Servers**: the same pushes build the Linux CLI and daemon bundle (`fsh-cli-*`, `.github/workflows/fsh-cli.yml`). The FSH agent box pins one by tag and sha256.
   The build runs upstream's packaged-app smoke test first. You can also start it by hand:
   Actions → FSH desktop build → Run workflow.
