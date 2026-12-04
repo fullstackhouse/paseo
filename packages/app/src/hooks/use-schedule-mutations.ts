@@ -99,6 +99,29 @@ function optimisticallySetStatus(
   );
 }
 
+export interface ScheduleRunRef {
+  serverId: string;
+  scheduleId: string;
+  runId: string;
+}
+
+/** Marks one run's attention resolved, which takes it off Needs you. */
+export function resolveAttentionRun(
+  schedules: AggregatedSchedule[],
+  ref: ScheduleRunRef,
+  resolvedAt: string,
+): AggregatedSchedule[] {
+  return schedules.map((schedule) => {
+    if (schedule.serverId !== ref.serverId || schedule.id !== ref.scheduleId) return schedule;
+    const attentionRuns = schedule.attentionRuns?.map((run) =>
+      run.id === ref.runId && run.attention
+        ? { ...run, attention: { ...run.attention, resolvedAt } }
+        : run,
+    );
+    return { ...schedule, attentionRuns };
+  });
+}
+
 function optimisticallyRemove(queryClient: QueryClient, serverId: string, id: string): void {
   updateSchedulesData(queryClient, (schedules) =>
     schedules.filter((schedule) => !(schedule.serverId === serverId && schedule.id === id)),
@@ -297,4 +320,43 @@ export function useResolveScheduleRun(): {
     },
   });
   return { resolveRun: mutation.mutateAsync, isResolving: mutation.isPending };
+}
+
+/**
+ * Runs a schedule whose run was missed. The daemon answers the missed run when the new run starts,
+ * but the request returns only when the run ends, so the missed run leaves Needs you right away.
+ */
+export function useRunMissedScheduleNow(): {
+  runMissedNow: (ref: ScheduleRunRef) => Promise<void>;
+  isRunningNow: boolean;
+} {
+  const queryClient = useQueryClient();
+  const { t } = useTranslation();
+  const mutation = useMutation({
+    mutationFn: async (ref: ScheduleRunRef): Promise<void> => {
+      const client = requireClient(ref.serverId, t("common.errors.daemonClientUnavailable"));
+      const payload = await client.scheduleRunOnce({ id: ref.scheduleId });
+      if (payload.error) {
+        throw new Error(payload.error);
+      }
+    },
+    onMutate: async (ref): Promise<ScheduleListSnapshot> => {
+      await queryClient.cancelQueries({ queryKey: schedulesQueryBaseKey });
+      const snapshot = snapshotSchedules(queryClient);
+      const resolvedAt = new Date().toISOString();
+      updateSchedulesData(queryClient, (schedules) =>
+        resolveAttentionRun(schedules, ref, resolvedAt),
+      );
+      return snapshot;
+    },
+    onError: (_error, _ref, context) => {
+      if (context) {
+        restoreSchedules(queryClient, context);
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: schedulesQueryBaseKey });
+    },
+  });
+  return { runMissedNow: mutation.mutateAsync, isRunningNow: mutation.isPending };
 }

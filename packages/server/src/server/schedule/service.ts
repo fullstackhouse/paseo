@@ -28,9 +28,14 @@ import type {
   UpdateScheduleInput,
   UpdateScheduleNewAgentConfig,
 } from "@getpaseo/protocol/schedule/types";
+import { isMissedScheduleRun } from "@getpaseo/protocol/schedule/types";
 import type { FirstAgentContext } from "@getpaseo/protocol/messages";
 
 const SCHEDULE_TICK_INTERVAL_MS = 1000;
+// A slot later than this was missed: the host was off or asleep, not between two ticks. A daemon
+// restart for an update comes back well within it, so its slot still runs.
+const MISSED_RUN_GRACE_MS = 5 * 60_000;
+const MISSED_RUN_ERROR = "Didn't run: the host was off or asleep when it was due";
 
 // A run failed because its target no longer exists: the agent was deleted or
 // archived, or a new-agent cwd was removed. These are permanent, so the schedule
@@ -75,6 +80,62 @@ function advanceNextRunAtPast(
     next = computeNextRunAt(cadence, next);
   }
   return next;
+}
+
+function isSlotMissed(schedule: StoredSchedule, now: Date): boolean {
+  return (
+    schedule.nextRunAt !== null &&
+    now.getTime() - new Date(schedule.nextRunAt).getTime() > MISSED_RUN_GRACE_MS
+  );
+}
+
+function resolveMissedRuns(runs: ScheduleRun[], resolvedAt: string): ScheduleRun[] {
+  return runs.map((run) =>
+    isMissedScheduleRun(run) && run.attention && run.attention.resolvedAt === null
+      ? { ...run, attention: { ...run.attention, resolvedAt } }
+      : run,
+  );
+}
+
+function describeMissedSlots(count: number): string {
+  return count === 1
+    ? "Missed while the host was off or asleep."
+    : `Missed ${count} runs while the host was off or asleep.`;
+}
+
+/**
+ * Moves a missed cursor past now without running it. The run it leaves asks you whether to run
+ * now; several missed slots share one, and it replaces an older one you didn't answer. When the
+ * next slot is about as close as the grace period, the slot is skipped without asking.
+ */
+function skipMissedSlots(schedule: StoredSchedule, now: Date): StoredSchedule {
+  const firstMissed = schedule.nextRunAt;
+  if (firstMissed === null) {
+    return schedule;
+  }
+  const nowIso = now.toISOString();
+  let missed = 0;
+  let next = new Date(firstMissed);
+  while (next.getTime() <= now.getTime()) {
+    missed += 1;
+    next = computeNextRunAt(schedule.cadence, next);
+  }
+  const runs = resolveMissedRuns(schedule.runs, nowIso);
+  if (next.getTime() - now.getTime() > MISSED_RUN_GRACE_MS) {
+    runs.push({
+      id: randomUUID(),
+      scheduledFor: firstMissed,
+      startedAt: nowIso,
+      endedAt: nowIso,
+      status: "failed",
+      agentId: null,
+      workspaceId: null,
+      output: null,
+      error: MISSED_RUN_ERROR,
+      attention: { reason: "missed", message: describeMissedSlots(missed), resolvedAt: null },
+    });
+  }
+  return { ...schedule, nextRunAt: next.toISOString(), updatedAt: nowIso, runs };
 }
 
 function trimOptionalName(value: string | null | undefined): string | null {
@@ -162,8 +223,10 @@ function normalizeMaxRuns(value: number | null | undefined): number | null {
   return value;
 }
 
+/** Runs that ended. Missed runs never started, so they don't count towards `maxRuns`. */
 function countCompletedRuns(schedule: StoredSchedule): number {
-  return schedule.runs.filter((run) => run.status !== "running").length;
+  return schedule.runs.filter((run) => run.status !== "running" && !isMissedScheduleRun(run))
+    .length;
 }
 
 function shouldArchiveScheduleRunWorkspace(input: {
@@ -566,7 +629,9 @@ export class ScheduleService {
           updated.nextRunAt === null &&
           !this.hasStartedAllRuns(updated)
         ) {
-          const finalSlot = updated.runs.at(-1)?.scheduledFor ?? now.toISOString();
+          const finalSlot =
+            updated.runs.findLast((run) => !isMissedScheduleRun(run))?.scheduledFor ??
+            now.toISOString();
           const nextRunAt = computeNextRunAt(updated.cadence, new Date(finalSlot));
           updated = {
             ...updated,
@@ -764,8 +829,27 @@ export class ScheduleService {
       if (new Date(schedule.nextRunAt).getTime() > now.getTime()) {
         continue;
       }
+      if (isSlotMissed(schedule, now)) {
+        await this.skipMissedSlotsIfDue(schedule.id, now);
+        continue;
+      }
       await this.runSchedule(schedule, now);
     }
+  }
+
+  private async skipMissedSlotsIfDue(scheduleId: string, now: Date): Promise<void> {
+    // A tick can hold a stale list while another tick already ran or skipped this slot.
+    await this.store.update(scheduleId, (schedule) => {
+      if (
+        schedule.status !== "active" ||
+        shouldCompleteSchedule(schedule, now) ||
+        this.hasStartedAllRuns(schedule) ||
+        !isSlotMissed(schedule, now)
+      ) {
+        return schedule;
+      }
+      return skipMissedSlots(schedule, now);
+    });
   }
 
   private async completeScheduleIfDue(scheduleId: string, now: Date): Promise<void> {
@@ -849,16 +933,13 @@ export class ScheduleService {
         return completeSchedule(updated, now);
       }
 
+      // A slot only just overdue is left for the first tick to run.
       if (
         updated.status === "active" &&
-        updated.nextRunAt &&
-        new Date(updated.nextRunAt).getTime() <= now.getTime()
+        !this.hasStartedAllRuns(updated) &&
+        isSlotMissed(updated, now)
       ) {
-        let nextRunAt = computeNextRunAt(updated.cadence, new Date(updated.nextRunAt));
-        while (nextRunAt.getTime() <= now.getTime()) {
-          nextRunAt = computeNextRunAt(updated.cadence, nextRunAt);
-        }
-        updated = { ...updated, nextRunAt: nextRunAt.toISOString() };
+        updated = skipMissedSlots(updated, now);
         dirty = true;
       }
 
@@ -1001,7 +1082,9 @@ export class ScheduleService {
       return false;
     }
     const started = schedule.runs.filter(
-      (run) => run.status !== "running" || this.liveRuns.isLive(schedule.id, run.id),
+      (run) =>
+        !isMissedScheduleRun(run) &&
+        (run.status !== "running" || this.liveRuns.isLive(schedule.id, run.id)),
     ).length;
     return started + startingNow >= schedule.maxRuns;
   }
@@ -1044,11 +1127,12 @@ export class ScheduleService {
         output: null,
         error: null,
       };
+      // A run that starts answers any missed run still asking to run.
       const updated: StoredSchedule = {
         ...schedule,
         nextRunAt,
         updatedAt: now.toISOString(),
-        runs: [...schedule.runs, runningRun],
+        runs: [...resolveMissedRuns(schedule.runs, now.toISOString()), runningRun],
       };
       claimed = updated;
       return updated;
@@ -1063,7 +1147,8 @@ export class ScheduleService {
     const updated = await this.store.update(scheduleId, (schedule) => ({
       ...schedule,
       updatedAt: runningRun.startedAt,
-      runs: [...schedule.runs, runningRun],
+      // Run now answers a missed run still asking to run.
+      runs: [...resolveMissedRuns(schedule.runs, runningRun.startedAt), runningRun],
     }));
     return requireSchedule(updated, scheduleId);
   }

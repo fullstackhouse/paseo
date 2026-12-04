@@ -3330,8 +3330,12 @@ describe("ScheduleService", () => {
       expect(inspected.cadence).toEqual({ type: "cron", expression: "0/15 * * * *" });
       expect(inspected.status).toBe("active");
       expect(inspected.nextRunAt).toBe("2026-01-01T05:00:00.000Z");
-      expect(inspected.runs).toHaveLength(1);
-      expect(inspected.runs[0]).toMatchObject({ status: "succeeded", output: "ok" });
+      // The slots missed while the daemon was down left one run asking to run; this one answered it.
+      expect(inspected.runs.map((run) => run.attention?.reason ?? run.status)).toEqual([
+        "missed",
+        "succeeded",
+      ]);
+      expect(inspected.runs[1]).toMatchObject({ status: "succeeded", output: "ok" });
     } finally {
       await service.stop();
     }
@@ -3376,7 +3380,214 @@ describe("ScheduleService", () => {
 
     const inspected = await service2.inspect(created.id);
     expect(new Date(inspected.nextRunAt!).getTime()).toBeGreaterThan(now.getTime());
+    // The next slot is a minute away, so the missed ones don't ask to run.
+    expect(inspected.runs).toEqual([]);
     await service2.stop();
+  });
+
+  const MISSED_SLOT_DAILY_AT_NINE = { type: "cron", expression: "0 9 * * *" } as const;
+
+  function createOkRunner() {
+    return vi.fn(async (): Promise<ScheduleExecutionResult> => ({ agentId: null, output: "ok" }));
+  }
+
+  function createMissedSlotService(runner: () => Promise<ScheduleExecutionResult>) {
+    return createScheduleService({
+      paseoHome: tempDir,
+      logger: createTestLogger(),
+      agentManager: new AgentManager({ logger: createTestLogger() }),
+      agentStorage,
+      providerSnapshotManager: NO_UNATTENDED_SCHEDULE_POLICY,
+      now: () => now,
+      runner,
+    });
+  }
+
+  async function createDailySchedule(
+    service: ScheduleService,
+    maxRuns?: number,
+  ): Promise<StoredSchedule> {
+    const created = await service.create({
+      prompt: "Morning triage",
+      cadence: MISSED_SLOT_DAILY_AT_NINE,
+      target: { type: "new-agent", config: { provider: "claude", cwd: tempDir } },
+      runOnCreate: false,
+      ...(maxRuns === undefined ? {} : { maxRuns }),
+    });
+    expect(created.nextRunAt).toBe("2026-01-01T09:00:00.000Z");
+    return service.inspect(created.id);
+  }
+
+  test("missed slot: asks whether to run a slot missed while the daemon was down", async () => {
+    const runner = createOkRunner();
+    const before = createMissedSlotService(runner);
+    const created = await createDailySchedule(before);
+    await before.stop();
+
+    now = new Date("2026-01-01T10:30:00.000Z");
+    const service = createMissedSlotService(runner);
+    try {
+      await service.start();
+      await service.tick();
+
+      const inspected = await service.inspect(created.id);
+      expect(runner).not.toHaveBeenCalled();
+      expect(inspected.nextRunAt).toBe("2026-01-02T09:00:00.000Z");
+      expect(inspected.runs).toEqual([
+        {
+          id: expect.any(String),
+          scheduledFor: "2026-01-01T09:00:00.000Z",
+          startedAt: "2026-01-01T10:30:00.000Z",
+          endedAt: "2026-01-01T10:30:00.000Z",
+          status: "failed",
+          agentId: null,
+          workspaceId: null,
+          output: null,
+          error: "Didn't run: the host was off or asleep when it was due",
+          attention: {
+            reason: "missed",
+            message: "Missed while the host was off or asleep.",
+            resolvedAt: null,
+          },
+        },
+      ]);
+    } finally {
+      await service.stop();
+    }
+  });
+
+  test("missed slot: runs a slot only minutes overdue when the daemon comes back", async () => {
+    const runner = createOkRunner();
+    const before = createMissedSlotService(runner);
+    const created = await createDailySchedule(before);
+    await before.stop();
+
+    now = new Date("2026-01-01T09:02:00.000Z");
+    const service = createMissedSlotService(runner);
+    try {
+      await service.start();
+      expect((await service.inspect(created.id)).nextRunAt).toBe("2026-01-01T09:00:00.000Z");
+
+      await service.tick();
+
+      const inspected = await service.inspect(created.id);
+      expect(runner).toHaveBeenCalledTimes(1);
+      expect(inspected.nextRunAt).toBe("2026-01-02T09:00:00.000Z");
+      expect(inspected.runs).toEqual([
+        expect.objectContaining({
+          scheduledFor: "2026-01-01T09:00:00.000Z",
+          status: "succeeded",
+          attention: null,
+        }),
+      ]);
+    } finally {
+      await service.stop();
+    }
+  });
+
+  test("missed slot: asks once for several slots missed while the host slept", async () => {
+    const runner = createOkRunner();
+    const service = createMissedSlotService(runner);
+    const created = await createDailySchedule(service);
+
+    now = new Date("2026-01-03T10:30:00.000Z");
+    await service.tick();
+    await service.tick();
+
+    const inspected = await service.inspect(created.id);
+    expect(runner).not.toHaveBeenCalled();
+    expect(inspected.nextRunAt).toBe("2026-01-04T09:00:00.000Z");
+    expect(inspected.runs).toEqual([
+      expect.objectContaining({
+        scheduledFor: "2026-01-01T09:00:00.000Z",
+        attention: {
+          reason: "missed",
+          message: "Missed 3 runs while the host was off or asleep.",
+          resolvedAt: null,
+        },
+      }),
+    ]);
+  });
+
+  test("missed slot: Run now answers the missed run", async () => {
+    const runner = createOkRunner();
+    const service = createMissedSlotService(runner);
+    const created = await createDailySchedule(service);
+    now = new Date("2026-01-01T10:30:00.000Z");
+    await service.tick();
+
+    now = new Date("2026-01-01T10:31:00.000Z");
+    const inspected = await service.runOnce(created.id);
+
+    expect(runner).toHaveBeenCalledTimes(1);
+    expect(inspected.nextRunAt).toBe("2026-01-02T09:00:00.000Z");
+    expect(inspected.runs).toEqual([
+      expect.objectContaining({
+        attention: expect.objectContaining({
+          reason: "missed",
+          resolvedAt: "2026-01-01T10:31:00.000Z",
+        }),
+      }),
+      expect.objectContaining({ status: "succeeded", output: "ok" }),
+    ]);
+  });
+
+  test("missed slot: the next slot answers a missed run nobody answered", async () => {
+    const runner = createOkRunner();
+    const service = createMissedSlotService(runner);
+    const created = await createDailySchedule(service);
+    now = new Date("2026-01-01T10:30:00.000Z");
+    await service.tick();
+
+    now = new Date("2026-01-02T09:00:00.000Z");
+    await service.tick();
+
+    const inspected = await service.inspect(created.id);
+    expect(runner).toHaveBeenCalledTimes(1);
+    expect(inspected.runs.map((run) => run.attention?.resolvedAt ?? run.status)).toEqual([
+      "2026-01-02T09:00:00.000Z",
+      "succeeded",
+    ]);
+  });
+
+  test("missed slot: a newer missed slot replaces the run that still asks", async () => {
+    const runner = createOkRunner();
+    const service = createMissedSlotService(runner);
+    const created = await createDailySchedule(service);
+    now = new Date("2026-01-01T10:30:00.000Z");
+    await service.tick();
+
+    now = new Date("2026-01-02T11:00:00.000Z");
+    await service.tick();
+
+    const inspected = await service.inspect(created.id);
+    expect(runner).not.toHaveBeenCalled();
+    expect(
+      inspected.runs.map((run) => [run.scheduledFor, run.attention?.resolvedAt ?? null]),
+    ).toEqual([
+      ["2026-01-01T09:00:00.000Z", "2026-01-02T11:00:00.000Z"],
+      ["2026-01-02T09:00:00.000Z", null],
+    ]);
+  });
+
+  test("missed slot: doesn't count a missed run towards the run limit", async () => {
+    const runner = createOkRunner();
+    const service = createMissedSlotService(runner);
+    const created = await createDailySchedule(service, 1);
+    now = new Date("2026-01-01T10:30:00.000Z");
+    await service.tick();
+    expect((await service.inspect(created.id)).status).toBe("active");
+
+    now = new Date("2026-01-02T09:00:00.000Z");
+    await service.tick();
+
+    const inspected = await service.inspect(created.id);
+    expect(runner).toHaveBeenCalledTimes(1);
+    expect(inspected.status).toBe("completed");
+    expect(inspected.runs.map((run) => run.attention?.reason ?? run.status)).toEqual([
+      "missed",
+      "succeeded",
+    ]);
   });
 
   test("starts with the valid schedules when the schedules directory holds files that are not schedules", async () => {

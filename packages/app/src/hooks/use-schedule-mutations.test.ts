@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import type { ScheduleSummary } from "@getpaseo/protocol/schedule/types";
+import type { ScheduleRun, ScheduleSummary } from "@getpaseo/protocol/schedule/types";
 import { describe, expect, it } from "vitest";
 import type {
   AggregatedSchedule,
@@ -7,7 +7,7 @@ import type {
   FetchAggregatedSchedulesState,
 } from "@/schedules/aggregated-schedules";
 import { schedulesQueryBaseKey } from "@/schedules/aggregated-schedules";
-import { updateAggregatedSchedulesData } from "./use-schedule-mutations";
+import { resolveAttentionRun, updateAggregatedSchedulesData } from "./use-schedule-mutations";
 
 function schedule(overrides: Partial<AggregatedSchedule> = {}): AggregatedSchedule {
   const base: ScheduleSummary = {
@@ -87,5 +87,46 @@ describe("schedule mutation cache updates", () => {
       data: [schedule({ status: "paused" })],
       hostErrors: [],
     });
+  });
+});
+
+function missedRun(id: string): ScheduleRun {
+  return {
+    id,
+    scheduledFor: "2026-07-01T09:00:00.000Z",
+    startedAt: "2026-07-01T12:00:00.000Z",
+    endedAt: "2026-07-01T12:00:00.000Z",
+    status: "failed",
+    agentId: null,
+    workspaceId: null,
+    output: null,
+    error: "Didn't run",
+    attention: { reason: "missed", message: null, resolvedAt: null },
+  };
+}
+
+function attentionRunsOf(entry: AggregatedSchedule): ScheduleRun[] {
+  return entry.attentionRuns ?? [];
+}
+
+function resolvedAtOf(run: ScheduleRun): string | null | undefined {
+  return run.attention?.resolvedAt;
+}
+
+describe("resolveAttentionRun", () => {
+  it("resolves only the named run on the named host", () => {
+    const schedules = [
+      schedule({ attentionRuns: [missedRun("run-1"), missedRun("run-2")] }),
+      schedule({ serverId: "host-b", attentionRuns: [missedRun("run-1")] }),
+    ];
+
+    const result = resolveAttentionRun(
+      schedules,
+      { serverId: "host-a", scheduleId: "schedule-1", runId: "run-1" },
+      "2026-07-01T12:05:00.000Z",
+    );
+
+    const resolvedAt = result.flatMap(attentionRunsOf).map(resolvedAtOf);
+    expect(resolvedAt).toEqual(["2026-07-01T12:05:00.000Z", null, null]);
   });
 });

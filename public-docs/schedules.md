@@ -45,3 +45,12 @@ While **Archive on finish** is on, a run's workspace stays out of the sidebar. I
 To keep runs available, open the schedule in the app's Schedules view, turn off **Archive on finish**, and save. Paseo keeps each run's workspace and agent active until you archive them; runs that fail before creating an agent are still cleaned up. This option also applies to **Project directory** isolation; archiving that workspace leaves the project directory in place.
 
 The stored option is `target.config.archiveOnFinish`, a boolean that defaults to `true` when omitted. From the CLI, pass `--no-archive-on-finish` to `paseo schedule create` or `paseo schedule update`; over MCP, pass `archiveOnFinish: false` to `create_schedule` or `update_schedule`. Heartbeats use an existing agent and do not have this option.
+
+## Missed runs
+
+A schedule runs only while its host's daemon is running and the host is awake.
+
+- A run up to 5 minutes late still runs, so a daemon restart for an update misses nothing.
+- A later run is missed. The schedule moves on to its next run time and lists the missed run under **Needs you** as **Missed**, with **Run now** and **Skip**. Several runs missed in a row share one entry.
+- The entry goes away when you run or skip it, and when the schedule's next run starts. If the next run is less than 5 minutes away, there is no entry.
+- Missed runs don't count towards `maxRuns`.

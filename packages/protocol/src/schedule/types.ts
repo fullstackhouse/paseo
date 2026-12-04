@@ -55,7 +55,9 @@ export const ScheduleRunAttentionSchema = z.object({
 });
 export type ScheduleRunAttention = z.infer<typeof ScheduleRunAttentionSchema>;
 
-export const SCHEDULE_RUN_ATTENTION_REASONS = ["failed", "permission", "plugin"] as const;
+// "missed": the host was off or asleep when the run was due, so it never started. Running the
+// schedule (Run now, or its next slot) resolves it; dismissing it skips the run.
+export const SCHEDULE_RUN_ATTENTION_REASONS = ["failed", "permission", "plugin", "missed"] as const;
 export type ScheduleRunAttentionReason = (typeof SCHEDULE_RUN_ATTENTION_REASONS)[number];
 
 export const ScheduleRunSchema = z.object({
@@ -75,6 +77,11 @@ export type ScheduleRun = z.infer<typeof ScheduleRunSchema>;
 /** A run, finished or waiting on a permission prompt, whose attention is unresolved. */
 export function isScheduleRunAwaitingAttention(run: ScheduleRun): boolean {
   return run.attention != null && run.attention.resolvedAt === null;
+}
+
+/** A run that never started because the host was off or asleep when it was due. */
+export function isMissedScheduleRun(run: ScheduleRun): boolean {
+  return run.attention?.reason === "missed";
 }
 
 export const StoredScheduleSchema = z.object({
@@ -133,8 +140,9 @@ export interface UpdateScheduleInput {
   expiresAt?: string | null;
 }
 
+/** What a run that reached its agent can need you for. A missed run never got that far. */
 export interface ScheduleRunAttentionInput {
-  reason: ScheduleRunAttentionReason;
+  reason: Exclude<ScheduleRunAttentionReason, "missed">;
   message: string | null;
 }
 

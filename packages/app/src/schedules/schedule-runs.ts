@@ -1,4 +1,5 @@
 import {
+  isMissedScheduleRun,
   isScheduleRunAwaitingAttention,
   type ScheduleRun,
 } from "@getpaseo/protocol/schedule/types";
@@ -21,6 +22,7 @@ export interface ScheduleRunView {
 }
 
 const NEEDS_YOU_BADGE: ScheduleRunView["badge"] = { label: "Needs you", variant: "warning" };
+const MISSED_BADGE: ScheduleRunView["badge"] = { label: "Missed", variant: "muted" };
 
 const BADGES: Record<ScheduleRun["status"], ScheduleRunView["badge"]> = {
   running: { label: "Running", variant: "muted" },
@@ -33,6 +35,9 @@ function trimToNull(value: string | null): string | null {
 }
 
 export function describeScheduleRun(run: ScheduleRun, now: Date): ScheduleRunView {
+  if (isMissedScheduleRun(run)) {
+    return describeMissedRun(run, now);
+  }
   const startedAt = new Date(run.startedAt);
   const endedAt = run.endedAt ? new Date(run.endedAt) : null;
   const elapsed = formatDuration((endedAt ?? now).getTime() - startedAt.getTime());
@@ -50,6 +55,22 @@ export function describeScheduleRun(run: ScheduleRun, now: Date): ScheduleRunVie
     output: trimToNull(run.output),
     agentId: run.agentId,
     workspaceId: run.workspaceId ?? null,
+  };
+}
+
+/** A run that never started: when it was due, and why it didn't run. */
+function describeMissedRun(run: ScheduleRun, now: Date): ScheduleRunView {
+  return {
+    id: run.id,
+    status: run.status,
+    badge: isScheduleRunAwaitingAttention(run) ? NEEDS_YOU_BADGE : MISSED_BADGE,
+    startedLabel: formatMessageTimestamp(new Date(run.scheduledFor), now),
+    durationLabel: "Didn't run",
+    error: trimToNull(run.attention?.message ?? null) ?? trimToNull(run.error),
+    attentionMessage: null,
+    output: null,
+    agentId: null,
+    workspaceId: null,
   };
 }
 
