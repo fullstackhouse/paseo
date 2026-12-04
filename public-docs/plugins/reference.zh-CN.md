@@ -1275,6 +1275,8 @@ async function copyResult() {
 
 以编程方式复制和原生文本选择是两种不同的交互。使用 `<Text selectable>` 支持长按选择和系统的复制。弹窗表单请从 `@getpaseo/plugin/client/ui` 导入 `TextInput`。它接受 React Native 的输入属性和 ref，支持系统粘贴，并向原生底部面板注册焦点，以便键盘能把表单顶上来。在底部面板之外，它使用普通的输入框。普通的 React Native 输入框也支持粘贴，但不会向底部面板注册焦点；键盘可能会遮住它。系统粘贴不需要任何读取剪贴板的 API。不要在原生插件中使用 DOM 剪贴板代码，也不要使用 `react-native` 中已弃用的 `Clipboard` 导出。
 
+要接收图片，请给该 `TextInput` 传入 `onPasteImages`。它收到 `{ data, mimeType }[]`（base64），正是 `agents.ref(id).send(text, { images })` 接受的格式：在网页和桌面端来自剪贴板粘贴（粘贴的文本不会进入输入框），在 iOS 和 Android 上来自粘贴菜单。如需照片按钮，`useImagePicker().pickImages()` 在手机上打开相册，在其他平台打开文件对话框，取消时返回 `[]`。早于这些功能的宿主会忽略 `onPasteImages`，`useImagePicker` 为 undefined；调用前请先检查。
+
 可运行的[弹窗 UI 示例](https://github.com/getpaseo/paseo/tree/main/plugin-examples/modal-ui)包含一个带内边距的表单、全宽的行、一个虚拟化列表、水平标签页和一个支持复制/粘贴的输入框。
 
 ### Toast {#toasts}

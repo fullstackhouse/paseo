@@ -131,10 +131,30 @@ export declare function FlatList<Item>(
 /** Copies text to this client's clipboard. Rejects when copying is unavailable or denied. */
 export declare function copyText(text: string): Promise<void>;
 
+/** An image as base64 bytes: what `agents.ref(id).send(text, { images })` takes. */
+export interface PluginImage {
+  data: string;
+  mimeType: string;
+}
+
+export interface PluginTextInputProps extends TextInputProps {
+  /**
+   * Images pasted into the field: a clipboard paste on web and desktop (its text stays out of the
+   * field), the paste menu on iOS and Android. Hosts older than the prop ignore it.
+   */
+  onPasteImages?: (images: PluginImage[]) => void;
+}
+
 /** Native input focus integrated with modal keyboard positioning. */
 export declare const TextInput: ForwardRefExoticComponent<
-  TextInputProps & RefAttributes<NativeTextInput>
+  PluginTextInputProps & RefAttributes<NativeTextInput>
 >;
+
+/**
+ * Picks images: the photo library on iOS and Android, a file dialog on desktop and web. `pickImages`
+ * resolves `[]` when cancelled. Undefined on hosts older than the export; check `useImagePicker !== undefined`.
+ */
+export declare function useImagePicker(): { pickImages(): Promise<PluginImage[]> };
 
 export interface SettingsSectionProps {
   title: string;

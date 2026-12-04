@@ -1674,6 +1674,13 @@ Paste too, but does not register focus with the sheet; the keyboard can cover it
 API is needed for OS Paste. Avoid DOM clipboard code in native plugins and the deprecated
 `Clipboard` export from `react-native`.
 
+To take images, pass `onPasteImages` to that `TextInput`. It receives `{ data, mimeType }[]` (base64),
+the shape `agents.ref(id).send(text, { images })` takes: from a clipboard paste on web and desktop,
+where the paste's text stays out of the field, and from the paste menu on iOS and Android. For a
+photo button, `useImagePicker().pickImages()` opens the photo library on phones and a file dialog
+elsewhere, and resolves `[]` when cancelled. Hosts older than these ignore `onPasteImages` and leave
+`useImagePicker` undefined; check it before calling.
+
 The runnable [modal UI example](https://github.com/getpaseo/paseo/tree/main/plugin-examples/modal-ui)
 contains a padded form, full-width rows, a virtualized list, horizontal tabs, and a copy/paste input.
 
