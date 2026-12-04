@@ -360,6 +360,27 @@ function Deck() {
 
 Swipes that close an open panel still work. The block ends when the component unmounts or passes `false`. The hook is undefined in apps older than it.
 
+### Send keys {#send-keys}
+
+A text box that sends something, such as a question or a reply, sends on the same keys as the agent composer with `useSendKeys` from `@getpaseo/plugin/client`. The user picks Enter or Cmd/Ctrl+Enter in **Settings → General → Sending**:
+
+```tsx
+import { useSendKeys } from "@getpaseo/plugin/client";
+import { TextInput } from "@getpaseo/plugin/client/ui";
+
+function QuestionBox({ onAsk }: { onAsk: (text: string) => void }) {
+  const [text, setText] = useState("");
+  const send = () => onAsk(text.trim());
+  const keys = useSendKeys?.(send, { disabled: !text.trim() });
+  return <TextInput multiline value={text} onChangeText={setText} onKeyPress={keys?.onKeyPress} />;
+}
+```
+
+- Shift+Enter always adds a new line. With Cmd/Ctrl+Enter picked, plain Enter does too.
+- `disabled` leaves Enter as a new line, like an empty composer.
+- `shortcut` is `"enter"`, `"mod-enter"`, or `null` on phones, narrow windows and native apps, where only the button sends. Use it for a hint next to the button.
+- The hook is undefined in apps older than it.
+
 ### External links and workspace browsers
 
 Use `ExternalLink` to open documentation outside Paseo:

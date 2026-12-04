@@ -314,6 +314,27 @@ function Deck() {
 
 关闭已打开面板的滑动仍然有效。组件卸载或传入 `false` 时解除阻止。在早于此钩子的应用中，它是 undefined。
 
+### 发送按键 {#send-keys}
+
+用于发送内容（例如提问或回复）的文本框，可以用 `@getpaseo/plugin/client` 中的 `useSendKeys` 与 Agent 输入框使用相同的发送按键。用户在 **Settings → General → Sending** 中选择 Enter 或 Cmd/Ctrl+Enter：
+
+```tsx
+import { useSendKeys } from "@getpaseo/plugin/client";
+import { TextInput } from "@getpaseo/plugin/client/ui";
+
+function QuestionBox({ onAsk }: { onAsk: (text: string) => void }) {
+  const [text, setText] = useState("");
+  const send = () => onAsk(text.trim());
+  const keys = useSendKeys?.(send, { disabled: !text.trim() });
+  return <TextInput multiline value={text} onChangeText={setText} onKeyPress={keys?.onKeyPress} />;
+}
+```
+
+- Shift+Enter 始终换行。选择 Cmd/Ctrl+Enter 时，单独按 Enter 也换行。
+- `disabled` 时 Enter 保持换行，与空的输入框一致。
+- `shortcut` 为 `"enter"`、`"mod-enter"`，或在手机、窄窗口和原生应用中为 `null`，此时只有按钮能发送。可用它在按钮旁显示提示。
+- 在早于此钩子的应用中，它是 undefined。
+
 ### 外部链接和工作区浏览器 {#external-links-and-workspace-browsers}
 
 使用 `ExternalLink` 在 Paseo 之外打开文档：
