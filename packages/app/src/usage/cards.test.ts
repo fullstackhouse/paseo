@@ -11,6 +11,8 @@ import {
 import { resolvePinnedUsage } from "./pinned";
 import type { UsageReportEntry } from "./types";
 
+const NOW = Date.parse("2026-01-01T00:00:00.000Z");
+
 function report(sourceId: string, sourceLabel: string, account?: string): UsageReportEntry {
   return {
     id: `${sourceId}:${account ?? "default"}`,
@@ -20,7 +22,17 @@ function report(sourceId: string, sourceLabel: string, account?: string): UsageR
     fetchedAt: "2026-01-01T00:00:00.000Z",
     report: {
       status: "available",
-      windows: [{ id: "weekly", label: "Weekly", summary: true, usedPct: 40 }],
+      // Runs out before it resets, so the sidebar summary shows it.
+      windows: [
+        {
+          id: "weekly",
+          label: "Weekly",
+          summary: true,
+          usedPct: 40,
+          resetsAt: "2026-01-08T00:00:00.000Z",
+          runsOutAt: "2026-01-05T00:00:00.000Z",
+        },
+      ],
     },
   };
 }
@@ -123,7 +135,7 @@ describe("usage cards turned off", () => {
 
     expect(ids(usageReportsOn([codex, claudeWork], preferences))).toEqual(["claude:work"]);
     expect(
-      resolvePinnedUsage([codex, claudeWork], preferences).map((source) => source.key),
+      resolvePinnedUsage([codex, claudeWork], preferences, NOW).map((source) => source.key),
     ).toEqual(["claude:work"]);
   });
 
@@ -131,7 +143,7 @@ describe("usage cards turned off", () => {
     const preferences = arranged(["codex:default"]);
 
     expect(
-      resolvePinnedUsage([claudeWork, codex], preferences).map((source) => source.key),
+      resolvePinnedUsage([claudeWork, codex], preferences, NOW).map((source) => source.key),
     ).toEqual(["codex:default", "claude:work"]);
   });
 });

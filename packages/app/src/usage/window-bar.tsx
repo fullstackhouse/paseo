@@ -1,4 +1,3 @@
-import type { TFunction } from "i18next";
 import { Pin } from "lucide-react-native";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,11 +9,10 @@ import {
   formatProviderUsageLabel,
   formatResetLabel,
   formatResetTime,
-  formatRunsOutLabel,
 } from "./format";
 import { UsageMeter } from "./meter";
 import { displayPercent, usageWindowRowLabel } from "./model";
-import { usagePace } from "./pace";
+import { formatPace, usagePace } from "./pace";
 import { UsageDatapointLine } from "./datapoint-line";
 import type { UsageDisplayAs } from "./preferences";
 import { windowTone } from "./tone";
@@ -125,35 +123,6 @@ function WindowRowContent({
       <UsageDatapointLine datapoints={datapoints} />
     </>
   );
-}
-
-interface PaceDisplay {
-  label: string | null;
-  tone: UsageTone;
-}
-
-function formatPace(
-  pace: ReturnType<typeof usagePace>,
-  now: number,
-  t: TFunction,
-): PaceDisplay | null {
-  switch (pace.kind) {
-    case "reached":
-      return { label: t("providerUsage.timing.limitReached"), tone: "danger" };
-    case "runsOut": {
-      const label =
-        Date.parse(pace.at) <= now
-          ? t("providerUsage.timing.mayHaveRunOut")
-          : formatRunsOutLabel(pace.at, now, t);
-      return label ? { label, tone: "danger" } : null;
-    }
-    case "tight":
-      return { label: null, tone: "warning" };
-    case "onTrack":
-      return { label: null, tone: "default" };
-    case "unknown":
-      return null;
-  }
 }
 
 const ThemedPin = withUnistyles(Pin);

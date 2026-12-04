@@ -8,11 +8,9 @@ import {
   type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { TriangleAlert } from "lucide-react-native";
 import { Text, View, type LayoutChangeEvent, type PressableStateCallbackType } from "react-native";
-import { StyleSheet, withUnistyles } from "react-native-unistyles";
+import { StyleSheet } from "react-native-unistyles";
 import { PressHighlight } from "@/components/ui/press-highlight";
-import type { Theme } from "@/styles/theme";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { useAppVisible } from "@/hooks/use-app-visible";
 import { builtinSidebarNavLabelKey } from "@/sidebar-nav/model";
@@ -31,12 +29,14 @@ import {
   type PinnedUsageSource,
   type PinnedUsageWindow,
 } from "./pinned";
+import type { UsageTone } from "./types";
 import { UsageModal } from "./usage-modal";
+import { useRelativeTimeTick } from "./use-relative-time-tick";
 
-const ThemedTriangleAlert = withUnistyles(TriangleAlert);
-const errorIconColor = (theme: Theme) => ({ color: theme.colors.statusDanger });
-
-/** Each summary window with data on the usage host, under its source; empty while none has. */
+/**
+ * Each summary window on the usage host that has run out or will before it resets, under its
+ * source; empty while none is at risk.
+ */
 export function useUsageSummary(): readonly PinnedUsageSource[] {
   const { t } = useTranslation();
   const active = useRetainedPanelActive();
@@ -48,27 +48,24 @@ export function useUsageSummary(): readonly PinnedUsageSource[] {
     shouldPoll: active && inSidebar && isAppVisible,
   });
   const { preferences } = useUsageDisplay(reports);
-  return useMemo(() => resolvePinnedUsage(reports, preferences, t), [preferences, reports, t]);
+  const now = useRelativeTimeTick({ enabled: inSidebar });
+  return useMemo(
+    () => resolvePinnedUsage(reports, preferences, now, t),
+    [now, preferences, reports, t],
+  );
 }
 
 /**
- * The sidebar footer's usage entry: each summary window's source icon and percent, and nothing
- * while no summary window has data, since the footer's Usage icon already opens Usage.
- * Pressing it opens the Usage modal.
+ * The sidebar footer's usage warning: each at-risk summary window's source icon, percent and when
+ * it runs out, and nothing while no window is at risk, since the footer's Usage icon already opens
+ * Usage. Pressing it opens the Usage modal.
  */
 export function UsageSidebarItem({ sources }: { sources: readonly PinnedUsageSource[] }) {
   const { t } = useTranslation();
   const label = t(builtinSidebarNavLabelKey("usage"));
   const openUsage = useOpenSidebarUsage();
   if (sources.length === 0) return null;
-  return (
-    <PinnedUsageTrigger
-      label={label}
-      sources={sources}
-      errorLabel={t("providerUsage.refreshFailed")}
-      onPress={openUsage}
-    />
-  );
+  return <PinnedUsageTrigger label={label} sources={sources} onPress={openUsage} />;
 }
 
 const OpenSidebarUsageContext = createContext<(() => void) | null>(null);
@@ -103,15 +100,9 @@ export function useOpenSidebarUsage(): () => void {
   return openUsage;
 }
 
-function pinnedUsageLabel(
-  label: string,
-  sources: readonly PinnedUsageSource[],
-  errorLabel: string,
-): string {
+function pinnedUsageLabel(label: string, sources: readonly PinnedUsageSource[]): string {
   const windows = sources.flatMap((source) => source.windows);
-  const summary = windows.map((window) => window.label).join(", ");
-  const error = sources.some((source) => source.hasError) ? `, ${errorLabel}` : "";
-  return `${label}: ${summary}${error}`;
+  return `${label}: ${windows.map((window) => window.label).join("; ")}`;
 }
 
 function triggerStyle({ hovered }: PressableStateCallbackType & { hovered?: boolean }) {
@@ -130,12 +121,10 @@ function layoutWidth(event: LayoutChangeEvent): number {
 function PinnedUsageTrigger({
   label,
   sources,
-  errorLabel,
   onPress,
 }: {
   label: string;
   sources: readonly PinnedUsageSource[];
-  errorLabel: string;
   onPress: () => void;
 }) {
   const [available, setAvailable] = useState<number | null>(null);
@@ -165,7 +154,7 @@ function PinnedUsageTrigger({
     <PressHighlight
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={pinnedUsageLabel(label, sources, errorLabel)}
+      accessibilityLabel={pinnedUsageLabel(label, sources)}
       style={triggerStyle}
       highlightStyle={styles.triggerPressed}
       testID="sidebar-usage"
@@ -196,8 +185,8 @@ function PinnedUsageTrigger({
 
 function windowSuffix(window: PinnedUsageWindow, layout: PinnedUsageLayout): string {
   if (layout === "percents") return "";
-  if (layout === "compact") return window.compactLabel;
-  return window.shortLabel;
+  const name = layout === "compact" ? window.compactLabel : window.shortLabel;
+  return name === "" ? window.forecast : `${name} · ${window.forecast}`;
 }
 
 /**
@@ -220,13 +209,6 @@ function PinnedUsageLine({
         testID={measuring ? undefined : "sidebar-usage-source"}
       >
         <UsageSourceIcon svg={source.icon} size={14} />
-        {source.hasError ? (
-          <ThemedTriangleAlert
-            size={12}
-            uniProps={errorIconColor}
-            testID={measuring ? undefined : "sidebar-usage-error"}
-          />
-        ) : null}
       </View>
       {source.windows.map((window, windowIndex) => {
         const leadStyle = windowIndex === 0 ? styles.iconGap : styles.windowGap;
@@ -239,7 +221,7 @@ function PinnedUsageLine({
               </View>
             ) : null}
             <Text
-              style={[styles.percent, layout === "meters" ? null : leadStyle]}
+              style={[percentStyle(window.tone), layout === "meters" ? null : leadStyle]}
               numberOfLines={1}
               testID={measuring ? undefined : "sidebar-usage-pinned-window"}
             >
@@ -251,6 +233,12 @@ function PinnedUsageLine({
       })}
     </Fragment>
   ));
+}
+
+function percentStyle(tone: UsageTone) {
+  if (tone === "danger") return styles.percentDanger;
+  if (tone === "warning") return styles.percentWarning;
+  return styles.percent;
 }
 
 const styles = StyleSheet.create((theme) => ({
@@ -316,6 +304,18 @@ const styles = StyleSheet.create((theme) => ({
   percent: {
     flexShrink: 0,
     color: theme.colors.foreground,
+    fontSize: theme.fontSize.sm,
+    fontVariant: ["tabular-nums"],
+  },
+  percentWarning: {
+    flexShrink: 0,
+    color: theme.colors.statusWarning,
+    fontSize: theme.fontSize.sm,
+    fontVariant: ["tabular-nums"],
+  },
+  percentDanger: {
+    flexShrink: 0,
+    color: theme.colors.statusDanger,
     fontSize: theme.fontSize.sm,
     fontVariant: ["tabular-nums"],
   },

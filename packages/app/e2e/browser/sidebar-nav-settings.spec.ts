@@ -3,8 +3,9 @@ import type { Page } from "@playwright/test";
 import { openAddProjectFlow, addProjectFlow } from "../support/helpers/add-project-flow";
 import { installUsageReportsFixture } from "../support/helpers/usage-reports";
 import {
+  atRiskReports,
   claudeAndCodexReports,
-  expectPinnedUsage,
+  expectPinnedPercents,
   openCompactSidebar,
   expectCompactSidebarOpen,
 } from "../support/helpers/usage-sidebar-item";
@@ -57,14 +58,16 @@ test("developer toasts leave concurrent sidebar layout checks uninterrupted", as
 
 test("fixed footer line keeps its five icons, Help and Settings at the end", async ({ page }) => {
   test.setTimeout(120_000);
-  await installUsageReportsFixture(page, { lists: [() => claudeAndCodexReports()] });
+  await installUsageReportsFixture(page, {
+    lists: [() => atRiskReports(claudeAndCodexReports())],
+  });
   await seedSidebarFooterPreferences(page, [
     { key: "add-project", visible: false },
     { key: "usage", visible: true },
   ]);
   await page.setViewportSize({ width: 1440, height: 900 });
   await gotoAppShell(page);
-  await expectPinnedUsage(page, ["31% 5h", "54% wk", "7% 5h", "12% wk"]);
+  await expectPinnedPercents(page, ["31%", "54%", "7%", "12%"]);
   await expectFooterIconRow(page);
   await expectFooterSeparator(page, true);
   await footerScreenshot(page, "footer-desktop-with-rows");
@@ -74,7 +77,7 @@ test("fixed footer line keeps its five icons, Help and Settings at the end", asy
   await page.keyboard.press("Escape");
   await expect(addProjectFlow(page)).toBeHidden();
   await openSidebarNavSettings(page);
-  await expectFooterSettingsKeys(page, ["usage"]);
+  await expectFooterSettingsKeys(page, ["usage", "host-load"]);
   await setFooterItemVisible(page, "usage", false);
   await leaveSettings(page);
   await expectFooterSeparator(page, false);
@@ -217,8 +220,10 @@ test.describe("Sidebar footer rows in Appearance settings", () => {
 
   test("owner reorders and hides footer rows; the icon row stays fixed", async ({ page }) => {
     test.setTimeout(120_000);
-    // The Usage item shows only with summary data.
-    await installUsageReportsFixture(page, { lists: [() => claudeAndCodexReports()] });
+    // The Usage item shows only with a window at risk.
+    await installUsageReportsFixture(page, {
+      lists: [() => atRiskReports(claudeAndCodexReports())],
+    });
     // Keys for the fixed footer icon buttons are ignored.
     await seedSidebarFooterPreferences(page, [
       { key: "usage", visible: true },
@@ -233,7 +238,7 @@ test.describe("Sidebar footer rows in Appearance settings", () => {
       await expect(page.getByTestId("sidebar-nav-section-footer-info")).toHaveAccessibleName(
         "About Footer",
       );
-      await expectFooterSettingsKeys(page, ["usage", syncKey, brokenKey]);
+      await expectFooterSettingsKeys(page, ["usage", "host-load", syncKey, brokenKey]);
       await leaveSettings(page);
       await expectFooterOrder(page, ["usage", syncKey]);
       await expectFooterIconRow(page);
@@ -243,8 +248,9 @@ test.describe("Sidebar footer rows in Appearance settings", () => {
     await test.step("moving Sync up and hiding the Usage item changes the rows", async () => {
       await openSidebarNavSettings(page);
       await moveFooterItemUp(page, syncKey);
+      await moveFooterItemUp(page, syncKey);
       await setFooterItemVisible(page, "usage", false);
-      await expectFooterSettingsKeys(page, [syncKey, "usage", brokenKey]);
+      await expectFooterSettingsKeys(page, [syncKey, "usage", "host-load", brokenKey]);
       await leaveSettings(page);
       await expectFooterItemHidden(page, "usage");
       await expect(
@@ -263,7 +269,7 @@ test.describe("Sidebar footer rows in Appearance settings", () => {
       await expectFooterIconRow(page);
       await expectFooterSeparator(page, true);
       await openSidebarNavSettings(page);
-      await expectFooterSettingsKeys(page, [syncKey, "usage", brokenKey]);
+      await expectFooterSettingsKeys(page, [syncKey, "usage", "host-load", brokenKey]);
     });
   });
 });

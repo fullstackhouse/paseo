@@ -6,9 +6,9 @@ import {
   formatProviderUsageLabel,
   formatUsageAccountName,
 } from "./format";
-import { displayPercent, resolveUsageSnapshot } from "./model";
+import { displayPercent, resolveUsageReport } from "./model";
+import { formatPace, usagePace } from "./pace";
 import { effectiveUsagePins, usageReportsOn, type UsagePreferences } from "./preferences";
-import { windowTone } from "./tone";
 import type { UsageReportEntry, UsageTone } from "./types";
 
 /** One summary window of one account, as the sidebar Usage item shows it. */
@@ -23,6 +23,8 @@ export interface PinnedUsageWindow {
   /** The share shown, under the user's used/remaining preference. */
   percent: number;
   percentText: string;
+  /** When the window runs out at its current pace, or that it already has: "runs out Thu 14:20". */
+  forecast: string;
   tone: UsageTone;
 }
 
@@ -30,8 +32,6 @@ export interface PinnedUsageWindow {
 export interface PinnedUsageSource {
   key: string;
   icon: string | null;
-  /** The displayed values are retained from before a failed refresh. */
-  hasError: boolean;
   windows: PinnedUsageWindow[];
 }
 
@@ -104,45 +104,48 @@ function describe(entry: UsageReportEntry, windowLabel: string): string {
 }
 
 /**
- * The sidebar Usage item's summary: one group per account in card order, each with its windows in
- * its report's order. Accounts turned off or with nothing to show are left out.
+ * The sidebar Usage item's summary: one group per account in card order, each with its pinned
+ * windows in its report's order, but only the windows that already ran out or will run out before
+ * they reset at their current pace. Accounts turned off or with nothing at risk are left out.
  */
 export function resolvePinnedUsage(
   reports: readonly UsageReportEntry[],
   preferences: UsagePreferences,
+  now: number,
   t: TFunction = i18n.t,
 ): PinnedUsageSource[] {
   const pins = effectiveUsagePins(preferences, reports);
   return usageReportsOn(reports, preferences).flatMap((entry) => {
-    const snapshot = resolveUsageSnapshot(entry);
-    if (!snapshot) return [];
-    const windows = snapshot.report.windows
-      .filter(
-        (window) =>
-          displayPercent(window, preferences.displayAs) !== null &&
-          pins.some((pin) => pin.sourceId === entry.sourceId && pin.windowId === window.id),
-      )
-      .map((window) => {
-        const percent = displayPercent(window, preferences.displayAs) ?? 0;
-        const percentText = formatPct(percent);
-        const shortLabel =
-          window.shortLabel ?? formatProviderUsageLabel(window.id, window.label, t);
-        return {
+    const { windows: reportWindows, forecastAt } = resolveUsageReport(entry, t);
+    const windows = reportWindows.flatMap((window) => {
+      const percent = displayPercent(window, preferences.displayAs);
+      if (percent === null) return [];
+      if (!pins.some((pin) => pin.sourceId === entry.sourceId && pin.windowId === window.id)) {
+        return [];
+      }
+      const pace = usagePace(window, forecastAt, now);
+      if (pace.kind !== "reached" && pace.kind !== "runsOut") return [];
+      const forecast = formatPace(pace, now, t);
+      if (!forecast?.label) return [];
+      const shortLabel = window.shortLabel ?? formatProviderUsageLabel(window.id, window.label, t);
+      return [
+        {
           key: `${entry.id}/${window.id}`,
-          label: `${describe(entry, formatProviderUsageLabel(window.id, window.label, t))} ${formatDisplayPct(percent, preferences.displayAs, undefined, t)}`,
+          label: `${describe(entry, formatProviderUsageLabel(window.id, window.label, t))} ${formatDisplayPct(percent, preferences.displayAs, undefined, t)}, ${forecast.label}`,
           shortLabel,
           compactLabel: compactShortLabel(shortLabel),
           percent,
-          percentText,
-          tone: windowTone(window),
-        };
-      });
+          percentText: formatPct(percent),
+          forecast: forecast.label,
+          tone: forecast.tone,
+        },
+      ];
+    });
     if (windows.length === 0) return [];
     return [
       {
         key: entry.id,
         icon: entry.icon ?? null,
-        hasError: entry.report.status === "error",
         windows,
       },
     ];

@@ -123,14 +123,15 @@ describe("resolveUsageHostId", () => {
   const choose = (pickedServerId: string | null, activeServerId: string | null) =>
     resolveUsageHostId({ pickedServerId, activeServerId, hosts });
 
-  it("reads the picked host over the active workspace's host", () => {
-    expect(choose("a", "b")).toBe("a");
+  it("reads the active workspace's host over the picked host", () => {
+    expect(choose("a", "b")).toBe("b");
+    expect(choose(null, "b")).toBe("b");
   });
 
-  it("reads the active workspace's host when nothing usable is picked", () => {
-    expect(choose(null, "b")).toBe("b");
-    expect(choose("offline", "b")).toBe("b");
-    expect(choose("old", "b")).toBe("b");
+  it("reads the picked host when the active workspace's host cannot report usage", () => {
+    expect(choose("b", null)).toBe("b");
+    expect(choose("b", "offline")).toBe("b");
+    expect(choose("b", "old")).toBe("b");
   });
 
   it("falls back to the first connected host that reports usage", () => {
@@ -151,22 +152,20 @@ describe("resolveUsageHostId", () => {
 });
 
 describe("resolveUsageModalHostId", () => {
-  it("shows the picked host while it stays connected, even one that cannot report usage", () => {
-    expect(resolveUsageModalHostId({ pickedServerId: "old", activeServerId: "b", hosts })).toBe(
-      "old",
-    );
-    expect(resolveUsageModalHostId({ pickedServerId: "offline", activeServerId: "b", hosts })).toBe(
-      "b",
-    );
-  });
-
-  it("otherwise shows the host the sidebar row reads", () => {
+  it("opens on the host the sidebar row reads", () => {
     for (const pickedServerId of [null, "a", "offline"]) {
       for (const activeServerId of ["b", null, "old", "offline"]) {
         const choice = { pickedServerId, activeServerId, hosts };
         expect(resolveUsageModalHostId(choice)).toBe(resolveUsageHostId(choice));
       }
     }
+  });
+
+  it("otherwise shows the picked host while it stays connected, so the modal says to update it", () => {
+    const old = hosts.slice(0, 2);
+    expect(
+      resolveUsageModalHostId({ pickedServerId: "old", activeServerId: null, hosts: old }),
+    ).toBe("old");
   });
 
   it("shows the first connected host when none reports usage, so the modal says to update it", () => {

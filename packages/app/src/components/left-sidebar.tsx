@@ -101,7 +101,8 @@ import { useOwnsWindowChromeCorner, WindowChromeSafeArea } from "@/utils/desktop
 import { useCloseAgentListGesture } from "@/mobile-panels/gestures";
 import { useLeftPanelWidth } from "@/mobile-panels/provider";
 import { MobilePanelOverlay } from "@/mobile-panels/presentation";
-import { buildSettingsHostSectionRoute } from "@/utils/host-routes";
+import { buildSettingsHostSectionRoute, type HostSectionSlug } from "@/utils/host-routes";
+import { HostLoadSidebarItem, useHostLoadSidebarServerId } from "@/host-load";
 import { useActiveWorkspaceSelection } from "@/stores/navigation-active-workspace-store";
 import { openSettingsFromSidebar } from "@/navigation/settings-navigation";
 import { UsageSidebarItem, UsageSidebarRoot, useUsageSummary, useOpenSidebarUsage } from "@/usage";
@@ -139,7 +140,7 @@ interface SidebarSharedProps {
   handleSettings: () => void;
   labels: SidebarLabels;
   handleAddHost: () => void;
-  handleOpenHostSettings: (serverId: string) => void;
+  handleOpenHostSettings: (serverId: string, section?: HostSectionSlug) => void;
 }
 
 interface SidebarLabels {
@@ -225,11 +226,11 @@ export const LeftSidebar = memo(function LeftSidebar({
   const handleAddHost = useAddHost();
 
   const handleOpenHostSettings = useCallback(
-    (serverId: string) => {
+    (serverId: string, section: HostSectionSlug = "host") => {
       openSettingsFromSidebar({
         workspace: activeWorkspace,
         isCompact: isCompactLayout,
-        route: buildSettingsHostSectionRoute(serverId, "host"),
+        route: buildSettingsHostSectionRoute(serverId, section),
       });
     },
     [activeWorkspace, isCompactLayout],
@@ -446,7 +447,7 @@ function SidebarFooter({
     usage: string;
   };
   handleAddHost: () => void;
-  handleOpenHostSettings: (serverId: string) => void;
+  handleOpenHostSettings: (serverId: string, section?: HostSectionSlug) => void;
   onBeforeNavigate?: () => void;
 }) {
   const newAgentKeys = useShortcutKeys("new-agent");
@@ -473,7 +474,10 @@ function SidebarFooter({
   return (
     <UsageSidebarRoot>
       <View style={styles.footerContainer} testID="sidebar-footer">
-        <SidebarFooterRows onBeforeNavigate={onBeforeNavigate} />
+        <SidebarFooterRows
+          onBeforeNavigate={onBeforeNavigate}
+          onOpenHostSettings={handleOpenHostSettings}
+        />
         <View
           style={styles.sidebarFooter}
           onLayout={handleRowLayout}
@@ -536,33 +540,60 @@ function SidebarUsageIcon({ label }: { label: string }) {
 }
 
 /**
- * The footer rows in the user's `sidebarFooterItems` order: the Usage item and plugin rows. The
- * Usage item is left out while it has no summary to show.
+ * The footer rows in the user's `sidebarFooterItems` order: the Usage and Host load items and
+ * plugin rows. The Usage item is left out while no window is at risk, and Host load while the host
+ * on screen has no reading.
  */
-function SidebarFooterRows({ onBeforeNavigate }: { onBeforeNavigate?: () => void }) {
+function SidebarFooterRows({
+  onBeforeNavigate,
+  onOpenHostSettings,
+}: {
+  onBeforeNavigate?: () => void;
+  onOpenHostSettings: (serverId: string, section?: HostSectionSlug) => void;
+}) {
   const { items } = useSidebarNavItems("footer");
   const usageSummary = useUsageSummary();
-  const rowsRef = useRef<View | null>(null);
-  const visibleItems = items.filter(
-    (item) => item.visible && (item.kind === "plugin" || usageSummary.length > 0),
+  const hostLoadOn = items.some((item) => item.key === "host-load" && item.visible);
+  const hostLoadServerId = useHostLoadSidebarServerId(hostLoadOn);
+  // Settings keeps the mobile overlay for the return journey, like the Hosts menu's settings link.
+  const openHostLoad = useCallback(
+    (serverId: string) => onOpenHostSettings(serverId, "load"),
+    [onOpenHostSettings],
   );
+  const rowsRef = useRef<View | null>(null);
+  const visibleItems = items.filter((item) => {
+    if (!item.visible) return false;
+    if (item.kind === "plugin") return true;
+    if (item.id === "host-load") return hostLoadServerId !== null;
+    return usageSummary.length > 0;
+  });
   if (visibleItems.length === 0) return null;
   return (
     <>
       <View ref={rowsRef} collapsable={false} style={styles.footerRows}>
-        {visibleItems.map((item) =>
-          item.kind === "plugin" ? (
-            <PluginSidebarItem
-              key={item.key}
-              group={item.group}
-              section="footer"
-              fallbackAnchorRef={rowsRef}
-              onBeforeNavigate={onBeforeNavigate}
-            />
-          ) : (
-            <UsageSidebarItem key={item.key} sources={usageSummary} />
-          ),
-        )}
+        {visibleItems.map((item) => {
+          if (item.kind === "plugin") {
+            return (
+              <PluginSidebarItem
+                key={item.key}
+                group={item.group}
+                section="footer"
+                fallbackAnchorRef={rowsRef}
+                onBeforeNavigate={onBeforeNavigate}
+              />
+            );
+          }
+          if (item.id === "host-load" && hostLoadServerId) {
+            return (
+              <HostLoadSidebarItem
+                key={item.key}
+                serverId={hostLoadServerId}
+                onOpen={openHostLoad}
+              />
+            );
+          }
+          return <UsageSidebarItem key={item.key} sources={usageSummary} />;
+        })}
       </View>
       <SidebarSeparator testID="sidebar-footer-separator" />
     </>

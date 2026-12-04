@@ -38,8 +38,11 @@ export default function contribute(server) {
   server.registerUsageSource({
     id: "tall-usage", label: "Scrolling account", input: z.object({}),
     discover: async () => [{key: "scrolling-account", input: {}}],
+    // Each window runs out before it resets, so the sidebar Usage item shows the pinned ones.
     fetch: async () => ({ status: "available", windows: Array.from({ length: 20 }, (_, i) => ({
       id: String(i), label: "Window " + (i + 1), usedPct: 25,
+      resetsAt: new Date(Date.now() + 86_400_000).toISOString(),
+      runsOutAt: new Date(Date.now() + 43_200_000).toISOString(),
     })) }),
   });
   return () => {};
@@ -63,6 +66,27 @@ function sourceIcon(plugin: string): string {
 
 function inOneDay(): string {
   return new Date(Date.now() + 24 * 60 * 60_000).toISOString();
+}
+
+/**
+ * The window runs out before it resets, so the sidebar Usage item shows it; a window with no such
+ * forecast stays out of the item.
+ */
+export function atRiskWindow<Window extends object>(window: Window): Window {
+  return {
+    resetsAt: inOneDay(),
+    runsOutAt: new Date(Date.now() + 12 * 60 * 60_000).toISOString(),
+    ...window,
+  };
+}
+
+/** Every available window of each report runs out before it resets. */
+export function atRiskReports(entries: UsageReportEntry[]): UsageReportEntry[] {
+  return entries.map((entry) =>
+    entry.report.status === "available"
+      ? { ...entry, report: { ...entry.report, windows: entry.report.windows.map(atRiskWindow) } }
+      : entry,
+  );
 }
 
 /** Claude and Codex reports shaped like the built-in sources report them. */
@@ -137,7 +161,7 @@ function visible(page: Page, testID: string): Locator {
   return page.locator(`[data-testid="${testID}"]:visible`).first();
 }
 
-/** The sidebar footer's Usage item: each summary window with data. */
+/** The sidebar footer's Usage item: each pinned window that has run out or will before it resets. */
 export function usageItem(page: Page): Locator {
   return visible(page, "sidebar-usage");
 }
@@ -225,13 +249,48 @@ export async function recordUsageCardPositionsAfterRelease(
     });
 }
 
-/** Each pinned window as it reads: its percent and short label, "31% 5h". */
-export async function expectPinnedUsage(page: Page, windows: string[]): Promise<void> {
-  const pinned = usageItem(page).getByTestId("sidebar-usage-pinned-window");
-  await expect(pinned).toHaveText(windows);
+// The forecast's clock depends on the time zone, so only its shape is checked.
+const FORECAST = "(?:runs out .+|Limit reached|May have run out)";
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/** Without a summary window with data the footer has no Usage item, only the Usage icon. */
+/**
+ * Each pinned window as it reads: its percent and short label, then its forecast, "31% 5h · runs
+ * out 2:00 PM". Pass `forecast: false` for the narrowest layout, which shows percents alone.
+ */
+export async function expectPinnedUsage(
+  page: Page,
+  windows: string[],
+  { forecast = true }: { forecast?: boolean } = {},
+): Promise<void> {
+  const pinned = usageItem(page).getByTestId("sidebar-usage-pinned-window");
+  if (!forecast) {
+    await expect(pinned).toHaveText(windows);
+    return;
+  }
+  await expect(pinned).toHaveText(
+    windows.map((window) => {
+      // A window without a short label reads its percent, then its forecast: "31% runs out ...".
+      const separator = /^\d+%$/.test(window) ? " " : " · ";
+      return new RegExp(`^${escapeRegExp(window)}${separator}${FORECAST}$`);
+    }),
+  );
+}
+
+/**
+ * Each pinned window's percent, whatever the layout: a few windows with their forecasts overflow
+ * the sidebar row, which then shows their percents alone.
+ */
+export async function expectPinnedPercents(page: Page, percents: string[]): Promise<void> {
+  const pinned = usageItem(page).getByTestId("sidebar-usage-pinned-window");
+  await expect
+    .poll(async () => (await pinned.allInnerTexts()).map((text) => /^\d+%/.exec(text)?.[0]))
+    .toEqual(percents);
+}
+
+/** With no pinned window at risk the footer has no Usage item, only the Usage icon. */
 export async function expectNoUsageItem(page: Page): Promise<void> {
   await expect(page.locator('[data-testid="sidebar-usage"]:visible')).toHaveCount(0);
   await expect(page.locator('[data-testid="sidebar-usage-icon"]:visible')).toBeVisible();

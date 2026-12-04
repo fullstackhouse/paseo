@@ -18,11 +18,14 @@ import {
 } from "../support/helpers/sidebar-nav-settings";
 import { installUsageReportsFixture } from "../support/helpers/usage-reports";
 import {
+  atRiskReports,
+  atRiskWindow,
   claudeAndCodexReports,
   closeUsage,
   closeUsageFromBackdrop,
   closeUsageOptions,
   expectNoUsageItem,
+  expectPinnedPercents,
   expectPinnedUsage,
   expectSummaryInSidebar,
   expectUnpinnableRows,
@@ -48,6 +51,9 @@ import { buildOpenProjectRoute } from "@/utils/host-routes";
 
 const WIDE = { width: 1440, height: 900 };
 const COMPACT = { width: 390, height: 844 };
+// Docked sidebar widths where two at-risk windows fit only as period shorthands, and as percents.
+const COMPACT_LABELS_X = 440;
+const PERCENTS_X = 300;
 
 type ScreenshotArea = { kind: "page" } | { kind: "footer" } | { kind: "element"; locator: Locator };
 
@@ -95,7 +101,13 @@ test.describe("Usage item", () => {
             report: {
               status: "available",
               windows: [
-                { id: "five_hour", label: "Session", shortLabel: "5h", summary: true, usedPct },
+                atRiskWindow({
+                  id: "five_hour",
+                  label: "Session",
+                  shortLabel: "5h",
+                  summary: true,
+                  usedPct,
+                }),
               ],
             },
           },
@@ -162,7 +174,7 @@ test.describe("Usage item", () => {
 
   test("Usage settings do not poll reports while the sidebar is inactive", async ({ page }) => {
     const usage = await installUsageReportsFixture(page, {
-      lists: [() => claudeAndCodexReports()],
+      lists: [() => atRiskReports(claudeAndCodexReports())],
     });
     await page.clock.install();
     await page.setViewportSize(COMPACT);
@@ -181,7 +193,9 @@ test.describe("Usage item", () => {
 
   test("both compact footer entry points open Usage as a sheet", async ({ page }) => {
     await page.setViewportSize(COMPACT);
-    await installUsageReportsFixture(page, { lists: [() => claudeAndCodexReports()] });
+    await installUsageReportsFixture(page, {
+      lists: [() => atRiskReports(claudeAndCodexReports())],
+    });
     await seedSidebarFooterPreferences(page, [{ key: "usage", visible: false }]);
     await gotoAppShell(page);
     await openCompactSidebar(page);
@@ -194,7 +208,7 @@ test.describe("Usage item", () => {
       await expect(page).toHaveURL(startingUrl);
       await qaScreenshot(page, "compact-usage-icon-sheet");
       await setSummaryInSidebar(page, true);
-      await expectPinnedUsage(page, ["31% 5h", "54% wk", "7% 5h", "12% wk"]);
+      await expectPinnedPercents(page, ["31%", "54%", "7%", "12%"]);
       await closeUsageFromBackdrop(page);
     });
 
@@ -215,7 +229,9 @@ test.describe("Usage item", () => {
     try {
       const project = await openProjectViaDaemon(client, repo.path);
       await page.setViewportSize(WIDE);
-      await installUsageReportsFixture(page, { lists: [() => claudeAndCodexReports()] });
+      await installUsageReportsFixture(page, {
+        lists: [() => atRiskReports(claudeAndCodexReports())],
+      });
       await seedSidebarFooterPreferences(page, [{ key: "usage", visible: true }]);
       await gotoWorkspace(page, project.workspaceId);
       const workspaceUrl = page.url();
@@ -286,7 +302,9 @@ test.describe("Usage item", () => {
   }) => {
     test.setTimeout(180_000);
     const serverId = getServerId();
-    await installUsageReportsFixture(page, { lists: [() => claudeAndCodexReports()] });
+    await installUsageReportsFixture(page, {
+      lists: [() => atRiskReports(claudeAndCodexReports())],
+    });
     await page.setViewportSize(WIDE);
     await gotoAppShell(page);
     const screen = page.getByTestId(`usage-host-${serverId}`);
@@ -303,11 +321,11 @@ test.describe("Usage item", () => {
       await qaScreenshot(page, "compact-settings-sidebar-footer");
       await gotoAppShell(page);
       await openCompactSidebar(page);
-      await expectPinnedUsage(page, ["31% 5h", "54% wk", "7% 5h", "12% wk"]);
+      await expectPinnedPercents(page, ["31%", "54%", "7%", "12%"]);
       await qaScreenshot(page, "compact-footer-defaults");
       await page.setViewportSize(WIDE);
       await gotoAppShell(page);
-      await expectPinnedUsage(page, ["31% 5h", "54% wk", "7% 5h", "12% wk"]);
+      await expectPinnedPercents(page, ["31%", "54%", "7%", "12%"]);
       await qaScreenshot(page, "desktop-footer-defaults", { kind: "footer" });
       await openUsageFromItem(page);
       await qaScreenshot(page, "default-pins-card");
@@ -325,13 +343,13 @@ test.describe("Usage item", () => {
       await expect(page.getByTestId("usage-options-host")).toHaveCount(0);
       await closeUsageOptions(page);
       await togglePin(screen, "Claude", "Weekly");
-      await expectPinnedUsage(page, ["31% 5h", "7% 5h", "12% wk"]);
+      await expectPinnedPercents(page, ["31%", "7%", "12%"]);
       await expect(pinRow(screen, "Claude", "Session")).toBeChecked();
       await expect(pinRow(screen, "Codex", "Session")).toBeChecked();
       await expect(pinRow(screen, "Codex", "Weekly")).toBeChecked();
       await qaScreenshot(page, "default-pins-after-one-toggle");
       await togglePin(screen, "Codex", "Session");
-      await expectPinnedUsage(page, ["31% 5h", "12% wk"]);
+      await expectPinnedPercents(page, ["31%", "12%"]);
       await expect(usageItem(page)).not.toHaveText("Usage");
       await qaScreenshot(page, "desktop-footer-pins", { kind: "footer" });
       await expect(page.getByRole("button", { name: "Refresh all", exact: true })).toBeVisible();
@@ -343,8 +361,10 @@ test.describe("Usage item", () => {
 
     await test.step("remaining flips the Usage item and the Usage modal", async () => {
       await showUsageAs(page, "remaining");
-      await expectPinnedUsage(page, ["69% 5h", "88% wk"]);
-      await expect(usageItem(page)).toHaveAccessibleName(/Claude .*69% left, Codex .*88% left/);
+      await expectPinnedPercents(page, ["69%", "88%"]);
+      await expect(usageItem(page)).toHaveAccessibleName(
+        /Claude .*69% left, runs out .+; Codex .*88% left, runs out /,
+      );
       await expect(
         screen.getByTestId("usage-report-claude:default").getByText("69% left"),
       ).toBeVisible();
@@ -358,7 +378,7 @@ test.describe("Usage item", () => {
       await page.setViewportSize(COMPACT);
       await openCompactSidebar(page);
       await expect(usageItem(page)).toBeInViewport();
-      await expectPinnedUsage(page, ["69% 5h", "88% wk"]);
+      await expectPinnedPercents(page, ["69%", "88%"]);
       await qaScreenshot(page, "compact-footer");
       await openUsageFromItem(page);
       const sheet = usageModal(page);
@@ -394,7 +414,7 @@ test.describe("Usage item", () => {
 
     await test.step("a reload keeps the pins and the toggle", async () => {
       await page.reload();
-      await expectPinnedUsage(page, ["69% 5h", "88% wk"]);
+      await expectPinnedPercents(page, ["69%", "88%"]);
       await openUsageFromItem(page);
       await openUsageOptions(page);
       await expect(page.getByTestId("usage-display-remaining")).toHaveAttribute(
@@ -482,7 +502,7 @@ test("the Usage Settings switch turns on the sidebar summary and the pins with i
   page,
 }) => {
   const serverId = getServerId();
-  await installUsageReportsFixture(page, { lists: [() => claudeAndCodexReports()] });
+  await installUsageReportsFixture(page, { lists: [() => atRiskReports(claudeAndCodexReports())] });
   await page.setViewportSize(WIDE);
   await gotoAppShell(page);
   const screen = page.getByTestId(`usage-host-${serverId}`);
@@ -500,10 +520,10 @@ test("the Usage Settings switch turns on the sidebar summary and the pins with i
 
   await test.step("on: the Usage item and the pins appear", async () => {
     await setSummaryInSidebar(page, true);
-    await expectPinnedUsage(page, ["31% 5h", "54% wk", "7% 5h", "12% wk"]);
+    await expectPinnedPercents(page, ["31%", "54%", "7%", "12%"]);
     await expect(pinRow(screen, "Claude", "Weekly")).toBeChecked();
     await togglePin(screen, "Claude", "Weekly");
-    await expectPinnedUsage(page, ["31% 5h", "7% 5h", "12% wk"]);
+    await expectPinnedPercents(page, ["31%", "7%", "12%"]);
     await qaScreenshot(page, "usage-summary-on");
   });
 
@@ -517,7 +537,7 @@ test("the Usage Settings switch turns on the sidebar summary and the pins with i
     await expect(claude.getByText("Session", { exact: true })).toBeVisible({ timeout: 10_000 });
     await expectUnpinnableRows(claude);
     await setSummaryInSidebar(page, true);
-    await expectPinnedUsage(page, ["31% 5h", "7% 5h", "12% wk"]);
+    await expectPinnedPercents(page, ["31%", "7%", "12%"]);
     await expect(pinRow(screen, "Claude", "Session")).toBeChecked();
     await expect(pinRow(screen, "Claude", "Weekly")).not.toBeChecked();
   });
@@ -525,13 +545,13 @@ test("the Usage Settings switch turns on the sidebar summary and the pins with i
 
 test("released hosts supply source logos through the client conversion", async ({ page }) => {
   await installUsageReportsFixture(page, {
-    lists: [() => claudeAndCodexReports()],
+    lists: [() => atRiskReports(claudeAndCodexReports())],
     providerUsageListOnly: true,
   });
   await seedSidebarFooterPreferences(page, [{ key: "usage", visible: true }]);
   await page.setViewportSize(WIDE);
   await gotoAppShell(page);
-  await expectPinnedUsage(page, ["31% 5h", "54% wk", "7% 5h", "12% wk"]);
+  await expectPinnedPercents(page, ["31%", "54%", "7%", "12%"]);
   // Source logos are decorative SVGs with no accessible role. Their path data distinguishes
   // the source artwork from the fallback gauge.
   const claudePath = /<path[^>]* d="([^"]+)"/.exec(claudeAndCodexReports()[0]!.icon!)![1]!;
@@ -553,7 +573,9 @@ test("released hosts supply source logos through the client conversion", async (
 
 test("hidden usage sends no requests until opened", async ({ page }) => {
   test.setTimeout(180_000);
-  const usage = await installUsageReportsFixture(page, { lists: [() => claudeAndCodexReports()] });
+  const usage = await installUsageReportsFixture(page, {
+    lists: [() => atRiskReports(claudeAndCodexReports())],
+  });
   await page.setViewportSize(WIDE);
   await gotoAppShell(page);
   await expectNoUsageItem(page);
@@ -571,46 +593,78 @@ test("hidden usage sends no requests until opened", async ({ page }) => {
 
 test("visible usage summary requests reports on load", async ({ page }) => {
   test.setTimeout(180_000);
-  const usage = await installUsageReportsFixture(page, { lists: [() => claudeAndCodexReports()] });
+  const usage = await installUsageReportsFixture(page, {
+    lists: [() => atRiskReports(claudeAndCodexReports())],
+  });
   await seedSidebarFooterPreferences(page, [{ key: "usage", visible: true }]);
   await page.setViewportSize(WIDE);
   await gotoAppShell(page);
-  await expectPinnedUsage(page, ["31% 5h", "54% wk", "7% 5h", "12% wk"]);
+  await expectPinnedPercents(page, ["31%", "54%", "7%", "12%"]);
   expect(usage.listRequests()).toHaveLength(1);
+});
+
+test("an on-track pinned window keeps the Usage item hidden", async ({ page }) => {
+  const [claude] = claudeAndCodexReports();
+  const now = Date.now();
+  await installUsageReportsFixture(page, {
+    lists: [
+      () => [
+        {
+          ...claude!,
+          fetchedAt: new Date().toISOString(),
+          report: {
+            status: "available",
+            observedAt: new Date().toISOString(),
+            // Two days into a week at 10%: on pace to end the week at 35%.
+            windows: [
+              {
+                id: "weekly",
+                label: "Weekly",
+                shortLabel: "wk",
+                summary: true,
+                usedPct: 10,
+                durationSeconds: 7 * 86_400,
+                resetsAt: new Date(now + 5 * 86_400_000).toISOString(),
+              },
+            ],
+          },
+        },
+      ],
+    ],
+  });
+  await seedSidebarFooterPreferences(page, [{ key: "usage", visible: true }]);
+  await page.setViewportSize(WIDE);
+  await gotoAppShell(page);
+  await openUsageFromIcon(page);
+  const screen = page.getByTestId(`usage-host-${getServerId()}`);
+  await expect(screen.getByText("10% used")).toBeVisible({ timeout: 10_000 });
+  await expect(pinRow(screen, "Claude", "Weekly")).toBeChecked();
+  await expectNoUsageItem(page);
 });
 
 test("sidebar usage falls back to period shorthands before dropping all labels", async ({
   page,
 }) => {
   test.setTimeout(120_000);
-  const [claude, codex] = claudeAndCodexReports();
+  const [claude] = claudeAndCodexReports();
   const fetchedAt = new Date().toISOString();
   await installUsageReportsFixture(page, {
     lists: [
       () => [
         {
-          ...codex!,
-          report: {
-            status: "available",
-            windows: [
-              { id: "weekly", label: "Weekly", shortLabel: "wk", summary: true, usedPct: 97 },
-            ],
-          },
-        },
-        {
           ...claude!,
           report: {
             status: "available",
             windows: [
-              { id: "five_hour", label: "Session", shortLabel: "5h", summary: true, usedPct: 100 },
+              // On track: left out of the Usage item.
               { id: "weekly", label: "Weekly", shortLabel: "wk", summary: true, usedPct: 14 },
-              {
+              atRiskWindow({
                 id: "weekly_model_opus",
                 label: "Weekly · Opus",
                 shortLabel: "wk Opus",
                 summary: true,
                 usedPct: 22,
-              },
+              }),
             ],
           },
         },
@@ -623,20 +677,13 @@ test("sidebar usage falls back to period shorthands before dropping all labels",
           report: {
             status: "available",
             windows: [
-              {
+              atRiskWindow({
                 id: "gemini-weekly",
                 label: "Gemini Models · Weekly",
                 shortLabel: "Gemini wk",
                 summary: true,
-                usedPct: 6,
-              },
-              {
-                id: "gemini-5h",
-                label: "Gemini Models · 5h",
-                shortLabel: "Gemini 5h",
-                summary: true,
-                usedPct: 20,
-              },
+                usedPct: 100,
+              }),
             ],
           },
         },
@@ -644,11 +691,14 @@ test("sidebar usage falls back to period shorthands before dropping all labels",
     ],
   });
   await seedSidebarFooterPreferences(page, [{ key: "usage", visible: true }]);
-  await seedDockedSidebarWidth(page, 432);
+  await seedDockedSidebarWidth(page, 600);
   await page.setViewportSize(WIDE);
   await gotoAppShell(page);
 
-  await expectPinnedUsage(page, ["6% wk", "20% 5h", "100% 5h", "14% wk", "22% wk", "97% wk"]);
+  await expectPinnedUsage(page, ["100% Gemini wk", "22% wk Opus"]);
+  await expect(usageItem(page).getByTestId("sidebar-usage-pinned-window").first()).toHaveText(
+    "100% Gemini wk · Limit reached",
+  );
 
   const handle = page.getByTestId("left-sidebar-resize-handle");
   const dragSidebarTo = async (targetX: number) => {
@@ -659,16 +709,9 @@ test("sidebar usage falls back to period shorthands before dropping all labels",
     await page.mouse.up();
   };
 
-  await dragSidebarTo(600);
-  await expectPinnedUsage(page, [
-    "6% Gemini wk",
-    "20% Gemini 5h",
-    "100% 5h",
-    "14% wk",
-    "22% wk Opus",
-    "97% wk",
-  ]);
+  await dragSidebarTo(COMPACT_LABELS_X);
+  await expectPinnedUsage(page, ["100% wk", "22% wk"]);
 
-  await dragSidebarTo(300);
-  await expectPinnedUsage(page, ["6%", "20%", "100%", "14%", "22%", "97%"]);
+  await dragSidebarTo(PERCENTS_X);
+  await expectPinnedUsage(page, ["100%", "22%"], { forecast: false });
 });

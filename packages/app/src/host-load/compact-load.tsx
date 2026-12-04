@@ -2,27 +2,41 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import type { UsageTone } from "@/usage/types";
-import { formatPercent, loadTone, memoryUsedPercent } from "./model";
+import { formatPercent, fullestDiskPercent, loadTone, memoryUsedPercent } from "./model";
 import { useHostLoad } from "./queries";
 
 /**
- * "CPU 83% RAM 53%" for a host's row in the Hosts menu; a value turns warning or danger with the
- * host's load. Nothing while the host is offline or too old to report. Polls only while mounted,
- * so only while the menu is open.
+ * "CPU 83% RAM 53% Disk 71%" for a host's row in the Hosts menu and the sidebar's Host load row;
+ * a value turns warning or danger with the host's load, and Disk is the fullest volume. Nothing
+ * while the host is offline or too old to report. Polls only while mounted, every
+ * `pollIntervalMs`.
  */
-export function HostLoadCompact({ serverId }: { serverId: string }) {
+export function HostLoadCompact({
+  serverId,
+  pollIntervalMs,
+}: {
+  serverId: string;
+  pollIntervalMs?: number;
+}) {
   const { t, i18n } = useTranslation();
-  const { usage } = useHostLoad(serverId);
+  const { usage } = useHostLoad(serverId, true, pollIntervalMs);
   if (!usage) return null;
   const locale = i18n.resolvedLanguage;
   const cpu = usage.cpu.usagePercent;
   const ram = memoryUsedPercent(usage);
+  const disk = fullestDiskPercent(usage);
   return (
     <View style={styles.row} testID={`host-load-compact-${serverId}`}>
       <Text style={styles.label}>{t("hostLoad.cpu")}</Text>
       <Text style={valueStyle(loadTone(cpu))}>{formatPercent(cpu, locale)}</Text>
       <Text style={styles.label}>{t("hostLoad.ramShort")}</Text>
       <Text style={valueStyle(loadTone(ram))}>{formatPercent(ram, locale)}</Text>
+      {disk === undefined ? null : (
+        <>
+          <Text style={styles.label}>{t("hostLoad.diskShort")}</Text>
+          <Text style={valueStyle(loadTone(disk))}>{formatPercent(disk, locale)}</Text>
+        </>
+      )}
     </View>
   );
 }

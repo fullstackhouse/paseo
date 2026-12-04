@@ -234,7 +234,7 @@ export interface UsageHost {
   supportsUsage: boolean;
 }
 
-/** Where usage looks for its host: the user's saved pick, then the workspace they are in. */
+/** Where usage looks for its host: the workspace the user is in, then their saved pick. */
 export interface UsageHostChoice {
   pickedServerId: string | null;
   activeServerId: string | null;
@@ -242,26 +242,27 @@ export interface UsageHostChoice {
 }
 
 /**
- * The host the sidebar Usage row reads: the picked host, else the active workspace's host, else the
- * first host. Each only while it is connected and reports usage.
+ * The host the sidebar Usage row reads: the active workspace's host, so the row is about the
+ * machine on screen; else the picked host; else the first host. Each only while it is connected
+ * and reports usage.
  */
 export function resolveUsageHostId(choice: UsageHostChoice): string | null {
   const reporting = choice.hosts.filter((host) => host.isConnected && host.supportsUsage);
   const find = (serverId: string | null) => reporting.find((host) => host.serverId === serverId);
   return (
-    (find(choice.pickedServerId) ?? find(choice.activeServerId) ?? reporting[0])?.serverId ?? null
+    (find(choice.activeServerId) ?? find(choice.pickedServerId) ?? reporting[0])?.serverId ?? null
   );
 }
 
 /**
- * The host the Usage modal shows: the picked host while it is connected, even one that cannot
- * report usage so the modal says to update it; else the sidebar row's host; else the first
+ * The host the Usage modal opens on: the sidebar row's host; else the picked host while it is
+ * connected, even one that cannot report usage so the modal says to update it; else the first
  * connected host.
  */
 export function resolveUsageModalHostId(choice: UsageHostChoice): string | null {
   const connected = choice.hosts.filter((host) => host.isConnected);
   const picked = connected.find((host) => host.serverId === choice.pickedServerId);
-  return picked?.serverId ?? resolveUsageHostId(choice) ?? connected[0]?.serverId ?? null;
+  return resolveUsageHostId(choice) ?? picked?.serverId ?? connected[0]?.serverId ?? null;
 }
 
 export interface UsageSnapshot {
