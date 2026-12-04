@@ -6,6 +6,7 @@ import { useRevealedText } from "@/hooks/use-revealed-text";
 import { useSettings } from "./settings/use-settings";
 import { useBlockMobilePanelOpenGestures } from "@/mobile-panels/provider";
 import { usePluginDictation } from "./dictation";
+import { usePluginSendKeys } from "./send-keys";
 import * as pluginSharedRuntime from "@getpaseo/plugin";
 import * as pluginClientRuntime from "@getpaseo/plugin/client";
 import * as React from "react";
@@ -631,6 +632,7 @@ export function runPluginClientBundle(
         getPluginRpc: (serverId: string) => runtime.hosts.getPluginRpc(serverId),
         useBlockPanelSwipes: useBlockMobilePanelOpenGestures,
         useDictation: () => usePluginDictation(runtime.serverId),
+        useSendKeys: usePluginSendKeys,
         useHosts: () =>
           React.useSyncExternalStore(
             runtime.hosts.subscribe,

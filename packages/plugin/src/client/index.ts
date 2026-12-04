@@ -122,6 +122,7 @@ export type {
   PluginSubscriptionClosed,
   PluginSubscriptionHandle,
 } from "../rpc.js";
+import type { NativeSyntheticEvent, TextInputKeyPressEventData } from "react-native";
 import type { SettingsDefinition } from "../settings.js";
 import type { SettingsState } from "./contracts.js";
 import type { ZodType, input as ZodInput, output as ZodOutput } from "zod";
@@ -219,6 +220,25 @@ export declare const useDictation: (() => PluginDictation) | undefined;
  * older than the export.
  */
 export declare const useBlockPanelSwipes: ((blocked: boolean) => void) | undefined;
+
+/** Which keys send from a text box: Enter, or Cmd/Ctrl+Enter. The user picks it in Settings → General → Sending. */
+export type PluginSendShortcut = "enter" | "mod-enter";
+
+export interface PluginSendKeys {
+  /** The keys that send here, for a hint next to the button. Null on phones, narrow windows and native apps, where only the button sends. */
+  readonly shortcut: PluginSendShortcut | null;
+  /** Pass to a multiline `TextInput`'s `onKeyPress`. Shift+Enter always adds a new line. */
+  readonly onKeyPress: (event: NativeSyntheticEvent<TextInputKeyPressEventData>) => void;
+}
+
+/**
+ * Sends from a plugin text box with the user's Send shortcut, like the agent composer. `onSend` runs on the shortcut
+ * unless `disabled`, which leaves Enter as a new line. Undefined on apps older than the export; check
+ * `useSendKeys !== undefined` before calling it.
+ */
+export declare const useSendKeys:
+  | ((onSend: () => void, options?: { disabled?: boolean }) => PluginSendKeys)
+  | undefined;
 
 /** Open an absolute HTTP(S) URL using the client platform’s external opener, or a `paseo://h/<server>/workspace/<id>` or `…/agent/<id>` link inside the app. */
 export declare function openExternalUrl(url: string): Promise<void>;
