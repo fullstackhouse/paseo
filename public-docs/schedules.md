@@ -48,9 +48,9 @@ The stored option is `target.config.archiveOnFinish`, a boolean that defaults to
 
 ## Missed runs
 
-A schedule runs only while its host's daemon is running and the host is awake.
+A schedule runs only while its host's daemon is running and the host is awake. A run whose time passed while the host was off or asleep runs once, as soon as the host is back, however late. The run's details show both its scheduled time and when it started.
 
-- A run up to 5 minutes late still runs, so a daemon restart for an update misses nothing.
-- A later run is missed. The schedule moves on to its next run time and lists the missed run under **Needs you** as **Missed**, with **Run now** and **Skip**. Several runs missed in a row share one entry.
-- The entry goes away when you run or skip it, and when the schedule's next run starts. If the next run is less than 5 minutes away, there is no entry.
-- Missed runs don't count towards `maxRuns`.
+- Several runs missed in a row run once, not once each. Only that one run counts towards `maxRuns`.
+- After the late run, the schedule continues at its next regular run time.
+- A schedule whose expiry passed while the host was off ends without running, even if a run time came before the expiry.
+- A run time that passes while the schedule's previous run is still going is skipped. It doesn't run after that run ends.

@@ -52,38 +52,6 @@ describe("describeScheduleRun", () => {
     expect(describeScheduleRun(run({ output: null }), NOW).output).toBeNull();
   });
 
-  it("describes a missed run by when it was due, as one that didn't run", () => {
-    const missed = run({
-      scheduledFor: "2026-11-08T09:00:00.000Z",
-      startedAt: "2026-11-08T09:40:00.000Z",
-      endedAt: "2026-11-08T09:40:00.000Z",
-      status: "failed",
-      agentId: null,
-      workspaceId: null,
-      error: "Didn't run: the host was off or asleep when it was due",
-      attention: {
-        reason: "missed",
-        message: "Missed 2 runs while the host was off or asleep.",
-        resolvedAt: null,
-      },
-    });
-    const asking = describeScheduleRun(missed, NOW);
-    expect(asking).toMatchObject({
-      badge: { label: "Needs you", variant: "warning" },
-      startedLabel: describeScheduleRun(run({}), NOW).startedLabel,
-      durationLabel: "Didn't run",
-      error: "Missed 2 runs while the host was off or asleep.",
-      attentionMessage: null,
-      agentId: null,
-    });
-
-    const answered = describeScheduleRun(
-      { ...missed, attention: { ...missed.attention!, resolvedAt: NOW.toISOString() } },
-      NOW,
-    );
-    expect(answered.badge).toEqual({ label: "Missed", variant: "muted" });
-  });
-
   it("marks a run that needs you until its attention is resolved", () => {
     const flagged = run({
       attention: { reason: "plugin", message: " 2 open asks ", resolvedAt: null },

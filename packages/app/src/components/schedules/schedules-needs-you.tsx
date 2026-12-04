@@ -4,7 +4,7 @@ import { StyleSheet } from "react-native-unistyles";
 import { SettingsCard } from "@/components/settings";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { useResolveScheduleRun, useRunMissedScheduleNow } from "@/hooks/use-schedule-mutations";
+import { useResolveScheduleRun } from "@/hooks/use-schedule-mutations";
 import type { ScheduleAttentionItem } from "@/schedules/schedule-attention";
 import { settingsStyles } from "@/styles/settings";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
@@ -12,8 +12,7 @@ import { navigateToAgent } from "@/utils/navigate-to-agent";
 /**
  * Scheduled runs waiting on you. Open goes to the run's agent, which a run that needs you keeps
  * instead of archiving; Dismiss takes the run off this list. Archiving the run's workspace
- * dismisses it too. A run missed while the host was off has no agent: Run now runs the schedule,
- * which answers it, and Skip dismisses it.
+ * dismisses it too.
  */
 export function SchedulesNeedsYou({
   items,
@@ -61,7 +60,6 @@ function NeedsYouRow({
       runId: item.runId,
     }).catch((error) => console.warn("[Schedules] Failed to dismiss run", error));
   }, [item, resolveRun]);
-  const dismissLabel = item.missed ? "Skip" : "Dismiss";
   const meta = showHost ? `${item.startedLabel} · ${item.serverName}` : item.startedLabel;
 
   return (
@@ -83,7 +81,6 @@ function NeedsYouRow({
         </Text>
       </View>
       <View style={styles.actions}>
-        {item.missed ? <RunMissedNowButton item={item} /> : null}
         {item.agentId ? (
           <Button
             variant="outline"
@@ -101,33 +98,10 @@ function NeedsYouRow({
           disabled={isResolving}
           testID={`schedules-needs-you-dismiss-${item.runId}`}
         >
-          {dismissLabel}
+          Dismiss
         </Button>
       </View>
     </View>
-  );
-}
-
-/** Runs the schedule now, which answers the missed run. */
-function RunMissedNowButton({ item }: { item: ScheduleAttentionItem }): ReactElement {
-  const { runMissedNow, isRunningNow } = useRunMissedScheduleNow();
-  const runNow = useCallback(() => {
-    void runMissedNow({
-      serverId: item.serverId,
-      scheduleId: item.scheduleId,
-      runId: item.runId,
-    }).catch((error) => console.warn("[Schedules] Failed to run missed schedule", error));
-  }, [item, runMissedNow]);
-  return (
-    <Button
-      variant="outline"
-      size="sm"
-      onPress={runNow}
-      disabled={isRunningNow}
-      testID={`schedules-needs-you-run-now-${item.runId}`}
-    >
-      Run now
-    </Button>
   );
 }
 

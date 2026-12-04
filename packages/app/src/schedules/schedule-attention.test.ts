@@ -91,38 +91,6 @@ describe("collectScheduleAttention", () => {
     expect(items).toEqual([]);
   });
 
-  it("lists a missed run by when it was due, for Run now or Skip", () => {
-    const [item] = collectScheduleAttention(
-      [
-        makeSchedule({
-          attentionRuns: [
-            makeRun({
-              scheduledFor: "2026-11-15T09:00:00.000Z",
-              startedAt: "2026-11-15T09:40:00.000Z",
-              endedAt: "2026-11-15T09:40:00.000Z",
-              status: "failed",
-              agentId: null,
-              workspaceId: null,
-              attention: {
-                reason: "missed",
-                message: "Missed while the host was off or asleep.",
-                resolvedAt: null,
-              },
-            }),
-          ],
-        }),
-      ],
-      NOW,
-    );
-    expect(item).toMatchObject({
-      reasonLabel: "Missed",
-      missed: true,
-      message: "Missed while the host was off or asleep.",
-      agentId: null,
-    });
-    expect(item?.startedLabel).toMatch(/^Due /);
-  });
-
   it("still lists a reason a newer host invented", () => {
     const [item] = collectScheduleAttention(
       [
