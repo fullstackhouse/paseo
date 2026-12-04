@@ -40,6 +40,7 @@ import { archiveByScope, type ActiveWorkspaceRef } from "../workspace-archive-se
 import {
   ScheduleService,
   ScheduleTargetGoneError,
+  type ScheduleMissedRunNotice,
   type ScheduleServiceOptions,
 } from "./service.js";
 import { ScheduleStore } from "./store.js";
@@ -3391,7 +3392,10 @@ describe("ScheduleService", () => {
     return vi.fn(async (): Promise<ScheduleExecutionResult> => ({ agentId: null, output: "ok" }));
   }
 
-  function createMissedSlotService(runner: () => Promise<ScheduleExecutionResult>) {
+  function createMissedSlotService(
+    runner: () => Promise<ScheduleExecutionResult>,
+    notices: ScheduleMissedRunNotice[] = [],
+  ) {
     return createScheduleService({
       paseoHome: tempDir,
       logger: createTestLogger(),
@@ -3400,6 +3404,7 @@ describe("ScheduleService", () => {
       providerSnapshotManager: NO_UNATTENDED_SCHEDULE_POLICY,
       now: () => now,
       runner,
+      notifyMissedRun: (notice) => notices.push(notice),
     });
   }
 
@@ -3568,6 +3573,57 @@ describe("ScheduleService", () => {
       ["2026-01-01T09:00:00.000Z", "2026-01-02T11:00:00.000Z"],
       ["2026-01-02T09:00:00.000Z", null],
     ]);
+  });
+
+  test("missed slot: announces a missed run once, after apps had time to reconnect", async () => {
+    const runner = createOkRunner();
+    const before = createMissedSlotService(runner);
+    const created = await createDailySchedule(before);
+    await before.stop();
+
+    now = new Date("2026-01-01T10:30:00.000Z");
+    const notices: ScheduleMissedRunNotice[] = [];
+    const service = createMissedSlotService(runner, notices);
+    try {
+      await service.start();
+      now = new Date("2026-01-01T10:30:29.000Z");
+      await service.tick();
+      expect(notices).toEqual([]);
+
+      now = new Date("2026-01-01T10:30:30.000Z");
+      await service.tick();
+      now = new Date("2026-01-01T10:31:00.000Z");
+      await service.tick();
+
+      const [missed] = (await service.inspect(created.id)).runs;
+      expect(notices).toEqual([
+        {
+          scheduleId: created.id,
+          scheduleTitle: "Morning triage",
+          runId: missed?.id,
+          message: "Missed while the host was off or asleep.",
+        },
+      ]);
+    } finally {
+      await service.stop();
+    }
+  });
+
+  test("missed slot: doesn't announce a missed run answered before the notice was due", async () => {
+    const runner = createOkRunner();
+    const notices: ScheduleMissedRunNotice[] = [];
+    const service = createMissedSlotService(runner, notices);
+    const created = await createDailySchedule(service);
+    now = new Date("2026-01-01T10:30:00.000Z");
+    await service.tick();
+    const [missed] = (await service.inspect(created.id)).runs;
+
+    now = new Date("2026-01-01T10:30:10.000Z");
+    await service.resolveRunAttention({ scheduleId: created.id, runId: missed!.id });
+    now = new Date("2026-01-01T10:31:00.000Z");
+    await service.tick();
+
+    expect(notices).toEqual([]);
   });
 
   test("missed slot: doesn't count a missed run towards the run limit", async () => {

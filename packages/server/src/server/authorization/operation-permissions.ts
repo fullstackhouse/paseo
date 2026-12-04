@@ -300,6 +300,7 @@ const OUTBOUND_PERMISSION = {
   "agent.timeline.append.response": "workspace.write",
   "plugin.notification.send.response": "workspace.write",
   "plugin.notification": "workspace.read",
+  "schedule.notification": "automation.manage",
   "agent.timeline.replacement": ["workspace.read", "hub.execute"],
   "browser.host.register.response": ["workspace.write"],
   "subscription.release.response": null,

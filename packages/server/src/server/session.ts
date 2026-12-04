@@ -10106,7 +10106,8 @@ export class Session {
     if (
       message.type !== "agent_attention_required" &&
       message.type !== "terminal_attention_required" &&
-      message.type !== "plugin.notification"
+      message.type !== "plugin.notification" &&
+      message.type !== "schedule.notification"
     ) {
       subscription.owner.emit(message);
       return;
@@ -10118,6 +10119,8 @@ export class Session {
     if (message.type === "agent_attention_required")
       subscription.owner.emit({ ...message, payload: { ...message.payload, shouldNotify } });
     else if (message.type === "terminal_attention_required")
+      subscription.owner.emit({ ...message, payload: { ...message.payload, shouldNotify } });
+    else if (message.type === "schedule.notification")
       subscription.owner.emit({ ...message, payload: { ...message.payload, shouldNotify } });
     else subscription.owner.emit({ ...message, payload: { ...message.payload, shouldNotify } });
     if (shouldNotify) notified.add(subscription.owner.source);
@@ -10374,6 +10377,7 @@ function sessionEventCategory(message: SessionOutboundMessage): SessionEventSubs
     case "agent.background_work.update":
     case "terminal_attention_required":
     case "plugin.notification":
+    case "schedule.notification":
     case "activity_log":
     case "hub.execution.agent.update":
     case "hub.execution.agent.stream":
@@ -10420,6 +10424,7 @@ function legacyWantsEvent(
     // Old apps parse outbound messages strictly and do not know these types.
     case "agent.background_work.update":
     case "plugin.notification":
+    case "schedule.notification":
     // Older apps poll usage instead; this event only reaches sources that ask for it.
     case "status.usage_report_changed":
       return false;

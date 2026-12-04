@@ -52,5 +52,6 @@ A schedule runs only while its host's daemon is running and the host is awake.
 
 - A run up to 5 minutes late still runs, so a daemon restart for an update misses nothing.
 - A later run is missed. The schedule moves on to its next run time and lists the missed run under **Needs you** as **Missed**, with **Run now** and **Skip**. Several runs missed in a row share one entry.
+- About 30 seconds after it lists the entry, the host sends a notification: in the Paseo app you used in the last few minutes, otherwise as a push to your phone. Tapping it opens **Schedules**. The notification is not sent if you already answered.
 - The entry goes away when you run or skip it, and when the schedule's next run starts. If the next run is less than 5 minutes away, there is no entry.
 - Missed runs don't count towards `maxRuns`.

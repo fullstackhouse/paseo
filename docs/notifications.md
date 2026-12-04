@@ -12,7 +12,9 @@ uses the current store record or the agent route to resolve the workspace from
 the host. Terminal payloads name their workspace and use `navigateToWorkspace`.
 Plugin payloads name a host, a plugin and a screen (`pluginId`, `screenId`,
 string `params`) and open the plugin surface route; a plugin payload with an
-`agentId` instead opens that agent.
+`agentId` instead opens that agent. Schedule payloads name a host, a schedule
+and a run (`scheduleId`, `runId`) and open Schedules, where the run waits under
+Needs you; the route has no host, so the host is not selected.
 
 See [agent targets and deferred opens](expo-router.md#agent-targets) for route
 ownership and workspace recovery. Notification generation, presence, and push

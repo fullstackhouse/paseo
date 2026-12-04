@@ -1,4 +1,4 @@
-import { buildHostRootRoute } from "@/utils/host-routes";
+import { buildHostRootRoute, buildSchedulesRoute } from "@/utils/host-routes";
 import { buildPluginSurfaceRoute } from "@/plugins/routes";
 import type { NotificationOpenSource, NotificationTap } from "./source";
 
@@ -14,6 +14,7 @@ export type NotificationOpenTarget =
       screenId: string;
       params: Record<string, string>;
     }
+  | { kind: "schedules"; serverId: string }
   | { kind: "host"; serverId: string };
 
 function readId(data: object, key: string): string {
@@ -43,6 +44,8 @@ export function parseNotificationOpenTarget(data: unknown): NotificationOpenTarg
   if (pluginId && screenId) {
     return { kind: "plugin-screen", serverId, pluginId, screenId, params: readParams(data) };
   }
+  // A scheduled run waiting on an answer (e.g. one missed while the host was off).
+  if (readId(data, "scheduleId")) return { kind: "schedules", serverId };
   const agentId = readId(data, "agentId");
   if (agentId) return { kind: "agent", serverId, agentId };
   return { kind: "host", serverId };
@@ -77,6 +80,8 @@ export function createNotificationOpenRouter(deps: NotificationOpenRouterDeps) {
           target.params,
         ),
       );
+    } else if (target?.kind === "schedules") {
+      deps.openRoute(buildSchedulesRoute());
     } else if (target?.kind === "host") {
       deps.openRoute(buildHostRootRoute(target.serverId));
     }

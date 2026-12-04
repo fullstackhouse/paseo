@@ -122,7 +122,7 @@ function createServer(config: Partial<MutableDaemonConfig> = {}) {
 
 function connectClient(
   server: VoiceAssistantWebSocketServer,
-  options: { subscribed?: boolean; present?: boolean } = {},
+  options: { subscribed?: boolean; present?: boolean; events?: string[] } = {},
 ) {
   const ws = { readyState: 1, send: vi.fn(), close: vi.fn(), on: vi.fn(), once: vi.fn() };
   const delivery = new SessionDelivery(() => {});
@@ -131,7 +131,8 @@ function connectClient(
     kind: "trusted",
     session: {
       delivery,
-      wantsSourceEvent: () => options.subscribed ?? true,
+      wantsSourceEvent: (_source: unknown, event: string) =>
+        (options.subscribed ?? true) && (options.events?.includes(event) ?? true),
       wantsSourceNotification: () => true,
       getClientActivity: vi.fn(() =>
         options.present
@@ -153,11 +154,15 @@ function connectClient(
   return ws;
 }
 
-function pluginMessages(ws: ReturnType<typeof connectClient>) {
+function sessionMessages(ws: ReturnType<typeof connectClient>, type: string) {
   return ws.send.mock.calls
     .map(([raw]) => JSON.parse(String(raw)))
-    .filter((frame) => frame.type === "session" && frame.message.type === "plugin.notification")
+    .filter((frame) => frame.type === "session" && frame.message.type === type)
     .map((frame) => frame.message.payload);
+}
+
+function pluginMessages(ws: ReturnType<typeof connectClient>) {
+  return sessionMessages(ws, "plugin.notification");
 }
 
 const review = {
@@ -230,5 +235,45 @@ describe("VoiceAssistantWebSocketServer plugin notifications", () => {
       "title is empty",
     );
     expect(pushNotifications.sent).toHaveLength(1);
+  });
+});
+
+const missedRun = {
+  scheduleId: "sched-1",
+  scheduleTitle: "Daily report",
+  runId: "run-1",
+  message: "Missed 2 runs while the host was off or asleep.",
+};
+
+describe("VoiceAssistantWebSocketServer schedule notifications", () => {
+  it("pushes a missed run with the schedule as the tap target when no client is present", () => {
+    const { server, pushNotifications } = createServer();
+    const ws = connectClient(server);
+
+    server.notifyScheduleMissedRun(missedRun);
+
+    const notification = {
+      title: "Daily report",
+      body: "Missed 2 runs while the host was off or asleep. Run it now or skip it in Schedules.",
+      data: { serverId: "srv-test", scheduleId: "sched-1", runId: "run-1" },
+    };
+    expect(pushNotifications.sent).toEqual([notification]);
+    expect(sessionMessages(ws, "schedule.notification")).toEqual([
+      { timestamp: expect.any(String), shouldNotify: false, notification },
+    ]);
+  });
+
+  it("shows a missed run in the present client that subscribed to schedule notifications", () => {
+    const { server, pushNotifications } = createServer();
+    const ws = connectClient(server, { present: true, events: ["schedule.notification"] });
+    const pluginsOnly = connectClient(server, { present: true, events: ["plugin.notification"] });
+
+    server.notifyScheduleMissedRun(missedRun);
+
+    expect(pushNotifications.sent).toEqual([]);
+    expect(sessionMessages(ws, "schedule.notification")).toEqual([
+      expect.objectContaining({ shouldNotify: true }),
+    ]);
+    expect(sessionMessages(pluginsOnly, "schedule.notification")).toEqual([]);
   });
 });

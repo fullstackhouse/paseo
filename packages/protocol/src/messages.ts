@@ -4032,6 +4032,8 @@ export const SessionEventSubscriptionSchema = z.enum([
   "terminal_attention_required",
   // COMPAT(pluginNotifications): subscribe only when server_info.features.pluginNotifications.
   "plugin.notification",
+  // COMPAT(scheduleNotifications): subscribe only when server_info.features.scheduleNotifications.
+  "schedule.notification",
   "status.server_info",
   "status.daemon_config_changed",
   "status.plugin_catalog_changed",
@@ -4650,6 +4652,9 @@ export const ServerInfoStatusPayloadSchema = z
         usageReportUpdates: z.boolean().optional(),
         // COMPAT(scheduleRunAttention): FSH-only, added after v0.15.4, remove gate after 2027-05-16.
         scheduleRunAttention: z.boolean().optional(),
+        // COMPAT(scheduleNotifications): FSH-only, added after v0.17.1, remove gate after 2027-06-04.
+        // Older hosts reject the `schedule.notification` subscription, so subscribe only here.
+        scheduleNotifications: z.boolean().optional(),
         // COMPAT(skillManagement): added in v0.4.0, remove gate after 2027-08-16.
         skillManagement: z.boolean().optional(),
         // COMPAT(idleRuntimeCleanupSetting): added in v0.13.0, remove gate after 2027-04-26.
@@ -8086,6 +8091,32 @@ export const PluginNotificationMessageSchema = z.object({
   }),
 });
 
+export const ScheduleNotificationDataSchema = z.object({
+  serverId: z.string(),
+  scheduleId: z.string(),
+  runId: z.string(),
+});
+export type ScheduleNotificationData = z.infer<typeof ScheduleNotificationDataSchema>;
+
+export const ScheduleNotificationPayloadSchema = z.object({
+  title: z.string(),
+  body: z.string(),
+  data: ScheduleNotificationDataSchema,
+});
+export type ScheduleNotificationPayload = z.infer<typeof ScheduleNotificationPayloadSchema>;
+
+// COMPAT(scheduleNotifications): FSH-only, added after v0.17.1, remove gate after 2027-06-04.
+// A scheduled run that needs an answer, such as one missed while the host was off.
+export const ScheduleNotificationMessageSchema = z.object({
+  type: z.literal("schedule.notification"),
+  payload: z.object({
+    subscriptionId: z.string().optional(),
+    timestamp: z.string(),
+    shouldNotify: z.boolean(),
+    notification: ScheduleNotificationPayloadSchema,
+  }),
+});
+
 export const DaemonUpdateResponseSchema = z.object({
   type: z.literal("daemon.update.response"),
   payload: z.object({
@@ -8708,6 +8739,7 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   TerminalStreamExitSchema,
   TerminalAttentionRequiredSchema,
   PluginNotificationMessageSchema,
+  ScheduleNotificationMessageSchema,
   ChatCreateResponseSchema,
   ChatListResponseSchema,
   ChatInspectResponseSchema,

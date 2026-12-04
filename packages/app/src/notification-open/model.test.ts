@@ -80,6 +80,10 @@ describe("notification open", () => {
       { serverId: "h", pluginId: "inbox" },
       { kind: "host", serverId: "h" },
     ],
+    [
+      { serverId: "h", scheduleId: "s", runId: "r" },
+      { kind: "schedules", serverId: "h" },
+    ],
   ])("parses %j", (data, expected) => {
     expect(parseNotificationOpenTarget(data)).toEqual(expected);
   });
@@ -160,7 +164,7 @@ describe("notification open", () => {
     stop();
   });
 
-  it("dispatches terminals and hosts through their navigation capabilities", async () => {
+  it("dispatches terminals, hosts and schedules through their navigation capabilities", async () => {
     const { source, routes, terminals, router } = setup();
     const stop = router.start();
     source.tap({
@@ -179,9 +183,12 @@ describe("notification open", () => {
       },
     });
     await flush();
+    source.tap({ id: "schedule", data: { serverId: "host", scheduleId: "s", runId: "r" } });
+    await flush();
     expect(routes).toEqual([
       "/h/host",
       "/h/host/plugin/paseo-inbox/surface/review?param.runId=run%201",
+      "/schedules",
     ]);
     expect(terminals).toEqual([
       { kind: "terminal", serverId: "host", workspaceId: "ws", terminalId: "term" },

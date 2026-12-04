@@ -50,6 +50,7 @@ import { toErrorMessage } from "@/utils/error-messages";
 import { showProviderNoticeToast } from "@/utils/provider-notice-toast";
 import { applyCheckoutStatusUpdateFromEvent } from "@/git/checkout-status-cache";
 import { resyncProviderSubagents, useProviderSubagentStore } from "@/subagents/provider-store";
+import { schedulesQueryBaseKey } from "@/schedules/aggregated-schedules";
 
 // Re-export types from session-store and draft-store for backward compatibility
 export type { DraftInput } from "@/stores/draft-store";
@@ -162,6 +163,37 @@ function resolveAgentAttentionNotification(
     assistantMessage: input.reason === "finished" ? input.assistantMessage : null,
     permissionRequest: input.reason === "permission" ? input.permissionRequest : null,
   });
+}
+
+/**
+ * Shows the OS notification for each message the host picked this client to show. `onMessage`
+ * runs for every message, shown or not. Returns the cleanup that releases the feed.
+ */
+function observeHostNotifications(
+  client: DaemonClient,
+  event: "plugin.notification" | "schedule.notification",
+  onMessage?: () => void,
+): () => void {
+  const feed = client.observeEvents([event], { notifications: true });
+  feed.subscribe({
+    snapshot: () => {},
+    update: (message) => {
+      if (message.type !== event) return;
+      onMessage?.();
+      if (!message.payload.shouldNotify) return;
+      const { notification } = message.payload;
+      void sendOsNotification({
+        title: notification.title,
+        body: notification.body,
+        data: notification.data,
+      });
+    },
+  });
+  return () => {
+    void feed
+      .release()
+      .catch((error) => console.warn(`[Session] Failed to release ${event}`, error));
+  };
 }
 
 function notifyVoiceAbortFailure(
@@ -704,25 +736,18 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
   const pluginNotificationsSupported = useHostFeature(serverId, "pluginNotifications");
   useEffect(() => {
     if (!pluginNotificationsSupported) return;
-    const feed = client.observeEvents(["plugin.notification"], { notifications: true });
-    feed.subscribe({
-      snapshot: () => {},
-      update: (message) => {
-        if (message.type !== "plugin.notification" || !message.payload.shouldNotify) return;
-        const { notification } = message.payload;
-        void sendOsNotification({
-          title: notification.title,
-          body: notification.body,
-          data: notification.data,
-        });
-      },
-    });
-    return () => {
-      void feed
-        .release()
-        .catch((error) => console.warn("[Session] Failed to release plugin notifications", error));
-    };
+    return observeHostNotifications(client, "plugin.notification");
   }, [client, pluginNotificationsSupported]);
+
+  // COMPAT(scheduleNotifications): FSH-only, added after v0.17.1, remove gate after 2027-06-04.
+  const scheduleNotificationsSupported = useHostFeature(serverId, "scheduleNotifications");
+  useEffect(() => {
+    if (!scheduleNotificationsSupported) return;
+    // A scheduled run now waits on an answer; Needs you shows it without waiting for the poll.
+    return observeHostNotifications(client, "schedule.notification", () => {
+      void queryClient.invalidateQueries({ queryKey: schedulesQueryBaseKey });
+    });
+  }, [client, queryClient, scheduleNotificationsSupported]);
 
   const _cancelAgentRun = useCallback(
     (agentId: string) => {

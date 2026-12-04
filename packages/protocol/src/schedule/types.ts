@@ -110,6 +110,30 @@ export const ScheduleSummarySchema = StoredScheduleSchema.omit({
 });
 export type ScheduleSummary = z.infer<typeof ScheduleSummarySchema>;
 
+type ScheduleTitleFields = Pick<StoredSchedule, "name" | "prompt" | "target">;
+
+export function scheduleProductName(schedule: ScheduleTitleFields): "Heartbeat" | "Schedule" {
+  return schedule.target.type === "agent" ? "Heartbeat" : "Schedule";
+}
+
+export function resolveScheduleTitle(schedule: ScheduleTitleFields): string {
+  const name = schedule.name?.trim();
+  if (name) {
+    return name;
+  }
+  if (schedule.target.type === "new-agent") {
+    const configTitle = schedule.target.config.title?.trim();
+    if (configTitle) {
+      return configTitle;
+    }
+  }
+  const firstPromptLine = schedule.prompt
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => line.length > 0);
+  return firstPromptLine || `Untitled ${scheduleProductName(schedule).toLowerCase()}`;
+}
+
 export interface CreateScheduleInput {
   name?: string | null;
   prompt: string;

@@ -28,27 +28,8 @@ export function isNewAgentSchedule(schedule: ScheduleSummary): boolean {
   return schedule.target.type === "new-agent";
 }
 
-export function scheduleProductName(schedule: ScheduleSummary): "Heartbeat" | "Schedule" {
-  return schedule.target.type === "agent" ? "Heartbeat" : "Schedule";
-}
-
-export function resolveScheduleTitle(schedule: ScheduleSummary): string {
-  const name = schedule.name?.trim();
-  if (name) {
-    return name;
-  }
-  if (schedule.target.type === "new-agent") {
-    const configTitle = schedule.target.config.title?.trim();
-    if (configTitle) {
-      return configTitle;
-    }
-  }
-  const firstPromptLine = schedule.prompt
-    .split("\n")
-    .map((line) => line.trim())
-    .find((line) => line.length > 0);
-  return firstPromptLine || `Untitled ${scheduleProductName(schedule).toLowerCase()}`;
-}
+// The daemon titles its schedule notifications the same way, so both live in the protocol.
+export { resolveScheduleTitle, scheduleProductName } from "@getpaseo/protocol/schedule/types";
 
 function pluralize(value: number, noun: string): string {
   return value === 1 ? `1 ${noun}` : `${value} ${noun}s`;

@@ -23,7 +23,11 @@ import {
   createWorkspaceBaseBranchService,
   type WorkspaceBaseBranchService,
 } from "./session/workspace-base-branch/service.js";
-import type { CreationSnapshot } from "@getpaseo/protocol/messages";
+import type {
+  CreationSnapshot,
+  ScheduleNotificationPayload,
+  SessionEventSubscription,
+} from "@getpaseo/protocol/messages";
 import { CreationService } from "./creation/index.js";
 import { MessageReceipts } from "./message-receipts/index.js";
 import { WebSocket, WebSocketServer } from "ws";
@@ -43,7 +47,7 @@ import type {
   WorkspaceRegistry,
 } from "./workspace-registry.js";
 import type { ProjectUpdate } from "./workspace-reconciliation-service.js";
-import type { ScheduleService } from "./schedule/service.js";
+import type { ScheduleMissedRunNotice, ScheduleService } from "./schedule/service.js";
 import type { CheckoutDiffManager, CheckoutDiffMetrics } from "./checkout-diff-manager.js";
 import {
   toWireDaemonConfig,
@@ -127,6 +131,7 @@ import {
   computeNotificationPlan,
   isPushEligibleAttentionReason,
   isQuietBackgroundAttention,
+  type AttentionFocusTarget,
   type ClientPresenceState,
   type NotificationPlan,
 } from "./agent-attention-policy.js";
@@ -2236,6 +2241,8 @@ export class VoiceAssistantWebSocketServer {
         usageReportUpdates: true,
         // COMPAT(scheduleRunAttention): FSH-only, added after v0.15.4, remove gate after 2027-05-16.
         scheduleRunAttention: true,
+        // COMPAT(scheduleNotifications): FSH-only, added after v0.17.1, remove gate after 2027-06-04.
+        scheduleNotifications: true,
         // COMPAT(skillManagement): added in v0.4.0, remove gate after 2027-08-16.
         skillManagement: true,
         // COMPAT(idleRuntimeCleanupSetting): added in v0.13.0, remove gate after 2027-04-26.
@@ -3384,48 +3391,87 @@ export class VoiceAssistantWebSocketServer {
       pluginId,
       notification: input,
     });
-    const recipients: Array<{ ws: WebSocketLike; state: ClientPresenceState }> = [];
-    for (const [ws, connection] of this.sessions) {
-      if (!connection.session.wantsSourceEvent(ws, "plugin.notification")) continue;
-      recipients.push({ ws, state: this.getClientActivityState(connection.session, ws) });
-    }
-    const notificationEntries = recipients.filter(({ ws }) =>
-      this.sessions.get(ws)?.session.wantsSourceNotification(ws, "plugin.notification"),
-    );
-    const plan = computeNotificationPlan({
-      allStates: notificationEntries.map((entry) => entry.state),
+    const timestamp = new Date().toISOString();
+    this.deliverNotification({
+      event: "plugin.notification",
       focusTarget:
         notification.data.agentId !== undefined
           ? { kind: "agent", id: notification.data.agentId }
           : null,
+      notification,
+      logContext: { pluginId },
+      buildMessage: (shouldNotify) => ({
+        type: "plugin.notification",
+        payload: { pluginId, timestamp, shouldNotify, notification },
+      }),
+    });
+    return { delivered: true };
+  }
+
+  /**
+   * A scheduled run missed while the host was off or asleep. Pushes, or picks one connected client
+   * to show it; tapping it opens Schedules, where you run it now or skip it.
+   */
+  notifyScheduleMissedRun(notice: ScheduleMissedRunNotice): void {
+    const notification: ScheduleNotificationPayload = {
+      title: notice.scheduleTitle,
+      body: `${notice.message} Run it now or skip it in Schedules.`,
+      data: { serverId: this.serverId, scheduleId: notice.scheduleId, runId: notice.runId },
+    };
+    const timestamp = new Date().toISOString();
+    this.deliverNotification({
+      event: "schedule.notification",
+      focusTarget: null,
+      notification,
+      logContext: { scheduleId: notice.scheduleId, runId: notice.runId },
+      buildMessage: (shouldNotify) => ({
+        type: "schedule.notification",
+        payload: { timestamp, shouldNotify, notification },
+      }),
+    });
+  }
+
+  /**
+   * Sends a notification to every client subscribed to its event, and shows it on at most one:
+   * the most recently active present client, or a push when no client is present.
+   */
+  private deliverNotification(input: {
+    event: Extract<SessionEventSubscription, "plugin.notification" | "schedule.notification">;
+    focusTarget: AttentionFocusTarget | null;
+    notification: { title: string; body: string; data: Record<string, unknown> };
+    logContext: Record<string, string>;
+    buildMessage: (shouldNotify: boolean) => SessionOutboundMessage;
+  }): void {
+    const recipients: Array<{ ws: WebSocketLike; state: ClientPresenceState }> = [];
+    for (const [ws, connection] of this.sessions) {
+      if (!connection.session.wantsSourceEvent(ws, input.event)) continue;
+      recipients.push({ ws, state: this.getClientActivityState(connection.session, ws) });
+    }
+    const notificationEntries = recipients.filter(({ ws }) =>
+      this.sessions.get(ws)?.session.wantsSourceNotification(ws, input.event),
+    );
+    const plan = computeNotificationPlan({
+      allStates: notificationEntries.map((entry) => entry.state),
+      focusTarget: input.focusTarget,
       pushEligible: true,
       nowMs: Date.now(),
     });
     if (plan.shouldPush) {
-      void this.pushNotificationSender.send(notification).catch((err) => {
-        this.logger.warn({ err, pluginId }, "Failed to send plugin push notification");
+      void this.pushNotificationSender.send(input.notification).catch((err) => {
+        this.logger.warn({ err, ...input.logContext }, "Failed to send push notification");
       });
     }
 
-    const timestamp = new Date().toISOString();
     for (const { ws } of recipients) {
       const connection = this.sessions.get(ws);
       if (!connection) continue;
-      const message = {
-        type: "plugin.notification" as const,
-        payload: {
-          pluginId,
-          timestamp,
-          shouldNotify:
-            plan.inAppRecipientIndex !== null &&
-            notificationEntries[plan.inAppRecipientIndex]?.ws === ws,
-          notification,
-        },
-      };
+      const message = input.buildMessage(
+        plan.inAppRecipientIndex !== null &&
+          notificationEntries[plan.inAppRecipientIndex]?.ws === ws,
+      );
       if (connection.session.delivery.isModern(ws)) connection.session.publishToSource(ws, message);
       else this.sendToClient(ws, wrapSessionMessage(message));
     }
-    return { delivered: true };
   }
 }
 

@@ -1654,6 +1654,14 @@ export async function createPaseoDaemon(
         return input.attention;
       }
     },
+    // Called seconds after start, once the WebSocket server is listening.
+    notifyMissedRun: (notice) => {
+      if (!wsServer) {
+        logger.warn({ scheduleId: notice.scheduleId }, "Dropped missed-run notice: no server");
+        return;
+      }
+      wsServer.notifyScheduleMissedRun(notice);
+    },
   });
   await scheduleService.start();
   workspaceRegistry.subscribeToMutations(async (mutation) => {

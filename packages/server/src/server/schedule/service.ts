@@ -28,7 +28,11 @@ import type {
   UpdateScheduleInput,
   UpdateScheduleNewAgentConfig,
 } from "@getpaseo/protocol/schedule/types";
-import { isMissedScheduleRun } from "@getpaseo/protocol/schedule/types";
+import {
+  isMissedScheduleRun,
+  isScheduleRunAwaitingAttention,
+  resolveScheduleTitle,
+} from "@getpaseo/protocol/schedule/types";
 import type { FirstAgentContext } from "@getpaseo/protocol/messages";
 
 const SCHEDULE_TICK_INTERVAL_MS = 1000;
@@ -36,6 +40,40 @@ const SCHEDULE_TICK_INTERVAL_MS = 1000;
 // restart for an update comes back well within it, so its slot still runs.
 const MISSED_RUN_GRACE_MS = 5 * 60_000;
 const MISSED_RUN_ERROR = "Didn't run: the host was off or asleep when it was due";
+/**
+ * How long a missed run waits before it is announced. A host that just booted or woke has no app
+ * connected yet; waiting lets a desktop app reconnect and show it instead of a push to the phone.
+ */
+export const MISSED_RUN_NOTICE_DELAY_MS = 30_000;
+
+/** A missed run that still waits on an answer, announced once per run. */
+export interface ScheduleMissedRunNotice {
+  scheduleId: string;
+  scheduleTitle: string;
+  runId: string;
+  message: string;
+}
+
+interface PendingMissedRunNotice {
+  scheduleId: string;
+  runId: string;
+  dueAtMs: number;
+}
+
+/** The missed run an update recorded, if it recorded one. */
+function findRecordedMissedRun(
+  before: StoredSchedule,
+  after: StoredSchedule | null,
+): ScheduleRun | null {
+  if (!after) return null;
+  const previousIds = new Set(before.runs.map((run) => run.id));
+  return (
+    after.runs.find(
+      (run) =>
+        !previousIds.has(run.id) && isMissedScheduleRun(run) && isScheduleRunAwaitingAttention(run),
+    ) ?? null
+  );
+}
 
 // A run failed because its target no longer exists: the agent was deleted or
 // archived, or a new-agent cwd was removed. These are permanent, so the schedule
@@ -369,6 +407,11 @@ export interface ScheduleServiceOptions {
   resolveRunAttention?: (
     input: ScheduleRunFinishInput,
   ) => Promise<ScheduleRunAttentionInput | null>;
+  /**
+   * Announces a missed run that waits on an answer. Called once per run,
+   * MISSED_RUN_NOTICE_DELAY_MS after it is recorded, and not at all if it was answered by then.
+   */
+  notifyMissedRun?: (notice: ScheduleMissedRunNotice) => void;
   now?: () => Date;
   runner?: (schedule: StoredSchedule, runId: string) => Promise<ScheduleExecutionResult>;
 }
@@ -390,6 +433,8 @@ export class ScheduleService {
   private readonly resolveRunAttentionHook: (
     input: ScheduleRunFinishInput,
   ) => Promise<ScheduleRunAttentionInput | null>;
+  private readonly notifyMissedRun: (notice: ScheduleMissedRunNotice) => void;
+  private pendingMissedRunNotices: PendingMissedRunNotice[] = [];
   private readonly now: () => Date;
   private readonly runner: (
     schedule: StoredSchedule,
@@ -421,6 +466,7 @@ export class ScheduleService {
     this.revealWorkspace = options.revealWorkspace;
     this.resolveRunAttentionHook =
       options.resolveRunAttention ?? (async (input) => input.attention);
+    this.notifyMissedRun = options.notifyMissedRun ?? (() => {});
     this.now = options.now ?? (() => new Date());
     this.runner = options.runner ?? ((schedule, runId) => this.executeSchedule(schedule, runId));
   }
@@ -811,6 +857,7 @@ export class ScheduleService {
 
   async tick(): Promise<void> {
     const now = this.now();
+    await this.announceDueMissedRuns(now);
     const schedules = await this.store.list();
     for (const schedule of schedules) {
       if (schedule.status !== "active" || !schedule.nextRunAt) {
@@ -838,8 +885,11 @@ export class ScheduleService {
   }
 
   private async skipMissedSlotsIfDue(scheduleId: string, now: Date): Promise<void> {
+    // Assigned inside the updater; `as` keeps TypeScript from narrowing it to null.
+    let before = null as StoredSchedule | null;
     // A tick can hold a stale list while another tick already ran or skipped this slot.
-    await this.store.update(scheduleId, (schedule) => {
+    const after = await this.store.update(scheduleId, (schedule) => {
+      before = schedule;
       if (
         schedule.status !== "active" ||
         shouldCompleteSchedule(schedule, now) ||
@@ -850,6 +900,48 @@ export class ScheduleService {
       }
       return skipMissedSlots(schedule, now);
     });
+    if (before) this.queueMissedRunNotice(before, after, now);
+  }
+
+  private queueMissedRunNotice(
+    before: StoredSchedule,
+    after: StoredSchedule | null,
+    now: Date,
+  ): void {
+    const run = findRecordedMissedRun(before, after);
+    if (!run) return;
+    this.pendingMissedRunNotices.push({
+      scheduleId: before.id,
+      runId: run.id,
+      dueAtMs: now.getTime() + MISSED_RUN_NOTICE_DELAY_MS,
+    });
+  }
+
+  private async announceDueMissedRuns(now: Date): Promise<void> {
+    const due = this.pendingMissedRunNotices.filter((notice) => notice.dueAtMs <= now.getTime());
+    if (due.length === 0) return;
+    this.pendingMissedRunNotices = this.pendingMissedRunNotices.filter(
+      (notice) => notice.dueAtMs > now.getTime(),
+    );
+    for (const notice of due) {
+      const schedule = await this.store.get(notice.scheduleId);
+      const run = schedule?.runs.find((candidate) => candidate.id === notice.runId);
+      // Run now, Skip, or the next regular run answered it in the meantime.
+      if (!schedule || !run || !isScheduleRunAwaitingAttention(run)) continue;
+      try {
+        this.notifyMissedRun({
+          scheduleId: schedule.id,
+          scheduleTitle: resolveScheduleTitle(schedule),
+          runId: run.id,
+          message: run.attention?.message ?? MISSED_RUN_ERROR,
+        });
+      } catch (error) {
+        this.logger.warn(
+          { err: error, scheduleId: schedule.id, runId: run.id },
+          "Failed to announce a missed scheduled run",
+        );
+      }
+    }
   }
 
   private async completeScheduleIfDue(scheduleId: string, now: Date): Promise<void> {
@@ -881,7 +973,10 @@ export class ScheduleService {
     }> = [];
     // An interrupted run's kept workspace may have started hidden; it needs you now.
     const keptWorkspaces: Array<{ workspaceId: string; runId: string }> = [];
-    await this.store.update(scheduleId, (current) => {
+    // Assigned inside the updater; `as` keeps TypeScript from narrowing it to null.
+    let before = null as StoredSchedule | null;
+    const after = await this.store.update(scheduleId, (current) => {
+      before = current;
       let updated = { ...current };
       let dirty = false;
 
@@ -948,6 +1043,7 @@ export class ScheduleService {
       }
       return current;
     });
+    if (before) this.queueMissedRunNotice(before, after, now);
     for (const interruptedWorkspace of interruptedWorkspaces) {
       try {
         await this.archiveWorkspace(interruptedWorkspace.workspaceId);
