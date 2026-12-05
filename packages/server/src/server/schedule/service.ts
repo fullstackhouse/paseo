@@ -921,13 +921,16 @@ export class ScheduleService {
         return completeSchedule(updated, now);
       }
 
-      if (updated.status === "active") {
+      // A final slot whose run limit was raised has no cursor yet: give it the next slot.
+      if (updated.status === "active" && !updated.nextRunAt) {
         const nextRunAt = nextRunAfterSlot(updated, updated.runs.at(-1)?.scheduledFor, now);
-        if (nextRunAt && nextRunAt !== updated.nextRunAt) {
+        if (nextRunAt) {
           updated.nextRunAt = nextRunAt;
           dirty = true;
         }
       }
+      // A slot that came due while the host was off stays due: the first tick runs it once, however
+      // late, and moves the cursor past now, as it does for a host that was asleep.
 
       if (dirty) {
         return { ...updated, updatedAt: now.toISOString() };

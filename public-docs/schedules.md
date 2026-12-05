@@ -116,3 +116,12 @@ To keep run workspaces active until you archive them yourself, turn off **Archiv
 Runs that fail before creating an agent session are still cleaned up. With **Project directory** isolation, archiving the workspace leaves the project directory untouched.
 
 The persisted field is `target.config.archiveOnFinish` (boolean, defaults to `true`). Heartbeats reuse an existing session and do not have this option.
+
+## Missed runs
+
+A schedule runs only while its host's daemon is running and the host is awake. A run whose time passed while the host was off or asleep runs once, as soon as the host is back, however late. The run's details show both its scheduled time and when it started.
+
+- Several runs missed in a row run once, not once each. Only that one run counts towards `maxRuns`.
+- After the late run, the schedule continues at its next regular run time.
+- A schedule whose expiry passed while the host was off ends without running, even if a run time came before the expiry.
+- A run time that passes while the schedule's previous run is still going is skipped. It doesn't run after that run ends.
