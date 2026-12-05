@@ -47,7 +47,7 @@ import {
 } from "../support/helpers/sidebar";
 import { getServerId } from "../support/helpers/server-id";
 import { installUsageReportsFixture } from "../support/helpers/usage-reports";
-import { claudeAndCodexReports } from "../support/helpers/usage-sidebar-item";
+import { atRiskReports, claudeAndCodexReports } from "../support/helpers/usage-sidebar-item";
 import { daemonWsRoutePattern } from "../support/helpers/daemon-port";
 
 const APP_SETTINGS_KEY = "@paseo:app-settings";
@@ -370,8 +370,10 @@ test.describe("Plugin sidebar items", () => {
     page,
   }) => {
     test.setTimeout(180_000);
-    // The Usage item shows only with summary data, once it is turned on.
-    await installUsageReportsFixture(page, { lists: [() => claudeAndCodexReports()] });
+    // The Usage item shows only with a window at risk, once it is turned on.
+    await installUsageReportsFixture(page, {
+      lists: [() => atRiskReports(claudeAndCodexReports())],
+    });
     await seedSidebarFooterPreferences(page, [{ key: "usage", visible: true }]);
     await page.setViewportSize(WIDE);
     await gotoWorkspace(page, workspaceId);

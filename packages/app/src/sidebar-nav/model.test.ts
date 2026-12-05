@@ -96,13 +96,19 @@ describe("resolveSidebarNavItems", () => {
   });
 });
 
-describe("resolveSidebarNavItems for the Usage item", () => {
-  it("shows the Usage item by default and honors an explicit off choice", () => {
+describe("resolveSidebarNavItems for the Usage and Host load items", () => {
+  it("hides the Usage and Host load items until they are turned on", () => {
     const resolve = (preferences: SidebarNavPreference[]) =>
       summarize(resolveSidebarNavItems({ section: "footer", pluginGroups: [], preferences }));
 
-    expect(resolve([])).toEqual([{ key: "usage", visible: true }]);
-    expect(resolve([{ key: "usage", visible: false }])).toEqual([{ key: "usage", visible: false }]);
+    expect(resolve([])).toEqual([
+      { key: "usage", visible: false },
+      { key: "host-load", visible: false },
+    ]);
+    expect(resolve([{ key: "host-load", visible: true }])).toEqual([
+      { key: "host-load", visible: true },
+      { key: "usage", visible: false },
+    ]);
   });
 });
 
@@ -314,7 +320,7 @@ describe("footer section", () => {
   const sync = testFooterSidebarGroup("sync", "status");
   const syncKey = pluginSidebarNavKey(sync);
 
-  it("resolves the Usage item first, then plugin rows", () => {
+  it("resolves the built-in items first, then plugin rows", () => {
     const items = resolveSidebarNavItems({
       section: "footer",
       pluginGroups: [sync],
@@ -322,7 +328,8 @@ describe("footer section", () => {
     });
 
     expect(summarize(items)).toEqual([
-      { key: "usage", visible: true },
+      { key: "usage", visible: false },
+      { key: "host-load", visible: false },
       { key: syncKey, visible: true },
     ]);
   });
@@ -334,7 +341,10 @@ describe("footer section", () => {
       preferences: [{ key: "schedules", visible: false }],
     });
 
-    expect(summarize(items)).toEqual([{ key: "usage", visible: true }]);
+    expect(summarize(items)).toEqual([
+      { key: "usage", visible: false },
+      { key: "host-load", visible: false },
+    ]);
   });
 
   it("ignores the footer icon buttons, which are fixed and not items", () => {
@@ -354,6 +364,7 @@ describe("footer section", () => {
     expect(summarize(items)).toEqual([
       { key: syncKey, visible: true },
       { key: "usage", visible: false },
+      { key: "host-load", visible: false },
     ]);
   });
 
@@ -386,8 +397,9 @@ describe("footer section", () => {
 
     expect(shown).toEqual([
       notesPreference,
-      { key: syncKey, visible: true },
       { key: "usage", visible: true },
+      { key: syncKey, visible: true },
+      { key: "host-load", visible: false },
     ]);
   });
 });

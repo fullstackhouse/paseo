@@ -20,6 +20,7 @@ import {
   type UsagePin,
   type UsagePreferences,
 } from "./preferences";
+import { formatPace, usagePace } from "./pace";
 import { windowTone } from "./tone";
 import type { UsageBalance, UsageReportEntry, UsageTone, UsageWindow } from "./types";
 
@@ -177,6 +178,27 @@ function pinnedWindow(
   };
 }
 
+/** A pinned window with its forecast, or null while it is on track. */
+function atRiskWindow(
+  entry: UsageReportEntry,
+  window: UsageWindow,
+  preferences: UsagePreferences,
+  t: TFunction,
+  at: { forecastAt: string | null; now: number },
+): PinnedUsageValue | null {
+  const pace = usagePace(window, at.forecastAt, at.now);
+  if (pace.kind !== "reached" && pace.kind !== "runsOut") return null;
+  const forecast = formatPace(pace, at.now, t);
+  const value = pinnedWindow(entry, window, preferences, t);
+  if (!forecast?.label || !value?.meter) return null;
+  return {
+    ...value,
+    label: `${value.label}, ${forecast.label}`,
+    valueText: `${value.valueText} · ${forecast.label}`,
+    meter: { ...value.meter, tone: forecast.tone },
+  };
+}
+
 /**
  * What the sidebar shows of a balance, as its card row reads it but in a few characters. Null when
  * the balance has no amount to show, such as a limit with nothing used or left.
@@ -229,16 +251,27 @@ export function resolvePinnedUsage(
   reports: readonly UsageReportEntry[],
   preferences: UsagePreferences,
   t: TFunction = i18n.t,
+  // FSH: the sidebar keeps only windows that ran out or will before they reset, at their pace.
+  options: { atRiskOnly?: boolean; now?: number } = {},
 ): PinnedUsageSource[] {
+  const now = options.now ?? Date.now();
   const pins = effectiveUsagePins(preferences, reports);
   return usageReportsOn(reports, preferences).flatMap((entry) => {
     const snapshot = resolveUsageSnapshot(entry);
     if (!snapshot) return [];
     const { sourceId } = entry;
     const pinned = (pin: UsagePin) => pins.some((existing) => sameUsagePin(existing, pin));
+    const forecastAt =
+      !snapshot.retained && !entry.forecastStale
+        ? (snapshot.report.observedAt ?? snapshot.successfulAt)
+        : null;
     const windows = snapshot.report.windows
       .filter((window) => pinned({ sourceId, windowId: window.id }))
-      .map((window) => pinnedWindow(entry, window, preferences, t));
+      .map((window) =>
+        options.atRiskOnly
+          ? atRiskWindow(entry, window, preferences, t, { forecastAt, now })
+          : pinnedWindow(entry, window, preferences, t),
+      );
     const balances = (snapshot.report.balances ?? [])
       .filter((balance) => pinned({ sourceId, balanceId: balance.id }))
       .map((balance) => pinnedBalance(entry, balance, t));
