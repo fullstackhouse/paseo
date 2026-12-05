@@ -3322,6 +3322,8 @@ describe("ScheduleService", () => {
     try {
       await service.start();
       await service.stop();
+
+      await service.tick();
       expect((await service.inspect(created.id)).nextRunAt).toBe("2026-01-01T04:00:00.000Z");
 
       now = new Date("2026-01-01T04:00:00.000Z");
@@ -3330,14 +3332,14 @@ describe("ScheduleService", () => {
       expect(inspected.cadence).toEqual({ type: "cron", expression: "0/15 * * * *" });
       expect(inspected.status).toBe("active");
       expect(inspected.nextRunAt).toBe("2026-01-01T05:00:00.000Z");
-      expect(inspected.runs).toHaveLength(1);
-      expect(inspected.runs[0]).toMatchObject({ status: "succeeded", output: "ok" });
+      expect(inspected.runs).toHaveLength(2);
+      expect(inspected.runs[1]).toMatchObject({ status: "succeeded", output: "ok" });
     } finally {
       await service.stop();
     }
   });
 
-  test("advances stale nextRunAt on daemon restart", async () => {
+  test("runs a slot missed while the daemon was down once, at the first tick back", async () => {
     const service1 = createScheduleService({
       paseoHome: tempDir,
       logger: createTestLogger(),
@@ -3361,7 +3363,7 @@ describe("ScheduleService", () => {
     expect(created.nextRunAt).toBe("2026-01-01T00:01:00.000Z");
     await service1.stop();
 
-    // Simulate daemon restart 10 minutes later
+    // The daemon comes back 10 minutes later, past nine slots.
     now = new Date("2026-01-01T00:10:00.000Z");
     const service2 = createScheduleService({
       paseoHome: tempDir,
@@ -3372,11 +3374,81 @@ describe("ScheduleService", () => {
       now: () => now,
       runner: async () => ({ agentId: null, output: "ok" }),
     });
-    await service2.start();
+    try {
+      await service2.start();
+      expect((await service2.inspect(created.id)).nextRunAt).toBe("2026-01-01T00:01:00.000Z");
 
-    const inspected = await service2.inspect(created.id);
-    expect(new Date(inspected.nextRunAt!).getTime()).toBeGreaterThan(now.getTime());
-    await service2.stop();
+      await service2.tick();
+      const inspected = await service2.inspect(created.id);
+      expect(inspected.runs).toHaveLength(1);
+      expect(inspected.runs[0]).toMatchObject({
+        scheduledFor: "2026-01-01T00:01:00.000Z",
+        startedAt: "2026-01-01T00:10:00.000Z",
+        status: "succeeded",
+      });
+      expect(inspected.runs[0].attention ?? null).toBeNull();
+      expect(inspected.nextRunAt).toBe("2026-01-01T00:11:00.000Z");
+    } finally {
+      await service2.stop();
+    }
+  });
+
+  test("skips the slots a run outlasted, without asking, and keeps the next one", async () => {
+    let finishFirstRun = () => {};
+    const firstRunBlocked = new Promise<void>((resolve) => {
+      finishFirstRun = resolve;
+    });
+    let firstRunStarted = () => {};
+    const firstRunStart = new Promise<void>((resolve) => {
+      firstRunStarted = resolve;
+    });
+    let calls = 0;
+    const service = createScheduleService({
+      paseoHome: tempDir,
+      logger: createTestLogger(),
+      agentManager: new AgentManager({ logger: createTestLogger() }),
+      agentStorage,
+      providerSnapshotManager: NO_UNATTENDED_SCHEDULE_POLICY,
+      now: () => now,
+      runner: async () => {
+        calls += 1;
+        if (calls === 1) {
+          firstRunStarted();
+          await firstRunBlocked;
+        }
+        return { agentId: null, output: `run ${calls}` };
+      },
+    });
+    const created = await service.create({
+      prompt: "Quarter-hourly check",
+      cadence: { type: "every", everyMs: 15 * 60_000 },
+      target: {
+        type: "new-agent",
+        config: { provider: "claude", cwd: tempDir },
+      },
+      runOnCreate: false,
+    });
+
+    now = new Date("2026-01-01T00:15:00.000Z");
+    const firstTick = service.tick();
+    await firstRunStart;
+
+    // The run takes 30 minutes; the 00:30 and 00:45 slots come due behind it.
+    now = new Date("2026-01-01T00:45:00.000Z");
+    await service.tick();
+    expect((await service.inspect(created.id)).runs).toHaveLength(1);
+
+    finishFirstRun();
+    await firstTick;
+    now = new Date("2026-01-01T00:45:01.000Z");
+    await service.tick();
+
+    // The run covered those slots, so they are not made up; 01:00 runs as usual.
+    const inspected = await service.inspect(created.id);
+    expect(
+      inspected.runs.map((run) => [run.scheduledFor, run.status, run.attention ?? null]),
+    ).toEqual([["2026-01-01T00:15:00.000Z", "succeeded", null]]);
+    expect(inspected.nextRunAt).toBe("2026-01-01T01:00:00.000Z");
   });
 
   test("starts with the valid schedules when the schedules directory holds files that are not schedules", async () => {
