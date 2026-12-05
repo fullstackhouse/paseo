@@ -1,68 +1,31 @@
-import { useCallback, useEffect, useState } from "react";
+import * as Clipboard from "expo-clipboard";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { AppState } from "react-native";
+import { createClipboardImageOffer } from "./clipboard-image-offer";
 
-export interface ClipboardImageWatcher {
-  hasImageAsync: () => Promise<boolean>;
-  addClipboardListener: (listener: () => void) => { remove: () => void };
-}
-
-interface UseClipboardImageOfferInput {
-  enabled: boolean;
-  isAppActive: boolean;
-  clipboard: ClipboardImageWatcher;
-}
-
-interface ClipboardImageOffer {
+/** Whether to offer the clipboard's image, and a `dismiss` to call once it has been pasted. */
+export function useClipboardImageOffer(enabled: boolean): {
   isOffered: boolean;
   dismiss: () => void;
-}
-
-/**
- * Offers the clipboard's image while it holds one. Only `hasImageAsync` is called: it reads the
- * pasteboard's content types, which shows neither the iOS paste banner nor Android's
- * "pasted from your clipboard" toast. Reading the image itself would show them on every check.
- */
-export function useClipboardImageOffer({
-  enabled,
-  isAppActive,
-  clipboard,
-}: UseClipboardImageOfferInput): ClipboardImageOffer {
-  const [hasImage, setHasImage] = useState(false);
-  const [isDismissed, setIsDismissed] = useState(false);
-  const isWatching = enabled && isAppActive;
+} {
+  const [offer] = useState(() => createClipboardImageOffer(Clipboard));
+  const isOffered = useSyncExternalStore(offer.subscribe, offer.getSnapshot);
 
   useEffect(() => {
-    if (!isWatching) {
-      setHasImage(false);
-      return;
-    }
-    let isCurrent = true;
-    let checkId = 0;
-    const check = async () => {
-      checkId += 1;
-      const id = checkId;
-      let next = false;
-      try {
-        next = await clipboard.hasImageAsync();
-      } catch {
-        next = false;
-      }
-      if (isCurrent && id === checkId) setHasImage(next);
-    };
-    // Clipboard change events only arrive while the app is in the foreground, so a resume may
-    // bring a new image the dismissal never heard about: offer it again.
-    setIsDismissed(false);
-    void check();
-    const subscription = clipboard.addClipboardListener(() => {
-      setIsDismissed(false);
-      void check();
+    offer.setWatching(enabled);
+    return () => offer.setWatching(false);
+  }, [enabled, offer]);
+
+  // Only a return from the background re-offers a dismissed image. "inactive" also covers the
+  // iOS paste-permission alert the paste itself raises, so it must not count.
+  useEffect(() => {
+    let previous = AppState.currentState;
+    const subscription = AppState.addEventListener("change", (next) => {
+      if (previous === "background" && next === "active") offer.resumedFromBackground();
+      previous = next;
     });
-    return () => {
-      isCurrent = false;
-      subscription.remove();
-    };
-  }, [clipboard, isWatching]);
+    return () => subscription.remove();
+  }, [offer]);
 
-  const dismiss = useCallback(() => setIsDismissed(true), []);
-
-  return { isOffered: isWatching && hasImage && !isDismissed, dismiss };
+  return { isOffered, dismiss: offer.dismiss };
 }

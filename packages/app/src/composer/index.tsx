@@ -61,7 +61,6 @@ import {
   Paperclip,
 } from "lucide-react-native";
 import * as Clipboard from "expo-clipboard";
-import { useAppActivelyVisible } from "@/hooks/use-app-visible";
 import { FOOTER_HEIGHT } from "@/constants/layout";
 import {
   AgentControls,
@@ -1907,6 +1906,10 @@ function ComposerContentImpl({
     addImages(newImages);
   }, [addImages, pickImages]);
 
+  // Web and desktop paste with Cmd/Ctrl+V: a browser can't check the clipboard without a prompt.
+  const clipboardImageOffer = useClipboardImageOffer(isNative && !readOnly);
+  const dismissClipboardImageOffer = clipboardImageOffer.dismiss;
+
   const handleTakePhoto = useCallback(async () => {
     try {
       const newImages = await pickAndPersistImages({
@@ -1934,27 +1937,20 @@ function ComposerContentImpl({
         return;
       }
       addImages(newImages);
+      dismissClipboardImageOffer();
     } catch (error) {
       console.error("[Composer] Failed to paste clipboard image:", error);
       toastErrorRef.current(t("composer.errors.pasteImageFailed"));
     }
-  }, [addImages, t]);
+  }, [addImages, dismissClipboardImageOffer, t]);
 
-  // Web and desktop paste with Cmd/Ctrl+V; a browser can't check the clipboard without a prompt.
-  const isAppActive = useAppActivelyVisible();
-  const clipboardImageOffer = useClipboardImageOffer({
-    enabled: isNative && !readOnly && !isComposerLocked,
-    isAppActive,
-    clipboard: Clipboard,
-  });
-  const dismissClipboardImageOffer = clipboardImageOffer.dismiss;
   const handlePasteOfferedImage = useCallback(() => {
-    dismissClipboardImageOffer();
     void handlePasteImage();
-  }, [dismissClipboardImageOffer, handlePasteImage]);
+  }, [handlePasteImage]);
+  const isClipboardImageOfferShown = clipboardImageOffer.isOffered && !isComposerLocked;
   const clipboardImageOfferPill = useMemo(
     () =>
-      clipboardImageOffer.isOffered ? (
+      isClipboardImageOfferShown ? (
         <AttachmentFrame
           onPress={handlePasteOfferedImage}
           accessibilityLabel={t("composer.attachments.pasteImage")}
@@ -1967,7 +1963,7 @@ function ComposerContentImpl({
           />
         </AttachmentFrame>
       ) : null,
-    [clipboardImageOffer.isOffered, handlePasteOfferedImage, t],
+    [isClipboardImageOfferShown, handlePasteOfferedImage, t],
   );
 
   const handleNativePasteImages = useCallback(
@@ -1980,6 +1976,7 @@ function ComposerContentImpl({
         .then((newImages) => {
           if (newImages.length > 0) {
             addImages(newImages);
+            dismissClipboardImageOffer();
           }
           return undefined;
         })
@@ -1991,7 +1988,7 @@ function ComposerContentImpl({
           setPendingNativeImagePastes((pending) => Math.max(0, pending - 1));
         });
     },
-    [addImages, t],
+    [addImages, dismissClipboardImageOffer, t],
   );
 
   const uploadSelectedFiles = useCallback(
