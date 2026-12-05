@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useAppSettings } from "@/hooks/use-settings";
 import {
   useActiveWorkspaceSelection,
@@ -14,7 +14,7 @@ import { setUsageHost } from "./preferences";
 import { useUsageHosts } from "./queries";
 
 /** The active workspace's host; off a workspace route, the last workspace visited. */
-function useActiveServerId(): string | null {
+export function useActiveServerId(): string | null {
   const active = useActiveWorkspaceSelection();
   const last = useLastWorkspaceSelection();
   return active?.serverId ?? last?.serverId ?? null;
@@ -35,8 +35,9 @@ export function useUsageHostId(): string | null {
 }
 
 /**
- * The host the Usage modal shows, and the hosts to pick from. A pick
- * is saved on the device, so the sidebar Usage row and later visits show the same host.
+ * The host the Usage modal shows, and the hosts to pick from. The modal opens on the sidebar row's
+ * host; a pick switches it until the modal closes and is saved on the device, where it applies
+ * while no workspace's host reports usage.
  */
 export function useUsageHostSelection(): {
   serverId: string | null;
@@ -45,17 +46,24 @@ export function useUsageHostSelection(): {
 } {
   const { updateSettings } = useAppSettings();
   const choice = useUsageHostChoice();
+  const [chosenServerId, setChosenServerId] = useState<string | null>(null);
   const connectedHosts = useMemo(
     () => choice.hosts.filter((host) => host.isConnected),
     [choice.hosts],
   );
   const select = useCallback(
     (serverId: string) => {
+      setChosenServerId(serverId);
       void updateSettings((current) => ({ usage: setUsageHost(current.usage, serverId) }));
     },
     [updateSettings],
   );
-  return { serverId: resolveUsageModalHostId(choice), connectedHosts, select };
+  const chosen = connectedHosts.find((host) => host.serverId === chosenServerId);
+  return {
+    serverId: chosen?.serverId ?? resolveUsageModalHostId(choice),
+    connectedHosts,
+    select,
+  };
 }
 
 /** The hosts to choose between, and which one is shown. */

@@ -165,6 +165,7 @@ async function expectVerticalOrder<Key extends string>(
 /** Persisted footer row key -> the testID the app shell renders that row with. */
 function shellFooterTestID(key: string): string {
   if (key === "usage") return "sidebar-usage";
+  if (key === "host-load") return "sidebar-host-load";
   const [, pluginId, itemId] = key.split(":");
   return `plugin-sidebar-footer-${pluginId}-${itemId}`;
 }

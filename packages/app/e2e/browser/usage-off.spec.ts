@@ -3,13 +3,14 @@ import { gotoAppShell } from "../support/helpers/app";
 import { seedSidebarFooterPreferences } from "../support/helpers/sidebar-nav-settings";
 import { installUsageReportsFixture } from "../support/helpers/usage-reports";
 import {
+  atRiskReports,
   claudeAndCodexReports,
   openUsageFromIcon,
   openUsageOptions,
   closeUsageOptions,
   closeUsage,
   expectNoUsageItem,
-  expectPinnedUsage,
+  expectPinnedPercents,
 } from "../support/helpers/usage-sidebar-item";
 
 test("Check usage applies to the host and Turn on restores cards", async ({
@@ -20,12 +21,12 @@ test("Check usage applies to the host and Turn on restores cards", async ({
   const previous = (await e2eWorkerClient.getDaemonConfig()).config.usage ?? { enabled: true };
   try {
     const usage = await installUsageReportsFixture(page, {
-      lists: [() => claudeAndCodexReports()],
+      lists: [() => atRiskReports(claudeAndCodexReports())],
     });
     await page.setViewportSize({ width: 1440, height: 1000 });
     await seedSidebarFooterPreferences(page, [{ key: "usage", visible: true }]);
     await gotoAppShell(page);
-    await expectPinnedUsage(page, ["31% 5h", "54% wk", "7% 5h", "12% wk"]);
+    await expectPinnedPercents(page, ["31%", "54%", "7%", "12%"]);
     await openUsageFromIcon(page);
     await usage.waitForListRequests(1);
     await openUsageOptions(page);

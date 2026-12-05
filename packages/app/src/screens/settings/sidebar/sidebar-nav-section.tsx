@@ -8,6 +8,7 @@ import {
   ArrowUp,
   Blocks,
   CalendarClock,
+  Cpu,
   Gauge,
   History,
   Plus,
@@ -47,6 +48,7 @@ const BUILTIN_ICONS: Record<BuiltinSidebarItemId, LucideIcon> = {
   search: Search,
   schedules: CalendarClock,
   usage: Gauge,
+  "host-load": Cpu,
 };
 
 /** Plugin items register no icon, so they share this one; a legacy `addSidebarItem` keeps its own. */

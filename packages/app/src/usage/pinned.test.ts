@@ -8,6 +8,10 @@ import {
 } from "./pinned";
 import type { UsageReportEntry, UsageWindow } from "./types";
 
+const NOW = Date.parse("2026-01-01T00:00:00.000Z");
+// Unless a test says otherwise, every window runs out before it resets, so the sidebar shows it.
+const AT_RISK = { resetsAt: "2026-01-08T00:00:00.000Z", runsOutAt: "2026-01-05T00:00:00.000Z" };
+
 function report(input: {
   sourceId: string;
   sourceLabel: string;
@@ -22,7 +26,10 @@ function report(input: {
     sourceId: input.sourceId,
     sourceLabel: input.sourceLabel,
     ...(input.icon ? { icon: input.icon } : {}),
-    report: { status: "available", windows: input.windows },
+    report: {
+      status: "available",
+      windows: input.windows.map((window) => ({ ...AT_RISK, ...window })),
+    },
   };
 }
 
@@ -42,7 +49,12 @@ const codex = report({
 });
 
 function windows(reports: UsageReportEntry[], prefs: UsagePreferences): PinnedUsageWindow[] {
-  return resolvePinnedUsage(reports, prefs).flatMap((source) => source.windows);
+  return resolvePinnedUsage(reports, prefs, NOW).flatMap((source) => source.windows);
+}
+
+/** The accessible label without its time-zone-dependent forecast. */
+function withoutForecast(label: string): string {
+  return label.replace(/, runs out .*$/, "");
 }
 
 function preferences(
@@ -89,6 +101,30 @@ describe("choosePinnedUsageLayout", () => {
 });
 
 describe("resolvePinnedUsage", () => {
+  it("shows a pinned window only once it has run out or will before it resets", () => {
+    const pace = report({
+      sourceId: "claude",
+      sourceLabel: "Claude",
+      windows: [
+        { id: "no-forecast", label: "Session", usedPct: 95, runsOutAt: null },
+        { id: "after-reset", label: "Late", usedPct: 40, runsOutAt: "2026-01-09T00:00:00.000Z" },
+        { id: "before-reset", label: "Weekly", usedPct: 40 },
+        { id: "reached", label: "Opus", usedPct: 100, runsOutAt: null },
+      ],
+    });
+    const pins = pace.report.status === "available" ? pace.report.windows : [];
+    const items = windows(
+      [pace],
+      preferences(pins.map((window) => ({ sourceId: "claude", windowId: window.id }))),
+    );
+
+    expect(items.map((item) => [item.key, item.tone])).toEqual([
+      ["claude:default/before-reset", "danger"],
+      ["claude:default/reached", "danger"],
+    ]);
+    expect(items[1]?.forecast).toBe("Limit reached");
+  });
+
   it("defaults to source-wide pins collected from each account", () => {
     const work = report({
       sourceId: "claude",
@@ -144,6 +180,7 @@ describe("resolvePinnedUsage", () => {
         { sourceId: "codex", windowId: "weekly" },
         { sourceId: "claude", windowId: "five-hour" },
       ]),
+      NOW,
     );
 
     const windowKeys = (source: PinnedUsageSource) => source.windows.map((window) => window.key);
@@ -155,25 +192,26 @@ describe("resolvePinnedUsage", () => {
     expect(sources[0]).toEqual({
       key: "claude:default",
       icon: "<svg/>",
-      hasError: false,
       windows: [
         {
           key: "claude:default/five-hour",
-          label: "Claude Session 31% used",
+          label: expect.stringMatching(/^Claude Session 31% used, runs out /),
           shortLabel: "5h",
           compactLabel: "5h",
           percent: 31,
           percentText: "31%",
-          tone: "default",
+          forecast: expect.stringMatching(/^runs out /),
+          tone: "danger",
         },
         {
           key: "claude:default/weekly",
-          label: "Claude Weekly 80% used",
+          label: expect.stringMatching(/^Claude Weekly 80% used, runs out /),
           shortLabel: "wk",
           compactLabel: "wk",
           percent: 80,
           percentText: "80%",
-          tone: "warning",
+          forecast: expect.stringMatching(/^runs out /),
+          tone: "danger",
         },
       ],
     });
@@ -186,13 +224,17 @@ describe("resolvePinnedUsage", () => {
       account: "work",
       windows: [{ id: "weekly", label: "Weekly", usedPct: 90 }],
     });
-    const sources = resolvePinnedUsage([claude, codex, work], {
-      ...preferences([
-        { sourceId: "claude", windowId: "weekly" },
-        { sourceId: "codex", windowId: "weekly" },
-      ]),
-      cardOrder: ["claude:default", "codex:default", "claude:work"],
-    });
+    const sources = resolvePinnedUsage(
+      [claude, codex, work],
+      {
+        ...preferences([
+          { sourceId: "claude", windowId: "weekly" },
+          { sourceId: "codex", windowId: "weekly" },
+        ]),
+        cardOrder: ["claude:default", "codex:default", "claude:work"],
+      },
+      NOW,
+    );
 
     expect(sources.map((source) => source.key)).toEqual([
       "claude:default",
@@ -295,7 +337,7 @@ describe("resolvePinnedUsage", () => {
     );
 
     expect(items.map((item) => item.percentText)).toEqual(["69%", "88%"]);
-    expect(items.map((item) => item.label)).toEqual([
+    expect(items.map((item) => withoutForecast(item.label))).toEqual([
       "Claude Session 69% left",
       "Codex Weekly 88% left",
     ]);
@@ -337,14 +379,14 @@ describe("resolvePinnedUsage", () => {
       preferences([{ sourceId: "claude", windowId: "five-hour" }]),
     );
 
-    expect(items.map((item) => [item.label, item.percentText])).toEqual([
+    expect(items.map((item) => [withoutForecast(item.label), item.percentText])).toEqual([
       ["Claude (personal) 5-hour 10% used", "10%"],
       ["Claude (work) 5-hour 90% used", "90%"],
     ]);
   });
 });
 
-it("shows retained windows and marks errored sources in the sidebar summary", () => {
+it("leaves out a reading kept from before a failed refresh, which has no forecast", () => {
   if (claude.report.status !== "available" || codex.report.status !== "available")
     throw new Error("fixtures must be available");
   const expired: UsageReportEntry = {
@@ -360,30 +402,8 @@ it("shows retained windows and marks errored sources in the sidebar summary", ()
     lastSuccessful: { fetchedAt: codex.fetchedAt, report: codex.report },
     report: { status: "error", error: "Store deleted" },
   };
-  const expected = [
-    { key: "claude:default", hasError: false, windows: ["31%"] },
-    { key: "codex:default", hasError: true, windows: ["12%"] },
-  ];
-  const summarize = (pins: UsagePreferences["pins"]) =>
-    resolvePinnedUsage([expired, failed], preferences(pins)).map((source) => ({
-      key: source.key,
-      hasError: source.hasError,
-      windows: source.windows.map((window) => window.percentText),
-    }));
 
-  expect(summarize(null)).toEqual(expected);
-  expect(
-    summarize([
-      { sourceId: "claude", windowId: "five-hour" },
-      { sourceId: "codex", windowId: "weekly" },
-    ]),
-  ).toEqual(expected);
-  expect(
-    resolvePinnedUsage(
-      [{ ...failed, lastSuccessful: undefined }],
-      preferences([{ sourceId: "codex", windowId: "weekly" }]),
-    ),
-  ).toEqual([]);
+  expect(resolvePinnedUsage([expired, failed], preferences(null), NOW)).toEqual([]);
 });
 
 it("localizes pinned labels and meanings while preserving custom window names", async () => {
@@ -401,11 +421,11 @@ it("localizes pinned labels and meanings while preserving custom window names", 
       }),
     ];
     expect(windows(entries, preferences(null)).map((w) => [w.label, w.shortLabel])).toEqual([
-      ["Test セッション 70% 使用済み", "セッション"],
-      ["Test My allowance 20% 使用済み", "My allowance"],
+      [expect.stringMatching(/^Test セッション 70% 使用済み, /), "セッション"],
+      [expect.stringMatching(/^Test My allowance 20% 使用済み, /), "My allowance"],
     ]);
-    expect(windows(entries, preferences(null, "remaining"))[0].label).toBe(
-      "Test セッション 残り 30%",
+    expect(windows(entries, preferences(null, "remaining"))[0].label).toMatch(
+      /^Test セッション 残り 30%, /,
     );
   } finally {
     await i18n.changeLanguage("en");

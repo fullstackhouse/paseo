@@ -9,6 +9,11 @@ import { addConnectedHostAndReload } from "../support/helpers/hosts";
 import { startIsolatedHostDaemon } from "../support/helpers/isolated-host-daemon";
 import { openSettingsSection } from "../support/helpers/settings";
 import { gate } from "../support/helpers/context-window";
+import {
+  connectNewWorkspaceDaemonClient,
+  openProjectViaDaemon,
+} from "../support/helpers/new-workspace";
+import { createTempGitRepo } from "../support/helpers/workspace";
 import { installDaemonWebSocketGate } from "../support/helpers/daemon-websocket-gate";
 import { getServerId } from "../support/helpers/server-id";
 import { seedSidebarFooterPreferences } from "../support/helpers/sidebar-nav-settings";
@@ -26,8 +31,11 @@ import {
   hoverUsageWindow,
 } from "../support/helpers/usage-login";
 import {
+  atRiskWindow,
   claudeAndCodexReports,
   closeUsage,
+  expectNoUsageItem,
+  expectPinnedPercents,
   expectPinnedUsage,
   openCompactSidebar,
   openUsageFromIcon,
@@ -89,17 +97,12 @@ function twoHoursAgo(): string {
 }
 
 /** Set PASEO_QA_SCREENSHOT_DIR to keep a QA screenshot. */
-async function qaScreenshot(page: Page, name: string, target: "page" | "summary" = "page") {
+async function qaScreenshot(page: Page, name: string) {
   const directory = process.env.PASEO_QA_SCREENSHOT_DIR;
   if (!directory) return;
   await page.waitForTimeout(600);
   await page.addStyleTag({ content: ".__expo_fast_refresh { display: none !important; }" });
-  const file = path.join(directory, `${name}.png`);
-  if (target === "summary") {
-    await usageItem(page).screenshot({ path: file });
-    return;
-  }
-  await page.screenshot({ path: file });
+  await page.screenshot({ path: path.join(directory, `${name}.png`) });
 }
 
 function weeklyReport(sourceId: string, usedPct: number): UsageReportEntry {
@@ -109,7 +112,11 @@ function weeklyReport(sourceId: string, usedPct: number): UsageReportEntry {
     fetchedAt: twoHoursAgo(),
     sourceId,
     sourceLabel: `${sourceId} plan`,
-    report: { status: "available", windows: [{ id: "weekly", label: "Weekly", usedPct }] },
+    // Runs out before it resets, so the sidebar Usage item shows it.
+    report: {
+      status: "available",
+      windows: [atRiskWindow({ id: "weekly", label: "Weekly", usedPct })],
+    },
   };
 }
 
@@ -133,7 +140,7 @@ async function openUsageSummaryAtWidth(page: Page, width: number) {
   await page.setViewportSize({ width, height: 900 });
   await gotoAppShell(page);
   if (width === 390) await openCompactSidebar(page);
-  await expectPinnedUsage(page, ["12% Weekly", "31% Weekly"]);
+  await expectPinnedPercents(page, ["12%", "31%"]);
   await openUsageFromItem(page);
 }
 
@@ -143,7 +150,7 @@ async function expectUsageProviderOrder(page: Page, summary: string[]) {
     "openai plan",
     "opencode plan",
   ]);
-  await expectPinnedUsage(page, summary);
+  await expectPinnedPercents(page, summary);
 }
 
 async function refreshUsageAndWaitForReports(page: Page, usage: UsageReportsFixture) {
@@ -172,7 +179,7 @@ test.describe("usage modal", () => {
             sourceLabel: "Alpha plan",
             report: {
               status: "available",
-              windows: [{ id: "weekly", label: "Weekly", usedPct: 31 }],
+              windows: [atRiskWindow({ id: "weekly", label: "Weekly", usedPct: 31 })],
             },
           },
           {
@@ -214,11 +221,11 @@ test.describe("usage modal", () => {
       const usage = await installReversedUsageRefresh(page);
       await openUsageSummaryAtWidth(page, width);
       // Reports arrive opencode first; cards and the summary stay alphabetical.
-      await expectUsageProviderOrder(page, ["12% Weekly", "31% Weekly"]);
+      await expectUsageProviderOrder(page, ["12%", "31%"]);
       await qaScreenshot(page, `usage-order-${width}-before-refresh`);
 
       await refreshUsageAndWaitForReports(page, usage);
-      await expectUsageProviderOrder(page, ["22% Weekly", "41% Weekly"]);
+      await expectUsageProviderOrder(page, ["22%", "41%"]);
       await qaScreenshot(page, `usage-order-${width}-after-refresh`);
     });
   }
@@ -235,8 +242,8 @@ test.describe("usage modal", () => {
       ],
     });
     await gotoAppShell(page);
-    // Three Weekly labels overflow the summary, so it falls back to compact shorthands.
-    await expectPinnedUsage(page, ["31% wk", "20% wk", "12% wk"]);
+    // Three windows with their forecasts overflow the summary, so it shows their percents.
+    await expectPinnedPercents(page, ["31%", "20%", "12%"]);
     await openUsageFromItem(page);
     await expectUsageCardOrder(page, ["alpha:a", "beta:home", "beta:work"]);
 
@@ -255,12 +262,12 @@ test.describe("usage modal", () => {
     const work = page.getByTestId("usage-report-beta:work");
     await expect(work.getByText("12% used")).toHaveCount(0);
     await expect(work.getByText("work", { exact: true })).toBeVisible();
-    await expectPinnedUsage(page, ["31% Weekly", "20% Weekly"]);
+    await expectPinnedPercents(page, ["31%", "20%"]);
 
     const stopRecording = await recordUsageCardPositionsAfterRelease(page);
     await dragUsageCardAbove(page, "beta:home", "alpha:a");
     await expectUsageCardOrder(page, ["beta:home", "alpha:a", "beta:work"]);
-    await expectPinnedUsage(page, ["20% Weekly", "31% Weekly"]);
+    await expectPinnedPercents(page, ["20%", "31%"]);
     // The cards are in their new slots from the first frame after the drop.
     const framesAfterDrop = await stopRecording();
     const settled = framesAfterDrop.at(-1);
@@ -268,7 +275,7 @@ test.describe("usage modal", () => {
     expect(framesAfterDrop.filter((frame) => frame !== settled)).toEqual([]);
 
     await page.reload();
-    await expectPinnedUsage(page, ["20% Weekly", "31% Weekly"]);
+    await expectPinnedPercents(page, ["20%", "31%"]);
     await openUsageFromItem(page);
     await expectUsageCardOrder(page, ["beta:home", "alpha:a", "beta:work"]);
     await expect(page.getByTestId("usage-report-beta:work").getByText("12% used")).toHaveCount(0);
@@ -296,7 +303,7 @@ test.describe("usage modal", () => {
       sourceLabel: "Alpha plan",
       report: {
         status: "available",
-        windows: [{ id: "weekly", label: "Weekly", usedPct }],
+        windows: [atRiskWindow({ id: "weekly", label: "Weekly", usedPct })],
       },
     });
     // The sidebar summary and the modal each load reports; only a card's Refresh forces one.
@@ -375,15 +382,18 @@ test.describe("usage modal", () => {
     expect(usage.listRequests()).toHaveLength(0);
   });
 
-  test("a host picked in the Usage modal is the sidebar's host too, after a reload", async ({
+  test("a host picked in the Usage modal is the sidebar's host off a workspace, and a workspace's host wins", async ({
     page,
   }) => {
     test.setTimeout(420_000);
     const primaryServerId = getServerId();
+    const repo = await createTempGitRepo("usage-host-");
+    const client = await connectNewWorkspaceDaemonClient();
     const secondary = await startIsolatedHostDaemon(
       `srv_usage_${randomUUID().replaceAll("-", "").slice(0, 12)}`,
     );
     try {
+      const project = await openProjectViaDaemon(client, repo.path);
       await installUsageReportsFixture(page, { lists: [[weeklyReport("alpha", 31)]] });
       // The second host's reports wait until the test lets them through, like a slow host.
       const secondaryReports = gate();
@@ -426,8 +436,22 @@ test.describe("usage modal", () => {
       await expect(
         page.getByTestId(`usage-host-${secondary.serverId}`).getByText("12% used"),
       ).toBeVisible({ timeout: 30_000 });
+      await closeUsage(page);
+
+      // A workspace on the first host: the sidebar and the modal follow it over the pick.
+      await page
+        .getByTestId(`sidebar-workspace-row-${primaryServerId}:${project.workspaceId}`)
+        .click();
+      await expectPinnedUsage(page, ["31% Weekly"]);
+      await openUsageFromItem(page);
+      await expect(
+        page.getByTestId(`usage-host-${primaryServerId}`).getByText("31% used"),
+      ).toBeVisible({ timeout: 30_000 });
+      await expect(usageModalHost(page)).toHaveText("localhost");
     } finally {
       await secondary.close().catch(() => undefined);
+      await client.close().catch(() => undefined);
+      await repo.cleanup().catch(() => undefined);
     }
   });
 
@@ -480,8 +504,14 @@ test.describe("usage modal", () => {
 const loginWindows: UsageReportEntry["report"] = {
   status: "available",
   windows: [
-    { id: "five_hour", label: "Session", shortLabel: "5h", summary: true, usedPct: 31 },
-    { id: "weekly", label: "Weekly", shortLabel: "wk", summary: true, usedPct: 54 },
+    atRiskWindow({
+      id: "five_hour",
+      label: "Session",
+      shortLabel: "5h",
+      summary: true,
+      usedPct: 31,
+    }),
+    atRiskWindow({ id: "weekly", label: "Weekly", shortLabel: "wk", summary: true, usedPct: 54 }),
   ],
 };
 
@@ -507,7 +537,7 @@ test("expired login refreshes to windows with visible pin toggles", async ({ pag
     await expect(
       page.getByText("Claude: Login expired 1h ago. Run claude to refresh it.", { exact: true }),
     ).toHaveCount(0);
-    await expectPinnedUsage(page, ["31% 5h", "54% wk"]);
+    await expectPinnedPercents(page, ["31%", "54%"]);
     const row = page.getByRole("checkbox", { name: /^Pin Claude Weekly, / });
     await expect(row).toBeChecked();
     await expect(row.getByTestId("usage-pin-glyph-pinned")).toHaveCSS("opacity", "1");
@@ -531,7 +561,7 @@ test("expired login refreshes to windows with visible pin toggles", async ({ pag
     await qaScreenshot(page, "usage-pin-unselected");
     await togglePin(page.getByTestId("usage-report-login-journey:account"), "Claude", "Weekly");
     await expect(row.getByTestId("usage-pin-glyph-pinned")).toHaveCSS("opacity", "1");
-    await expectPinnedUsage(page, ["31% 5h", "54% wk"]);
+    await expectPinnedPercents(page, ["31%", "54%"]);
   } finally {
     await fixture.cleanup();
   }
@@ -561,7 +591,8 @@ for (const shape of ["seven-day-only", "Spark"] as const) {
     const reset = Math.floor(Date.now() / 1000) + 5 * 86400;
     const source = await installCodexWindowUsage({
       rate_limit: {
-        primary_window: { used_percent: 11, limit_window_seconds: 604800, reset_at: reset },
+        // Two days into the week at 60%, on pace to run out before it resets.
+        primary_window: { used_percent: 60, limit_window_seconds: 604800, reset_at: reset },
         secondary_window: null,
       },
       additional_rate_limits:
@@ -572,7 +603,7 @@ for (const shape of ["seven-day-only", "Spark"] as const) {
                 metered_feature: "codex_bengalfox",
                 rate_limit: {
                   primary_window: {
-                    used_percent: 0,
+                    used_percent: 90,
                     limit_window_seconds: 18000,
                     reset_at: Math.floor(Date.now() / 1000) + 3600,
                   },
@@ -749,13 +780,12 @@ for (const compact of [false, true]) {
       await refreshLoginUsage(page);
       await expectRetainedLoginUsage(page, "Claude: Rate limited");
       await expectLoginUsageFreshness(page, "Last updated 1h ago", compact);
-      await expectPinnedUsage(page, ["42% Weekly"]);
-      await expect(usageItem(page).getByTestId("sidebar-usage-error")).toBeVisible();
-      await expect(usageItem(page)).toHaveAccessibleName(/Unable to refresh usage/);
+      // A reading kept from before a failed refresh has no forecast, so the sidebar leaves it out.
+      await expect(page.locator('[data-testid="sidebar-usage"]:visible')).toHaveCount(0);
       await qaScreenshot(page, `usage-error-detail-${compact ? "compact" : "desktop"}`);
       await closeUsage(page);
-      await qaScreenshot(page, `usage-error-summary-${compact ? "compact" : "desktop"}`, "summary");
-      await openUsageFromItem(page);
+      await expectNoUsageItem(page);
+      await openUsageFromIcon(page);
       await expectRetainedLoginUsage(page, "Claude: Rate limited");
 
       await refreshLoginUsage(page);
@@ -769,19 +799,26 @@ for (const compact of [false, true]) {
       await refreshLoginUsage(page);
       await expectRetainedLoginUsage(page, "Claude: No active quota");
       await expectLoginUsageFreshness(page, "Last updated 1h ago", compact);
-      await expectPinnedUsage(page, ["42% Weekly"]);
-      await expect(usageItem(page).getByTestId("sidebar-usage-error")).toHaveCount(0);
+      await expect(page.locator('[data-testid="sidebar-usage"]:visible')).toHaveCount(0);
 
+      // A fresh reading that runs out before it resets shows in the sidebar again.
       await fixture.setReport({
         status: "available",
-        windows: [{ id: "weekly", label: "Weekly", usedPct: 43 }],
+        windows: [
+          {
+            id: "weekly",
+            label: "Weekly",
+            usedPct: 43,
+            // Ahead of the browser clock, which this test moved past the host's.
+            resetsAt: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+            runsOutAt: new Date(Date.now() + 86_400_000).toISOString(),
+          },
+        ],
       });
       await page.clock.setFixedTime(new Date(Date.now() + 150_000));
       await refreshLoginUsage(page);
       await expectLoginUsageOnly(page, "43% used");
       await expectPinnedUsage(page, ["43% Weekly"]);
-      await expect(usageItem(page).getByTestId("sidebar-usage-error")).toHaveCount(0);
-      await expect(usageItem(page)).not.toHaveAccessibleName(/Unable to refresh usage/);
       await advanceUsageClock(page, 60_000);
       await expect(page.getByText("42% used", { exact: true })).toHaveCount(0);
       await expectLoginUsageFreshness(page, "Updated 2m ago", compact);
@@ -816,7 +853,7 @@ test("usage percentages state their meaning and follow the selected language", a
   test.setTimeout(120_000);
   const login = await installLoginUsage({
     status: "available",
-    windows: [{ id: "session", label: "Session", usedPct: 70, summary: true }],
+    windows: [atRiskWindow({ id: "session", label: "Session", usedPct: 70, summary: true })],
   });
   try {
     await gotoAppShell(page);

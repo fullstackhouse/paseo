@@ -120,7 +120,7 @@ export default function contribute(server) {
 }
 
 export async function expectCodexReportedWindows(page: Page, shape: "seven-day-only" | "Spark") {
-  await expectPinnedUsage(page, ["11% wk"]);
+  await expectPinnedUsage(page, ["60% wk"]);
   await expect(pinRow(page.locator("body"), "Codex", "Weekly")).toBeChecked();
   await expect(page.getByText("Session", { exact: true })).toHaveCount(0);
   if (shape === "Spark") {
@@ -131,7 +131,7 @@ export async function expectCodexReportedWindows(page: Page, shape: "seven-day-o
     await fiveHour.click();
     await expect(fiveHour).toBeChecked();
     await expect(usageItem(page)).toHaveAccessibleName(
-      /Codex Weekly 11% used, Codex GPT-5.3-Codex-Spark · 5-hour 0% used/,
+      /Codex Weekly 60% used, runs out .+; Codex GPT-5.3-Codex-Spark · 5-hour 90% used, runs out /,
     );
   }
 }
