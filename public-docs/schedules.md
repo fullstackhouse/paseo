@@ -42,6 +42,15 @@ Each new-agent schedule run creates a workspace. **Archive on finish** is on by 
 
 While **Archive on finish** is on, a run's workspace stays out of the sidebar. It appears there when the run needs you: its agent waits on a permission prompt, the run fails, a plugin flags it (for example, it left open asks), or you message its agent. The Schedules view lists every run either way.
 
-To keep runs available, turn off **Archive on finish**: open the schedule in the app's Schedules view, turn off the switch, and save; from the CLI, pass `--no-archive-on-finish`; over MCP, pass `archiveOnFinish: false`. Paseo keeps each run's workspace and agent active until you archive them; runs that fail before creating an agent are still cleaned up. This option also applies to **Project directory** isolation; archiving that workspace leaves the project directory in place.
+To keep runs available, open the schedule in the app's Schedules view, turn off **Archive on finish**, and save. Paseo keeps each run's workspace and agent active until you archive them; runs that fail before creating an agent are still cleaned up. This option also applies to **Project directory** isolation; archiving that workspace leaves the project directory in place.
 
-The stored option is `target.config.archiveOnFinish`, a boolean that defaults to `true` when omitted. Heartbeats use an existing agent and do not have this option.
+The stored option is `target.config.archiveOnFinish`, a boolean that defaults to `true` when omitted. From the CLI, pass `--no-archive-on-finish` to `paseo schedule create` or `paseo schedule update`; over MCP, pass `archiveOnFinish: false` to `create_schedule` or `update_schedule`. Heartbeats use an existing agent and do not have this option.
+
+## Missed runs
+
+A schedule runs only while its host's daemon is running and the host is awake. A run whose time passed while the host was off or asleep runs once, as soon as the host is back, however late. The run's details show both its scheduled time and when it started.
+
+- Several runs missed in a row run once, not once each. Only that one run counts towards `maxRuns`.
+- After the late run, the schedule continues at its next regular run time.
+- A schedule whose expiry passed while the host was off ends without running, even if a run time came before the expiry.
+- A run time that passes while the schedule's previous run is still going is skipped. It doesn't run after that run ends.
