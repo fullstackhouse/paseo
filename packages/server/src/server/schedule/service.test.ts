@@ -478,6 +478,10 @@ function waitForPendingReplacement(manager: AgentManager, agentId: string): Prom
   return vi.waitUntil(() => manager.getAgent(agentId)?.pendingReplacement === true);
 }
 
+// Starting a run creates an agent, a workspace and a session. vi.waitFor's default 1 s is too short
+// for that on a loaded windows-latest runner.
+const RUN_START_TIMEOUT_MS = 10_000;
+
 /** Hands out one prompting session per run, in the order the runs start. */
 class PromptingScheduleClient implements AgentClient {
   readonly provider = "claude";
@@ -506,11 +510,14 @@ class PromptingScheduleClient implements AgentClient {
   }
 
   async turn(index: number): Promise<PromptingScheduleSession> {
-    return vi.waitFor(() => {
-      const session = this.started[index];
-      if (!session) throw new Error(`Run ${index + 1} has not started its turn`);
-      return session;
-    });
+    return vi.waitFor(
+      () => {
+        const session = this.started[index];
+        if (!session) throw new Error(`Run ${index + 1} has not started its turn`);
+        return session;
+      },
+      { timeout: RUN_START_TIMEOUT_MS },
+    );
   }
 }
 
@@ -1633,9 +1640,11 @@ describe("ScheduleService", () => {
         return { session, runId: run.id, agentId: run.agentId!, workspaceId: run.workspaceId! };
       };
       const waitForRun = (index: number, expected: object) =>
-        vi.waitFor(async () => expect((await runs())[index]).toMatchObject(expected));
+        vi.waitFor(async () => expect((await runs())[index]).toMatchObject(expected), {
+          timeout: RUN_START_TIMEOUT_MS,
+        });
       const waitForRevealed = (workspaceIds: string[]) =>
-        vi.waitFor(() => expect(revealed).toEqual(workspaceIds));
+        vi.waitFor(() => expect(revealed).toEqual(workspaceIds), { timeout: RUN_START_TIMEOUT_MS });
       return {
         client,
         manager,
