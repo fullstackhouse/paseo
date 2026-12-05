@@ -45,6 +45,12 @@ afterAll(() => {
   rmSync(probeDirectory, { recursive: true, force: true });
 });
 
+// Windows counts thread CPU time in ~15.6 ms clock ticks, so `measureMainThreadWork` falls back to
+// a callback's wall time there, and wall time includes the CI runner descheduling the probe. A
+// 7,000-script read whose real work fits in 5 ms on Linux and macOS measured 22.9 ms on a
+// windows-latest runner. Other platforms keep the 20 ms budget the daemon is held to.
+const MAIN_THREAD_BUDGET_MS = isPlatform("win32") ? 40 : 20;
+
 async function measureConfigRead(directory: string) {
   const { stdout, stderr } = await promisify(execFile)(process.execPath, [probePath, directory], {
     timeout: 15_000,
@@ -131,10 +137,10 @@ describe("paseo config file substrate", () => {
       revision: await statPaseoConfigPath(tempDir),
     });
     expect(filesystemRequests).toBeGreaterThan(0);
-    expect(blockingMs).toBeLessThan(20);
+    expect(blockingMs).toBeLessThan(MAIN_THREAD_BUDGET_MS);
   });
 
-  it("keeps main-thread work below 20ms while admitting large configs", async () => {
+  it("keeps main-thread work within budget while admitting large configs", async () => {
     const config = {
       scripts: Object.fromEntries(
         Array.from({ length: 7_000 }, (_, i) => [`script${i}`, { command: "echo hi" }]),
@@ -145,20 +151,20 @@ describe("paseo config file substrate", () => {
     const { result, blockingMs, filesystemRequests, yields, workerMessages } =
       await measureConfigRead(tempDir);
     expect(result).toEqual({ ok: true, config, revision: await statPaseoConfigPath(tempDir) });
-    expect(blockingMs).toBeLessThan(20);
+    expect(blockingMs).toBeLessThan(MAIN_THREAD_BUDGET_MS);
     expect(filesystemRequests).toBeGreaterThan(0);
     expect(yields).toBeGreaterThan(0);
     expect(workerMessages).toBe(0);
   });
 
-  it("rejects a 32MiB config with main-thread work below 20ms", async () => {
+  it("rejects a 32MiB config with main-thread work within budget", async () => {
     await writeFile(
       join(tempDir, "paseo.json"),
       JSON.stringify({ extra: "x".repeat(32 * 1024 * 1024) }),
     );
     const { result, blockingMs, filesystemRequests, workerMessages } =
       await measureConfigRead(tempDir);
-    expect(blockingMs).toBeLessThan(20);
+    expect(blockingMs).toBeLessThan(MAIN_THREAD_BUDGET_MS);
     expect(filesystemRequests).toBeGreaterThan(0);
     expect(workerMessages).toBe(0);
     expect(result).toEqual({ ok: false, error: { code: "invalid_project_config" } });

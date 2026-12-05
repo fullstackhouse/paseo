@@ -334,12 +334,18 @@ test("a weekly pin means weekly after the provider moves it between slots", asyn
     ...DEFAULT_USAGE_PREFERENCES,
     pins: [{ sourceId: "codex", windowId: "weekly" }],
   };
+  // The sidebar shows a pinned window only when it runs out before it resets, so both windows do:
+  // 11% of a week used in its first half day, and 30% of a 5-hour window used in its first hour.
+  const fetchedAt = "2026-10-02T00:00:00Z";
+  const now = Date.parse(fetchedAt);
+  const resetIn = (hours: number) => (now + hours * 3_600_000) / 1000;
   for (const primaryWeekly of [false, true]) {
-    const weekly = { used_percent: 11, limit_window_seconds: 604800 };
+    const weekly = { used_percent: 11, limit_window_seconds: 604800, reset_at: resetIn(156) };
+    const fiveHour = { used_percent: 30, limit_window_seconds: 18000, reset_at: resetIn(4) };
     const report = await fetchUsage(authInput(fixtureHome), async () =>
       Response.json({
         rate_limit: {
-          primary_window: primaryWeekly ? weekly : { used_percent: 4, limit_window_seconds: 18000 },
+          primary_window: primaryWeekly ? weekly : fiveHour,
           secondary_window: primaryWeekly ? null : weekly,
         },
       }),
@@ -349,18 +355,19 @@ test("a weekly pin means weekly after the provider moves it between slots", asyn
       sourceId: "codex",
       sourceLabel: "Codex",
       account: { key: "account" },
-      fetchedAt: "2026-10-02T00:00:00Z",
+      fetchedAt,
       report,
     };
-    expect(resolvePinnedUsage([entry], preferences)).toMatchObject([
+    expect(resolvePinnedUsage([entry], preferences, now)).toMatchObject([
       { windows: [{ key: "codex:account/weekly", percentText: "11%", shortLabel: "wk" }] },
     ]);
     // The old slot ID is ambiguous: do not silently retarget a saved Session pin.
     expect(
-      resolvePinnedUsage([entry], {
-        ...preferences,
-        pins: [{ sourceId: "codex", windowId: "session" }],
-      }),
+      resolvePinnedUsage(
+        [entry],
+        { ...preferences, pins: [{ sourceId: "codex", windowId: "session" }] },
+        now,
+      ),
     ).toEqual([]);
   }
 });
