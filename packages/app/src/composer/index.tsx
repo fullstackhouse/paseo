@@ -1944,9 +1944,11 @@ function ComposerContentImpl({
     }
   }, [addImages, dismissClipboardImageOffer, t]);
 
+  // Hide the pill on tap, not after the paste lands, so a double tap can't attach the image twice.
   const handlePasteOfferedImage = useCallback(() => {
+    dismissClipboardImageOffer();
     void handlePasteImage();
-  }, [handlePasteImage]);
+  }, [dismissClipboardImageOffer, handlePasteImage]);
   const isClipboardImageOfferShown = clipboardImageOffer.isOffered && !isComposerLocked;
   const clipboardImageOfferPill = useMemo(
     () =>
