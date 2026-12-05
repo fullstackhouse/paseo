@@ -93,7 +93,9 @@ import {
   buildSchedulesRoute,
   buildSettingsHostSectionRoute,
   buildSettingsSectionRoute,
+  type HostSectionSlug,
 } from "@/utils/host-routes";
+import { HostLoadSidebarItem, useHostLoadSidebarServerId } from "@/host-load";
 import { useActiveWorkspaceSelection } from "@/stores/navigation-active-workspace-store";
 import { useSettingsSidebarWorkspace } from "@/navigation/settings-presentation";
 import { openSettingsFromSidebar } from "@/navigation/settings-navigation";
@@ -189,12 +191,12 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
   }, [isCompactLayout, pathname, sidebarOriginWorkspace]);
 
   const handleOpenHostSettings = useCallback(
-    (serverId: string) => {
+    (serverId: string, section: HostSectionSlug = "daemon") => {
       openSettingsFromSidebar({
         workspace: sidebarOriginWorkspace,
         isCompact: isCompactLayout,
         currentPathname: pathname,
-        route: buildSettingsHostSectionRoute(serverId, "daemon"),
+        route: buildSettingsHostSectionRoute(serverId, section),
       });
     },
     [isCompactLayout, pathname, sidebarOriginWorkspace],
@@ -856,7 +858,7 @@ export function SidebarFooter({
   };
   handleAddHost: () => void;
   handleManageHosts: () => void;
-  handleOpenHostSettings: (serverId: string) => void;
+  handleOpenHostSettings: (serverId: string, section?: HostSectionSlug) => void;
   onBeforeNavigate?: () => void;
 }) {
   const newAgentKeys = useShortcutKeys("paseo/project.open");
@@ -870,7 +872,10 @@ export function SidebarFooter({
   return (
     <UsageSidebarRoot>
       <View style={styles.footerContainer} testID="sidebar-footer">
-        <SidebarFooterRows onBeforeNavigate={onBeforeNavigate} />
+        <SidebarFooterRows
+          onBeforeNavigate={onBeforeNavigate}
+          onOpenHostSettings={handleOpenHostSettings}
+        />
         <View style={styles.sidebarFooter} testID="sidebar-footer-bottom-line">
           {isInline("add-project") ? (
             <FooterIconButton
@@ -948,16 +953,39 @@ function SidebarUsageIcon({ label }: { label: string }) {
   );
 }
 
+interface FooterRowProps {
+  onOpenHostSettings: (serverId: string, section?: HostSectionSlug) => void;
+}
+
+/** FSH: the Host load row, shown once the host on screen reports a reading; opens its Load settings. */
+function HostLoadFooterRow({ onOpenHostSettings }: FooterRowProps) {
+  const serverId = useHostLoadSidebarServerId(true);
+  const openHostLoad = useCallback(
+    (id: string) => onOpenHostSettings(id, "load"),
+    [onOpenHostSettings],
+  );
+  if (!serverId) return null;
+  return <HostLoadSidebarItem serverId={serverId} onOpen={openHostLoad} />;
+}
+
 /** A row for each built-in item of the footer. */
-const FOOTER_BUILTIN_ROWS: Record<BuiltinSidebarItemId<"footer">, ComponentType> = {
+const FOOTER_BUILTIN_ROWS: Record<BuiltinSidebarItemId<"footer">, ComponentType<FooterRowProps>> = {
   usage: UsageSidebarItem,
+  "host-load": HostLoadFooterRow,
 };
 
 /**
  * The footer rows in the user's `sidebarFooterItems` order: the Usage item and plugin rows. Each
- * row the user keeps on is there from the first frame, whatever its data.
+ * row the user keeps on is there from the first frame, whatever its data, except FSH's Host load,
+ * which waits for the host on screen to report a reading.
  */
-function SidebarFooterRows({ onBeforeNavigate }: { onBeforeNavigate?: () => void }) {
+function SidebarFooterRows({
+  onBeforeNavigate,
+  onOpenHostSettings,
+}: {
+  onBeforeNavigate?: () => void;
+  onOpenHostSettings: (serverId: string, section?: HostSectionSlug) => void;
+}) {
   const { arrangement } = useSidebarArrangement("wide");
   const rowsRef = useRef<View | null>(null);
   const visibleItems = shownSidebarItems(arrangement.footer);
@@ -978,7 +1006,7 @@ function SidebarFooterRows({ onBeforeNavigate }: { onBeforeNavigate?: () => void
             );
           }
           const Row = FOOTER_BUILTIN_ROWS[item.id];
-          return <Row key={item.key} />;
+          return <Row key={item.key} onOpenHostSettings={onOpenHostSettings} />;
         })}
       </View>
       <View style={styles.footerRowsSpacer} />

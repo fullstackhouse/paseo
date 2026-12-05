@@ -31,9 +31,14 @@ export interface HostLoad {
 
 /**
  * A host's live load, polled every few seconds while the caller is mounted, `enabled`, and the
- * app is in the foreground. Callers of one host share a single query.
+ * app is in the foreground. Callers of one host share a single query, polled at the fastest
+ * caller's interval.
  */
-export function useHostLoad(serverId: string | null, enabled = true): HostLoad {
+export function useHostLoad(
+  serverId: string | null,
+  enabled = true,
+  pollIntervalMs = POLL_INTERVAL_MS,
+): HostLoad {
   const id = serverId ?? "";
   const isConnected = useHostRuntimeIsConnected(id);
   const supported = useHostFeature(serverId, "hostResourceUsage");
@@ -45,7 +50,7 @@ export function useHostLoad(serverId: string | null, enabled = true): HostLoad {
     // One host's sample never stands in for another's.
     dataShape: "value",
     staleTimeMs: 1000,
-    refetchInterval: active && isAppVisible ? POLL_INTERVAL_MS : false,
+    refetchInterval: active && isAppVisible ? pollIntervalMs : false,
   });
   return {
     isConnected,

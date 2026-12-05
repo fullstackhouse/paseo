@@ -1,7 +1,9 @@
+import type { TFunction } from "i18next";
+import { formatRunsOutLabel } from "./format";
 import { usedPercent } from "./model";
-import type { UsageWindow } from "./types";
+import type { UsageTone, UsageWindow } from "./types";
 
-type UsagePace =
+export type UsagePace =
   | { kind: "unknown" }
   | { kind: "reached" }
   | { kind: "runsOut"; at: string }
@@ -44,4 +46,30 @@ export function usagePace(window: UsageWindow, observedAt: string | null, now: n
     return { kind: "runsOut", at: new Date(runsOut).toISOString() };
   }
   return { kind: projectedAtReset >= 90 ? "tight" : "onTrack" };
+}
+
+export interface PaceDisplay {
+  label: string | null;
+  tone: UsageTone;
+}
+
+/** The forecast's datapoint and tone; null while there is no forecast. */
+export function formatPace(pace: UsagePace, now: number, t: TFunction): PaceDisplay | null {
+  switch (pace.kind) {
+    case "reached":
+      return { label: t("providerUsage.timing.limitReached"), tone: "danger" };
+    case "runsOut": {
+      const label =
+        Date.parse(pace.at) <= now
+          ? t("providerUsage.timing.mayHaveRunOut")
+          : formatRunsOutLabel(pace.at, now, t);
+      return label ? { label, tone: "danger" } : null;
+    }
+    case "tight":
+      return { label: null, tone: "warning" };
+    case "onTrack":
+      return { label: null, tone: "default" };
+    case "unknown":
+      return null;
+  }
 }
