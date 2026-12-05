@@ -207,6 +207,7 @@ export const ru: TranslationResources = {
       addImage: "Добавить изображение",
       takePhoto: "Сделать фото",
       pasteImage: "Вставить изображение",
+      clipboardImageSource: "Из буфера обмена",
       addFile: "Загрузить файл",
       addIssueOrPr: "Добавить проблему или PR",
       addIssueOrPr_mr: "Добавить проблему или MR",
