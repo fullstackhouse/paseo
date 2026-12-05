@@ -595,3 +595,44 @@ describe("pinned balances", () => {
     ).toEqual([]);
   });
 });
+
+describe("resolvePinnedUsage for the sidebar warning (FSH)", () => {
+  it("shows a pinned window only once it has run out or will before it resets", () => {
+    const now = Date.parse("2026-01-01T00:00:00.000Z");
+    const resetsAt = "2026-01-08T00:00:00.000Z";
+    const pace = report({
+      sourceId: "claude",
+      sourceLabel: "Claude",
+      windows: [
+        { id: "no-forecast", label: "Session", usedPct: 95, resetsAt, runsOutAt: null },
+        {
+          id: "after-reset",
+          label: "Late",
+          usedPct: 40,
+          resetsAt,
+          runsOutAt: "2026-01-09T00:00:00.000Z",
+        },
+        {
+          id: "before-reset",
+          label: "Weekly",
+          usedPct: 40,
+          resetsAt,
+          runsOutAt: "2026-01-05T00:00:00.000Z",
+        },
+        { id: "reached", label: "Opus", usedPct: 100, resetsAt, runsOutAt: null },
+      ],
+    });
+    const pins = pace.report.status === "available" ? pace.report.windows : [];
+    const prefs = preferences(pins.map((window) => ({ sourceId: "claude", windowId: window.id })));
+    const values = resolvePinnedUsage([pace], prefs, undefined, { atRiskOnly: true, now }).flatMap(
+      (source) => source.values,
+    );
+
+    expect(values.map((value) => value.key)).toEqual([
+      "claude:default/before-reset",
+      "claude:default/reached",
+    ]);
+    expect(values.map((value) => value.meter?.tone)).toEqual(["danger", "danger"]);
+    expect(windows([pace], prefs)).toHaveLength(4);
+  });
+});
