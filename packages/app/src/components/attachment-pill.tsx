@@ -132,7 +132,9 @@ export function AttachmentLabel({
   variant = "attachment",
 }: AttachmentLabelProps) {
   return (
-    <View style={variant === "offer" ? offerLabelBodyStyle : styles.labelBody}>
+    <View
+      style={variant === "offer" ? [styles.labelBody, styles.offerLabelBody] : styles.labelBody}
+    >
       {icon ? <View style={styles.labelIcon}>{icon}</View> : null}
       <View style={styles.labelTextColumn}>
         <Text style={styles.labelTitle} numberOfLines={1}>
@@ -231,5 +233,3 @@ const styles = StyleSheet.create((theme) => ({
     pointerEvents: "none",
   },
 }));
-
-const offerLabelBodyStyle = [styles.labelBody, styles.offerLabelBody];
