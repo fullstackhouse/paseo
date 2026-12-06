@@ -576,6 +576,13 @@ jobs:
       - name: Install agent CLIs for provider tests
         run: node scripts/npm-retry.mjs install -g @anthropic-ai/claude-code @openai/codex@0.105.0 opencode-ai
 
+      # Paseo always gives OpenCode its bridge plugin, and OpenCode answers no
+      # request until it has installed @opencode-ai/plugin into its config dir
+      # ($XDG_CONFIG_HOME/opencode, shared by every test daemon). Cold, its
+      # installer takes 60-90s on a runner, past the CLI tests' 60s per command.
+      - name: Install OpenCode's plugin dependency
+        run: node scripts/npm-retry.mjs install --prefix "$XDG_CONFIG_HOME/opencode" --no-audit --no-fund "@opencode-ai/plugin@$(opencode --version)"
+
       # The local runner builds its dependencies and shards its own E2E files.
       - name: Run CLI E2E tests
         run: npm run test:local --workspace=@getpaseo/cli
