@@ -90,8 +90,11 @@ export function createClipboardImageOffer(clipboard: ClipboardImageWatcher): Cli
         if (watchers === 0) stopWatching();
       };
     },
+    // The offer outlives every composer, so a return with none on screen still clears the
+    // dismissal: the clipboard may hold a new image by the time one mounts.
     resumedFromBackground() {
-      if (subscription !== null) offerFreshClipboard();
+      isDismissed = false;
+      if (subscription !== null) void check();
     },
     dismiss() {
       isDismissed = true;

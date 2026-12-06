@@ -131,6 +131,17 @@ describe("createClipboardImageOffer", () => {
     expect(offer.getSnapshot()).toBe(false);
   });
 
+  it("offers a pasted image again after a return from the background with no composer watching", async () => {
+    const { offer, release } = await watchedOffer(true);
+    offer.dismiss();
+    release();
+
+    offer.resumedFromBackground();
+    offer.watch();
+    await settle();
+    expect(offer.getSnapshot()).toBe(true);
+  });
+
   it("keeps watching until every composer has released it", async () => {
     const { fake, offer, release } = await watchedOffer(true);
     const releaseSecond = offer.watch();
