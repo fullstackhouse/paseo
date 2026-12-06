@@ -849,18 +849,8 @@ export class ScheduleService {
         return completeSchedule(updated, now);
       }
 
-      if (
-        updated.status === "active" &&
-        updated.nextRunAt &&
-        new Date(updated.nextRunAt).getTime() <= now.getTime()
-      ) {
-        let nextRunAt = computeNextRunAt(updated.cadence, new Date(updated.nextRunAt));
-        while (nextRunAt.getTime() <= now.getTime()) {
-          nextRunAt = computeNextRunAt(updated.cadence, nextRunAt);
-        }
-        updated = { ...updated, nextRunAt: nextRunAt.toISOString() };
-        dirty = true;
-      }
+      // A slot that came due while the host was off stays due: the first tick runs it once, however
+      // late, and moves the cursor past now, as it does for a host that was asleep.
 
       if (dirty) {
         return { ...updated, updatedAt: now.toISOString() };

@@ -43,3 +43,12 @@ cron 是标准的节奏表示。CLI 接受 `5m` 或 `1h` 这样的简单预设�
 要保留运行结果，在应用的定时任务视图中打开该定时任务，关闭 **Archive on finish** 并保存。Paseo 会让每次运行的工作区和 Agent 保持活跃，直到你手动归档；在创建 Agent 之前就失败的运行仍会被清理。该选项同样适用于 **Project directory** 隔离；归档该工作区不会删除项目目录。
 
 存储的选项是 `target.config.archiveOnFinish`，一个布尔值，省略时默认为 `true`。在 CLI 中，给 `paseo schedule create` 或 `paseo schedule update` 传入 `--no-archive-on-finish`；通过 MCP，给 `create_schedule` 或 `update_schedule` 传入 `archiveOnFinish: false`。heartbeat 使用已有的 Agent，没有这个选项。
+
+## 错过的运行 {#missed-runs}
+
+定时任务只在主机的 daemon 正在运行、且主机处于唤醒状态时执行。如果主机关机或休眠期间错过了运行时间，主机恢复后会立即执行一次，不论晚了多久。运行详情会同时显示计划时间和实际开始时间。
+
+- 连续错过的多次运行只执行一次，而不是每次都补上。只有这一次计入 `maxRuns`。
+- 这次补跑之后，定时任务按下一个正常运行时间继续。
+- 如果定时任务的到期时间在主机关机期间已过，它会直接结束而不再运行，即使有运行时间早于到期时间。
+- 如果上一次运行还没结束时又到了运行时间，这次会被跳过，上一次运行结束后也不会补跑。
