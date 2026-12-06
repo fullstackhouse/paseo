@@ -184,6 +184,7 @@ import { getForgePresentation } from "@/git/forge";
 import { ForgeBrandIcon } from "@/git/forge-icon";
 import { useComposerForgeAutoAttach } from "./forge-auto-attach";
 import { readClipboardImage } from "./clipboard-image";
+import { useClipboardImageOffer } from "./use-clipboard-image-offer";
 import { normalizeNativePastedImages, type NativePastedFile } from "./native-pasted-image";
 import { PluginResourceAttachmentPill, usePluginAttachmentPicker } from "@/plugins";
 import { resolveClientSlashCommand, type ClientSlashCommand } from "@/client-slash-commands";
@@ -365,6 +366,7 @@ interface RenderAttachmentTrayArgs {
   isComposerLocked: boolean;
   handleOpenAttachment: (attachment: ComposerAttachment) => void;
   handleRemoveAttachment: (index: number) => void;
+  clipboardImageOffer: ReactElement | null;
   labels: {
     openImage: string;
     removeImage: string;
@@ -382,12 +384,14 @@ function renderAttachmentTray(args: RenderAttachmentTrayArgs): ReactElement | nu
     isComposerLocked,
     handleOpenAttachment,
     handleRemoveAttachment,
+    clipboardImageOffer,
     labels,
   } = args;
   const hasPills = selectedAttachments.some((attachment) => attachment.kind !== "quote");
-  if (!hasPills && pendingFiles.length === 0) return null;
+  if (!hasPills && pendingFiles.length === 0 && !clipboardImageOffer) return null;
   return (
     <View style={styles.attachmentTray} testID="composer-attachment-tray">
+      {clipboardImageOffer}
       {selectedAttachments.map((attachment, index) =>
         renderComposerAttachmentPill({
           serverId,
@@ -1902,6 +1906,10 @@ function ComposerContentImpl({
     addImages(newImages);
   }, [addImages, pickImages]);
 
+  // Web and desktop paste with Cmd/Ctrl+V: a browser can't check the clipboard without a prompt.
+  const clipboardImageOffer = useClipboardImageOffer(isNative && !readOnly);
+  const dismissClipboardImageOffer = clipboardImageOffer.dismiss;
+
   const handleTakePhoto = useCallback(async () => {
     try {
       const newImages = await pickAndPersistImages({
@@ -1929,11 +1937,36 @@ function ComposerContentImpl({
         return;
       }
       addImages(newImages);
+      dismissClipboardImageOffer();
     } catch (error) {
       console.error("[Composer] Failed to paste clipboard image:", error);
       toastErrorRef.current(t("composer.errors.pasteImageFailed"));
     }
-  }, [addImages, t]);
+  }, [addImages, dismissClipboardImageOffer, t]);
+
+  // Hide the pill on tap, not after the paste lands, so a double tap can't attach the image twice.
+  const handlePasteOfferedImage = useCallback(() => {
+    dismissClipboardImageOffer();
+    void handlePasteImage();
+  }, [dismissClipboardImageOffer, handlePasteImage]);
+  const isClipboardImageOfferShown = clipboardImageOffer.isOffered && !isComposerLocked;
+  const clipboardImageOfferPill = useMemo(
+    () =>
+      isClipboardImageOfferShown ? (
+        <AttachmentFrame
+          onPress={handlePasteOfferedImage}
+          accessibilityLabel={t("composer.attachments.pasteImage")}
+          testID="composer-clipboard-image-offer"
+        >
+          <AttachmentLabel
+            icon={clipboardImageOfferIcon}
+            title={t("composer.attachments.pasteImage")}
+            subtitle={t("composer.attachments.clipboardImageSource")}
+          />
+        </AttachmentFrame>
+      ) : null,
+    [isClipboardImageOfferShown, handlePasteOfferedImage, t],
+  );
 
   const handleNativePasteImages = useCallback(
     (files: readonly NativePastedFile[]) => {
@@ -1945,6 +1978,7 @@ function ComposerContentImpl({
         .then((newImages) => {
           if (newImages.length > 0) {
             addImages(newImages);
+            dismissClipboardImageOffer();
           }
           return undefined;
         })
@@ -1956,7 +1990,7 @@ function ComposerContentImpl({
           setPendingNativeImagePastes((pending) => Math.max(0, pending - 1));
         });
     },
-    [addImages, t],
+    [addImages, dismissClipboardImageOffer, t],
   );
 
   const uploadSelectedFiles = useCallback(
@@ -2542,6 +2576,7 @@ function ComposerContentImpl({
         isComposerLocked,
         handleOpenAttachment,
         handleRemoveAttachment,
+        clipboardImageOffer: clipboardImageOfferPill,
         labels: {
           openImage: t("composer.attachments.openImage"),
           removeImage: t("composer.attachments.removeImage"),
@@ -2553,6 +2588,7 @@ function ComposerContentImpl({
         },
       }),
     [
+      clipboardImageOfferPill,
       handleOpenAttachment,
       handleRemoveAttachment,
       isComposerLocked,
@@ -2964,6 +3000,10 @@ const githubIssuePillIcon = (
   <ThemedCircleDot size={ICON_SIZE.sm} uniProps={iconForegroundMutedMapping} />
 );
 const filePillIcon = <ThemedFileText size={ICON_SIZE.sm} uniProps={iconForegroundMutedMapping} />;
+
+const clipboardImageOfferIcon = (
+  <ThemedClipboardPaste size={18} uniProps={iconForegroundMutedMapping} />
+);
 
 const pendingFilePillIcon = (
   <ThemedAttachmentSpinner size={18} uniProps={iconForegroundMutedMapping} />

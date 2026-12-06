@@ -207,6 +207,7 @@ export const ja: TranslationResources = {
       addImage: "画像を追加",
       takePhoto: "写真を撮る",
       pasteImage: "画像を貼り付け",
+      clipboardImageSource: "クリップボードから",
       addFile: "ファイルをアップロード",
       addIssueOrPr: "イシューまたはPRを追加",
       addIssueOrPr_mr: "イシューまたはMRを追加",
