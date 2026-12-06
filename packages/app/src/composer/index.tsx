@@ -1909,7 +1909,8 @@ function ComposerContentImpl({
 
   // Web and desktop paste with Cmd/Ctrl+V: a browser can't check the clipboard without a prompt.
   const clipboardImageOffer = useClipboardImageOffer(isNative && !readOnly);
-  const dismissClipboardImageOffer = clipboardImageOffer.dismiss;
+  const dismissClipboardImageOffer = clipboardImageOffer.offer.dismiss;
+  const pasteClipboardImageOffer = clipboardImageOffer.offer.paste;
 
   const handleTakePhoto = useCallback(async () => {
     try {
@@ -1945,26 +1946,10 @@ function ComposerContentImpl({
     }
   }, [addImages, dismissClipboardImageOffer, t]);
 
-  // The pill hides while its paste runs, so a double tap can't attach the image twice, and comes
-  // back if the paste fails (a declined iOS paste prompt): only a successful paste dismisses it.
-  const isPastingOfferedImageRef = useRef(false);
-  const [isPastingOfferedImage, setIsPastingOfferedImage] = useState(false);
-  const handlePasteOfferedImage = useCallback(async () => {
-    if (isPastingOfferedImageRef.current) return;
-    isPastingOfferedImageRef.current = true;
-    setIsPastingOfferedImage(true);
-    try {
-      await handlePasteImage();
-    } finally {
-      isPastingOfferedImageRef.current = false;
-      setIsPastingOfferedImage(false);
-    }
-  }, [handlePasteImage]);
   const handlePressOfferedImage = useCallback(() => {
-    void handlePasteOfferedImage();
-  }, [handlePasteOfferedImage]);
-  const isClipboardImageOfferShown =
-    clipboardImageOffer.isOffered && !isComposerLocked && !isPastingOfferedImage;
+    void pasteClipboardImageOffer(handlePasteImage);
+  }, [handlePasteImage, pasteClipboardImageOffer]);
+  const isClipboardImageOfferShown = clipboardImageOffer.isOffered && !isComposerLocked;
   const clipboardImageOfferPill = useMemo(
     () =>
       isClipboardImageOfferShown ? (
