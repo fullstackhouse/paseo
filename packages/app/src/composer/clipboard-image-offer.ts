@@ -4,14 +4,21 @@ export interface ClipboardImageWatcher {
 }
 
 export interface ClipboardImageOffer {
-  /** True while the clipboard holds an image the user hasn't pasted or dismissed. */
+  /** True while the clipboard holds an image nobody has pasted or dismissed, and no paste runs. */
   getSnapshot: () => boolean;
   subscribe: (listener: () => void) => () => void;
-  setWatching: (watching: boolean) => void;
+  /** Starts watching the clipboard; the returned release stops once every watcher has released. */
+  watch: () => () => void;
   /** The app came back from the background, where clipboard change events don't arrive. */
   resumedFromBackground: () => void;
   /** The image was pasted or the user closed the offer: hide it until the clipboard changes. */
   dismiss: () => void;
+  /**
+   * Runs a paste of the offered image, hiding the offer meanwhile; a call while one runs does
+   * nothing, so a double tap can't attach the image twice. `paste` dismisses on success; on
+   * failure the offer comes back.
+   */
+  paste: (paste: () => Promise<void>) => Promise<void>;
 }
 
 /**
@@ -23,12 +30,14 @@ export function createClipboardImageOffer(clipboard: ClipboardImageWatcher): Cli
   const listeners = new Set<() => void>();
   let hasImage = false;
   let isDismissed = false;
+  let isPasting = false;
+  let watchers = 0;
   let subscription: { remove: () => void } | null = null;
   let checkId = 0;
   let offered = false;
 
   const publish = () => {
-    const next = subscription !== null && hasImage && !isDismissed;
+    const next = subscription !== null && hasImage && !isDismissed && !isPasting;
     if (next === offered) return;
     offered = next;
     for (const listener of listeners) listener();
@@ -53,24 +62,33 @@ export function createClipboardImageOffer(clipboard: ClipboardImageWatcher): Cli
     void check();
   };
 
+  const stopWatching = () => {
+    subscription?.remove();
+    subscription = null;
+    checkId += 1;
+    hasImage = false;
+    publish();
+  };
+
   return {
     getSnapshot: () => offered,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    setWatching(watching) {
-      if (watching === (subscription !== null)) return;
-      if (watching) {
+    watch() {
+      watchers += 1;
+      if (subscription === null) {
         subscription = clipboard.addClipboardListener(offerFreshClipboard);
         void check();
-        return;
       }
-      subscription?.remove();
-      subscription = null;
-      checkId += 1;
-      hasImage = false;
-      publish();
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        watchers -= 1;
+        if (watchers === 0) stopWatching();
+      };
     },
     resumedFromBackground() {
       if (subscription !== null) offerFreshClipboard();
@@ -78,6 +96,17 @@ export function createClipboardImageOffer(clipboard: ClipboardImageWatcher): Cli
     dismiss() {
       isDismissed = true;
       publish();
+    },
+    async paste(paste) {
+      if (isPasting) return;
+      isPasting = true;
+      publish();
+      try {
+        await paste();
+      } finally {
+        isPasting = false;
+        publish();
+      }
     },
   };
 }

@@ -39,9 +39,9 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 async function watchedOffer(initialHasImage: boolean) {
   const fake = createFakeClipboard(initialHasImage);
   const offer = createClipboardImageOffer(fake.clipboard);
-  offer.setWatching(true);
+  const release = offer.watch();
   await settle();
-  return { fake, offer };
+  return { fake, offer, release };
 }
 
 describe("createClipboardImageOffer", () => {
@@ -88,11 +88,11 @@ describe("createClipboardImageOffer", () => {
   });
 
   it("keeps a pasted image hidden when watching pauses and resumes", async () => {
-    const { offer } = await watchedOffer(true);
+    const { offer, release } = await watchedOffer(true);
     offer.dismiss();
 
-    offer.setWatching(false);
-    offer.setWatching(true);
+    release();
+    offer.watch();
     await settle();
     expect(offer.getSnapshot()).toBe(false);
   });
@@ -121,13 +121,53 @@ describe("createClipboardImageOffer", () => {
   });
 
   it("stops watching the clipboard while not watching", async () => {
-    const { fake, offer } = await watchedOffer(true);
-    offer.setWatching(false);
+    const { fake, offer, release } = await watchedOffer(true);
+    release();
     expect(offer.getSnapshot()).toBe(false);
     expect(fake.listenerCount()).toBe(0);
 
     fake.copy(true);
     await settle();
     expect(offer.getSnapshot()).toBe(false);
+  });
+
+  it("keeps watching until every composer has released it", async () => {
+    const { fake, offer, release } = await watchedOffer(true);
+    const releaseSecond = offer.watch();
+    release();
+    release();
+    expect(offer.getSnapshot()).toBe(true);
+    expect(fake.listenerCount()).toBe(1);
+
+    releaseSecond();
+    expect(fake.listenerCount()).toBe(0);
+  });
+
+  it("hides the image while it is being pasted and ignores a second paste", async () => {
+    const { offer } = await watchedOffer(true);
+    let pastes = 0;
+    let finish = () => {};
+    const paste = () => {
+      pastes += 1;
+      return new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+    };
+
+    const first = offer.paste(paste);
+    void offer.paste(paste);
+    expect(offer.getSnapshot()).toBe(false);
+    expect(pastes).toBe(1);
+
+    offer.dismiss();
+    finish();
+    await first;
+    expect(offer.getSnapshot()).toBe(false);
+  });
+
+  it("offers the image again when its paste fails", async () => {
+    const { offer } = await watchedOffer(true);
+    await offer.paste(async () => {});
+    expect(offer.getSnapshot()).toBe(true);
   });
 });
