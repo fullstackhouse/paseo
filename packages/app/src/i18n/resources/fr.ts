@@ -209,6 +209,8 @@ export const fr: TranslationResources = {
       takePhoto: "Prendre une photo",
       pasteImage: "Coller une image",
       clipboardImageSource: "Depuis le presse-papiers",
+      pasteClipboardImage: "Coller l’image du presse-papiers",
+      dismissClipboardImage: "Ignorer l’image du presse-papiers",
       addFile: "Importer un fichier",
       addIssueOrPr: "Ajouter un ticket ou une PR",
       addIssueOrPr_mr: "Ajouter un ticket ou une MR",

@@ -207,6 +207,8 @@ export const zhCN: TranslationResources = {
       takePhoto: "拍照",
       pasteImage: "粘贴图片",
       clipboardImageSource: "来自剪贴板",
+      pasteClipboardImage: "粘贴剪贴板中的图片",
+      dismissClipboardImage: "忽略剪贴板中的图片",
       addFile: "Upload file",
       addIssueOrPr: "添加 issue 或 PR",
       addIssueOrPr_mr: "添加 issue 或 MR",

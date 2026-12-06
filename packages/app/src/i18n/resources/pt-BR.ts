@@ -208,6 +208,8 @@ export const ptBR: TranslationResources = {
       takePhoto: "Tirar foto",
       pasteImage: "Colar imagem",
       clipboardImageSource: "Da área de transferência",
+      pasteClipboardImage: "Colar imagem da área de transferência",
+      dismissClipboardImage: "Dispensar imagem da área de transferência",
       addFile: "Enviar arquivo",
       addIssueOrPr: "Adicionar issue ou PR",
       addIssueOrPr_mr: "Adicionar issue ou MR",

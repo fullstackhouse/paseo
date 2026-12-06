@@ -208,6 +208,8 @@ export const es: TranslationResources = {
       takePhoto: "Tomar foto",
       pasteImage: "Pegar imagen",
       clipboardImageSource: "Desde el portapapeles",
+      pasteClipboardImage: "Pegar imagen del portapapeles",
+      dismissClipboardImage: "Descartar imagen del portapapeles",
       addFile: "Upload file",
       addIssueOrPr: "Agregar problema oPR",
       addIssueOrPr_mr: "Agregar problema o MR",

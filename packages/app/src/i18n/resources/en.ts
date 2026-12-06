@@ -205,6 +205,8 @@ export const en = {
       takePhoto: "Take photo",
       pasteImage: "Paste image",
       clipboardImageSource: "From clipboard",
+      pasteClipboardImage: "Paste image from clipboard",
+      dismissClipboardImage: "Dismiss clipboard image",
       addFile: "Upload file",
       addIssueOrPr: "Add issue or PR",
       addIssueOrPr_mr: "Add issue or MR",

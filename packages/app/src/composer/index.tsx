@@ -57,6 +57,7 @@ import {
   GitPullRequest,
   Image as ImageIcon,
   ClipboardPaste,
+  ImagePlus,
   Camera,
   Paperclip,
 } from "lucide-react-native";
@@ -1944,28 +1945,46 @@ function ComposerContentImpl({
     }
   }, [addImages, dismissClipboardImageOffer, t]);
 
-  // Hide the pill on tap, not after the paste lands, so a double tap can't attach the image twice.
-  const handlePasteOfferedImage = useCallback(() => {
-    dismissClipboardImageOffer();
-    void handlePasteImage();
-  }, [dismissClipboardImageOffer, handlePasteImage]);
-  const isClipboardImageOfferShown = clipboardImageOffer.isOffered && !isComposerLocked;
+  // The pill hides while its paste runs, so a double tap can't attach the image twice, and comes
+  // back if the paste fails (a declined iOS paste prompt): only a successful paste dismisses it.
+  const isPastingOfferedImageRef = useRef(false);
+  const [isPastingOfferedImage, setIsPastingOfferedImage] = useState(false);
+  const handlePasteOfferedImage = useCallback(async () => {
+    if (isPastingOfferedImageRef.current) return;
+    isPastingOfferedImageRef.current = true;
+    setIsPastingOfferedImage(true);
+    try {
+      await handlePasteImage();
+    } finally {
+      isPastingOfferedImageRef.current = false;
+      setIsPastingOfferedImage(false);
+    }
+  }, [handlePasteImage]);
+  const handlePressOfferedImage = useCallback(() => {
+    void handlePasteOfferedImage();
+  }, [handlePasteOfferedImage]);
+  const isClipboardImageOfferShown =
+    clipboardImageOffer.isOffered && !isComposerLocked && !isPastingOfferedImage;
   const clipboardImageOfferPill = useMemo(
     () =>
       isClipboardImageOfferShown ? (
-        <AttachmentFrame
-          onPress={handlePasteOfferedImage}
-          accessibilityLabel={t("composer.attachments.pasteImage")}
+        <AttachmentPill
+          variant="offer"
+          onOpen={handlePressOfferedImage}
+          onRemove={dismissClipboardImageOffer}
+          openAccessibilityLabel={t("composer.attachments.pasteClipboardImage")}
+          removeAccessibilityLabel={t("composer.attachments.dismissClipboardImage")}
           testID="composer-clipboard-image-offer"
         >
           <AttachmentLabel
+            variant="offer"
             icon={clipboardImageOfferIcon}
             title={t("composer.attachments.pasteImage")}
             subtitle={t("composer.attachments.clipboardImageSource")}
           />
-        </AttachmentFrame>
+        </AttachmentPill>
       ) : null,
-    [isClipboardImageOfferShown, handlePasteOfferedImage, t],
+    [isClipboardImageOfferShown, handlePressOfferedImage, dismissClipboardImageOffer, t],
   );
 
   const handleNativePasteImages = useCallback(
@@ -2982,6 +3001,7 @@ const ThemedPaperclip = withUnistyles(Paperclip);
 const ThemedCamera = withUnistyles(Camera);
 const ThemedImageIcon = withUnistyles(ImageIcon);
 const ThemedClipboardPaste = withUnistyles(ClipboardPaste);
+const ThemedImagePlus = withUnistyles(ImagePlus);
 const ThemedFileText = withUnistyles(FileText);
 const iconForegroundMapping = (theme: Theme) => ({ color: theme.colors.foreground });
 const iconForegroundMutedMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
@@ -3002,7 +3022,7 @@ const githubIssuePillIcon = (
 const filePillIcon = <ThemedFileText size={ICON_SIZE.sm} uniProps={iconForegroundMutedMapping} />;
 
 const clipboardImageOfferIcon = (
-  <ThemedClipboardPaste size={18} uniProps={iconForegroundMutedMapping} />
+  <ThemedImagePlus size={ICON_SIZE.md} uniProps={iconForegroundMutedMapping} />
 );
 
 const pendingFilePillIcon = (

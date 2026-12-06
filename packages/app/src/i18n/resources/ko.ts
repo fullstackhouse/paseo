@@ -207,6 +207,8 @@ export const ko: TranslationResources = {
       takePhoto: "사진 촬영",
       pasteImage: "이미지 붙여넣기",
       clipboardImageSource: "클립보드에서",
+      pasteClipboardImage: "클립보드 이미지 붙여넣기",
+      dismissClipboardImage: "클립보드 이미지 닫기",
       addFile: "파일 업로드",
       addIssueOrPr: "이슈 또는 PR 추가",
       addIssueOrPr_mr: "이슈 또는 MR 추가",
