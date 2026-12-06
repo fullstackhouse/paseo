@@ -208,6 +208,8 @@ export const ru: TranslationResources = {
       takePhoto: "Сделать фото",
       pasteImage: "Вставить изображение",
       clipboardImageSource: "Из буфера обмена",
+      pasteClipboardImage: "Вставить изображение из буфера обмена",
+      dismissClipboardImage: "Скрыть изображение из буфера обмена",
       addFile: "Загрузить файл",
       addIssueOrPr: "Добавить проблему или PR",
       addIssueOrPr_mr: "Добавить проблему или MR",

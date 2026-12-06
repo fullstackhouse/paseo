@@ -12,12 +12,16 @@ import type { Theme } from "@/styles/theme";
 // height so mixed attachment trays line up.
 const ATTACHMENT_CONTENT_HEIGHT = 48;
 
+/** `offer` draws something the user can still add (a dashed, unfilled frame), not an attachment. */
+type AttachmentPillVariant = "attachment" | "offer";
+
 interface AttachmentPillProps {
   onOpen: () => void;
   onRemove: () => void;
   openAccessibilityLabel: string;
   removeAccessibilityLabel: string;
   disabled?: boolean;
+  variant?: AttachmentPillVariant;
   testID?: string;
   children: ReactNode;
 }
@@ -28,6 +32,7 @@ export function AttachmentPill({
   openAccessibilityLabel,
   removeAccessibilityLabel,
   disabled = false,
+  variant = "attachment",
   testID,
   children,
 }: AttachmentPillProps) {
@@ -44,6 +49,10 @@ export function AttachmentPill({
   const handleBodyHoverOut = useCallback(() => setIsBodyHovered(false), []);
   const handleCloseHoverIn = useCallback(() => setIsCloseHovered(true), []);
   const handleCloseHoverOut = useCallback(() => setIsCloseHovered(false), []);
+  const frameStyle = useMemo(
+    () => [styles.frame, variant === "offer" && styles.offerFrame],
+    [variant],
+  );
   return (
     <View style={styles.wrapper}>
       <Pressable
@@ -54,7 +63,7 @@ export function AttachmentPill({
         onHoverOut={handleBodyHoverOut}
         accessibilityRole="button"
         accessibilityLabel={openAccessibilityLabel}
-        style={styles.frame}
+        style={frameStyle}
       >
         {children}
       </Pressable>
@@ -112,12 +121,18 @@ interface AttachmentLabelProps {
   icon?: ReactNode;
   title: string;
   subtitle: string;
+  variant?: AttachmentPillVariant;
 }
 
 /** Two-line labelled pill body: attachment name over its type. */
-export function AttachmentLabel({ icon, title, subtitle }: AttachmentLabelProps) {
+export function AttachmentLabel({
+  icon,
+  title,
+  subtitle,
+  variant = "attachment",
+}: AttachmentLabelProps) {
   return (
-    <View style={styles.labelBody}>
+    <View style={variant === "offer" ? offerLabelBodyStyle : styles.labelBody}>
       {icon ? <View style={styles.labelIcon}>{icon}</View> : null}
       <View style={styles.labelTextColumn}>
         <Text style={styles.labelTitle} numberOfLines={1}>
@@ -164,6 +179,13 @@ const styles = StyleSheet.create((theme) => ({
     paddingHorizontal: theme.spacing[3],
     backgroundColor: theme.colors.surface1,
   },
+  offerFrame: {
+    borderStyle: "dashed",
+    borderColor: theme.colors.border,
+  },
+  offerLabelBody: {
+    backgroundColor: "transparent",
+  },
   labelIcon: {
     width: 18,
     alignItems: "center",
@@ -209,3 +231,5 @@ const styles = StyleSheet.create((theme) => ({
     pointerEvents: "none",
   },
 }));
+
+const offerLabelBodyStyle = [styles.labelBody, styles.offerLabelBody];

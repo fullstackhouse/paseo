@@ -207,6 +207,8 @@ export const ar: TranslationResources = {
       takePhoto: "التقاط صورة",
       pasteImage: "لصق صورة",
       clipboardImageSource: "من الحافظة",
+      pasteClipboardImage: "لصق الصورة من الحافظة",
+      dismissClipboardImage: "تجاهل صورة الحافظة",
       addFile: "Upload file",
       addIssueOrPr: "أضف مشكلة أو PR",
       addIssueOrPr_mr: "أضف مشكلة أو MR",
