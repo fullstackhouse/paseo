@@ -36,6 +36,8 @@ hub:
 server:
   - "plugins/**"
   - "packages/server/**"
+  # plugins/codex-usage-source tests import the app's usage pin resolver.
+  - "packages/app/src/usage/**"
   - "packages/app/e2e/support/fixtures/recording.*"
 
 desktop:
