@@ -4,6 +4,7 @@ import type { AgentSessionConfig } from "./agent-sdk-types.js";
 import {
   hasInternalPaseoMcpServer,
   stripInternalPaseoMcpServer,
+  withPaseoReadOnlyGrants,
   withRuntimePaseoMcpServer,
 } from "./runtime-mcp-config.js";
 
@@ -82,5 +83,31 @@ describe("withRuntimePaseoMcpServer", () => {
       },
     });
     expect(strippedLegacy.mcpServers).toBeUndefined();
+  });
+});
+
+describe("withPaseoReadOnlyGrants", () => {
+  const injected = withRuntimePaseoMcpServer({
+    config: BASE_CONFIG,
+    agentId: "agent-1",
+    mcpBaseUrl: "http://127.0.0.1:6767/mcp/agents",
+    mcpAuthToken: null,
+  }).mcpServers;
+
+  test("preapproves Paseo's read-only tools on the injected server and keeps existing grants", () => {
+    const existing = { kind: "mcp" as const, server: "prs", tool: "prs_list" };
+    const tools = withPaseoReadOnlyGrants({ preapproved: [existing] }, injected)?.preapproved;
+
+    expect(tools?.[0]).toEqual(existing);
+    expect(tools).toContainEqual({ kind: "mcp", server: "paseo", tool: "list_agents" });
+    expect(tools).not.toContainEqual({ kind: "mcp", server: "paseo", tool: "create_agent" });
+    expect(tools).not.toContainEqual({ kind: "mcp", server: "paseo", tool: "send_agent_prompt" });
+  });
+
+  test("grants nothing to a user-configured server named paseo", () => {
+    const userServer = { paseo: { type: "stdio" as const, command: "my-paseo" } };
+
+    expect(withPaseoReadOnlyGrants(undefined, userServer)).toBeUndefined();
+    expect(withPaseoReadOnlyGrants(undefined, undefined)).toBeUndefined();
   });
 });
