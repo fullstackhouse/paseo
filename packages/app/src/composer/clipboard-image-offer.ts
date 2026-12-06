@@ -10,7 +10,7 @@ export interface ClipboardImageOffer {
   setWatching: (watching: boolean) => void;
   /** The app came back from the background, where clipboard change events don't arrive. */
   resumedFromBackground: () => void;
-  /** The clipboard's image was pasted: stop offering it until the clipboard changes. */
+  /** The image was pasted or the user closed the offer: hide it until the clipboard changes. */
   dismiss: () => void;
 }
 
