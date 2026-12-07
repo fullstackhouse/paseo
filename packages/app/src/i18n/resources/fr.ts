@@ -277,6 +277,8 @@ export const fr: TranslationResources = {
       switchingNextMessage: "Passage à {{provider}} au prochain message",
       switchingAfterTurn: "Passage à {{provider}} après ce tour",
     },
+    permissionSendHeld:
+      "L’agent attend votre autorisation. Répondez-y ci-dessus, ou envoyez à nouveau pour annuler la demande et envoyer votre message.",
     clientCommands: {
       archiveAgent: "Archiver l’agent actuel",
       freshDraft: "Archiver cet agent et démarrer un nouveau brouillon",

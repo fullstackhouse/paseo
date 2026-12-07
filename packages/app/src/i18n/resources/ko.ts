@@ -274,6 +274,8 @@ export const ko: TranslationResources = {
       switchingNextMessage: "다음 메시지에서 {{provider}}(으)로 전환합니다",
       switchingAfterTurn: "이 턴이 끝난 후 {{provider}}(으)로 전환합니다",
     },
+    permissionSendHeld:
+      "에이전트가 권한을 기다리고 있습니다. 위에서 응답하거나 다시 보내면 요청을 취소하고 메시지를 보냅니다.",
     clientCommands: {
       archiveAgent: "현재 에이전트 보관",
       freshDraft: "이 에이전트를 보관하고 새 초안을 시작합니다",

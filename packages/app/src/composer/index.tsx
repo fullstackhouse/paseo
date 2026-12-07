@@ -147,7 +147,11 @@ import { resolveAgentControlsMode } from "@/composer/agent-controls/mode";
 import { resolveComposerInputMode, type ComposerInputMode } from "@/composer/input-mode";
 import { useIsInputLive } from "./input/use-input-live";
 import type { MessageInputKeyboardActionKind } from "./input/state";
-import { resolveActiveSendBehavior } from "./input/state";
+import {
+  buildPendingPermissionKey,
+  resolveActiveSendBehavior,
+  resolvePermissionSendHold,
+} from "./input/state";
 import type { ActionDeclined, ActionInvocation } from "@/actions";
 import { submitAgentInput } from "@/composer/submit";
 import { ComposerRecall } from "@/composer/recall";
@@ -1767,14 +1771,15 @@ function ComposerContentImpl({
   const isAgentRunning = hasActiveTurn;
   // Queueing behind a permission prompt would strand the message: the turn is
   // parked until the request is answered.
-  const hasPendingPermission = useSessionStore((state) => {
-    const pendingPermissions = state.sessions[serverId]?.pendingPermissions;
-    if (!pendingPermissions) return false;
-    for (const permission of pendingPermissions.values()) {
-      if (permission.agentId === agentId) return true;
-    }
-    return false;
-  });
+  const pendingPermissionKey = useSessionStore((state) =>
+    buildPendingPermissionKey(state.sessions[serverId]?.pendingPermissions?.values(), agentId),
+  );
+  const hasPendingPermission = pendingPermissionKey !== null;
+  // The permission requests a held send is waiting on. Sending again for the same requests
+  // goes through; an answered or newer request clears the hint.
+  const [heldPermissionKey, setHeldPermissionKey] = useState<string | null>(null);
+  const isPermissionSendHeld =
+    heldPermissionKey !== null && heldPermissionKey === pendingPermissionKey;
   // COMPAT(agentMessageQueue): added in v0.18.2, remove gate after 2027-06-01.
   const supportsQueue = useHostFeature(serverId, "agentMessageQueue");
   const activeSendBehavior = resolveActiveSendBehavior(
@@ -1872,6 +1877,19 @@ function ComposerContentImpl({
       submitMessage,
       t,
     ],
+  );
+
+  const holdSendForPermission = useCallback(
+    (forceSend: boolean) => {
+      const permissionHold = resolvePermissionSendHold({
+        forceSend,
+        pendingPermissionKey,
+        heldPermissionKey,
+      });
+      setHeldPermissionKey(permissionHold === "hold" ? pendingPermissionKey : null);
+      return permissionHold === "hold";
+    },
+    [heldPermissionKey, pendingPermissionKey],
   );
 
   const handleSubmit = useCallback(
@@ -2660,6 +2678,7 @@ function ComposerContentImpl({
         value={textSource.getSnapshot()}
         onChangeText={setUserInput}
         onSubmit={handleSubmit}
+        holdSend={holdSendForPermission}
         hasExternalContent={hasExternalContent}
         allowEmptySubmit={allowEmptySubmit}
         submitButtonAccessibilityLabel={submitButtonAccessibilityLabel}
@@ -2753,6 +2772,14 @@ function ComposerContentImpl({
             ) : null}
             {isFullscreen ? null : stagedSwitchBannerNode}
             {!isFullscreen && sendErrorNode}
+            {isPermissionSendHeld ? (
+              <Alert
+                variant="info"
+                size="sm"
+                description={t("composer.permissionSendHeld")}
+                testID="composer-permission-send-held"
+              />
+            ) : null}
 
             <ComposerInputCap fullscreen={isFullscreen}>
               <ComposerAutocompleteBinding
