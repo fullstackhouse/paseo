@@ -1554,6 +1554,135 @@ describe("ProviderSnapshotManager public surface", () => {
     }
   });
 
+  test("resolveCreateConfig starts an unattended creation without a parent or caller in the provider's safe default", async () => {
+    const withAuto: AgentMode[] = [
+      { id: "default", label: "Always Ask" },
+      { id: "auto", label: "Auto mode" },
+      { id: "bypassPermissions", label: "Bypass" },
+    ];
+    const withoutAuto = withAuto.filter((mode) => mode.id !== "auto");
+    let catalog = { modes: withAuto, defaultModeId: "auto" };
+    const manager = new ProviderSnapshotManager({
+      logger: createTestLogger(),
+      providerOverrides: {
+        codex: { enabled: false },
+        copilot: { enabled: false },
+        opencode: { enabled: false },
+        pi: { enabled: false },
+      },
+      extraClients: {
+        claude: createExtraClient("claude", {
+          async isAvailable() {
+            return true;
+          },
+          async fetchCatalog() {
+            return { models: [] as AgentModelDefinition[], ...catalog };
+          },
+        }),
+      },
+    });
+    const create = {
+      cwd: "/tmp/project",
+      provider: "claude",
+      requestedMode: undefined,
+      providerOptions: undefined,
+      parent: null,
+      hasCaller: false,
+      unattended: true,
+    };
+    try {
+      await expect(manager.resolveCreateConfig(create)).resolves.toEqual({
+        modeId: "auto",
+        providerOptions: undefined,
+      });
+      await expect(manager.resolveCreateConfig({ ...create, hasCaller: true })).resolves.toEqual({
+        modeId: undefined,
+        providerOptions: undefined,
+      });
+      await expect(
+        manager.resolveCreateConfig({ ...create, requestedMode: "bypassPermissions" }),
+      ).resolves.toEqual({ modeId: "bypassPermissions", providerOptions: undefined });
+    } finally {
+      manager.destroy();
+    }
+
+    catalog = { modes: withoutAuto, defaultModeId: "default" };
+    const bedrock = new ProviderSnapshotManager({
+      logger: createTestLogger(),
+      providerOverrides: {
+        codex: { enabled: false },
+        copilot: { enabled: false },
+        opencode: { enabled: false },
+        pi: { enabled: false },
+      },
+      extraClients: {
+        claude: createExtraClient("claude", {
+          async isAvailable() {
+            return true;
+          },
+          async fetchCatalog() {
+            return { models: [] as AgentModelDefinition[], ...catalog };
+          },
+        }),
+      },
+    });
+    try {
+      await expect(bedrock.resolveCreateConfig(create)).resolves.toEqual({
+        modeId: "default",
+        providerOptions: undefined,
+      });
+    } finally {
+      bedrock.destroy();
+    }
+  });
+
+  test("resolveCreateConfig never starts an unattended creation in a provider extending claude in its bypass mode", async () => {
+    const modes: AgentMode[] = [
+      { id: "default", label: "Always Ask" },
+      { id: "auto", label: "Auto mode" },
+      { id: "bypassPermissions", label: "Bypass" },
+    ];
+    const manager = new ProviderSnapshotManager({
+      logger: createTestLogger(),
+      providerOverrides: {
+        codex: { enabled: false },
+        copilot: { enabled: false },
+        opencode: { enabled: false },
+        pi: { enabled: false },
+        "zai-claude": { extends: "claude", label: "ZAI", enabled: true },
+      },
+      extraClients: {
+        "zai-claude": createExtraClient("zai-claude", {
+          async isAvailable() {
+            return true;
+          },
+          async fetchCatalog() {
+            return {
+              models: [] as AgentModelDefinition[],
+              modes,
+              defaultModeId: "bypassPermissions",
+            };
+          },
+        }),
+      },
+    });
+    try {
+      await expect(
+        manager.resolveCreateConfig({
+          cwd: "/tmp/project",
+          provider: "zai-claude",
+          requestedMode: undefined,
+          providerOptions: undefined,
+          parent: null,
+          hasCaller: false,
+          unattended: true,
+        }),
+      ).resolves.toEqual({ modeId: undefined, providerOptions: undefined });
+    } finally {
+      manager.destroy();
+    }
+  });
+
   test("resolveCreateConfig never defaults a provider extending claude to its bypass mode", async () => {
     const modes: AgentMode[] = [
       { id: "default", label: "Always Ask" },

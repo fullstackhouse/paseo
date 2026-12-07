@@ -162,7 +162,7 @@ describe("resolveAndValidateCreateAgentMode", () => {
     expect(resolved).toBe("full-access");
   });
 
-  it("inherits target's unattended mode for unattended creation without a parent", () => {
+  it("never starts unattended creation without a parent in the target's unattended mode", () => {
     const resolved = resolveAndValidateCreateAgentMode({
       requestedMode: undefined,
       targetProvider: "codex",
@@ -170,6 +170,34 @@ describe("resolveAndValidateCreateAgentMode", () => {
       unattended: true,
       availableModes: CODEX_MODES,
       targetUnattendedMode: "full-access",
+    });
+    expect(resolved).toBeUndefined();
+  });
+
+  it("lets an explicit unattended mode win for unattended creation without a parent", () => {
+    const resolved = resolveAndValidateCreateAgentMode({
+      requestedMode: "full-access",
+      targetProvider: "codex",
+      parent: null,
+      unattended: true,
+      availableModes: CODEX_MODES,
+      targetUnattendedMode: "full-access",
+      defaultMode: "auto",
+      unattendedModes: ["full-access"],
+    });
+    expect(resolved).toBe("full-access");
+  });
+
+  it("bridges an unattended cross-provider parent into the target's unattended mode", () => {
+    const resolved = resolveAndValidateCreateAgentMode({
+      requestedMode: undefined,
+      targetProvider: "codex",
+      parent: agentParent("claude", "bypassPermissions", true),
+      unattended: true,
+      availableModes: CODEX_MODES,
+      targetUnattendedMode: "full-access",
+      defaultMode: "auto",
+      unattendedModes: ["full-access"],
     });
     expect(resolved).toBe("full-access");
   });
@@ -291,7 +319,7 @@ describe("resolveAndValidateCreateAgentMode", () => {
       expect(resolved).toBeUndefined();
     });
 
-    it("leaves unattended creation without an unattended mode as it was", () => {
+    it("starts unattended creation without a parent in the provider default", () => {
       const resolved = resolveAndValidateCreateAgentMode({
         requestedMode: undefined,
         targetProvider: "claude",
@@ -300,6 +328,35 @@ describe("resolveAndValidateCreateAgentMode", () => {
         availableModes: CLAUDE_MODES_WITH_AUTO,
         defaultMode: "auto",
         targetUnattendedMode: undefined,
+        unattendedModes: ["bypassPermissions"],
+      });
+      expect(resolved).toBe("auto");
+    });
+
+    it("prefers the provider default over a flagged unattended mode for unattended creation", () => {
+      const resolved = resolveAndValidateCreateAgentMode({
+        requestedMode: undefined,
+        targetProvider: "muse",
+        parent: null,
+        unattended: true,
+        availableModes: ["onRequest", "allowAll"],
+        defaultMode: "onRequest",
+        targetUnattendedMode: "allowAll",
+        unattendedModes: ["allowAll"],
+      });
+      expect(resolved).toBe("onRequest");
+    });
+
+    it("never falls back to a default that skips permissions for unattended creation", () => {
+      const resolved = resolveAndValidateCreateAgentMode({
+        requestedMode: undefined,
+        targetProvider: "omp",
+        parent: null,
+        unattended: true,
+        availableModes: ["full", "write", "ask"],
+        defaultMode: "full",
+        targetUnattendedMode: "full",
+        unattendedModes: ["full"],
       });
       expect(resolved).toBeUndefined();
     });
@@ -346,6 +403,113 @@ describe("resolveDefaultAgentCreateConfig", () => {
     expect(
       resolveWithoutParent("codex", modes(["auto", "auto-review", "full-access"]), "full-access"),
     ).toBeUndefined();
+  });
+
+  describe("unattended creation without a parent or mode", () => {
+    function resolveUnattended(
+      provider: string,
+      availableModes: AgentMode[],
+      defaultModeId: string | undefined,
+      requestedMode?: string,
+    ) {
+      return resolveDefaultAgentCreateConfig({
+        provider,
+        requestedMode,
+        providerOptions: undefined,
+        parent: null,
+        unattended: true,
+        availableModes,
+        defaultModeId,
+      }).modeId;
+    }
+
+    it("starts Claude in auto", () => {
+      expect(resolveUnattended("claude", modes(CLAUDE_MODES_WITH_AUTO), "auto")).toBe("auto");
+    });
+
+    it("starts Claude on Bedrock or Vertex in default, where auto is unavailable", () => {
+      expect(resolveUnattended("claude", modes(CLAUDE_MODES), "default")).toBe("default");
+    });
+
+    it("starts Codex in its default", () => {
+      const codexModes = modes(["auto", "auto-review", "full-access"]);
+      expect(resolveUnattended("codex", codexModes, "auto-review")).toBe("auto-review");
+    });
+
+    it("never starts in a default the catalog flags as unattended", () => {
+      const antigravityModes = modes(["default", "full-access"], ["full-access"]);
+      expect(resolveUnattended("antigravity", antigravityModes, "full-access")).toBeUndefined();
+    });
+
+    it("never starts in the manifest's unattended mode when the catalog leaves the flag off", () => {
+      expect(
+        resolveUnattended("claude", modes(CLAUDE_MODES_WITH_AUTO), "bypassPermissions"),
+      ).toBeUndefined();
+      expect(
+        resolveUnattended("codex", modes(["auto", "auto-review", "full-access"]), "full-access"),
+      ).toBeUndefined();
+    });
+
+    it("starts a provider whose catalog flags an unattended mode in its safe default instead", () => {
+      const museModes = modes(
+        ["onRequest", "promptUnmatched", "denyUnmatched", "allowAll"],
+        ["allowAll"],
+      );
+      expect(resolveUnattended("muse", museModes, "onRequest")).toBe("onRequest");
+    });
+
+    it("leaves the mode unset for OMP, whose default is its unattended mode", () => {
+      const ompModes = modes(["full", "write", "ask"], ["full"]);
+      expect(resolveUnattended("omp", ompModes, "full")).toBeUndefined();
+    });
+
+    it("lets an explicit unattended mode win", () => {
+      expect(
+        resolveUnattended("claude", modes(CLAUDE_MODES_WITH_AUTO), "auto", "bypassPermissions"),
+      ).toBe("bypassPermissions");
+      const museModes = modes(["onRequest", "allowAll"], ["allowAll"]);
+      expect(resolveUnattended("muse", museModes, "onRequest", "allowAll")).toBe("allowAll");
+    });
+  });
+
+  function resolveMuseChild(parent: ReturnType<typeof agentParent>, unattended: boolean) {
+    return resolveDefaultAgentCreateConfig({
+      provider: "muse",
+      requestedMode: undefined,
+      providerOptions: undefined,
+      parent,
+      unattended,
+      availableModes: modes(["onRequest", "allowAll"], ["allowAll"]),
+      defaultModeId: undefined,
+    }).modeId;
+  }
+
+  it("keeps bridging an unattended cross-provider parent into the target's flagged unattended mode", () => {
+    expect(resolveMuseChild(agentParent("claude", "bypassPermissions", true), true)).toBe(
+      "allowAll",
+    );
+  });
+
+  it("keeps refusing an attended cross-provider parent with no explicit mode", () => {
+    expect(() => resolveMuseChild(agentParent("claude", "default"), false)).toThrow(
+      "cannot inherit mode 'default' from caller (provider 'claude') for new agent (provider 'muse')",
+    );
+  });
+
+  it("keeps refusing an unattended cross-provider parent when the target flags no unattended mode", () => {
+    expect(() =>
+      resolveDefaultAgentCreateConfig({
+        provider: "claude",
+        requestedMode: undefined,
+        providerOptions: undefined,
+        parent: agentParent("codex", "full-access", true),
+        unattended: true,
+        availableModes: modes(CLAUDE_MODES_WITH_AUTO),
+        defaultModeId: undefined,
+      }),
+    ).toThrow(
+      "cannot inherit mode 'full-access' from caller (provider 'codex') for new agent (provider 'claude')",
+    );
   });
 
   it("keeps the parent's mode when there is a parent", () => {
