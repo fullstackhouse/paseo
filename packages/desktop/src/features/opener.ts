@@ -19,3 +19,18 @@ export function createExternalUrlOpener(owner: ExternalUrlOwner) {
     return owner.open(url.href);
   };
 }
+
+/**
+ * Window-open handler for the app's own window. Paseo never opens pages in a window of its own: such a window
+ * shares no sign-ins with the user's browser, so a private GitHub page shows a 404 there. A web link goes to the
+ * system browser instead, and anything else is dropped.
+ */
+export function createAppWindowOpenHandler(owner: ExternalUrlOwner) {
+  return ({ url }: { url: string }): { action: "deny" } => {
+    const external = asExternalUrl(url);
+    if (external) {
+      owner.open(external.href).catch(() => undefined);
+    }
+    return { action: "deny" };
+  };
+}
