@@ -16,6 +16,7 @@
     "**/*.gen.ts",
     "**/*.gen.tsx",
     ".ai/prototypes/**",
-    "docs/specs/*-ui-map.md"
+    "docs/specs/*-ui-map.md",
+    ".github/scripts/dp3-fix-gate.mjs"
   ]
 }
