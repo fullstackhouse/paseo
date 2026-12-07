@@ -162,7 +162,7 @@
     "babel-preset-expo": "~57.0.16",
     "dotenv": "^17.2.3",
     "eas-cli": "^16.24.1",
-    "esbuild": "0.28.1",
+    "esbuild": "^0.28.1",
     "eslint": "^9.25.0",
     "eslint-config-expo": "~57.0.2",
     "expo-gradle-jvmargs": "^1.1.2",
