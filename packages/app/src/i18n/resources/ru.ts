@@ -355,6 +355,8 @@ export const ru: TranslationResources = {
       switchingNextMessage: "Переключение на {{provider}} в следующем сообщении",
       switchingAfterTurn: "Переключение на {{provider}} после этого хода",
     },
+    permissionSendHeld:
+      "Агент ждёт вашего разрешения. Ответьте на запрос выше или отправьте ещё раз, чтобы отменить запрос и отправить сообщение.",
     clientCommands: {
       archiveAgent: "Архивировать текущего агента",
       freshDraft: "Архивировать этого агента и создать новый черновик",

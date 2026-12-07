@@ -351,6 +351,8 @@ export const ptBR: TranslationResources = {
       switchingNextMessage: "Trocando para {{provider}} na próxima mensagem",
       switchingAfterTurn: "Trocará para {{provider}} após este turno",
     },
+    permissionSendHeld:
+      "O agente está aguardando sua permissão. Responda acima ou envie de novo para cancelar a solicitação e enviar sua mensagem.",
     clientCommands: {
       archiveAgent: "Arquivar o agente atual",
       freshDraft: "Arquivar este agente e iniciar um novo rascunho",
