@@ -64,9 +64,6 @@ export function resolveAndValidateCreateAgentMode(
   }
 
   if (!parent) {
-    if (input.unattended) {
-      return input.targetUnattendedMode;
-    }
     return resolveProviderDefaultMode(input);
   }
 
