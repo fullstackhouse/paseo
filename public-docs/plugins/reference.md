@@ -2442,6 +2442,7 @@ Recreate styles when `theme` or `layout.compact` changes. `theme.fontSize` expos
 | `theme.colors.statusSuccess`    | Success feedback           | Success messages and indicators     |
 | `theme.colors.statusWarning`    | Warning feedback           | Warning messages and indicators     |
 | `theme.colors.statusDanger`     | Failure copy               | Error messages and destructive text |
+| `theme.colors.statusMerged`     | Merged state (newer hosts) | Merged pull request icons           |
 | `theme.fontSize?.sm`            | Small labels               | Captions and compact metadata       |
 | `theme.fontSize?.base`          | Body text                  | Default labels, rows, and buttons   |
 | `theme.fontSize?.lg`            | Subheadings                | Section headers                     |

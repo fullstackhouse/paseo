@@ -1891,6 +1891,7 @@ daemon 会根据发起调用的插件会话写入 `pluginId`，并拒绝来自�
 | `theme.colors.statusSuccess`    | 成功反馈           | 成功消息和指示器                |
 | `theme.colors.statusWarning`    | 警告反馈           | 警告消息和指示器                |
 | `theme.colors.statusDanger`     | 失败文字           | 错误消息和破坏性操作的文字      |
+| `theme.colors.statusMerged`     | 已合并状态         | 已合并的 PR 图标（新版主机）    |
 | `theme.fontSize?.sm`            | 小号标签           | 说明文字与紧凑元数据            |
 | `theme.fontSize?.base`          | 正文字号           | 默认标签、列表项与按钮          |
 | `theme.fontSize?.lg`            | 子标题             | 分区标题                        |

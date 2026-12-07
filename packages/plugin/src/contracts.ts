@@ -31,6 +31,8 @@ export interface PluginTheme {
     readonly statusDanger: string;
     /** The sidebar's needs-input orange, for counts of things waiting on the human. Absent on older hosts. */
     readonly attention?: string;
+    /** Merged pull requests and branches, the purple the app's own PR badges use. Absent on older hosts. */
+    readonly statusMerged?: string;
   };
   /** Scaled by Settings > Appearance > Interface / Content / Code size. */
   readonly fontSize?: PluginFontSizes;
