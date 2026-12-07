@@ -103,6 +103,7 @@ describe("toPluginTheme", () => {
         statusWarning: lightTheme.colors.statusWarning,
         statusDanger: lightTheme.colors.statusDanger,
         attention: lightTheme.colors.statusDotWarning,
+        statusMerged: lightTheme.colors.statusMerged,
       },
       fontSize: {
         sm: lightTheme.fontSize.sm,
