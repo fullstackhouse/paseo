@@ -27,7 +27,7 @@ import type {
 } from "../agent/agent-sdk-types.js";
 import { createTestAgentClients } from "../test-utils/fake-agent-client.js";
 import { createTestLogger } from "../../test-utils/test-logger.js";
-import type { ProviderSnapshotManager } from "../agent/provider-snapshot-manager.js";
+import { ProviderSnapshotManager } from "../agent/provider-snapshot-manager.js";
 import { createWorkspaceProvisioningService } from "../session/workspace-provisioning/workspace-provisioning-service.js";
 import { resolveWorkspaceIdForPath } from "../resolve-workspace-id-for-path.js";
 import { createNoopWorkspaceGitService } from "../test-utils/workspace-git-service-stub.js";
@@ -3097,6 +3097,80 @@ describe("ScheduleService", () => {
     expect(agent?.lastModeId).toBe("bypassPermissions");
     expect(agent?.archivedAt).toBeTruthy();
   });
+
+  test.each([
+    { catalog: "with auto", defaultModeId: "auto", expected: "auto" },
+    { catalog: "on Bedrock or Vertex", defaultModeId: "default", expected: "default" },
+  ])(
+    "starts a Claude new-agent schedule without a mode $catalog in $expected",
+    async ({ defaultModeId, expected }) => {
+      const clients = createTestAgentClients();
+      const claudeClient = clients.claude;
+      if (!claudeClient) {
+        throw new Error("Expected Claude test client");
+      }
+      const providerSnapshotManager = new ProviderSnapshotManager({
+        logger: createTestLogger(),
+        providerOverrides: {
+          codex: { enabled: false },
+          copilot: { enabled: false },
+          opencode: { enabled: false },
+          pi: { enabled: false },
+        },
+        extraClients: {
+          claude: {
+            provider: claudeClient.provider,
+            capabilities: claudeClient.capabilities,
+            createSession: (...args) => claudeClient.createSession(...args),
+            resumeSession: (...args) => claudeClient.resumeSession(...args),
+            async fetchCatalog(options) {
+              const catalog = await claudeClient.fetchCatalog(options);
+              const modes = catalog.modes.filter(
+                (mode) => defaultModeId === "auto" || mode.id !== "auto",
+              );
+              return { ...catalog, modes, defaultModeId };
+            },
+            isAvailable: () => claudeClient.isAvailable(),
+          },
+        },
+      });
+      const manager = new AgentManager({
+        logger: createTestLogger(),
+        clients,
+        registry: agentStorage,
+      });
+      const service = createScheduleService({
+        paseoHome: tempDir,
+        logger: createTestLogger(),
+        agentManager: manager,
+        agentStorage,
+        providerSnapshotManager,
+        now: () => now,
+      });
+
+      try {
+        const created = await service.create({
+          prompt: "Respond with exactly hello",
+          cadence: { type: "every", everyMs: 60_000 },
+          target: {
+            type: "new-agent",
+            config: { provider: "claude", model: "test-model", cwd: tempDir },
+          },
+          maxRuns: 1,
+        });
+
+        now = new Date("2026-01-01T00:01:00.000Z");
+        await service.tick();
+
+        const inspected = await service.inspect(created.id);
+        expect(inspected.runs[0]?.error).toBeNull();
+        const agent = await agentStorage.get(inspected.runs[0]!.agentId!);
+        expect(agent?.lastModeId).toBe(expected);
+      } finally {
+        providerSnapshotManager.destroy();
+      }
+    },
+  );
 
   test("defaults OpenCode new-agent schedules to build plus auto accept", async () => {
     const createdConfigs: AgentSessionConfig[] = [];
