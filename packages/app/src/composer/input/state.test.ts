@@ -195,6 +195,28 @@ describe("dictation transcript behavior", () => {
       "submit:typed context spoken prompt",
     ]);
   });
+
+  it("keeps an auto-sent transcript in the composer when the send is held for a permission", () => {
+    const actions: string[] = [];
+
+    applyDictationTranscript("spoken prompt", {
+      value: "",
+      defaultSendBehavior: "interrupt",
+      isAgentRunning: true,
+      onQueue: undefined,
+      replaceText: (text) => actions.push(`replace:${text}`),
+      onSubmit: (payload) => actions.push(`submit:${payload.text}`),
+      attachments: [],
+      cwd: "/repo",
+      autoSend: true,
+      holdSend: (forceSend) => {
+        actions.push(`hold:${forceSend}`);
+        return true;
+      },
+    });
+
+    expect(actions).toEqual(["replace:spoken prompt", "hold:true"]);
+  });
 });
 
 describe("composer send behavior", () => {

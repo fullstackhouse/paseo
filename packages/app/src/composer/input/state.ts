@@ -101,6 +101,8 @@ interface DictationTranscriptContext {
   attachments: MessagePayload["attachments"];
   cwd: string;
   autoSend: boolean;
+  /** Same hold as a typed send: returning true leaves the transcript in the composer unsent. */
+  holdSend?: (forceSend: boolean) => boolean;
 }
 
 export function applyDictationTranscript(text: string, ctx: DictationTranscriptContext): void {
@@ -114,6 +116,8 @@ export function applyDictationTranscript(text: string, ctx: DictationTranscriptC
   }
 
   ctx.replaceText(nextValue);
+
+  if (ctx.holdSend?.(ctx.isAgentRunning)) return;
 
   if (ctx.defaultSendBehavior === "queue" && ctx.isAgentRunning && ctx.onQueue) {
     ctx.onQueue({ text: nextValue, attachments: ctx.attachments, cwd: ctx.cwd });
