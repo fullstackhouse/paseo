@@ -238,6 +238,8 @@ export const ko: TranslationResources = {
       pasteImageFailed: "이미지를 붙여넣지 못했습니다.",
       fileTooLarge: "{{fileName}}이(가) 너무 큽니다 (최대 {{size}})",
     },
+    permissionSendHeld:
+      "에이전트가 권한을 기다리고 있습니다. 위에서 응답하거나 다시 보내면 요청을 취소하고 메시지를 보냅니다.",
     clientCommands: {
       archiveAgent: "현재 에이전트 보관",
       freshDraft: "이 에이전트를 보관하고 새 초안을 시작합니다",

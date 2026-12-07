@@ -239,6 +239,8 @@ export const ptBR: TranslationResources = {
       pasteImageFailed: "Falha ao colar a imagem",
       fileTooLarge: "{{fileName}} é grande demais (máximo {{size}})",
     },
+    permissionSendHeld:
+      "O agente está aguardando sua permissão. Responda acima ou envie de novo para cancelar a solicitação e enviar sua mensagem.",
     clientCommands: {
       archiveAgent: "Arquivar o agente atual",
       freshDraft: "Arquivar este agente e iniciar um novo rascunho",

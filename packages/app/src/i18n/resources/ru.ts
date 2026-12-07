@@ -240,6 +240,8 @@ export const ru: TranslationResources = {
       pasteImageFailed: "Не удалось вставить изображение",
       fileTooLarge: "Файл {{fileName}} слишком большой (максимальный размер: {{size}})",
     },
+    permissionSendHeld:
+      "Агент ждёт вашего разрешения. Ответьте на запрос выше или отправьте ещё раз, чтобы отменить запрос и отправить сообщение.",
     clientCommands: {
       archiveAgent: "Архивировать текущего агента",
       freshDraft: "Архивировать этого агента и создать новый черновик",

@@ -199,6 +199,8 @@ export interface MessageInputProps {
    *  lives only in DEFAULT_CLIENT_SETTINGS. */
   defaultSendBehavior: "interrupt" | "steer" | "queue";
   sendShortcut: SendShortcut;
+  /** Runs before a send from the input. Returning true keeps the draft and skips the send. */
+  holdSend?: (forceSend: boolean) => boolean;
   /** Callback for queue button when agent is running */
   onQueue?: (payload: MessagePayload) => void;
   /** Optional handler used when submit button is in loading state. */
@@ -1181,6 +1183,7 @@ interface ResolvedMessageInputProps {
   value: string;
   onChangeText: (text: string) => void;
   onSubmit: (payload: MessagePayload) => void;
+  holdSend: ((forceSend: boolean) => boolean) | undefined;
   hasExternalContent: boolean;
   allowEmptySubmit: boolean;
   submitButtonAccessibilityLabel: string | undefined;
@@ -1230,6 +1233,7 @@ function resolveMessageInputProps(props: MessageInputProps): ResolvedMessageInpu
     value: props.value,
     onChangeText: props.onChangeText,
     onSubmit: props.onSubmit,
+    holdSend: props.holdSend,
     hasExternalContent: props.hasExternalContent ?? false,
     allowEmptySubmit: props.allowEmptySubmit ?? false,
     submitButtonAccessibilityLabel: props.submitButtonAccessibilityLabel,
@@ -1313,6 +1317,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       value,
       onChangeText,
       onSubmit,
+      holdSend,
       hasExternalContent,
       allowEmptySubmit,
       submitButtonAccessibilityLabel,
@@ -1600,9 +1605,19 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
           attachments,
           cwd,
           autoSend,
+          holdSend,
         });
       },
-      [replaceText, onSubmit, onQueue, attachments, cwd, isAgentRunning, defaultSendBehavior],
+      [
+        replaceText,
+        onSubmit,
+        onQueue,
+        attachments,
+        cwd,
+        isAgentRunning,
+        defaultSendBehavior,
+        holdSend,
+      ],
     );
 
     const handleDictationError = useCallback(
@@ -1797,6 +1812,12 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
 
     const handleSendMessage = useCallback(() => {
       const liveValue = textInputRef.current?.getText() ?? valueRef.current;
+      const hasContent = hasSendableComposerContent({
+        hasText: liveValue.trim().length > 0,
+        attachments,
+        hasExternalContent,
+      });
+      if (hasContent && holdSend?.(isAgentRunning)) return;
       if (!preserveHeightOnSubmit) {
         updateLiveTextPresence("");
       }
@@ -1816,6 +1837,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       allowEmptySubmit,
       attachments,
       cwd,
+      holdSend,
       onSubmit,
       isAgentRunning,
       hasExternalContent,
