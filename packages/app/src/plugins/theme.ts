@@ -16,6 +16,7 @@ export function toPluginTheme(theme: Theme): PluginTheme {
       statusWarning: theme.colors.statusWarning,
       statusDanger: theme.colors.statusDanger,
       attention: theme.colors.statusDotWarning,
+      statusMerged: theme.colors.statusMerged,
     },
   };
 }

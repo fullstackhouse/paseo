@@ -1511,6 +1511,7 @@ Paseo 的展示方式与 agent 提醒相同：没有打开的应用时发送手�
 | `theme.colors.statusSuccess`    | 成功反馈           | 成功消息和指示器                |
 | `theme.colors.statusWarning`    | 警告反馈           | 警告消息和指示器                |
 | `theme.colors.statusDanger`     | 失败文字           | 错误消息和破坏性操作的文字      |
+| `theme.colors.statusMerged`     | 已合并状态         | 已合并的 PR 图标（新版主机）    |
 | `layout.compact`                | 内边距和堆叠       | 在移动端和较窄的窗口中为 `true` |
 | `layout.platform`               | 特定于平台的行为   | `ios`、`android` 或 `web`       |
 
