@@ -3,7 +3,9 @@ import {
   applyDictationTranscript,
   computeCanStartDictation,
   type MessageInputEnterContext,
+  buildPendingPermissionKey,
   resolveActiveSendBehavior,
+  resolvePermissionSendHold,
   resolveComposerFramePhase,
   resolveComposerSurfacePresentation,
   resolveComposerSurfaceText,
@@ -200,6 +202,61 @@ describe("composer send behavior", () => {
     expect(resolveActiveSendBehavior("queue", true)).toBe("interrupt");
     expect(resolveActiveSendBehavior("queue", false)).toBe("queue");
     expect(resolveActiveSendBehavior("steer", true)).toBe("steer");
+  });
+
+  it("holds the first send into a turn waiting on a permission, then sends on the second", () => {
+    let held: string | null = null;
+    const press = (pending: string | null, forceSend = true) => {
+      const result = resolvePermissionSendHold({
+        forceSend,
+        pendingPermissionKey: pending,
+        heldPermissionKey: held,
+      });
+      held = result === "hold" ? pending : null;
+      return result;
+    };
+
+    expect(press("p1")).toBe("hold");
+    expect(press("p1")).toBe("send");
+    expect(press("p1")).toBe("hold");
+  });
+
+  it("asks again when a newer permission request replaces the one you confirmed", () => {
+    expect(
+      resolvePermissionSendHold({
+        forceSend: true,
+        pendingPermissionKey: "p2",
+        heldPermissionKey: "p1",
+      }),
+    ).toBe("hold");
+  });
+
+  it("sends straight away when no permission is pending or no turn is running", () => {
+    expect(
+      resolvePermissionSendHold({
+        forceSend: true,
+        pendingPermissionKey: null,
+        heldPermissionKey: null,
+      }),
+    ).toBe("send");
+    expect(
+      resolvePermissionSendHold({
+        forceSend: false,
+        pendingPermissionKey: "p1",
+        heldPermissionKey: null,
+      }),
+    ).toBe("send");
+  });
+
+  it("keys pending permissions by the agent they belong to", () => {
+    const pending = [
+      { agentId: "a", key: "k2" },
+      { agentId: "b", key: "k3" },
+      { agentId: "a", key: "k1" },
+    ];
+    expect(buildPendingPermissionKey(pending, "a")).toBe("k1|k2");
+    expect(buildPendingPermissionKey(pending, "c")).toBeNull();
+    expect(buildPendingPermissionKey(undefined, "a")).toBeNull();
   });
 
   function actions() {

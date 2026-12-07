@@ -241,6 +241,8 @@ export const ar: TranslationResources = {
       pasteImageFailed: "تعذر لصق الصورة",
       fileTooLarge: "{{fileName}} is too large (max {{size}})",
     },
+    permissionSendHeld:
+      "الوكيل ينتظر إذنك. أجب عليه في الأعلى، أو أرسل مرة أخرى لإلغاء الطلب وإرسال رسالتك.",
     clientCommands: {
       archiveAgent: "أرشفة الوكيل الحالي",
       freshDraft: "أرشفة هذا الوكيل وابدأ مسودة جديدة",

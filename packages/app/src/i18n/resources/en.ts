@@ -239,6 +239,8 @@ export const en = {
       pasteImageFailed: "Failed to paste image",
       fileTooLarge: "{{fileName}} is too large (max {{size}})",
     },
+    permissionSendHeld:
+      "The agent is waiting for your permission. Answer it above, or send again to cancel the request and send your message.",
     clientCommands: {
       archiveAgent: "Archive the current agent",
       freshDraft: "Archive this agent and start a fresh draft",

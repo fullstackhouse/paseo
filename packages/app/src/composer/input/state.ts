@@ -17,6 +17,38 @@ export function resolveActiveSendBehavior(
   return sendBehavior === "queue" && hasPendingPermission ? "interrupt" : sendBehavior;
 }
 
+/**
+ * Identifies the agent's pending permission requests, so a confirmation given for one set of
+ * requests does not carry over to a request that arrives later. Null when nothing is pending.
+ */
+export function buildPendingPermissionKey(
+  pendingPermissions: Iterable<{ agentId: string; key: string }> | undefined,
+  agentId: string,
+): string | null {
+  if (!pendingPermissions) return null;
+  const ids: string[] = [];
+  for (const permission of pendingPermissions) {
+    if (permission.agentId === agentId) ids.push(permission.key);
+  }
+  return ids.length > 0 ? ids.sort().join("|") : null;
+}
+
+/**
+ * Sending into a running turn while the agent waits for a permission cancels that request:
+ * interrupt cancels the turn, steer denies the request so the agent reads the message. A card
+ * that appears while you type is easy to wipe out by pressing Enter, so the first send is held
+ * and the composer asks you to answer the card first. Sending again for the same requests goes
+ * through.
+ */
+export function resolvePermissionSendHold(input: {
+  forceSend: boolean;
+  pendingPermissionKey: string | null;
+  heldPermissionKey: string | null;
+}): "hold" | "send" {
+  if (!input.forceSend || input.pendingPermissionKey === null) return "send";
+  return input.heldPermissionKey === input.pendingPermissionKey ? "send" : "hold";
+}
+
 interface ComposerSurfaceState {
   opacity: 0 | 1;
   pointerEvents: "auto" | "none";

@@ -244,6 +244,8 @@ export const fr: TranslationResources = {
       pasteImageFailed: "Impossible de coller l’image",
       fileTooLarge: "{{fileName}} est trop volumineux (maximum {{size}})",
     },
+    permissionSendHeld:
+      "L’agent attend votre autorisation. Répondez-y ci-dessus, ou envoyez à nouveau pour annuler la demande et envoyer votre message.",
     clientCommands: {
       archiveAgent: "Archiver l’agent actuel",
       freshDraft: "Archiver cet agent et démarrer un nouveau brouillon",

@@ -241,6 +241,8 @@ export const zhCN: TranslationResources = {
       pasteImageFailed: "无法粘贴图片",
       fileTooLarge: "{{fileName}} is too large (max {{size}})",
     },
+    permissionSendHeld:
+      "智能体正在等待你的授权。请在上方回复，或再次发送以取消该请求并发送你的消息。",
     clientCommands: {
       archiveAgent: "归档当前 Agent",
       freshDraft: "归档此 Agent 并开始新的草稿",

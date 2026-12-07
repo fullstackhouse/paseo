@@ -243,6 +243,8 @@ export const es: TranslationResources = {
       pasteImageFailed: "No se pudo pegar la imagen",
       fileTooLarge: "{{fileName}} is too large (max {{size}})",
     },
+    permissionSendHeld:
+      "El agente espera tu permiso. Respóndelo arriba o vuelve a enviar para cancelar la solicitud y enviar tu mensaje.",
     clientCommands: {
       archiveAgent: "Archivar el agente actual",
       freshDraft: "Archive este agente y comience un nuevo borrador",
