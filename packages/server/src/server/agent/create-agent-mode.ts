@@ -1,3 +1,4 @@
+import { getUnattendedModeId } from "@getpaseo/protocol/provider-manifest";
 import {
   AGENT_MODE_PERMISSION_TIERS,
   type AgentCreateConfigParent,
@@ -21,6 +22,12 @@ export interface ResolveCreateAgentModeInput {
   // Target provider's own unattended mode id, if it has one. Used to bridge
   // unattended parents into unattended children across providers.
   targetUnattendedMode: string | undefined;
+  // Target provider's default mode, used when nothing is requested and there is no parent,
+  // so the new agent starts as the app's new-agent form would start it. Skipped when it isn't
+  // one of `availableModes` or is one of `unattendedModes`.
+  defaultMode?: string;
+  // Every target mode that runs tools without asking. Never chosen as a fallback.
+  unattendedModes?: string[];
 }
 
 function listModes(modes: string[] | undefined): string {
@@ -57,10 +64,10 @@ export function resolveAndValidateCreateAgentMode(
   }
 
   if (!parent) {
-    if (input.unattended && input.targetUnattendedMode !== undefined) {
+    if (input.unattended) {
       return input.targetUnattendedMode;
     }
-    return undefined;
+    return resolveProviderDefaultMode(input);
   }
 
   if (parent.provider === targetProvider) {
@@ -83,6 +90,14 @@ export function resolveAndValidateCreateAgentMode(
   );
 }
 
+function resolveProviderDefaultMode(input: ResolveCreateAgentModeInput): string | undefined {
+  const { defaultMode, availableModes, unattendedModes } = input;
+  if (defaultMode === undefined || !availableModes?.includes(defaultMode)) {
+    return undefined;
+  }
+  return unattendedModes?.includes(defaultMode) ? undefined : defaultMode;
+}
+
 export function resolveDefaultAgentCreateConfig(
   input: ResolveAgentCreateConfigInput,
 ): ResolveAgentCreateConfigResult {
@@ -95,6 +110,8 @@ export function resolveDefaultAgentCreateConfig(
       unattended: input.unattended,
       availableModes: availableModeIds,
       targetUnattendedMode: input.availableModes?.find(isUnattendedMode)?.id,
+      defaultMode: input.defaultModeId,
+      unattendedModes: listUnattendedModes(input),
     }),
     providerOptions: input.providerOptions,
   };
@@ -257,6 +274,17 @@ export function checkModeCeiling(
     allowed: false,
     reason: `Agent caller in constrained mode '${formatModePrivilegeLabel(caller)}' (${caller.provider}) cannot switch to unclassified mode '${target.modeId}' (${target.provider})`,
   };
+}
+
+// Live catalogs can leave `isUnattended` off a mode (Claude's and Codex's do), so the
+// provider manifest's unattended mode counts too.
+function listUnattendedModes(input: ResolveAgentCreateConfigInput): string[] {
+  const flagged =
+    input.availableModes
+      ?.filter((mode) => isUnattendedMode(mode) || resolveModePermissionTier(mode) === "dangerous")
+      .map((mode) => mode.id) ?? [];
+  const known = getUnattendedModeId(input.provider);
+  return known === undefined ? flagged : [...flagged, known];
 }
 
 function isUnattendedMode(mode: AgentMode): boolean {
