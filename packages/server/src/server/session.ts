@@ -5610,6 +5610,7 @@ export class Session {
           env,
           provisionalTitle,
           firstAgentContext,
+          ...(msg.callerAgentId ? { callerAgentId: msg.callerAgentId } : {}),
         },
       );
       createdAgentId = snapshot.id;

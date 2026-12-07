@@ -182,6 +182,41 @@ test("session create applies the resolved mode from the provider create config",
   );
 });
 
+test("session create tells the provider config whether a caller agent created it", async () => {
+  const snapshot = {
+    id: "agent-1",
+    provider: "claude",
+    cwd: "/tmp/paseo-create-test",
+    runtimeInfo: null,
+  } as ManagedAgent;
+  const stub = createProviderSnapshotManagerStub();
+  const dependencies: Parameters<typeof createAgentCommand>[0] = {
+    agentManager: {
+      createAgent: vi.fn(async () => snapshot),
+      getAgent: vi.fn(() => snapshot),
+    } as unknown as Parameters<typeof createAgentCommand>[0]["agentManager"],
+    agentStorage: {} as Parameters<typeof createAgentCommand>[0]["agentStorage"],
+    logger: createTestLogger(),
+    providerSnapshotManager: stub.manager,
+  };
+  const input = {
+    kind: "session" as const,
+    config: { provider: "claude", cwd: "/tmp/paseo-create-test" },
+    workspaceId: "ws-create-test",
+    labels: {},
+    provisionalTitle: null,
+    firstAgentContext: { attachments: [] },
+  };
+
+  await createAgentCommand(dependencies, input);
+  await createAgentCommand(dependencies, { ...input, callerAgentId: "owner-agent" });
+
+  expect(stub.resolveCreateConfig.mock.calls.map(([call]) => call.hasCaller)).toEqual([
+    false,
+    true,
+  ]);
+});
+
 test("mcp create accepts provider-only internal input and leaves model undefined", async () => {
   const snapshot = {
     id: "agent-1",
