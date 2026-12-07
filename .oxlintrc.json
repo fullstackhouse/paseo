@@ -3,7 +3,7 @@
   "options": {
     "typeAware": false
   },
-  "ignorePatterns": [".dev/**", ".ai/prototypes/**"],
+  "ignorePatterns": [".dev/**", ".ai/prototypes/**", ".github/scripts/dp3-fix-gate.mjs"],
   "plugins": ["react", "react-perf", "unicorn", "typescript", "oxc", "import", "promise"],
   "jsPlugins": ["./scripts/oxlint/paseo-plugin.mjs"],
   "categories": {
