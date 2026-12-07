@@ -18,6 +18,7 @@
     "**/*.icon/**",
     "packages/react-native-enriched-markdown/**",
     ".ai/prototypes/**",
-    "docs/specs/*-ui-map.md"
+    "docs/specs/*-ui-map.md",
+    ".github/scripts/dp3-fix-gate.mjs"
   ]
 }
