@@ -352,6 +352,8 @@ export const ja: TranslationResources = {
       switchingNextMessage: "次のメッセージで {{provider}} に切り替えます",
       switchingAfterTurn: "このターン終了後に {{provider}} に切り替えます",
     },
+    permissionSendHeld:
+      "エージェントが許可を待っています。上で回答するか、もう一度送信するとリクエストを取り消してメッセージを送信します。",
     clientCommands: {
       archiveAgent: "現在のエージェントをアーカイブ",
       freshDraft: "このエージェントをアーカイブして新しい下書きを開始",

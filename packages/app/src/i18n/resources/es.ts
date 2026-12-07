@@ -352,6 +352,8 @@ export const es: TranslationResources = {
       switchingNextMessage: "Cambiando a {{provider}} en el próximo mensaje",
       switchingAfterTurn: "Se cambiará a {{provider}} después de este turno",
     },
+    permissionSendHeld:
+      "El agente espera tu permiso. Respóndelo arriba o vuelve a enviar para cancelar la solicitud y enviar tu mensaje.",
     clientCommands: {
       archiveAgent: "Archivar el agente actual",
       freshDraft: "Archive este agente y comience un nuevo borrador",

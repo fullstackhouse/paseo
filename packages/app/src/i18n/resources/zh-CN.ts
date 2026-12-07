@@ -349,6 +349,8 @@ export const zhCN: TranslationResources = {
       switchingNextMessage: "下一条消息将切换到 {{provider}}",
       switchingAfterTurn: "本轮结束后将切换到 {{provider}}",
     },
+    permissionSendHeld:
+      "智能体正在等待你的授权。请在上方回复，或再次发送以取消该请求并发送你的消息。",
     clientCommands: {
       archiveAgent: "归档当前 Agent",
       freshDraft: "归档此 Agent 并开始新的草稿",

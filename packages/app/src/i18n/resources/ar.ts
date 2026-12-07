@@ -357,6 +357,8 @@ export const ar: TranslationResources = {
       switchingNextMessage: "التبديل إلى {{provider}} في الرسالة التالية",
       switchingAfterTurn: "سيتم التبديل إلى {{provider}} بعد هذا الدور",
     },
+    permissionSendHeld:
+      "الوكيل ينتظر إذنك. أجب عليه في الأعلى، أو أرسل مرة أخرى لإلغاء الطلب وإرسال رسالتك.",
     clientCommands: {
       archiveAgent: "أرشفة الوكيل الحالي",
       freshDraft: "أرشفة هذا الوكيل وابدأ مسودة جديدة",

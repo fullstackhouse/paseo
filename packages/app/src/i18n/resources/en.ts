@@ -347,6 +347,8 @@ export const en = {
       switchingNextMessage: "Switching to {{provider}} on next message",
       switchingAfterTurn: "Will switch to {{provider}} after this turn",
     },
+    permissionSendHeld:
+      "The agent is waiting for your permission. Answer it above, or send again to cancel the request and send your message.",
     clientCommands: {
       archiveAgent: "Archive the current agent",
       freshDraft: "Archive this agent and start a fresh draft",
