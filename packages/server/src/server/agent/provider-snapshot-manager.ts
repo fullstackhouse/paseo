@@ -37,7 +37,7 @@ import {
   shutdownAgentClients,
   type ProviderDefinition,
 } from "./provider-registry.js";
-import { BUILTIN_PROVIDER_IDS } from "@getpaseo/protocol/provider-manifest";
+import { BUILTIN_PROVIDER_IDS, getUnattendedModeId } from "@getpaseo/protocol/provider-manifest";
 import { applyMutableProviderConfigToOverrides } from "../daemon-config-store.js";
 import {
   formatProviderDiagnostic,
@@ -164,7 +164,7 @@ export interface ResolveProviderCreateConfigOptions {
   providerOptions: ProviderOptions | undefined;
   parent: ManagedAgent | null;
   /** A caller agent created this one without being passed as `parent`; it keeps the provider's own default. */
-  hasCaller?: boolean;
+  hasCaller: boolean;
   unattended: boolean;
 }
 
@@ -596,8 +596,32 @@ export class ProviderSnapshotManager {
       parent,
       unattended: input.unattended || parent?.isUnattended === true,
       availableModes: entry.modes ?? [],
-      defaultModeId: parent || input.hasCaller ? undefined : (entry.defaultModeId ?? undefined),
+      defaultModeId:
+        parent || input.hasCaller
+          ? undefined
+          : this.safeDefaultModeId(input.provider, entry.defaultModeId),
     });
+  }
+
+  // A provider that extends another (`extends: claude`) has no manifest entry of its own, so its
+  // unattended mode is looked up on every provider it derives from.
+  private safeDefaultModeId(
+    provider: string,
+    defaultModeId: string | null | undefined,
+  ): string | undefined {
+    if (!defaultModeId) {
+      return undefined;
+    }
+    const seen = new Set<string>();
+    let current: string | undefined = provider;
+    while (current !== undefined && !seen.has(current)) {
+      if (getUnattendedModeId(current) === defaultModeId) {
+        return undefined;
+      }
+      seen.add(current);
+      current = this.generation.definitions[current]?.derivedFromProviderId ?? undefined;
+    }
+    return defaultModeId;
   }
 
   async getProviderDiagnostic(provider: AgentProvider): Promise<ProviderDiagnosticResult> {

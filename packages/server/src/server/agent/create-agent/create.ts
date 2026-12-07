@@ -413,6 +413,7 @@ async function resolveMcpProviderCreateConfig(params: {
     requestedMode: params.input.mode ?? passthroughConfig?.modeId,
     providerOptions: mergeMcpProviderOptions(params.input),
     parent: params.parentAgent,
+    hasCaller: params.parentAgent !== null,
     unattended: params.input.unattended ?? false,
   });
 }

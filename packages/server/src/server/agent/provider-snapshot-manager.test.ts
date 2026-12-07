@@ -1537,6 +1537,7 @@ describe("ProviderSnapshotManager public surface", () => {
       requestedMode: undefined,
       providerOptions: undefined,
       parent: null,
+      hasCaller: false,
       unattended: false,
     };
     try {
@@ -1548,6 +1549,53 @@ describe("ProviderSnapshotManager public surface", () => {
         modeId: undefined,
         providerOptions: undefined,
       });
+    } finally {
+      manager.destroy();
+    }
+  });
+
+  test("resolveCreateConfig never defaults a provider extending claude to its bypass mode", async () => {
+    const modes: AgentMode[] = [
+      { id: "default", label: "Always Ask" },
+      { id: "auto", label: "Auto mode" },
+      { id: "bypassPermissions", label: "Bypass" },
+    ];
+    const manager = new ProviderSnapshotManager({
+      logger: createTestLogger(),
+      providerOverrides: {
+        codex: { enabled: false },
+        copilot: { enabled: false },
+        opencode: { enabled: false },
+        pi: { enabled: false },
+        "zai-claude": { extends: "claude", label: "ZAI", enabled: true },
+      },
+      extraClients: {
+        "zai-claude": createExtraClient("zai-claude", {
+          async isAvailable() {
+            return true;
+          },
+          async fetchCatalog() {
+            return {
+              models: [] as AgentModelDefinition[],
+              modes,
+              defaultModeId: "bypassPermissions",
+            };
+          },
+        }),
+      },
+    });
+    try {
+      await expect(
+        manager.resolveCreateConfig({
+          cwd: "/tmp/project",
+          provider: "zai-claude",
+          requestedMode: undefined,
+          providerOptions: undefined,
+          parent: null,
+          hasCaller: false,
+          unattended: false,
+        }),
+      ).resolves.toEqual({ modeId: undefined, providerOptions: undefined });
     } finally {
       manager.destroy();
     }
