@@ -74,7 +74,6 @@ import FileText from "lucide-react-native/icons/file-text";
 import GitPullRequest from "lucide-react-native/icons/git-pull-request";
 import ImageIcon from "lucide-react-native/icons/image";
 import ClipboardPaste from "lucide-react-native/icons/clipboard-paste";
-import ImagePlus from "lucide-react-native/icons/image-plus";
 import Camera from "lucide-react-native/icons/camera";
 import Paperclip from "lucide-react-native/icons/paperclip";
 import * as Clipboard from "expo-clipboard";
@@ -210,7 +209,6 @@ import { getForgePresentation } from "@/git/forge";
 import { ForgeBrandIcon } from "@/git/forge-icon";
 import { useComposerForgeAutoAttach } from "./forge-auto-attach";
 import { readClipboardImage } from "./clipboard-image";
-import { useClipboardImageOffer } from "./use-clipboard-image-offer";
 import { normalizeNativePastedImages, type NativePastedFile } from "./native-pasted-image";
 import { PluginResourceAttachmentPill, usePluginAttachmentPicker } from "@/plugins";
 import { resolveClientSlashCommand, type ClientSlashCommand } from "@/client-slash-commands";
@@ -404,7 +402,6 @@ interface RenderAttachmentTrayArgs {
   isComposerLocked: boolean;
   handleOpenAttachment: (attachment: ComposerAttachment) => void;
   handleRemoveAttachment: (index: number) => void;
-  clipboardImageOffer: ReactElement | null;
   labels: {
     openImage: string;
     removeImage: string;
@@ -422,14 +419,12 @@ function renderAttachmentTray(args: RenderAttachmentTrayArgs): ReactElement | nu
     isComposerLocked,
     handleOpenAttachment,
     handleRemoveAttachment,
-    clipboardImageOffer,
     labels,
   } = args;
   const hasPills = selectedAttachments.some((attachment) => attachment.kind !== "quote");
-  if (!hasPills && pendingFiles.length === 0 && !clipboardImageOffer) return null;
+  if (!hasPills && pendingFiles.length === 0) return null;
   return (
     <View style={styles.attachmentTray} testID="composer-attachment-tray">
-      {clipboardImageOffer}
       {selectedAttachments.map((attachment, index) =>
         renderComposerAttachmentPill({
           serverId,
@@ -1907,11 +1902,6 @@ function ComposerContentImpl({
     addImages(newImages);
   }, [addImages, pickImages]);
 
-  // Web and desktop paste with Cmd/Ctrl+V: a browser can't check the clipboard without a prompt.
-  const clipboardImageOffer = useClipboardImageOffer(isNative && !readOnly);
-  const dismissClipboardImageOffer = clipboardImageOffer.offer.dismiss;
-  const pasteClipboardImageOffer = clipboardImageOffer.offer.paste;
-
   const handleTakePhoto = useCallback(async () => {
     try {
       const newImages = await pickAndPersistImages({
@@ -1939,38 +1929,11 @@ function ComposerContentImpl({
         return;
       }
       addImages(newImages);
-      dismissClipboardImageOffer();
     } catch (error) {
       console.error("[Composer] Failed to paste clipboard image:", error);
       toastErrorRef.current(t("composer.errors.pasteImageFailed"));
     }
-  }, [addImages, dismissClipboardImageOffer, t]);
-
-  const handlePressOfferedImage = useCallback(() => {
-    void pasteClipboardImageOffer(handlePasteImage);
-  }, [handlePasteImage, pasteClipboardImageOffer]);
-  const isClipboardImageOfferShown = clipboardImageOffer.isOffered && !isComposerLocked;
-  const clipboardImageOfferPill = useMemo(
-    () =>
-      isClipboardImageOfferShown ? (
-        <AttachmentPill
-          variant="offer"
-          onOpen={handlePressOfferedImage}
-          onRemove={dismissClipboardImageOffer}
-          openAccessibilityLabel={t("composer.attachments.pasteClipboardImage")}
-          removeAccessibilityLabel={t("composer.attachments.dismissClipboardImage")}
-          testID="composer-clipboard-image-offer"
-        >
-          <AttachmentLabel
-            variant="offer"
-            icon={clipboardImageOfferIcon}
-            title={t("composer.attachments.pasteImage")}
-            subtitle={t("composer.attachments.clipboardImageSource")}
-          />
-        </AttachmentPill>
-      ) : null,
-    [isClipboardImageOfferShown, handlePressOfferedImage, dismissClipboardImageOffer, t],
-  );
+  }, [addImages, t]);
 
   const handleNativePasteImages = useCallback(
     (files: readonly NativePastedFile[]) => {
@@ -1999,7 +1962,6 @@ function ComposerContentImpl({
         .then((newImages) => {
           if (newImages.length > 0) {
             addImages(newImages);
-            dismissClipboardImageOffer();
           }
           return undefined;
         })
@@ -2011,7 +1973,7 @@ function ComposerContentImpl({
           setPendingNativeImagePastes((pending) => Math.max(0, pending - 1));
         });
     },
-    [addImages, dismissClipboardImageOffer, t],
+    [addImages, t],
   );
 
   const uploadSelectedFiles = useCallback(
@@ -2533,7 +2495,6 @@ function ComposerContentImpl({
         isComposerLocked,
         handleOpenAttachment,
         handleRemoveAttachment,
-        clipboardImageOffer: clipboardImageOfferPill,
         labels: {
           openImage: t("composer.attachments.openImage"),
           removeImage: t("composer.attachments.removeImage"),
@@ -2545,7 +2506,6 @@ function ComposerContentImpl({
         },
       }),
     [
-      clipboardImageOfferPill,
       handleOpenAttachment,
       handleRemoveAttachment,
       isComposerLocked,
@@ -2997,7 +2957,6 @@ const ThemedPaperclip = withUnistyles(Paperclip);
 const ThemedCamera = withUnistyles(Camera);
 const ThemedImageIcon = withUnistyles(ImageIcon);
 const ThemedClipboardPaste = withUnistyles(ClipboardPaste);
-const ThemedImagePlus = withUnistyles(ImagePlus);
 const ThemedFileText = withUnistyles(FileText);
 const iconForegroundMapping = (theme: Theme) => ({ color: theme.colors.foreground });
 const iconForegroundMutedMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
@@ -3015,10 +2974,6 @@ const githubIssuePillIcon = (
   <ThemedCircleDot size={ICON_SIZE.sm} uniProps={iconForegroundMutedMapping} />
 );
 const filePillIcon = <ThemedFileText size={ICON_SIZE.sm} uniProps={iconForegroundMutedMapping} />;
-
-const clipboardImageOfferIcon = (
-  <ThemedImagePlus size={ICON_SIZE.md} uniProps={iconForegroundMutedMapping} />
-);
 
 const pendingFilePillIcon = (
   <ThemedAttachmentSpinner size={18} uniProps={iconForegroundMutedMapping} />
