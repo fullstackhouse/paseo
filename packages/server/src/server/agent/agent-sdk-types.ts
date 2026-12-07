@@ -172,6 +172,8 @@ export interface ResolveAgentCreateConfigInput {
   parent: AgentCreateConfigParent | null;
   unattended: boolean;
   availableModes: AgentMode[] | undefined;
+  /** The provider's default mode, for a creation with no parent and no caller agent. */
+  defaultModeId?: string;
 }
 
 export interface ResolveAgentCreateConfigResult {

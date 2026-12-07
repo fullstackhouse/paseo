@@ -163,6 +163,8 @@ export interface ResolveProviderCreateConfigOptions {
   requestedMode: string | undefined;
   providerOptions: ProviderOptions | undefined;
   parent: ManagedAgent | null;
+  /** A caller agent created this one without being passed as `parent`; it keeps the provider's own default. */
+  hasCaller?: boolean;
   unattended: boolean;
 }
 
@@ -594,6 +596,7 @@ export class ProviderSnapshotManager {
       parent,
       unattended: input.unattended || parent?.isUnattended === true,
       availableModes: entry.modes ?? [],
+      defaultModeId: parent || input.hasCaller ? undefined : (entry.defaultModeId ?? undefined),
     });
   }
 

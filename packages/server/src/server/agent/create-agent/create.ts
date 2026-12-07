@@ -82,6 +82,8 @@ export interface CreateAgentFromSessionInput {
   env?: Record<string, string>;
   provisionalTitle: string | null;
   firstAgentContext: FirstAgentContext;
+  /** The agent that asked for this one. Its mode isn't inherited. */
+  callerAgentId?: string;
 }
 
 export interface CreateAgentFromMcpInput {
@@ -252,6 +254,7 @@ async function resolveSessionCreateAgent(
     requestedMode: builtSessionConfig.modeId,
     providerOptions: builtSessionConfig.providerOptions,
     parent: null,
+    hasCaller: input.callerAgentId !== undefined,
     unattended: false,
   });
   const sessionConfig: AgentSessionConfig = {

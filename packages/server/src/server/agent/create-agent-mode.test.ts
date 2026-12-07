@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { resolveAndValidateCreateAgentMode } from "./create-agent-mode.js";
+import type { AgentMode } from "./agent-sdk-types.js";
+import {
+  resolveAndValidateCreateAgentMode,
+  resolveDefaultAgentCreateConfig,
+} from "./create-agent-mode.js";
 
 const CLAUDE_MODES = ["default", "acceptEdits", "plan", "bypassPermissions"];
+const CLAUDE_MODES_WITH_AUTO = ["plan", "default", "acceptEdits", "auto", "bypassPermissions"];
 const OPENCODE_MODES = ["build", "plan"];
 const CODEX_MODES = ["auto", "full-access"];
 
@@ -209,5 +214,150 @@ describe("resolveAndValidateCreateAgentMode", () => {
       targetUnattendedMode: "full-access",
     });
     expect(resolved).toBe("auto");
+  });
+
+  describe("provider default mode", () => {
+    it("uses the provider default when no mode and no parent", () => {
+      const resolved = resolveAndValidateCreateAgentMode({
+        requestedMode: undefined,
+        targetProvider: "claude",
+        parent: null,
+        unattended: false,
+        availableModes: CLAUDE_MODES_WITH_AUTO,
+        defaultMode: "auto",
+        unattendedModes: ["bypassPermissions"],
+      });
+      expect(resolved).toBe("auto");
+    });
+
+    it("never falls back to a default that skips permissions", () => {
+      const resolved = resolveAndValidateCreateAgentMode({
+        requestedMode: undefined,
+        targetProvider: "claude",
+        parent: null,
+        unattended: false,
+        availableModes: CLAUDE_MODES_WITH_AUTO,
+        defaultMode: "bypassPermissions",
+        unattendedModes: ["bypassPermissions"],
+      });
+      expect(resolved).toBeUndefined();
+    });
+
+    it("ignores a default the provider does not offer", () => {
+      const resolved = resolveAndValidateCreateAgentMode({
+        requestedMode: undefined,
+        targetProvider: "claude",
+        parent: null,
+        unattended: false,
+        availableModes: CLAUDE_MODES,
+        defaultMode: "auto",
+      });
+      expect(resolved).toBeUndefined();
+    });
+
+    it("lets an explicit mode win over the provider default", () => {
+      const resolved = resolveAndValidateCreateAgentMode({
+        requestedMode: "plan",
+        targetProvider: "claude",
+        parent: null,
+        unattended: false,
+        availableModes: CLAUDE_MODES_WITH_AUTO,
+        defaultMode: "auto",
+      });
+      expect(resolved).toBe("plan");
+    });
+
+    it("keeps inheriting the parent's mode over the provider default", () => {
+      const resolved = resolveAndValidateCreateAgentMode({
+        requestedMode: undefined,
+        targetProvider: "claude",
+        parent: agentParent("claude", "default"),
+        unattended: false,
+        availableModes: CLAUDE_MODES_WITH_AUTO,
+        defaultMode: "auto",
+      });
+      expect(resolved).toBe("default");
+    });
+
+    it("keeps a same-provider parent without a mode on the provider's own default", () => {
+      const resolved = resolveAndValidateCreateAgentMode({
+        requestedMode: undefined,
+        targetProvider: "claude",
+        parent: agentParent("claude", null),
+        unattended: false,
+        availableModes: CLAUDE_MODES_WITH_AUTO,
+        defaultMode: "auto",
+      });
+      expect(resolved).toBeUndefined();
+    });
+
+    it("leaves unattended creation without an unattended mode as it was", () => {
+      const resolved = resolveAndValidateCreateAgentMode({
+        requestedMode: undefined,
+        targetProvider: "claude",
+        parent: null,
+        unattended: true,
+        availableModes: CLAUDE_MODES_WITH_AUTO,
+        defaultMode: "auto",
+        targetUnattendedMode: undefined,
+      });
+      expect(resolved).toBeUndefined();
+    });
+  });
+});
+
+describe("resolveDefaultAgentCreateConfig", () => {
+  function modes(ids: string[], unattended: string[] = []): AgentMode[] {
+    return ids.map((id) => ({ id, label: id, isUnattended: unattended.includes(id) || undefined }));
+  }
+
+  function resolveWithoutParent(
+    provider: string,
+    availableModes: AgentMode[],
+    defaultModeId: string | undefined,
+  ) {
+    return resolveDefaultAgentCreateConfig({
+      provider,
+      requestedMode: undefined,
+      providerOptions: undefined,
+      parent: null,
+      unattended: false,
+      availableModes,
+      defaultModeId,
+    }).modeId;
+  }
+
+  it("starts a Claude agent without a mode or parent in auto", () => {
+    expect(resolveWithoutParent("claude", modes(CLAUDE_MODES_WITH_AUTO), "auto")).toBe("auto");
+  });
+
+  it("starts a Claude agent on Bedrock or Vertex in default, where auto is unavailable", () => {
+    expect(resolveWithoutParent("claude", modes(CLAUDE_MODES), "default")).toBe("default");
+  });
+
+  it("refuses a default the provider flags as unattended", () => {
+    expect(resolveWithoutParent("omp", modes(["full", "write"], ["full"]), "full")).toBeUndefined();
+  });
+
+  it("refuses a provider's known unattended mode even when its catalog leaves the flag off", () => {
+    expect(
+      resolveWithoutParent("claude", modes(CLAUDE_MODES_WITH_AUTO), "bypassPermissions"),
+    ).toBeUndefined();
+    expect(
+      resolveWithoutParent("codex", modes(["auto", "auto-review", "full-access"]), "full-access"),
+    ).toBeUndefined();
+  });
+
+  it("keeps the parent's mode when there is a parent", () => {
+    const resolved = resolveDefaultAgentCreateConfig({
+      provider: "claude",
+      requestedMode: undefined,
+      providerOptions: undefined,
+      parent: agentParent("claude", "default"),
+      unattended: false,
+      availableModes: modes(CLAUDE_MODES_WITH_AUTO),
+      defaultModeId: "auto",
+    });
+    expect(resolved.modeId).toBe("default");
   });
 });
