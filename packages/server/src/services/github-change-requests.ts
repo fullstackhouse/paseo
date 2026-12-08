@@ -12,7 +12,7 @@ export const GITHUB_POLL_CHECK_CONTEXT_FIELDS = `
   __typename
   ... on CheckRun {
     id databaseId name status conclusion detailsUrl startedAt completedAt
-    checkSuite { workflowRun { databaseId workflow { name } } }
+    checkSuite { workflowRun { databaseId event workflow { name } } }
   }
   ... on StatusContext { id context state targetUrl createdAt }
 `;
@@ -106,7 +106,11 @@ const runIdentitySchema = z.object({
   checkSuite: z
     .object({
       workflowRun: z
-        .object({ databaseId: z.number(), workflow: z.object({ name: z.string() }) })
+        .object({
+          databaseId: z.number(),
+          event: z.string(),
+          workflow: z.object({ name: z.string() }),
+        })
         .nullable(),
     })
     .nullish(),
@@ -114,7 +118,7 @@ const runIdentitySchema = z.object({
 
 export interface RolledUpCheck {
   check: ChangeRequestSnapshot["checks"][number];
-  /** Workflow and job name, or null for status contexts and checks outside a workflow run. */
+  /** Workflow, triggering event and job name, or null for status contexts and checks outside a workflow run. */
   job: string | null;
   run: number | null;
   /** Counts toward GitHub's FAILURE rollup: a failure, or a cancelled job. */
@@ -128,7 +132,9 @@ function rolledUpCheck(node: unknown): RolledUpCheck {
   const workflowRun = run.data.checkSuite?.workflowRun;
   return {
     check,
-    job: workflowRun ? JSON.stringify([workflowRun.workflow.name, run.data.name]) : null,
+    job: workflowRun
+      ? JSON.stringify([workflowRun.workflow.name, workflowRun.event, run.data.name])
+      : null,
     run: workflowRun?.databaseId ?? null,
     failing:
       run.data.status === "COMPLETED" &&
@@ -139,8 +145,9 @@ function rolledUpCheck(node: unknown): RolledUpCheck {
 /**
  * The checks GitHub's PR page shows, and their state. A commit's rollup keeps every workflow run, so a workflow with
  * `cancel-in-progress` that two PR events start leaves the first run's job CANCELLED beside the second's result,
- * and GitHub's rollup state says FAILURE for checks that all passed. Per workflow and job name only the newest
- * run's job stays; GitHub's state is recomputed only when it said FAILURE and a replaced job was dropped.
+ * and GitHub's rollup state says FAILURE for checks that all passed. Per workflow, triggering event and job name
+ * only the newest run's job stays (a push run and a pull_request run of one workflow are separate checks, as on
+ * GitHub); GitHub's state is recomputed only when it said FAILURE and a replaced job was dropped.
  */
 export function settleRollup(
   rollupState: string | null,

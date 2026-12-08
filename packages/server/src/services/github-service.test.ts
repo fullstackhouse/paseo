@@ -5652,60 +5652,76 @@ it("reads a PR once with details and no activity", async () => {
   }
 });
 
-it("ignores a job a newer run of its workflow replaced", async () => {
+describe("a job a newer run of its workflow replaced", () => {
   const pageInfo = { hasNextPage: false, endCursor: null };
-  const job = (id: string, name: string, conclusion: string, run: number) => ({
+  const job = (
+    id: string,
+    name: string,
+    conclusion: string,
+    run: number,
+    event = "pull_request",
+  ) => ({
     __typename: "CheckRun",
     id,
     name,
     status: "COMPLETED",
     conclusion,
     detailsUrl: `https://github.com/acme/widgets/actions/runs/${run}`,
-    checkSuite: { workflowRun: { databaseId: run, workflow: { name: "Auto-merge" } } },
+    checkSuite: { workflowRun: { databaseId: run, event, workflow: { name: "CI" } } },
   });
-  const runner = createRunner([
-    batchPollStatusJson({
-      rateLimit: {
-        limit: 5000,
-        remaining: 4900,
-        resetAt: new Date(Date.now() + 100_000).toISOString(),
-      },
-      request0: {
-        pullRequest: {
-          state: "OPEN",
-          headRefOid: "abc",
-          reviewDecision: "REVIEW_REQUIRED",
-          number: 41,
-          title: "Fix the login redirect",
-          isDraft: false,
-          mergeable: "MERGEABLE",
-          statusCheckRollup: {
-            state: "FAILURE",
-            contexts: {
-              nodes: [
-                job("old", "automerge", "CANCELLED", 7),
-                job("new", "automerge", "SKIPPED", 8),
-                job("build", "build", "SUCCESS", 8),
-              ],
-              pageInfo,
-            },
+  async function readRollup(nodes: ReturnType<typeof job>[]) {
+    const runner = createRunner([
+      batchPollStatusJson({
+        rateLimit: {
+          limit: 5000,
+          remaining: 4900,
+          resetAt: new Date(Date.now() + 100_000).toISOString(),
+        },
+        request0: {
+          pullRequest: {
+            state: "OPEN",
+            headRefOid: "abc",
+            reviewDecision: "REVIEW_REQUIRED",
+            number: 41,
+            title: "Fix the login redirect",
+            isDraft: false,
+            mergeable: "MERGEABLE",
+            statusCheckRollup: { state: "FAILURE", contexts: { nodes, pageInfo } },
           },
         },
-      },
-    }),
-  ]);
-  const service = createGitHubService({ runner: runner.runner, resolveGhPath: async () => "gh" });
-  try {
-    const url = "https://github.com/acme/widgets/pull/41";
-    const result = (await service.changeRequests.read!([url])).get(url);
-    expect(result).toMatchObject({ checksState: "passed" });
-    expect(result && "checks" in result ? result.checks.map((check) => check.id) : []).toEqual([
-      "new",
-      "build",
+      }),
     ]);
-  } finally {
-    service.dispose?.();
+    const service = createGitHubService({ runner: runner.runner, resolveGhPath: async () => "gh" });
+    try {
+      const url = "https://github.com/acme/widgets/pull/41";
+      const result = (await service.changeRequests.read!([url])).get(url);
+      return {
+        checksState: result && "checksState" in result ? result.checksState : null,
+        ids: result && "checks" in result ? result.checks.map((check) => check.id) : [],
+      };
+    } finally {
+      service.dispose?.();
+    }
   }
+
+  it("is ignored", async () => {
+    expect(
+      await readRollup([
+        job("old", "automerge", "CANCELLED", 7),
+        job("new", "automerge", "SKIPPED", 8),
+        job("build", "build", "SUCCESS", 8),
+      ]),
+    ).toEqual({ checksState: "passed", ids: ["new", "build"] });
+  });
+
+  it("is not a run another event started", async () => {
+    expect(
+      await readRollup([
+        job("push", "build", "FAILURE", 7, "push"),
+        job("pr", "build", "SUCCESS", 8),
+      ]),
+    ).toEqual({ checksState: "failed", ids: ["push", "pr"] });
+  });
 });
 
 it("reads review facts for every PR, deployments only where asked, and reports the cost", async () => {
