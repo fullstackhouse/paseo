@@ -3,6 +3,7 @@ import type { ProviderSnapshotEntry } from "@getpaseo/protocol/agent-types";
 import { MAX_FORK_CONTEXT_CHARS } from "@getpaseo/protocol/fork-context-limits";
 import {
   canForkOnAnotherHost,
+  resolveForkHostHandoff,
   CONTEXT_CHAR_LIMIT,
   deriveContinueRequestKey,
   listDestinationHosts,
@@ -70,6 +71,29 @@ describe("canForkOnAnotherHost", () => {
   it("hides the target with one host and shows it with two", () => {
     expect(canForkOnAnotherHost(1)).toBe(false);
     expect(canForkOnAnotherHost(2)).toBe(true);
+  });
+});
+
+describe("resolveForkHostHandoff", () => {
+  it("hands a fork to the sheet when another host is picked", () => {
+    expect(
+      resolveForkHostHandoff({ source: SOURCE, pickedServerId: "laptop", hasChatHistory: true }),
+    ).toBe(SOURCE);
+  });
+
+  it("keeps the draft when the source host is picked", () => {
+    expect(
+      resolveForkHostHandoff({ source: SOURCE, pickedServerId: "work-box", hasChatHistory: true }),
+    ).toBeNull();
+  });
+
+  it("treats a draft without its chat history as a plain new workspace", () => {
+    expect(
+      resolveForkHostHandoff({ source: SOURCE, pickedServerId: "laptop", hasChatHistory: false }),
+    ).toBeNull();
+    expect(
+      resolveForkHostHandoff({ source: null, pickedServerId: "laptop", hasChatHistory: true }),
+    ).toBeNull();
   });
 });
 

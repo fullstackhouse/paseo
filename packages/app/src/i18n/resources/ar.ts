@@ -489,7 +489,6 @@ export const ar: TranslationResources = {
       turnStats: "إحصاءات الدور",
       forkInNewTab: "تفريع في تبويب جديد",
       forkInNewWorkspace: "تفريع في مساحة عمل جديدة",
-      forkOnAnotherHost: "تفريع على مضيف آخر…",
       moveToAnotherHost: "نقل إلى مضيف آخر…",
       forkUnavailable: "حدّث المضيف لاستخدام هذا.",
       forkMissingWorkspace: "هذا الوكيل ليس في مساحة عمل.",
