@@ -210,10 +210,15 @@ if (origin === fixtureRemote) {
   if (command === "api graphql" && args.some((arg) => arg.includes("PullRequestCheckoutTarget"))) {
     const isFork = args.some((arg) => arg === "number=2");
     process.stdout.write(JSON.stringify({
-      data: { repository: { pullRequest: {
+      data: { repository: {
+        nameWithOwner: "paseo-e2e/local-fixture",
+        url: "https://github.com/paseo-e2e/local-fixture",
+        sshUrl: "git@github.com:paseo-e2e/local-fixture.git",
+        pullRequest: {
         number: isFork ? 2 : 1,
         baseRefName: "main",
         headRefName: isFork ? "pr-branch-2" : "pr-branch-1",
+        headRefOid: null,
         isCrossRepository: isFork,
         headRepositoryOwner: { login: isFork ? "fork-owner" : "paseo-e2e" },
         headRepository: {
