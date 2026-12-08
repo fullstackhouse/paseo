@@ -5652,6 +5652,62 @@ it("reads a PR once with details and no activity", async () => {
   }
 });
 
+it("ignores a job a newer run of its workflow replaced", async () => {
+  const pageInfo = { hasNextPage: false, endCursor: null };
+  const job = (id: string, name: string, conclusion: string, run: number) => ({
+    __typename: "CheckRun",
+    id,
+    name,
+    status: "COMPLETED",
+    conclusion,
+    detailsUrl: `https://github.com/acme/widgets/actions/runs/${run}`,
+    checkSuite: { workflowRun: { databaseId: run, workflow: { name: "Auto-merge" } } },
+  });
+  const runner = createRunner([
+    batchPollStatusJson({
+      rateLimit: {
+        limit: 5000,
+        remaining: 4900,
+        resetAt: new Date(Date.now() + 100_000).toISOString(),
+      },
+      request0: {
+        pullRequest: {
+          state: "OPEN",
+          headRefOid: "abc",
+          reviewDecision: "REVIEW_REQUIRED",
+          number: 41,
+          title: "Fix the login redirect",
+          isDraft: false,
+          mergeable: "MERGEABLE",
+          statusCheckRollup: {
+            state: "FAILURE",
+            contexts: {
+              nodes: [
+                job("old", "automerge", "CANCELLED", 7),
+                job("new", "automerge", "SKIPPED", 8),
+                job("build", "build", "SUCCESS", 8),
+              ],
+              pageInfo,
+            },
+          },
+        },
+      },
+    }),
+  ]);
+  const service = createGitHubService({ runner: runner.runner, resolveGhPath: async () => "gh" });
+  try {
+    const url = "https://github.com/acme/widgets/pull/41";
+    const result = (await service.changeRequests.read!([url])).get(url);
+    expect(result).toMatchObject({ checksState: "passed" });
+    expect(result && "checks" in result ? result.checks.map((check) => check.id) : []).toEqual([
+      "new",
+      "build",
+    ]);
+  } finally {
+    service.dispose?.();
+  }
+});
+
 it("reads review facts for every PR, deployments only where asked, and reports the cost", async () => {
   const pageInfo = { hasNextPage: false, endCursor: null };
   const pullRequest = (number: number, extra: Record<string, unknown> = {}) => ({

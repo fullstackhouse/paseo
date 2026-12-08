@@ -97,6 +97,71 @@ const checkSchema = z
     };
   });
 
+/** What superseding needs from a rollup node: the job's workflow run, and whether GitHub counts it as failing. */
+const runIdentitySchema = z.object({
+  __typename: z.literal("CheckRun"),
+  name: z.string(),
+  status: z.string(),
+  conclusion: z.string().nullable(),
+  checkSuite: z
+    .object({
+      workflowRun: z
+        .object({ databaseId: z.number(), workflow: z.object({ name: z.string() }) })
+        .nullable(),
+    })
+    .nullish(),
+});
+
+export interface RolledUpCheck {
+  check: ChangeRequestSnapshot["checks"][number];
+  /** Workflow and job name, or null for status contexts and checks outside a workflow run. */
+  job: string | null;
+  run: number | null;
+  /** Counts toward GitHub's FAILURE rollup: a failure, or a cancelled job. */
+  failing: boolean;
+}
+
+function rolledUpCheck(node: unknown): RolledUpCheck {
+  const check = checkSchema.parse(node);
+  const run = runIdentitySchema.safeParse(node);
+  if (!run.success) return { check, job: null, run: null, failing: check.state === "failed" };
+  const workflowRun = run.data.checkSuite?.workflowRun;
+  return {
+    check,
+    job: workflowRun ? JSON.stringify([workflowRun.workflow.name, run.data.name]) : null,
+    run: workflowRun?.databaseId ?? null,
+    failing:
+      run.data.status === "COMPLETED" &&
+      (run.data.conclusion === "CANCELLED" || failedStates.has(run.data.conclusion ?? "")),
+  };
+}
+
+/**
+ * The checks GitHub's PR page shows, and their state. A commit's rollup keeps every workflow run, so a workflow with
+ * `cancel-in-progress` that two PR events start leaves the first run's job CANCELLED beside the second's result,
+ * and GitHub's rollup state says FAILURE for checks that all passed. Per workflow and job name only the newest
+ * run's job stays; GitHub's state is recomputed only when it said FAILURE and a replaced job was dropped.
+ */
+export function settleRollup(
+  rollupState: string | null,
+  checks: readonly RolledUpCheck[],
+): Pick<ChangeRequestSnapshot, "checks" | "checksState"> {
+  const newest = new Map<string, number>();
+  for (const { job, run } of checks) {
+    if (job !== null && run !== null) newest.set(job, Math.max(newest.get(job) ?? run, run));
+  }
+  const latest = checks.filter(
+    ({ job, run }) => job === null || run === null || newest.get(job) === run,
+  );
+  const rolled = checkState(rollupState);
+  const replaced = latest.length < checks.length;
+  let checksState = rolled;
+  if (rolled === "failed" && replaced && !latest.some((entry) => entry.failing)) {
+    checksState = latest.some((entry) => entry.check.state === "pending") ? "pending" : "passed";
+  }
+  return { checks: latest.map((entry) => entry.check), checksState };
+}
+
 function checkState(status: string | null): ChangeRequestSnapshot["checksState"] {
   if (status === "SUCCESS") return "passed";
   if (status === "EXPECTED" || status === "PENDING") return "pending";
@@ -268,6 +333,8 @@ export async function readGitHubChangeRequests(
   }: ReadOptions,
 ): Promise<Map<string, GitHubChangeRequestRead | Error>> {
   const snapshots = new Map<string, GitHubChangeRequestRead>();
+  // Checks come in pages; each PR's are settled once all of them are read.
+  const settle = new Map<string, () => void>();
   const failed = new Map<string, Error>();
   const pending: PageRead[] = [];
 
@@ -340,11 +407,14 @@ export async function readGitHubChangeRequests(
         };
         snapshots.set(url, snapshot);
         if (pr.statusCheckRollup) {
+          const rollupState = pr.statusCheckRollup.state;
+          const rolledUp: RolledUpCheck[] = [];
+          settle.set(url, () => Object.assign(snapshot, settleRollup(rollupState, rolledUp)));
           schedulePages(
             url,
             pr.statusCheckRollup.contexts,
             (nodes) => {
-              snapshot.checks.push(...z.array(checkSchema).parse(nodes));
+              rolledUp.push(...nodes.map(rolledUpCheck));
             },
             (cursor) =>
               pullRequest(
@@ -458,6 +528,7 @@ export async function readGitHubChangeRequests(
     }
   }
 
+  for (const [url, apply] of settle) if (!failed.has(url)) apply();
   return new Map(
     urls.filter(isObserved).map((url) => [url, failed.get(url) ?? snapshots.get(url)!]),
   );
