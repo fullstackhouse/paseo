@@ -33,6 +33,7 @@ import { runGitCommand } from "../utils/run-git-command.js";
 import {
   buildForkLocalBranchName,
   buildPullHeadCheckoutRefs,
+  resolvePullHeadCheckoutRefs,
 } from "../utils/change-request-checkout.js";
 import { execCommand } from "../utils/spawn.js";
 import { resolveSshHostname } from "../utils/ssh-hostname.js";
@@ -67,6 +68,7 @@ import type {
   IssueSummary,
   MergePullRequestOptions,
   PullRequestCheck,
+  PullRequestCheckoutRef,
   PullRequestCheckoutTarget,
   PullRequestCheckStatus,
   PullRequestCommandStatus,
@@ -517,11 +519,15 @@ const ForkPullRequestRefsSchema = z.array(
 const PullRequestCheckoutTargetSchema = z.object({
   data: z.object({
     repository: z.object({
+      nameWithOwner: z.string(),
+      url: z.string(),
+      sshUrl: z.string().nullable().optional(),
       pullRequest: z
         .object({
           number: z.number(),
           baseRefName: z.string().catch(""),
           headRefName: z.string().catch(""),
+          headRefOid: z.string().nullable().optional(),
           isCrossRepository: z.boolean().catch(false),
           headRepositoryOwner: z
             .object({
@@ -545,10 +551,14 @@ const PullRequestCheckoutTargetSchema = z.object({
 const PULL_REQUEST_CHECKOUT_TARGET_QUERY = `
 query PullRequestCheckoutTarget($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
+    nameWithOwner
+    url
+    sshUrl
     pullRequest(number: $number) {
       number
       baseRefName
       headRefName
+      headRefOid
       isCrossRepository
       headRepositoryOwner {
         login
@@ -2933,7 +2943,18 @@ export function createGitHubService(options: CreateGitHubServiceOptions = {}): G
             PullRequestCheckoutTargetSchema,
             "{}",
           );
-          return toPullRequestCheckoutTarget(parsed);
+          const repository = parsed.data.repository;
+          return toPullRequestCheckoutTarget(
+            parsed,
+            await resolvePullHeadCheckoutRefs({
+              cwd: input.cwd,
+              number: input.number,
+              repo: repository.nameWithOwner,
+              repositoryUrl: repository.url,
+              repositorySshUrl: repository.sshUrl ?? null,
+              headOid: repository.pullRequest?.headRefOid ?? null,
+            }),
+          );
         },
       });
     },
@@ -4464,6 +4485,7 @@ function normalizeRepositorySummary(repository: {
 
 function toPullRequestCheckoutTarget(
   parsed: z.infer<typeof PullRequestCheckoutTargetSchema>,
+  checkoutRefs: PullRequestCheckoutRef[],
 ): PullRequestCheckoutTarget {
   const pullRequest = parsed.data.repository.pullRequest;
   if (!pullRequest) {
@@ -4473,10 +4495,7 @@ function toPullRequestCheckoutTarget(
     number: pullRequest.number,
     baseRefName: pullRequest.baseRefName,
     headRefName: pullRequest.headRefName,
-    checkoutRefs: [
-      { remoteName: "origin", remoteRef: `refs/pull/${pullRequest.number}/head` },
-      { remoteName: "upstream", remoteRef: `refs/pull/${pullRequest.number}/head` },
-    ],
+    checkoutRefs,
     headOwnerLogin: pullRequest.headRepositoryOwner?.login || null,
     headRepositorySshUrl: pullRequest.headRepository?.sshUrl || null,
     headRepositoryUrl: pullRequest.headRepository?.url || null,

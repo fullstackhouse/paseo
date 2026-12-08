@@ -202,6 +202,32 @@ describe("resolveWorktreeCreationIntent", () => {
     expect(intent).not.toHaveProperty("trackOriginHead");
   });
 
+  test("does not track origin for a same-repo head that origin does not serve", async () => {
+    // A fork clone: the PR comes from the `acme` remote, and `origin` is the fork.
+    const deps = createResolverHarness();
+    deps.forgeService.getPullRequestCheckoutTarget = async () => ({
+      number: 42,
+      baseRefName: "main",
+      headRefName: "feature",
+      checkoutRefs: [{ remoteName: "acme", remoteRef: "refs/pull/42/head" }],
+      headOwnerLogin: "acme",
+      headRepositorySshUrl: null,
+      headRepositoryUrl: null,
+      isCrossRepository: false,
+    });
+
+    const intent = await resolveWorktreeCreationIntent(
+      { action: "checkout", githubPrNumber: 42 },
+      repoRoot,
+      deps,
+    );
+
+    expect(intent).toMatchObject({
+      checkoutRefs: [{ remoteName: "acme", remoteRef: "refs/pull/42/head" }],
+    });
+    expect(intent).not.toHaveProperty("trackOriginHead");
+  });
+
   test("configures the contributor remote for fork PR targets", async () => {
     const deps = createResolverHarness();
     deps.forgeService.getPullRequestCheckoutTarget = async () => ({
