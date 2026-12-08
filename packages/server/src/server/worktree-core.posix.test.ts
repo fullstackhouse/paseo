@@ -593,7 +593,7 @@ describe.skipIf(isPlatform("win32"))("worktree-core POSIX-only", () => {
         headRef: "feature/review-pr",
         baseRefName: "main",
         checkoutRefs: [{ remoteName: "origin", remoteRef: "refs/pull/123/head" }],
-        trackOriginHead: true,
+        trackRemote: "origin",
       });
       expect(result.worktree.branchName).toBe("feature/review-pr");
     });
@@ -624,6 +624,7 @@ describe.skipIf(isPlatform("win32"))("worktree-core POSIX-only", () => {
           baseRef: "main",
           branch: "feature/review-pr",
           checkoutRefs: [{ remoteName: "origin", remoteRef: "refs/pull/123/head" }],
+          trackRemote: "origin",
           trackOriginHead: true,
           repoRoot: repoDir,
           sourceCheckout: repoDir,
@@ -632,6 +633,35 @@ describe.skipIf(isPlatform("win32"))("worktree-core POSIX-only", () => {
         },
       ]);
       expect(result.worktree.branchName).toBe("feature/review-pr");
+    });
+
+    test.each([
+      { hook: "clears trackRemote", field: "trackRemote" },
+      { hook: "written before trackRemote clears trackOriginHead", field: "trackOriginHead" },
+    ])("stops tracking when a hook $hook", async ({ field }) => {
+      const { tempDir, repoDir, paseoHome } = createSameRepoGitHubPrRemoteRepo();
+      cleanupPaths.push(tempDir);
+      const received: unknown[] = [];
+      const deps = createCoreDeps();
+      const result = await createCoreWorktree(
+        { cwd: repoDir, action: "checkout", githubPrNumber: 1790, paseoHome },
+        {
+          ...deps,
+          lifecycle: {
+            before: async (name, request) => {
+              received.push(request);
+              const { [field]: _cleared, ...rest } = request as Record<string, unknown>;
+              return validateBeforeResult(name, validateBeforeRequest(name, request), rest);
+            },
+          },
+        },
+      );
+
+      expect(received).toEqual([
+        expect.objectContaining({ trackRemote: "origin", trackOriginHead: true }),
+      ]);
+      expect(result.intent).not.toHaveProperty("trackRemote");
+      expect(getBranchUpstream(result.worktree.worktreePath)).toBeNull();
     });
 
     test("uses the PR head ref as the default slug when no slug is supplied", async () => {
@@ -783,7 +813,7 @@ describe.skipIf(isPlatform("win32"))("worktree-core POSIX-only", () => {
         headRef: "pr-123",
         baseRefName: "main",
         checkoutRefs: [{ remoteName: "origin", remoteRef: "refs/pull/123/head" }],
-        trackOriginHead: true,
+        trackRemote: "origin",
       });
       expect(result.worktree.branchName).toBe("pr-123");
     });
@@ -833,6 +863,49 @@ describe.skipIf(isPlatform("win32"))("worktree-core POSIX-only", () => {
       );
     });
 
+    test("tracks a same-repo PR branch on upstream when a fork clone's upstream serves the PR", async () => {
+      const { tempDir, repoDir, remoteDir, paseoHome } = createSameRepoGitHubPrRemoteRepo();
+      cleanupPaths.push(tempDir);
+      // A fork clone: the PR's repository is `upstream`, and `origin` is a fork with a branch of
+      // the same name that is someone else's.
+      git(repoDir, "remote", "rename", "origin", "upstream");
+      const forkDir = path.join(tempDir, "fork.git");
+      execFileSync("git", ["clone", "--bare", remoteDir, forkDir], { stdio: "pipe" });
+      git(forkDir, "branch", "-f", "daemon-shutdown-diagnostics", "main");
+      git(repoDir, "remote", "add", "origin", forkDir);
+      git(repoDir, "fetch", "origin");
+      const github = {
+        ...createGitHubServiceStub(),
+        getPullRequestCheckoutTarget: async () => ({
+          number: 1790,
+          baseRefName: "main",
+          headRefName: "daemon-shutdown-diagnostics",
+          headOwnerLogin: "getpaseo",
+          headRepositorySshUrl: remoteDir,
+          headRepositoryUrl: remoteDir,
+          isCrossRepository: false,
+          checkoutRefs: [{ remoteName: "upstream", remoteRef: "refs/pull/1790/head" }],
+        }),
+      };
+
+      const result = await createCoreWorktree(
+        { cwd: repoDir, action: "checkout", githubPrNumber: 1790, paseoHome },
+        createCoreDeps({ github }),
+      );
+
+      expect(result.intent).toMatchObject({
+        kind: "checkout-change-request",
+        checkoutRefs: [{ remoteName: "upstream", remoteRef: "refs/pull/1790/head" }],
+        trackRemote: "upstream",
+      });
+      expect(getBranchUpstream(result.worktree.worktreePath)).toBe(
+        "upstream/daemon-shutdown-diagnostics",
+      );
+      expect(git(result.worktree.worktreePath, "rev-parse", "HEAD")).toBe(
+        git(remoteDir, "rev-parse", "refs/heads/daemon-shutdown-diagnostics"),
+      );
+    });
+
     test("checks out a GitLab MR source branch through the resolved forge service", async () => {
       const { tempDir, repoDir, paseoHome } = createGitRepoWithOriginFeatureBranch();
       cleanupPaths.push(tempDir);
@@ -877,7 +950,7 @@ describe.skipIf(isPlatform("win32"))("worktree-core POSIX-only", () => {
         headRef: "feature/gitlab-mr",
         baseRefName: "main",
         checkoutRefs: [{ remoteName: "origin", remoteRef: "refs/heads/feature/gitlab-mr" }],
-        trackOriginHead: true,
+        trackRemote: "origin",
       });
       expect(branch).toBe("feature/gitlab-mr");
       expect(readFileSync(path.join(result.worktree.worktreePath, "README.md"), "utf8")).toBe(
@@ -1313,7 +1386,7 @@ printf 'setup' > "$repo-pr-checkout/.worktrunk-setup"
       expect(second.worktree.branchName).toBe("daemon-shutdown-diagnostics-1");
       expect(second.intent).toMatchObject({
         kind: "checkout-change-request",
-        trackOriginHead: true,
+        trackRemote: "origin",
       });
       expect(getBranchUpstream(second.worktree.worktreePath)).toBe(
         "origin/daemon-shutdown-diagnostics",
@@ -2457,7 +2530,7 @@ exit 1
         headRef: "feature/from-service",
         baseRefName: "main",
         checkoutRefs: [{ remoteName: "origin", remoteRef: "refs/pull/123/head" }],
-        trackOriginHead: true,
+        trackRemote: "origin",
       });
       expect(result.worktree.branchName).toBe("feature/from-service");
     });

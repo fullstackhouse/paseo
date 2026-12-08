@@ -69,6 +69,12 @@ const changeRequestFields = {
     .array(z.object({ remoteName: z.string().optional(), remoteRef: z.string() }))
     .optional(),
   pushRemoteUrl: z.string().optional(),
+  trackRemote: z
+    .string()
+    .min(1)
+    .refine((value) => !value.startsWith("-"), "Invalid remote name")
+    .optional(),
+  // COMPAT(trackOriginHead): replaced by trackRemote in v0.17.2; remove after 2027-06-08.
   trackOriginHead: z.boolean().optional(),
 };
 const worktreeRequestSchema = z.discriminatedUnion("kind", [

@@ -196,7 +196,7 @@ async function fetchChangeRequestHead(params: {
     sources: checkout.checkoutRefs,
     destination: startPoint,
   });
-  const baseName = checkout.trackOriginHead ? checkout.headRef : checkout.baseRefName;
+  const baseName = checkout.trackRemote ? checkout.headRef : checkout.baseRefName;
   // Served from a URL, not a remote of the clone: there is no remote-tracking copy to compare with.
   if (parseGitRemoteLocation(remote)) {
     return { baseBranch: baseName, startPoint, untrustedSource };
@@ -285,12 +285,10 @@ async function resolvePrCheckoutIntent(params: PrCheckoutIntentParams): Promise<
   const localBranchName = service.buildPrLocalBranchName?.({ headRef, checkoutTarget });
   const crossRepository = resolveCrossRepositoryFields(checkoutTarget);
   const checkoutRefs = checkoutTarget.checkoutRefs ?? defaultRefs;
-  // The head branch is tracked on `origin`, so only when `origin` serves the change request: in a
-  // fork clone, `origin` is the fork and a branch of that name there is someone else's.
-  const trackOriginHead =
-    !checkoutTarget.isCrossRepository &&
-    checkoutTarget.headRefKind !== "pull-ref" &&
-    checkoutRefs.some((ref) => (ref.remoteName ?? "origin") === "origin");
+  const trackRemote =
+    checkoutTarget.isCrossRepository || checkoutTarget.headRefKind === "pull-ref"
+      ? undefined
+      : resolveTrackRemote(checkoutRefs);
 
   return {
     kind: "checkout-change-request",
@@ -301,8 +299,22 @@ async function resolvePrCheckoutIntent(params: PrCheckoutIntentParams): Promise<
     baseRefName,
     checkoutRefs,
     ...(localBranchName && localBranchName !== headRef ? { localBranchName } : {}),
-    ...(trackOriginHead ? { trackOriginHead } : {}),
+    ...(trackRemote ? { trackRemote } : {}),
   };
+}
+
+/**
+ * The remote whose copy of the head branch a same-repository change request's worktree tracks: a
+ * remote of the clone that serves it, `origin` first. Only a remote that serves the change request
+ * points at its repository; in a fork clone `origin` is the fork, and a branch of the same name
+ * there is someone else's.
+ */
+function resolveTrackRemote(checkoutRefs: WorktreeCheckoutRef[]): string | undefined {
+  const cloneRemotes = checkoutRefs
+    .map((ref) => ref.remoteName ?? "origin")
+    // A URL serves the change request without being a remote of the clone: nothing to track.
+    .filter((remoteName) => !parseGitRemoteLocation(remoteName));
+  return cloneRemotes.includes("origin") ? "origin" : cloneRemotes[0];
 }
 
 function resolveCrossRepositoryFields(target: PullRequestCheckoutTarget): {
