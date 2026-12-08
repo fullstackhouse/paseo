@@ -105,11 +105,19 @@ describe.skipIf(isPlatform("win32"))("resolvePullHeadCheckoutRefs", () => {
     return execFileSync("git", args, { cwd, stdio: "pipe" }).toString().trim();
   }
 
+  interface Repos {
+    root: string;
+    upstreamDir: string;
+    forkDir: string;
+    upstreamHead: string;
+    forkHead: string;
+  }
+
   /**
-   * A fork clone of acme/repo: `origin` is me/repo. Both repositories have a pull request #7 with
-   * different heads. GitHub URLs are rewritten to local bare repositories with `insteadOf`.
+   * acme/repo and its fork me/repo as local bare repositories. Both have a pull request #7 with
+   * different heads.
    */
-  function createForkClone(): { clone: string; upstreamHead: string; forkHead: string } {
+  function createRepos(): Repos {
     const root = realpathSync(mkdtempSync(path.join(tmpdir(), "pull-head-refs-")));
     cleanup.push(root);
     const seed = path.join(root, "seed");
@@ -129,64 +137,119 @@ describe.skipIf(isPlatform("win32"))("resolvePullHeadCheckoutRefs", () => {
       git(dir, "update-ref", "refs/pull/7/head", prHead);
       return dir;
     };
-    const upstreamDir = bare("upstream", upstreamHead);
-    const forkDir = bare("fork", forkHead);
-    const clone = path.join(root, "clone");
-    git(root, "clone", forkDir, clone);
-    git(clone, "remote", "set-url", "origin", "https://github.com/me/repo.git");
-    git(clone, "config", `url.${forkDir}.insteadOf`, "https://github.com/me/repo.git");
-    // The longest matching prefix wins, so the `.git` form needs its own rewrite.
-    git(clone, "config", "--add", `url.${upstreamDir}.insteadOf`, "https://github.com/acme/repo");
-    git(
-      clone,
-      "config",
-      "--add",
-      `url.${upstreamDir}.insteadOf`,
-      "https://github.com/acme/repo.git",
-    );
-    return { clone, upstreamHead, forkHead };
+    return {
+      root,
+      upstreamDir: bare("upstream", upstreamHead),
+      forkDir: bare("fork", forkHead),
+      upstreamHead,
+      forkHead,
+    };
   }
 
-  const pullRequest = {
-    number: 7,
-    repo: "acme/repo",
-    repositoryUrl: "https://github.com/acme/repo",
-    repositorySshUrl: "git@github.com:acme/repo.git",
-  };
+  /** Points `url` at a local bare repository, so no test reaches the network. */
+  function rewriteUrl(clone: string, dir: string, url: string): void {
+    git(clone, "config", "--add", `url.${dir}.insteadOf`, url);
+  }
 
-  async function fetchPullHead(clone: string): Promise<string> {
-    const sources = await resolvePullHeadCheckoutRefs({ cwd: clone, ...pullRequest });
-    await fetchFirstAvailableRef({ cwd: clone, sources, destination: "refs/heads/review" });
-    return git(clone, "rev-parse", "refs/heads/review");
+  /**
+   * A fork clone of acme/repo: `origin` is me/repo. GitHub URLs are rewritten to the local bare
+   * repositories with `insteadOf`.
+   */
+  function createForkClone(): Repos & { clone: string } {
+    const repos = createRepos();
+    const clone = path.join(repos.root, "clone");
+    git(repos.root, "clone", repos.forkDir, clone);
+    git(clone, "remote", "set-url", "origin", "https://github.com/me/repo.git");
+    rewriteUrl(clone, repos.forkDir, "https://github.com/me/repo.git");
+    // The longest matching prefix wins, so the `.git` form needs its own rewrite.
+    rewriteUrl(clone, repos.upstreamDir, "https://github.com/acme/repo");
+    rewriteUrl(clone, repos.upstreamDir, "https://github.com/acme/repo.git");
+    return { ...repos, clone };
+  }
+
+  function pullRequest(repos: Repos) {
+    return {
+      number: 7,
+      repo: "acme/repo",
+      repositoryUrl: "https://github.com/acme/repo",
+      repositorySshUrl: "git@github.com:acme/repo.git",
+      headOid: repos.upstreamHead,
+    };
+  }
+
+  async function fetchPullHead(repos: Repos & { clone: string }): Promise<string> {
+    const sources = await resolvePullHeadCheckoutRefs({ cwd: repos.clone, ...pullRequest(repos) });
+    await fetchFirstAvailableRef({ cwd: repos.clone, sources, destination: "refs/heads/review" });
+    return git(repos.clone, "rev-parse", "refs/heads/review");
   }
 
   it("fetches the pull request from the remote pointing at its repository, not the fork", async () => {
-    const { clone, upstreamHead } = createForkClone();
-    git(clone, "remote", "add", "acme", "https://github.com/acme/repo.git");
+    const repos = createForkClone();
+    git(repos.clone, "remote", "add", "acme", "https://github.com/acme/repo.git");
 
-    await expect(resolvePullHeadCheckoutRefs({ cwd: clone, ...pullRequest })).resolves.toEqual([
-      { remoteName: "acme", remoteRef: "refs/pull/7/head" },
-    ]);
-    expect(await fetchPullHead(clone)).toBe(upstreamHead);
+    await expect(
+      resolvePullHeadCheckoutRefs({ cwd: repos.clone, ...pullRequest(repos) }),
+    ).resolves.toEqual([{ remoteName: "acme", remoteRef: "refs/pull/7/head" }]);
+    expect(await fetchPullHead(repos)).toBe(repos.upstreamHead);
   });
 
   it("fetches from the repository's URL when no remote points at it", async () => {
-    const { clone, upstreamHead, forkHead } = createForkClone();
+    const repos = createForkClone();
 
-    await expect(resolvePullHeadCheckoutRefs({ cwd: clone, ...pullRequest })).resolves.toEqual([
+    await expect(
+      resolvePullHeadCheckoutRefs({ cwd: repos.clone, ...pullRequest(repos) }),
+    ).resolves.toEqual([
       { remoteName: "https://github.com/acme/repo", remoteRef: "refs/pull/7/head" },
     ]);
-    const fetched = await fetchPullHead(clone);
-    expect(fetched).toBe(upstreamHead);
-    expect(fetched).not.toBe(forkHead);
+    const fetched = await fetchPullHead(repos);
+    expect(fetched).toBe(repos.upstreamHead);
+    expect(fetched).not.toBe(repos.forkHead);
   });
 
   it("uses the repository's SSH URL when the clone's origin uses SSH", async () => {
-    const { clone } = createForkClone();
-    git(clone, "remote", "set-url", "origin", "git@github.com:me/repo.git");
+    const repos = createForkClone();
+    git(repos.clone, "remote", "set-url", "origin", "git@github.com:me/repo.git");
+    rewriteUrl(repos.clone, repos.forkDir, "git@github.com:me/repo.git");
 
-    await expect(resolvePullHeadCheckoutRefs({ cwd: clone, ...pullRequest })).resolves.toEqual([
+    await expect(
+      resolvePullHeadCheckoutRefs({ cwd: repos.clone, ...pullRequest(repos) }),
+    ).resolves.toEqual([
       { remoteName: "git@github.com:acme/repo.git", remoteRef: "refs/pull/7/head" },
     ]);
+  });
+
+  it("matches a remote through its insteadOf shorthand", async () => {
+    const repos = createForkClone();
+    git(repos.clone, "remote", "add", "acme", "gh:acme/repo");
+    git(repos.clone, "config", "url.https://github.com/.insteadOf", "gh:");
+
+    await expect(
+      resolvePullHeadCheckoutRefs({ cwd: repos.clone, ...pullRequest(repos) }),
+    ).resolves.toEqual([{ remoteName: "acme", remoteRef: "refs/pull/7/head" }]);
+  });
+
+  it("does not match a remote on another host with the same owner and name", async () => {
+    const repos = createForkClone();
+    git(repos.clone, "remote", "add", "mirror", "https://git.example.com/acme/repo.git");
+    rewriteUrl(repos.clone, repos.forkDir, "https://git.example.com/acme/repo.git");
+
+    await expect(
+      resolvePullHeadCheckoutRefs({ cwd: repos.clone, ...pullRequest(repos) }),
+    ).resolves.toEqual([
+      { remoteName: "https://github.com/acme/repo", remoteRef: "refs/pull/7/head" },
+    ]);
+  });
+
+  it("keeps origin when its URL still names the repository's old name", async () => {
+    const repos = createRepos();
+    const clone = path.join(repos.root, "clone");
+    git(repos.root, "clone", repos.upstreamDir, clone);
+    // GitHub redirects a renamed repository's old URL, so the clone keeps working under it.
+    git(clone, "remote", "set-url", "origin", "https://github.com/acme/old-name.git");
+    rewriteUrl(clone, repos.upstreamDir, "https://github.com/acme/old-name.git");
+
+    await expect(
+      resolvePullHeadCheckoutRefs({ cwd: clone, ...pullRequest(repos) }),
+    ).resolves.toEqual([{ remoteName: "origin", remoteRef: "refs/pull/7/head" }]);
   });
 });

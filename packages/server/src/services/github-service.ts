@@ -527,6 +527,7 @@ const PullRequestCheckoutTargetSchema = z.object({
           number: z.number(),
           baseRefName: z.string().catch(""),
           headRefName: z.string().catch(""),
+          headRefOid: z.string().nullable().optional(),
           isCrossRepository: z.boolean().catch(false),
           headRepositoryOwner: z
             .object({
@@ -557,6 +558,7 @@ query PullRequestCheckoutTarget($owner: String!, $name: String!, $number: Int!) 
       number
       baseRefName
       headRefName
+      headRefOid
       isCrossRepository
       headRepositoryOwner {
         login
@@ -2950,6 +2952,7 @@ export function createGitHubService(options: CreateGitHubServiceOptions = {}): G
               repo: repository.nameWithOwner,
               repositoryUrl: repository.url,
               repositorySshUrl: repository.sshUrl ?? null,
+              headOid: repository.pullRequest?.headRefOid ?? null,
             }),
           );
         },

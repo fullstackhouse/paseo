@@ -1,4 +1,8 @@
-import { parseGitHubRemoteIdentity, parseGitRemoteLocation } from "@getpaseo/protocol/git-remote";
+import {
+  isGitHubHost,
+  parseGitHubRemoteIdentity,
+  parseGitRemoteLocation,
+} from "@getpaseo/protocol/git-remote";
 import type { PullRequestCheckoutRef } from "../services/forge-service.js";
 import { runGitCommand } from "./run-git-command.js";
 
@@ -17,6 +21,14 @@ export interface PullHeadSourceInput {
   repo: string;
   repositoryUrl: string;
   repositorySshUrl: string | null;
+  /** The pull request's head commit, to recognise a remote whose URL no longer names the repo. */
+  headOid: string | null;
+}
+
+interface CloneRemote {
+  name: string;
+  /** The URL as configured, and as git uses it after `insteadOf` rewriting. */
+  urls: string[];
 }
 
 /**
@@ -29,25 +41,93 @@ export async function resolvePullHeadCheckoutRefs(
   input: PullHeadSourceInput,
 ): Promise<PullRequestCheckoutRef[]> {
   const remoteRef = `refs/pull/${input.number}/head`;
-  const remotes = await readRemoteUrls(input.cwd);
+  const remotes = await readCloneRemotes(input.cwd);
+  const repoHost = parseGitRemoteLocation(input.repositoryUrl)?.host ?? null;
   const wanted = input.repo.toLowerCase();
-  const matching = remotes.filter(({ url }) => {
-    const location = parseGitRemoteLocation(url);
-    const identity = location ? parseGitHubRemoteIdentity(location.path) : null;
-    return identity?.repo.toLowerCase() === wanted;
-  });
-  if (matching.length > 0) {
-    return matching.map(({ name }) => ({ remoteName: name, remoteRef }));
+  const named = remotes.filter((remote) =>
+    remote.urls.some((url) => remoteUrlNamesRepo({ url, repoHost, wanted })),
+  );
+  // A renamed or transferred repository, or a remote behind an SSH host alias, has a URL that no
+  // longer names the repository. Recognise it by serving this pull request's head commit.
+  const serving =
+    named.length > 0 ? named : await findRemotesServingHead({ input, remotes, remoteRef });
+  if (serving.length > 0) {
+    return serving.map(({ name }) => ({ remoteName: name, remoteRef }));
   }
   // git fetch takes a URL where it takes a remote name. Use the transport the clone already uses,
   // so its credentials apply.
   const origin = remotes.find(({ name }) => name === "origin") ?? remotes[0];
-  const transport = origin ? parseGitRemoteLocation(origin.url)?.transport : undefined;
+  const transport = origin ? parseGitRemoteLocation(origin.urls[0] ?? "")?.transport : undefined;
   const sshUrl = transport === "ssh" || transport === "scp" ? input.repositorySshUrl : null;
   return [{ remoteName: sshUrl ?? input.repositoryUrl, remoteRef }];
 }
 
-async function readRemoteUrls(cwd: string): Promise<{ name: string; url: string }[]> {
+function remoteUrlNamesRepo(params: {
+  url: string;
+  repoHost: string | null;
+  wanted: string;
+}): boolean {
+  const location = parseGitRemoteLocation(params.url);
+  if (!location || !params.repoHost || !isSameForgeHost(location.host, params.repoHost)) {
+    return false;
+  }
+  return parseGitHubRemoteIdentity(location.path)?.repo.toLowerCase() === params.wanted;
+}
+
+// github.com is also reached as ssh.github.com; any other host must match as is.
+function isSameForgeHost(a: string, b: string): boolean {
+  return a === b || (isGitHubHost(a) && isGitHubHost(b));
+}
+
+async function findRemotesServingHead(params: {
+  input: PullHeadSourceInput;
+  remotes: CloneRemote[];
+  remoteRef: string;
+}): Promise<CloneRemote[]> {
+  const { headOid } = params.input;
+  if (!headOid) return [];
+  const served = await Promise.all(
+    params.remotes.map(async (remote) => {
+      const oid = await readRemoteRefOid({
+        cwd: params.input.cwd,
+        remote: remote.name,
+        ref: params.remoteRef,
+      });
+      return oid === headOid ? remote : null;
+    }),
+  );
+  return served.filter((remote): remote is CloneRemote => remote !== null);
+}
+
+async function readRemoteRefOid(params: {
+  cwd: string;
+  remote: string;
+  ref: string;
+}): Promise<string | null> {
+  try {
+    const { stdout } = await runGitCommand(["ls-remote", params.remote, params.ref], {
+      cwd: params.cwd,
+      env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" },
+      timeout: 15_000,
+    });
+    return stdout.split(/\s/, 1)[0] || null;
+  } catch {
+    // An unreachable remote cannot be the one to fetch from.
+    return null;
+  }
+}
+
+async function readCloneRemotes(cwd: string): Promise<CloneRemote[]> {
+  const configured = await readConfiguredRemoteUrls(cwd);
+  return Promise.all(
+    configured.map(async ({ name, url }) => {
+      const effective = await readEffectiveRemoteUrl(cwd, name);
+      return { name, urls: effective && effective !== url ? [url, effective] : [url] };
+    }),
+  );
+}
+
+async function readConfiguredRemoteUrls(cwd: string): Promise<{ name: string; url: string }[]> {
   let stdout: string;
   try {
     ({ stdout } = await runGitCommand(["config", "--get-regexp", String.raw`^remote\..*\.url$`], {
@@ -64,6 +144,20 @@ async function readRemoteUrls(cwd: string): Promise<{ name: string; url: string 
     const [, name, url] = /^remote\.(.+)\.url\s+(\S+)\s*$/.exec(line) ?? [];
     return name && url ? [{ name, url }] : [];
   });
+}
+
+// `ls-remote --get-url` applies `insteadOf` (a `gh:owner/repo` shorthand) without contacting the remote.
+async function readEffectiveRemoteUrl(cwd: string, remote: string): Promise<string | null> {
+  try {
+    const { stdout } = await runGitCommand(["ls-remote", "--get-url", remote], {
+      cwd,
+      env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
+      timeout: 5_000,
+    });
+    return stdout.trim() || null;
+  } catch {
+    return null;
+  }
 }
 
 // forgejo username pattern, covers github logins too
