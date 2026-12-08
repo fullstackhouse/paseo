@@ -34,6 +34,7 @@ import { runGitCommand } from "../utils/run-git-command.js";
 import {
   buildForkLocalBranchName,
   buildPullHeadCheckoutRefs,
+  resolvePullHeadCheckoutRefs,
 } from "../utils/change-request-checkout.js";
 import { execCommand } from "../utils/spawn.js";
 import { resolveSshHostname } from "../utils/ssh-hostname.js";
@@ -70,6 +71,7 @@ import type {
   IssueSummary,
   MergePullRequestOptions,
   PullRequestCheck,
+  PullRequestCheckoutRef,
   PullRequestCheckoutTarget,
   PullRequestCheckStatus,
   PullRequestCommandStatus,
@@ -524,11 +526,15 @@ const ForkPullRequestRefsSchema = z.array(
 const PullRequestCheckoutTargetSchema = z.object({
   data: z.object({
     repository: z.object({
+      nameWithOwner: z.string(),
+      url: z.string(),
+      sshUrl: z.string().nullable().optional(),
       pullRequest: z
         .object({
           number: z.number(),
           baseRefName: z.string().catch(""),
           headRefName: z.string().catch(""),
+          headRefOid: z.string().nullable().optional(),
           isCrossRepository: z.boolean(),
           headRepositoryOwner: z
             .object({
@@ -552,10 +558,14 @@ const PullRequestCheckoutTargetSchema = z.object({
 const PULL_REQUEST_CHECKOUT_TARGET_QUERY = `
 query PullRequestCheckoutTarget($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
+    nameWithOwner
+    url
+    sshUrl
     pullRequest(number: $number) {
       number
       baseRefName
       headRefName
+      headRefOid
       isCrossRepository
       headRepositoryOwner {
         login
@@ -3101,8 +3111,18 @@ export function createGitHubService(options: CreateGitHubServiceOptions = {}): G
             PullRequestCheckoutTargetSchema,
             "{}",
           );
-          const remoteNames = await listRemotesForRepository(input.cwd, `${owner}/${name}`);
-          return toPullRequestCheckoutTarget(parsed, remoteNames);
+          const repository = parsed.data.repository;
+          return toPullRequestCheckoutTarget(
+            parsed,
+            await resolvePullHeadCheckoutRefs({
+              cwd: input.cwd,
+              number: input.number,
+              repo: repository.nameWithOwner,
+              repositoryUrl: repository.url,
+              repositorySshUrl: repository.sshUrl ?? null,
+              headOid: repository.pullRequest?.headRefOid ?? null,
+            }),
+          );
         },
       });
     },
@@ -4374,32 +4394,6 @@ async function resolveOriginRepositoryPath(cwd: string): Promise<string | null> 
   return location ? (parseGitHubRemoteIdentity(location.path)?.repo ?? null) : null;
 }
 
-async function listRemotesForRepository(cwd: string, repo: string): Promise<string[]> {
-  let stdout: string;
-  try {
-    ({ stdout } = await runGitCommand(["config", "--get-regexp", "^remote\\..+\\.url$"], {
-      cwd,
-      env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
-      timeout: GIT_ORIGIN_URL_READ_TIMEOUT_MS,
-      acceptExitCodes: [0, 1],
-    }));
-  } catch {
-    return [];
-  }
-  const wanted = repo.toLowerCase();
-  const remoteNames: string[] = [];
-  for (const line of stdout.split("\n")) {
-    const [key, url] = line.trim().split(/\s+/u);
-    if (!key || !url) continue;
-    const location = parseGitRemoteLocation(url);
-    const remoteRepo = location ? parseGitHubRemoteIdentity(location.path)?.repo : undefined;
-    if (remoteRepo?.toLowerCase() === wanted) {
-      remoteNames.push(key.slice("remote.".length, -".url".length));
-    }
-  }
-  return remoteNames;
-}
-
 /**
  * Reads the default repository `gh repo set-default` records as
  * `remote.<name>.gh-resolved`: `base` means that remote's own repository, and
@@ -4741,27 +4735,21 @@ function normalizeRepositorySummary(repository: {
   };
 }
 
-// A fork has its own pull request numbers, so the pull request ref is fetched only from the
-// remotes that point at the repository it was looked up in. Without such a remote, origin
-// and then upstream are tried.
+// FSH: `checkoutRefs` come from `resolvePullHeadCheckoutRefs`: the remotes that serve the pull
+// request's repository, else its URL. A fork has its own pull request numbers.
 function toPullRequestCheckoutTarget(
   parsed: z.infer<typeof PullRequestCheckoutTargetSchema>,
-  repositoryRemoteNames: string[],
+  checkoutRefs: PullRequestCheckoutRef[],
 ): PullRequestCheckoutTarget {
   const pullRequest = parsed.data.repository.pullRequest;
   if (!pullRequest) {
     throw new Error("Pull request not found");
   }
-  const remoteNames =
-    repositoryRemoteNames.length > 0 ? repositoryRemoteNames : ["origin", "upstream"];
   return {
     number: pullRequest.number,
     baseRefName: pullRequest.baseRefName,
     headRefName: pullRequest.headRefName,
-    checkoutRefs: remoteNames.map((remoteName) => ({
-      remoteName,
-      remoteRef: `refs/pull/${pullRequest.number}/head`,
-    })),
+    checkoutRefs,
     headOwnerLogin: pullRequest.headRepositoryOwner?.login || null,
     headRepositorySshUrl: pullRequest.headRepository?.sshUrl || null,
     headRepositoryUrl: pullRequest.headRepository?.url || null,
