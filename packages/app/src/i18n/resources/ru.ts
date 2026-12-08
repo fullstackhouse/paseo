@@ -410,7 +410,6 @@ export const ru: TranslationResources = {
       turnStats: "Статистика ответа",
       forkInNewTab: "Создать форк в новой вкладке",
       forkInNewWorkspace: "Создать форк в новом рабочем пространстве",
-      forkOnAnotherHost: "Создать форк на другом хосте…",
       moveToAnotherHost: "Перенести на другой хост…",
       forkUnavailable: "Обновите хост, чтобы использовать эту функцию.",
       forkMissingWorkspace: "Этот агент не связан с рабочим пространством.",

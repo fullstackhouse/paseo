@@ -405,7 +405,6 @@ export const en = {
       turnStats: "Turn stats",
       forkInNewTab: "Fork in a new tab",
       forkInNewWorkspace: "Fork in a new workspace",
-      forkOnAnotherHost: "Fork on another host…",
       moveToAnotherHost: "Move to another host…",
       forkUnavailable: "Update the host to use this.",
       forkMissingWorkspace: "This agent is not in a workspace.",

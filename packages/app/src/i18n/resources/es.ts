@@ -411,7 +411,6 @@ export const es: TranslationResources = {
       turnStats: "Estadísticas del turno",
       forkInNewTab: "Bifurcar en una pestaña nueva",
       forkInNewWorkspace: "Bifurcar en un espacio de trabajo nuevo",
-      forkOnAnotherHost: "Bifurcar en otro host…",
       moveToAnotherHost: "Mover a otro host…",
       forkUnavailable: "Actualiza el host para usar esto.",
       forkMissingWorkspace: "Este agente no está en un espacio de trabajo.",

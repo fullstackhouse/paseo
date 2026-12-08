@@ -115,7 +115,7 @@ function resolveSourceProjectKey(input: {
   return (projectId ? session?.projects.get(projectId)?.projectKey : null) ?? placementKey;
 }
 
-/** Fork and Move to another host… hand the chat history to the Continue on another host sheet. */
+/** Move to another host…, and a fork whose new workspace goes to another host, use the Continue on another host sheet. */
 function buildContinueSource(input: {
   intent: ContinueIntent;
   serverId: string;
@@ -150,11 +150,9 @@ function buildContinueSource(input: {
   };
 }
 
-/** The two another-host targets open the Continue on another host sheet; the rest fork on this host. */
+/** Move to another host… opens the Continue on another host sheet; the rest fork on this host. */
 function resolveContinueIntent(target: AssistantForkTarget): ContinueIntent | null {
-  if (target === "host") return "fork";
-  if (target === "host-move") return "move";
-  return null;
+  return target === "host-move" ? "move" : null;
 }
 
 function buildForkDraftSetup(agent: ForkAgentSource): WorkspaceDraftTabSetup | undefined {
@@ -204,23 +202,26 @@ export function useForkAgent(
       if (!client) {
         throw new Error(t("workspace.terminal.hostDisconnected"));
       }
+      const toContinueSource = (
+        intent: ContinueIntent,
+        payload: Awaited<ReturnType<DaemonClient["buildAgentForkContext"]>>,
+      ) =>
+        buildContinueSource({
+          intent,
+          serverId,
+          workspaceId: workspaceId ?? null,
+          hostLabel: sourceHostLabel,
+          agentId,
+          agent,
+          projectKey: resolveSourceProjectKey({ serverId, workspaceId, agent }),
+          payload,
+          missingAttachmentMessage: t("message.actions.forkFailed"),
+          continuePrompt: t("continueOnHost.continueFromHere"),
+        });
       const continueIntent = resolveContinueIntent(target);
       if (continueIntent) {
         const payload = await client.buildAgentForkContext(agentId, boundary);
-        useContinueOnHostStore.getState().open(
-          buildContinueSource({
-            intent: continueIntent,
-            serverId,
-            workspaceId: workspaceId ?? null,
-            hostLabel: sourceHostLabel,
-            agentId,
-            agent,
-            projectKey: resolveSourceProjectKey({ serverId, workspaceId, agent }),
-            payload,
-            missingAttachmentMessage: t("message.actions.forkFailed"),
-            continuePrompt: t("continueOnHost.continueFromHere"),
-          }),
-        );
+        useContinueOnHostStore.getState().open(toContinueSource(continueIntent, payload));
         return;
       }
       const draftSetup = buildForkDraftSetup(agent);
@@ -238,14 +239,14 @@ export function useForkAgent(
           scopeKey: buildDraftWorkspaceAttachmentScopeKey(draftId),
           attachments: [attachment],
         });
-        return draftId;
+        return { draftId, payload };
       };
 
       if (target === "tab") {
         if (!workspaceId) {
           throw new Error(t("message.actions.forkMissingWorkspace"));
         }
-        const draftId = await prepareForkDraft();
+        const { draftId } = await prepareForkDraft();
         navigateToWorkspace({
           serverId,
           workspaceId,
@@ -254,7 +255,7 @@ export function useForkAgent(
         return;
       }
 
-      const draftId = await prepareForkDraft();
+      const { draftId, payload } = await prepareForkDraft();
       const sourceDirectory =
         agent.projectPlacement?.checkout?.cwd?.trim() || agent.cwd.trim() || undefined;
       if (draftSetup) {
@@ -262,6 +263,7 @@ export function useForkAgent(
           draftId,
           setup: draftSetup,
           sourceDirectory,
+          continueSource: toContinueSource("fork", payload),
         });
       }
       router.push(
