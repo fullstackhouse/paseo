@@ -224,6 +224,32 @@ function createSameRepoGitHubPrRemoteRepo(): {
   return { tempDir, repoDir, remoteDir, paseoHome };
 }
 
+// A fork clone: the PR's repository is `upstream`, and `origin` is a fork with a branch of the
+// same name that is someone else's. The forge serves the same-repo PR from `upstream`.
+function createUpstreamServedPrForkClone() {
+  const { tempDir, repoDir, remoteDir, paseoHome } = createSameRepoGitHubPrRemoteRepo();
+  git(repoDir, "remote", "rename", "origin", "upstream");
+  const forkDir = path.join(tempDir, "fork.git");
+  execFileSync("git", ["clone", "--bare", remoteDir, forkDir], { stdio: "pipe" });
+  git(forkDir, "branch", "-f", "daemon-shutdown-diagnostics", "main");
+  git(repoDir, "remote", "add", "origin", forkDir);
+  git(repoDir, "fetch", "origin");
+  const github: ForgeService = {
+    ...createGitHubServiceStub(),
+    getPullRequestCheckoutTarget: async () => ({
+      number: 1790,
+      baseRefName: "main",
+      headRefName: "daemon-shutdown-diagnostics",
+      headOwnerLogin: "getpaseo",
+      headRepositorySshUrl: remoteDir,
+      headRepositoryUrl: remoteDir,
+      isCrossRepository: false,
+      checkoutRefs: [{ remoteName: "upstream", remoteRef: "refs/pull/1790/head" }],
+    }),
+  };
+  return { tempDir, repoDir, remoteDir, paseoHome, github };
+}
+
 function createGitRepoWithOriginFeatureBranch(): {
   tempDir: string;
   repoDir: string;
@@ -864,30 +890,8 @@ describe.skipIf(isPlatform("win32"))("worktree-core POSIX-only", () => {
     });
 
     test("tracks a same-repo PR branch on upstream when a fork clone's upstream serves the PR", async () => {
-      const { tempDir, repoDir, remoteDir, paseoHome } = createSameRepoGitHubPrRemoteRepo();
+      const { tempDir, repoDir, remoteDir, paseoHome, github } = createUpstreamServedPrForkClone();
       cleanupPaths.push(tempDir);
-      // A fork clone: the PR's repository is `upstream`, and `origin` is a fork with a branch of
-      // the same name that is someone else's.
-      git(repoDir, "remote", "rename", "origin", "upstream");
-      const forkDir = path.join(tempDir, "fork.git");
-      execFileSync("git", ["clone", "--bare", remoteDir, forkDir], { stdio: "pipe" });
-      git(forkDir, "branch", "-f", "daemon-shutdown-diagnostics", "main");
-      git(repoDir, "remote", "add", "origin", forkDir);
-      git(repoDir, "fetch", "origin");
-      const github = {
-        ...createGitHubServiceStub(),
-        getPullRequestCheckoutTarget: async () => ({
-          number: 1790,
-          baseRefName: "main",
-          headRefName: "daemon-shutdown-diagnostics",
-          headOwnerLogin: "getpaseo",
-          headRepositorySshUrl: remoteDir,
-          headRepositoryUrl: remoteDir,
-          isCrossRepository: false,
-          checkoutRefs: [{ remoteName: "upstream", remoteRef: "refs/pull/1790/head" }],
-        }),
-      };
-
       const result = await createCoreWorktree(
         { cwd: repoDir, action: "checkout", githubPrNumber: 1790, paseoHome },
         createCoreDeps({ github }),
@@ -904,6 +908,30 @@ describe.skipIf(isPlatform("win32"))("worktree-core POSIX-only", () => {
       expect(git(result.worktree.worktreePath, "rev-parse", "HEAD")).toBe(
         git(remoteDir, "rev-parse", "refs/heads/daemon-shutdown-diagnostics"),
       );
+    });
+
+    test("stops tracking upstream when a hook written before trackRemote sets trackOriginHead to false", async () => {
+      const { tempDir, repoDir, paseoHome, github } = createUpstreamServedPrForkClone();
+      cleanupPaths.push(tempDir);
+      const received: unknown[] = [];
+      const result = await createCoreWorktree(
+        { cwd: repoDir, action: "checkout", githubPrNumber: 1790, paseoHome },
+        {
+          ...createCoreDeps({ github }),
+          lifecycle: {
+            before: async (name, request) => {
+              received.push(request);
+              const output = { ...request, trackOriginHead: false };
+              return validateBeforeResult(name, validateBeforeRequest(name, request), output);
+            },
+          },
+        },
+      );
+
+      expect(received).toEqual([expect.objectContaining({ trackRemote: "upstream" })]);
+      expect(received[0]).not.toHaveProperty("trackOriginHead");
+      expect(result.intent).not.toHaveProperty("trackRemote");
+      expect(getBranchUpstream(result.worktree.worktreePath)).toBeNull();
     });
 
     test("checks out a GitLab MR source branch through the resolved forge service", async () => {

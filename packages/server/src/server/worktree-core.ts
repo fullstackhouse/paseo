@@ -324,8 +324,11 @@ function trackRemoteFromRequest(
 ): string | undefined {
   // COMPAT(trackOriginHead): replaced by trackRemote in v0.17.2; remove after 2027-06-08.
   // Paseo sends trackOriginHead: true beside trackRemote: "origin". A hook written before
-  // trackRemote turns tracking off by clearing trackOriginHead and leaves trackRemote as it was,
-  // or turns tracking on by setting trackOriginHead alone.
+  // trackRemote turns tracking off by clearing trackOriginHead or setting it to false, and leaves
+  // trackRemote as it was, or turns tracking on by setting trackOriginHead alone.
+  if (request.trackOriginHead === false) {
+    return undefined;
+  }
   const originalTrackRemote = "trackRemote" in original ? original.trackRemote : undefined;
   if (originalTrackRemote === "origin") {
     return request.trackRemote === "origin" && request.trackOriginHead !== true
