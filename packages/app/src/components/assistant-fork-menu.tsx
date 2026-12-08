@@ -14,7 +14,7 @@ import { canForkOnAnotherHost } from "@/continue-on-host/form-model";
 import { useHosts } from "@/runtime/host-runtime";
 import { ICON_SIZE, type Theme } from "@/styles/theme";
 
-export type AssistantForkTarget = "tab" | "workspace" | "host" | "host-move";
+export type AssistantForkTarget = "tab" | "workspace" | "host-move";
 
 interface AssistantForkMenuProps {
   onFork: (target: AssistantForkTarget) => Promise<void> | void;
@@ -127,18 +127,6 @@ export const AssistantForkMenu = memo(function AssistantForkMenu({
         >
           {t("message.actions.forkInNewWorkspace")}
         </DropdownMenuItem>
-        {showHostTarget ? (
-          <DropdownMenuItem
-            closeOnSelect={false}
-            disabled={isLocked && pendingTarget !== "host"}
-            leading={forkIcon}
-            onSelect={handleSelect("host")}
-            status={pendingTarget === "host" ? "pending" : undefined}
-            testID={`${testID}-another-host`}
-          >
-            {t("message.actions.forkOnAnotherHost")}
-          </DropdownMenuItem>
-        ) : null}
         {showHostTarget ? (
           <DropdownMenuItem
             closeOnSelect={false}
