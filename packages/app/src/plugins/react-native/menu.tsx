@@ -63,6 +63,7 @@ function PluginMenuItem({ entry, testID }: { entry: MenuAction; testID?: string 
       leading={leading}
       destructive={destructive}
       disabled={entry.disabled}
+      selected={entry.selected}
       onSelect={select}
       testID={testID ? `${testID}-${entry.id}` : undefined}
     >
