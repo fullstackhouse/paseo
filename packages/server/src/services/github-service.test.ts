@@ -435,6 +435,9 @@ function pullRequestCheckoutTargetJson(): string {
   return JSON.stringify({
     data: {
       repository: {
+        nameWithOwner: "getpaseo/paseo",
+        url: "https://github.com/getpaseo/paseo",
+        sshUrl: "git@github.com:getpaseo/paseo.git",
         pullRequest: {
           number: 526,
           baseRefName: "main",
@@ -1009,9 +1012,9 @@ describe("ForgeService", () => {
       number: 526,
       baseRefName: "main",
       headRefName: "main",
+      // "/repo" is no clone, so no remote points at getpaseo/paseo: fetch from its URL.
       checkoutRefs: [
-        { remoteName: "origin", remoteRef: "refs/pull/526/head" },
-        { remoteName: "upstream", remoteRef: "refs/pull/526/head" },
+        { remoteName: "https://github.com/getpaseo/paseo", remoteRef: "refs/pull/526/head" },
       ],
       headOwnerLogin: "therainisme",
       headRepositorySshUrl: "git@github.com:therainisme/paseo.git",
@@ -7123,6 +7126,8 @@ describe("cold-start host auth, repo-view dedup, and active-wave batch coalescin
             stdout: JSON.stringify({
               data: {
                 repository: {
+                  nameWithOwner: `${owner}/${name}`,
+                  url: `https://github.com/${owner}/${name}`,
                   pullRequest: {
                     number: 42,
                     baseRefName: "main",

@@ -1,3 +1,4 @@
+import { parseGitRemoteLocation } from "@getpaseo/protocol/git-remote";
 import type { ForgeService, PullRequestCheckoutTarget } from "../services/forge-service.js";
 import type { WorktreeCheckoutRef, WorktreeSource } from "../utils/worktree.js";
 import type { RemoteBranch } from "../utils/worktree-base-ref.js";
@@ -201,6 +202,10 @@ async function fetchChangeRequestHead(params: {
     destination: startPoint,
   });
   const baseName = checkout.trackOriginHead ? checkout.headRef : checkout.baseRefName;
+  // Served from a URL, not a remote of the clone: there is no remote-tracking copy to compare with.
+  if (parseGitRemoteLocation(remote)) {
+    return { baseBranch: baseName, startPoint, untrustedSource };
+  }
   // Compared as the remote has it, not as a local branch last pulled. Without a tracking ref of
   // its own on that remote, the base resolves as any base branch name does.
   const baseBranch =
@@ -276,8 +281,13 @@ async function resolvePrCheckoutIntent(params: PrCheckoutIntentParams): Promise<
   }) ?? [{ remoteName: "origin", remoteRef: `refs/heads/${headRef}` }];
   const localBranchName = service.buildPrLocalBranchName?.({ headRef, checkoutTarget });
   const crossRepository = resolveCrossRepositoryFields(checkoutTarget);
+  const checkoutRefs = checkoutTarget.checkoutRefs ?? defaultRefs;
+  // The head branch is tracked on `origin`, so only when `origin` serves the change request: in a
+  // fork clone, `origin` is the fork and a branch of that name there is someone else's.
   const trackOriginHead =
-    !checkoutTarget.isCrossRepository && checkoutTarget.headRefKind !== "pull-ref";
+    !checkoutTarget.isCrossRepository &&
+    checkoutTarget.headRefKind !== "pull-ref" &&
+    checkoutRefs.some((ref) => (ref.remoteName ?? "origin") === "origin");
 
   return {
     kind: "checkout-change-request",
@@ -286,7 +296,7 @@ async function resolvePrCheckoutIntent(params: PrCheckoutIntentParams): Promise<
     headRef,
     ...crossRepository,
     baseRefName,
-    checkoutRefs: checkoutTarget.checkoutRefs ?? defaultRefs,
+    checkoutRefs,
     ...(localBranchName && localBranchName !== headRef ? { localBranchName } : {}),
     ...(trackOriginHead ? { trackOriginHead } : {}),
   };
