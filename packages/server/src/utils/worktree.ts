@@ -309,7 +309,8 @@ export type WorktreeSource =
       checkoutRefs?: WorktreeCheckoutRef[];
       localBranchName?: string;
       pushRemoteUrl?: string;
-      trackOriginHead?: boolean;
+      /** The remote whose branch `headRef` the local branch tracks and pushes to. */
+      trackRemote?: string;
       /** Set for a head the forge does not trust; marks the push remote added for it. */
       untrustedSource?: PaseoWorktreeUntrustedSource;
     }
@@ -322,7 +323,8 @@ export type WorktreeSource =
       checkoutRefs?: WorktreeCheckoutRef[];
       localBranchName?: string;
       pushRemoteUrl?: string;
-      trackOriginHead?: boolean;
+      /** The remote whose branch `headRef` the local branch tracks and pushes to. */
+      trackRemote?: string;
     };
 
 export interface PreparedWorktreeBranchOff {
@@ -2866,18 +2868,22 @@ async function resolveChangeRequestRemotePlan(
 ): Promise<Pick<WorktreeSourcePlan, "pushRemote" | "trackingRemote">> {
   const changeRequestNumber =
     source.kind === "checkout-github-pr" ? source.githubPrNumber : source.changeRequestNumber;
-  const shouldTrackHead = source.trackOriginHead === true;
+  // FSH: the caller names the remote that serves the PR's head; upstream's `remoteName` is where
+  // the checkout ref was fetched from.
+  const trackRemote = source.trackRemote;
+  const shouldTrackHead = trackRemote !== undefined;
+  const trackingRemoteName = trackRemote ?? remoteName;
   const trackingRemote = shouldTrackHead
     ? await tryFetchWorktreeTrackingRemote({
         cwd,
-        remoteName,
+        remoteName: trackingRemoteName,
         headRef: source.headRef,
       })
     : undefined;
   const remotePlan: Pick<WorktreeSourcePlan, "pushRemote" | "trackingRemote"> = {};
   let pushRemoteUrl = source.pushRemoteUrl;
   if (!pushRemoteUrl && shouldTrackHead && localBranchName !== source.headRef) {
-    pushRemoteUrl = await getWorktreeRemotePushUrl(cwd, remoteName);
+    pushRemoteUrl = await getWorktreeRemotePushUrl(cwd, trackingRemoteName);
   }
   if (pushRemoteUrl) {
     const track = Boolean(source.pushRemoteUrl);
