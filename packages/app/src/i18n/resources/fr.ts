@@ -487,7 +487,6 @@ export const fr: TranslationResources = {
       turnStats: "Statistiques de l’échange",
       forkInNewTab: "Forker dans un nouvel onglet",
       forkInNewWorkspace: "Forker dans un nouvel espace de travail",
-      forkOnAnotherHost: "Forker sur un autre hôte…",
       moveToAnotherHost: "Déplacer vers un autre hôte…",
       forkUnavailable: "Mettez à jour l’hôte pour utiliser cette fonction.",
       forkMissingWorkspace: "Cet agent n’est dans aucun espace de travail.",

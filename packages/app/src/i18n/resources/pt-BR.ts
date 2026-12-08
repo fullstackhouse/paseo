@@ -486,7 +486,6 @@ export const ptBR: TranslationResources = {
       turnStats: "Estatísticas do turno",
       forkInNewTab: "Bifurcar em uma nova aba",
       forkInNewWorkspace: "Bifurcar em um novo workspace",
-      forkOnAnotherHost: "Bifurcar em outro host…",
       moveToAnotherHost: "Mover para outro host…",
       forkUnavailable: "Atualize o host para usar isto.",
       forkMissingWorkspace: "Este agente não está em um workspace.",

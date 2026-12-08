@@ -40,14 +40,15 @@ sequenceDiagram
 ## Stage 1: Fork on another host
 
 Fork already has two targets: **Fork in a new tab** and **Fork in a new workspace** (`components/assistant-fork-menu.tsx`,
-`hooks/use-fork-agent.ts`). Add **Fork on another host…** and **Move to another host…**, shown when the app has two
-or more hosts.
+`hooks/use-fork-agent.ts`). Add **Move to another host…**, shown when the app has two or more hosts. Forking to another
+host goes through **Fork in a new workspace**: picking another host in its host picker opens the sheet with that host
+selected, as long as the draft still carries the chat history. A separate "Fork on another host…" entry shipped first
+and was dropped, because it duplicated the host picker.
 
 ```
 Fork (turn footer)
   Fork in a new tab
-  Fork in a new workspace
-  Fork on another host…    → Continue on another host sheet
+  Fork in a new workspace  → another host picked → Continue on another host sheet
   Move to another host…    → the same sheet; the source workspace is archived after the start
 ```
 
