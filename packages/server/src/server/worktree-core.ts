@@ -264,6 +264,8 @@ function describeCreationRequest(
   return {
     ...placement,
     ...facts,
+    // COMPAT(trackOriginHead): replaced by trackRemote in v0.17.2; remove after 2027-06-08.
+    ...(intent.trackRemote === "origin" ? { trackOriginHead: true } : {}),
     branch: localBranchName ?? intent.headRef,
     baseRef: baseRefName,
   };
@@ -296,8 +298,11 @@ function creationIntentFromRequest(
     path: _path,
     branch,
     baseRef,
+    trackOriginHead: _trackOriginHead,
+    trackRemote: _trackRemote,
     ...facts
   } = request;
+  const trackRemote = trackRemoteFromRequest(request, original);
   const keepLocalBranchName =
     branch !== request.headRef ||
     ((original.kind === "checkout-change-request" || original.kind === "checkout-github-pr") &&
@@ -305,8 +310,32 @@ function creationIntentFromRequest(
   return {
     ...facts,
     ...(keepLocalBranchName ? { localBranchName: branch } : {}),
+    ...(trackRemote ? { trackRemote } : {}),
     baseRefName: baseRef,
   };
+}
+
+function trackRemoteFromRequest(
+  request: Extract<
+    PluginWorktreeCreateRequest,
+    { kind: "checkout-change-request" | "checkout-github-pr" }
+  >,
+  original: WorktreeCreationIntent,
+): string | undefined {
+  // COMPAT(trackOriginHead): replaced by trackRemote in v0.17.2; remove after 2027-06-08.
+  // Paseo sends trackOriginHead: true beside trackRemote: "origin". A hook written before
+  // trackRemote turns tracking off by clearing trackOriginHead or setting it to false, and leaves
+  // trackRemote as it was, or turns tracking on by setting trackOriginHead alone.
+  if (request.trackOriginHead === false) {
+    return undefined;
+  }
+  const originalTrackRemote = "trackRemote" in original ? original.trackRemote : undefined;
+  if (originalTrackRemote === "origin") {
+    return request.trackRemote === "origin" && request.trackOriginHead !== true
+      ? undefined
+      : request.trackRemote;
+  }
+  return request.trackRemote ?? (request.trackOriginHead === true ? "origin" : undefined);
 }
 
 async function resolveForge(

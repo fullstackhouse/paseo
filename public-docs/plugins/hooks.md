@@ -189,19 +189,20 @@ server.addHook("worktree.create.before", async ({ request }) => ({
 
 For source `/home/me/src/paseo` and branch `feature/x`, this creates `/home/me/src/paseo.feature-x`. See the complete [worktree-placement example](https://github.com/getpaseo/paseo/tree/main/plugin-examples/worktree-placement).
 
-| Request field                             | Meaning                                                                                                                                           |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `kind`                                    | `branch-off`, `checkout-branch`, `checkout-change-request`, or `checkout-github-pr`                                                               |
-| `branch`                                  | Requested local branch name                                                                                                                       |
-| `baseRef`                                 | Starting ref for branch-off; comparison base for change requests; absent for `checkout-branch`. To branch off a ref, return `kind: "branch-off"`. |
-| `slug`                                    | Normalized worktree name                                                                                                                          |
-| `path`                                    | Absolute destination; initially the default location with any existing-path suffix resolved                                                       |
-| `repoRoot`                                | Read-only main repository root                                                                                                                    |
-| `sourceCheckout`                          | Read-only source checkout root, including when creation starts from another worktree                                                              |
-| `forge`, `changeRequestNumber`, `headRef` | Change-request checkout identity; GitHub legacy checkouts use `githubPrNumber` instead of `forge` and `changeRequestNumber`                       |
-| `headRepositoryOwner`, `headRepository`   | Optional source repository facts; `headRepository` is present only on change-request checkouts                                                    |
-| `checkoutRefs`                            | Optional fetch sources: `{ remoteName?: string, remoteRef: string }[]`                                                                            |
-| `pushRemoteUrl`, `trackOriginHead`        | Optional push destination and tracking policy                                                                                                     |
+| Request field                             | Meaning                                                                                                                                                                    |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`                                    | `branch-off`, `checkout-branch`, `checkout-change-request`, or `checkout-github-pr`                                                                                        |
+| `branch`                                  | Requested local branch name                                                                                                                                                |
+| `baseRef`                                 | Starting ref for branch-off; comparison base for change requests; absent for `checkout-branch`. To branch off a ref, return `kind: "branch-off"`.                          |
+| `slug`                                    | Normalized worktree name                                                                                                                                                   |
+| `path`                                    | Absolute destination; initially the default location with any existing-path suffix resolved                                                                                |
+| `repoRoot`                                | Read-only main repository root                                                                                                                                             |
+| `sourceCheckout`                          | Read-only source checkout root, including when creation starts from another worktree                                                                                       |
+| `forge`, `changeRequestNumber`, `headRef` | Change-request checkout identity; GitHub legacy checkouts use `githubPrNumber` instead of `forge` and `changeRequestNumber`                                                |
+| `headRepositoryOwner`, `headRepository`   | Optional source repository facts; `headRepository` is present only on change-request checkouts                                                                             |
+| `checkoutRefs`                            | Optional fetch sources: `{ remoteName?: string, remoteRef: string }[]`                                                                                                     |
+| `pushRemoteUrl`                           | Optional push destination for a change request from another repository                                                                                                     |
+| `trackRemote`                             | Optional remote whose `headRef` branch the worktree's branch tracks. Remove it to skip tracking. `trackOriginHead: true` is the deprecated form of `trackRemote: "origin"` |
 
 Once `path` is returned, `slug` only feeds branch-off naming; the CLI looks up worktrees by the basename of their path.
 
