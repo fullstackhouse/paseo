@@ -46,6 +46,7 @@ import {
   pluginScreensHostKey,
   rememberPluginContributionHost,
 } from "./contribution-host";
+import { HeaderActionsOutlet, useHeaderActionsSlot } from "./screen-header-actions";
 import { SurfaceErrorBoundary } from "./surface-error-boundary";
 import { PluginInstallationProvider } from "./installation-provider";
 import {
@@ -117,7 +118,7 @@ function SurfaceRenderer({
   host,
   params,
   setTitle,
-  headerActions,
+  setHeaderActions,
   theme,
 }: {
   Surface: ComponentType<PluginScreenProps>;
@@ -126,7 +127,7 @@ function SurfaceRenderer({
   host: PluginScreenProps["host"];
   params: PluginScreenParams;
   setTitle: (title: PluginScreenRuntimeTitle | null) => void;
-  headerActions?: boolean;
+  setHeaderActions?: (node: ReactNode | null) => void;
   theme: PluginTheme;
 }) {
   const navigation = usePluginHostNavigation(host.id);
@@ -139,32 +140,13 @@ function SurfaceRenderer({
         navigation={navigation}
         params={params}
         setTitle={setTitle}
-        headerActions={headerActions}
+        setHeaderActions={setHeaderActions}
       />
     </PluginInstallationProvider>
   );
 }
 
 const ThemedSurfaceRenderer = withUnistyles(SurfaceRenderer);
-
-/** A screen's `HeaderActions`, rendered with the screen's props; a throw hides them, not the screen. */
-const ThemedHeaderActionsRenderer = withUnistyles(function HeaderActionsRenderer(
-  props: Parameters<typeof SurfaceRenderer>[0],
-) {
-  return (
-    <SurfaceErrorBoundary
-      installation={props.plugin}
-      Surface={props.Surface}
-      renderError={renderNoHeaderActions}
-    >
-      <SurfaceRenderer {...props} />
-    </SurfaceErrorBoundary>
-  );
-});
-
-function renderNoHeaderActions(): null {
-  return null;
-}
 
 function PluginHostFilter({
   serverId,
@@ -320,22 +302,21 @@ export function PluginSurfaceScreen() {
       ) : null,
     [filterHosts, identity, params, pluginId, serverId, surface],
   );
-  const HeaderActions = surface?.HeaderActions;
+  // Keyed like the title: another screen or params starts with an empty header.
+  const headerSlot = useHeaderActionsSlot(runtimeKey);
+  const wrapHeaderActions = useCallback(
+    (node: ReactNode) =>
+      plugin ? (
+        <PluginInstallationProvider plugin={plugin}>{node}</PluginInstallationProvider>
+      ) : null,
+    [plugin],
+  );
   const headerActions = useMemo(
     () =>
-      HeaderActions && plugin && client ? (
-        <ThemedHeaderActionsRenderer
-          Surface={HeaderActions}
-          plugin={plugin}
-          host={host}
-          layout={layout}
-          params={params}
-          setTitle={setTitle}
-          headerActions
-          uniProps={pluginThemeMapping}
-        />
+      plugin && surface && client ? (
+        <HeaderActionsOutlet slot={headerSlot} installation={plugin} wrap={wrapHeaderActions} />
       ) : null,
-    [HeaderActions, client, host, layout, params, plugin, setTitle],
+    [client, headerSlot, plugin, surface, wrapHeaderActions],
   );
   const headerRight = useMemo(
     () => (
@@ -391,7 +372,7 @@ export function PluginSurfaceScreen() {
               layout={layout}
               params={params}
               setTitle={setTitle}
-              headerActions={HeaderActions ? true : undefined}
+              setHeaderActions={headerSlot.set}
               uniProps={pluginThemeMapping}
             />
           </SurfaceErrorBoundary>

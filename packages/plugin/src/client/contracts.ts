@@ -1,6 +1,6 @@
 import type { WorkspaceRef, AgentRef, ProjectRef, TerminalRef } from "../refs.js";
 import type { PluginText } from "../text.js";
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import type { PluginPaseoApi } from "./reference-api.js";
 import type { AgentTimelineItem, JsonValue } from "@getpaseo/protocol/agent-types";
 import type { ZodType, input as ZodInput, output as ZodOutput } from "zod";
@@ -150,10 +150,13 @@ export interface PluginScreenProps extends PluginSurfaceProps {
    */
   setTitle?: (title: PluginScreenRuntimeTitle | null) => void;
   /**
-   * True when Paseo draws the screen's `HeaderActions` in its header, so leave those controls out of
-   * the body. Undefined where there is no Paseo header (a workspace tab) and on older hosts.
+   * Puts `node` in the screen's header, before the close button; `null` clears it. Call it from an
+   * effect, not while rendering, and clear it on unmount. The node renders under the plugin's
+   * installation, but outside the screen, so pass it the screen's state through props, not context.
+   * A throw hides the node, not the screen. Undefined where there is no Paseo header (a workspace
+   * tab) and on older hosts: draw the controls in the body there.
    */
-  headerActions?: boolean;
+  setHeaderActions?: (node: ReactNode | null) => void;
 }
 
 export interface PluginPopoverProps extends PluginHostProps {
@@ -584,11 +587,6 @@ export interface PluginScreenContribution<Text extends PluginText = string> {
    * Older apps ignore it and keep the picker. Defaults to `true`.
    */
   hostPicker?: boolean;
-  /**
-   * Controls for the screen's header, drawn before the close button with the screen's props. Where Paseo draws no
-   * header the screen gets no `headerActions` prop and keeps the controls in its body. Older apps ignore it.
-   */
-  HeaderActions?: ComponentType<PluginScreenProps>;
 }
 
 export interface PluginSurfaceContribution {

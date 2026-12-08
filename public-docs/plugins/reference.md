@@ -1118,31 +1118,30 @@ host that only drops its connection keeps the screen open with its state. Removi
 out of its screens, as it does for every route on that host. Older apps ignore the
 field and show the picker.
 
-Pass `HeaderActions` for controls that belong in the header, such as a filter for the whole screen.
-Paseo draws it before the close button with the screen's own props, and passes the screen
-`headerActions: true` so it leaves those controls out of its body. A workspace tab has no Paseo
-header: there the screen gets no `headerActions` prop and keeps the controls in its body. Older apps
-ignore `HeaderActions` too, so the same check covers them.
+For controls that belong in the header, such as a filter for the whole screen, call the
+`setHeaderActions(node)` prop from an effect. Paseo draws the node before the close button and
+`setHeaderActions(null)` clears it; clear it when the screen unmounts. The node renders under your
+plugin, but outside the screen's tree, so contexts the screen sets up don't reach it: pass it what it
+needs through props. A throw in it hides the node, not the screen. A workspace tab has no Paseo
+header, and older apps don't pass the prop: keep the controls in the body when `setHeaderActions`
+is undefined.
 
 ```tsx
-function Filter() {
-  return <Menu trigger={{ icon: "Folder", label, accessibilityLabel: "Category" }} items={items} />;
-}
-
-function Screen({ headerActions }: PluginScreenProps) {
+function Screen({ setHeaderActions }: PluginScreenProps) {
+  const [category, setCategory] = useState<string | null>(null);
+  useEffect(() => {
+    if (!setHeaderActions) return;
+    setHeaderActions(<Filter value={category} onChange={setCategory} />);
+    return () => setHeaderActions(null);
+  }, [setHeaderActions, category]);
   return (
     <View>
-      {headerActions ? null : <Filter />}
-      <List />
+      {setHeaderActions ? null : <Filter value={category} onChange={setCategory} />}
+      <List category={category} />
     </View>
   );
 }
-
-plugin.addScreen({ id: "main", title: "Main", Component: Screen, HeaderActions: Filter });
 ```
-
-Keep state the header and the body share outside React, such as in a module store: they render in
-separate trees.
 
 When the title depends on data the screen loads, such as a pull request a `runId` param points at,
 call the `setTitle({ label, tooltip? })` prop from the screen. It replaces the registered title in

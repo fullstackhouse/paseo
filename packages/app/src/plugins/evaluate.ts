@@ -289,20 +289,10 @@ export function runPluginClientBundle(
       if (typeof hostPicker !== "boolean") {
         throw new Error(`Screen ${normalizedId} hostPicker must be a boolean`);
       }
-      const { HeaderActions } = contribution;
-      if (HeaderActions !== undefined && !isComponentType(HeaderActions)) {
-        throw new Error(`Screen ${normalizedId} HeaderActions is not a component`);
-      }
       surfaceIds.add(normalizedId);
       return register(
         collector.surfaces,
-        {
-          id: normalizedId,
-          title,
-          Component: contribution.Component,
-          hostPicker,
-          ...(HeaderActions ? { HeaderActions } : {}),
-        },
+        { id: normalizedId, title, Component: contribution.Component, hostPicker },
         () => surfaceIds.delete(normalizedId),
       );
     },
