@@ -299,7 +299,8 @@ export type WorktreeSource =
       checkoutRefs?: WorktreeCheckoutRef[];
       localBranchName?: string;
       pushRemoteUrl?: string;
-      trackOriginHead?: boolean;
+      /** The remote whose branch `headRef` the local branch tracks and pushes to. */
+      trackRemote?: string;
     }
   | {
       kind: "checkout-github-pr";
@@ -310,7 +311,8 @@ export type WorktreeSource =
       checkoutRefs?: WorktreeCheckoutRef[];
       localBranchName?: string;
       pushRemoteUrl?: string;
-      trackOriginHead?: boolean;
+      /** The remote whose branch `headRef` the local branch tracks and pushes to. */
+      trackRemote?: string;
     };
 
 export interface PreparedWorktreeBranchOff {
@@ -2762,11 +2764,11 @@ async function resolveChangeRequestRemotePlan(
 ): Promise<Pick<WorktreeSourcePlan, "pushRemote" | "trackingRemote">> {
   const changeRequestNumber =
     source.kind === "checkout-github-pr" ? source.githubPrNumber : source.changeRequestNumber;
-  const shouldTrackOriginHead = source.trackOriginHead === true;
-  const trackingRemote = shouldTrackOriginHead
+  const trackRemote = source.trackRemote;
+  const trackingRemote = trackRemote
     ? await tryFetchWorktreeTrackingRemote({
         cwd,
-        remoteName: "origin",
+        remoteName: trackRemote,
         headRef: source.headRef,
       })
     : undefined;
@@ -2788,12 +2790,12 @@ async function resolveChangeRequestRemotePlan(
       track: true,
       ...(untrustedSource ? { untrustedSource } : {}),
     };
-  } else if (shouldTrackOriginHead && localBranchName !== source.headRef) {
-    const originUrl = await getWorktreeRemotePushUrl(cwd, "origin");
-    if (originUrl) {
+  } else if (trackRemote && localBranchName !== source.headRef) {
+    const remoteUrl = await getWorktreeRemotePushUrl(cwd, trackRemote);
+    if (remoteUrl) {
       remotePlan.pushRemote = {
         name: `paseo-pr-${changeRequestNumber}`,
-        url: originUrl,
+        url: remoteUrl,
         headRef: source.headRef,
         track: false,
       };

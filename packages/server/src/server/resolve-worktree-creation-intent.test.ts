@@ -155,7 +155,7 @@ describe("resolveWorktreeCreationIntent", () => {
       headRef: "pr-42",
       baseRefName: "main",
       checkoutRefs: [{ remoteName: "origin", remoteRef: "refs/pull/42/head" }],
-      trackOriginHead: true,
+      trackRemote: "origin",
     });
     expect(deps.headRefLookups).toEqual([]);
   });
@@ -181,7 +181,7 @@ describe("resolveWorktreeCreationIntent", () => {
       headRef: "daemon-shutdown-diagnostics",
       baseRefName: "main",
       checkoutRefs: [{ remoteName: "origin", remoteRef: "refs/pull/1790/head" }],
-      trackOriginHead: true,
+      trackRemote: "origin",
     });
     expect(deps.headRefLookups).toEqual([]);
   });
@@ -205,10 +205,10 @@ describe("resolveWorktreeCreationIntent", () => {
       deps,
     );
 
-    expect(intent).not.toHaveProperty("trackOriginHead");
+    expect(intent).not.toHaveProperty("trackRemote");
   });
 
-  test("does not track origin for a same-repo head that origin does not serve", async () => {
+  test("tracks the remote that serves a same-repo head, not origin", async () => {
     // A fork clone: the PR comes from the `acme` remote, and `origin` is the fork.
     const deps = createResolverHarness();
     deps.forgeService.getPullRequestCheckoutTarget = async () => ({
@@ -230,8 +230,33 @@ describe("resolveWorktreeCreationIntent", () => {
 
     expect(intent).toMatchObject({
       checkoutRefs: [{ remoteName: "acme", remoteRef: "refs/pull/42/head" }],
+      trackRemote: "acme",
     });
-    expect(intent).not.toHaveProperty("trackOriginHead");
+  });
+
+  test("does not track a same-repo head served from a URL", async () => {
+    // No remote of the clone points at the PR's repository, so the head is fetched by URL.
+    const deps = createResolverHarness();
+    deps.forgeService.getPullRequestCheckoutTarget = async () => ({
+      number: 42,
+      baseRefName: "main",
+      headRefName: "feature",
+      checkoutRefs: [
+        { remoteName: "https://github.com/acme/repo.git", remoteRef: "refs/pull/42/head" },
+      ],
+      headOwnerLogin: "acme",
+      headRepositorySshUrl: null,
+      headRepositoryUrl: null,
+      isCrossRepository: false,
+    });
+
+    const intent = await resolveWorktreeCreationIntent(
+      { action: "checkout", githubPrNumber: 42 },
+      repoRoot,
+      deps,
+    );
+
+    expect(intent).not.toHaveProperty("trackRemote");
   });
 
   test("configures the contributor remote for fork PR targets", async () => {
@@ -283,7 +308,7 @@ describe("resolveWorktreeCreationIntent", () => {
 
     expect(intent).toMatchObject({ headRef: "towel", localBranchName: "pr-42/towel" });
     expect(intent).not.toHaveProperty("pushRemoteUrl");
-    expect(intent).not.toHaveProperty("trackOriginHead");
+    expect(intent).not.toHaveProperty("trackRemote");
   });
 
   test("looks the PR up in the checkout source's project", async () => {
@@ -323,7 +348,7 @@ describe("resolveWorktreeCreationIntent", () => {
       headRef: "head-ref",
       baseRefName: "main",
       checkoutRefs: [{ remoteName: "origin", remoteRef: "refs/pull/42/head" }],
-      trackOriginHead: true,
+      trackRemote: "origin",
     });
     expect(deps.headRefLookups).toEqual([]);
   });
@@ -353,7 +378,7 @@ describe("resolveWorktreeCreationIntent", () => {
       headRef: "feature/mr-source",
       baseRefName: "main",
       checkoutRefs: [{ remoteName: "origin", remoteRef: "refs/heads/feature/mr-source" }],
-      trackOriginHead: true,
+      trackRemote: "origin",
     });
     expect(deps.headRefLookups).toEqual([]);
   });
@@ -419,7 +444,7 @@ describe("resolveWorktreeCreationIntent", () => {
     );
 
     expect(intent).toMatchObject({ localBranchName: "pr-3" });
-    expect(intent).not.toHaveProperty("trackOriginHead");
+    expect(intent).not.toHaveProperty("trackRemote");
   });
 
   test("names the local branch owner/pr-<number> for a gitea fork pull-ref-only head", async () => {
