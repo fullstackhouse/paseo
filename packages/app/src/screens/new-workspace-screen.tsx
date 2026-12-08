@@ -87,6 +87,7 @@ import {
 import { useProjectIcons } from "@/projects/icons";
 import type { ComposerAttachment } from "@/attachments/types";
 import { useDraftWorkspaceAttachmentScopeKey } from "@/attachments/workspace-attachments-store";
+import { useForkHostHandoff } from "@/continue-on-host/use-fork-host-handoff";
 import type { MessagePayload } from "@/composer/types";
 import type { UserComposerAttachment } from "@/attachments/types";
 import type { AgentAttachment, ForgeSearchItem } from "@getpaseo/protocol/messages";
@@ -1328,12 +1329,23 @@ export function NewWorkspaceScreen({
     [clearPickerSelectionForTargetChange, selectProjectOption, selectedProjectOptionId],
   );
 
+  const handOffForkToHost = useForkHostHandoff({ forkDraftSetup, draftContextScopeKey });
   const handleSelectWorkspaceHost = useCallback(
     (id: string) => {
+      if (handOffForkToHost(id)) {
+        handleHostPickerOpenChange(false);
+        return;
+      }
       handleSelectHost(id);
       clearPickerSelectionForTargetChange(selectedServerId, id);
     },
-    [clearPickerSelectionForTargetChange, handleSelectHost, selectedServerId],
+    [
+      clearPickerSelectionForTargetChange,
+      handOffForkToHost,
+      handleHostPickerOpenChange,
+      handleSelectHost,
+      selectedServerId,
+    ],
   );
 
   const handleAddProject = useCallback(() => {

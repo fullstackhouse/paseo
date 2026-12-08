@@ -412,7 +412,6 @@ export const ko: TranslationResources = {
       forkMenu: "여기에서 채팅 분기",
       forkInNewTab: "새 탭으로 분기",
       forkInNewWorkspace: "새 워크스페이스로 분기",
-      forkOnAnotherHost: "다른 호스트로 분기…",
       moveToAnotherHost: "다른 호스트로 이동…",
       forkUnavailable: "이를 사용하려면 호스트를 업데이트하세요.",
       forkMissingWorkspace: "이 에이전트는 워크스페이스에 속해 있지 않습니다.",

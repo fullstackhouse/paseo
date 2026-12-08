@@ -419,7 +419,6 @@ export const ja: TranslationResources = {
       forkMenu: "メッセージをフォーク",
       forkInNewTab: "新しいタブにフォーク",
       forkInNewWorkspace: "新しいワークスペースにフォーク",
-      forkOnAnotherHost: "別のホストでフォーク…",
       moveToAnotherHost: "別のホストへ移動…",
       forkUnavailable: "これを使用するにはホストを更新してください。",
       forkMissingWorkspace: "このエージェントはワークスペース内にありません。",
