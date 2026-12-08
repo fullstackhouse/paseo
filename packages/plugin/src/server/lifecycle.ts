@@ -59,6 +59,9 @@ export type PluginWorktreeCreateRequest = {
       headRepository?: string;
       checkoutRefs?: { remoteName?: string; remoteRef: string }[];
       pushRemoteUrl?: string;
+      /** The remote whose branch `headRef` the worktree's branch tracks and pushes to. */
+      trackRemote?: string;
+      /** @deprecated Set `trackRemote`. `true` is `trackRemote: "origin"`. */
       trackOriginHead?: boolean;
     }
   | {
@@ -69,6 +72,9 @@ export type PluginWorktreeCreateRequest = {
       headRepositoryOwner?: string;
       checkoutRefs?: { remoteName?: string; remoteRef: string }[];
       pushRemoteUrl?: string;
+      /** The remote whose branch `headRef` the worktree's branch tracks and pushes to. */
+      trackRemote?: string;
+      /** @deprecated Set `trackRemote`. `true` is `trackRemote: "origin"`. */
       trackOriginHead?: boolean;
     }
 );
