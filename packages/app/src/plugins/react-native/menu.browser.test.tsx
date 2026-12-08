@@ -3,6 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import type { MenuEntry } from "@getpaseo/plugin/client/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
+import { ActionRegistryProvider, createActionRegistry, createActionScopeStore } from "@/actions";
 import { Menu, visibleMenuEntries } from "./menu";
 
 // App sources compile against the classic JSX runtime, which expects React on the global.
@@ -14,7 +15,15 @@ function mount(node: ReactNode): void {
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
-  act(() => root.render(node));
+  // The menu overlay registers an action scope, so it needs the app's action registry.
+  const scopes = createActionScopeStore();
+  act(() =>
+    root.render(
+      <ActionRegistryProvider actions={createActionRegistry({ scopes })} scopes={scopes}>
+        {node}
+      </ActionRegistryProvider>,
+    ),
+  );
   mounted.push({ root, container });
 }
 
@@ -71,6 +80,23 @@ describe("plugin Menu", () => {
     expect(drop).toHaveBeenCalledTimes(1);
     expect(markDone).not.toHaveBeenCalled();
     expect(query("ask-menu-content")).toBeNull();
+  });
+
+  it("marks the selected row as checked", () => {
+    mount(
+      <Menu
+        testID="category"
+        trigger={LABELLED_TRIGGER}
+        items={[
+          { id: "all", label: "All projects", onSelect: vi.fn() },
+          { id: "client", label: "Client", selected: true, onSelect: vi.fn() },
+        ]}
+      />,
+    );
+
+    act(() => element("category").click());
+    expect(element("category-client").getAttribute("aria-checked")).toBe("true");
+    expect(element("category-all").getAttribute("aria-checked")).toBeNull();
   });
 
   it("ignores a disabled row", () => {

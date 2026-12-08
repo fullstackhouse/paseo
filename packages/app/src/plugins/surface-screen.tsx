@@ -53,6 +53,7 @@ import {
   pluginScreensHostKey,
   rememberPluginContributionHost,
 } from "./contribution-host";
+import { HeaderActionsOutlet, useHeaderActionsSlot } from "./screen-header-actions";
 import { SurfaceErrorBoundary } from "./surface-error-boundary";
 import { PluginSurfaceScope } from "./shortcuts";
 import { PluginInstallationProvider } from "./installation-provider";
@@ -144,6 +145,7 @@ function SurfaceRenderer({
   host,
   params,
   setTitle,
+  setHeaderActions,
   theme,
   focused,
 }: {
@@ -155,6 +157,7 @@ function SurfaceRenderer({
   host: PluginScreenProps["host"];
   params: PluginScreenParams;
   setTitle: (title: PluginScreenRuntimeTitle | null) => void;
+  setHeaderActions?: (node: ReactNode | null) => void;
   theme: PluginTheme;
 }) {
   const navigation = usePluginHostNavigation(host.id);
@@ -178,6 +181,7 @@ function SurfaceRenderer({
             params={params}
             openScreen={openScreen}
             setTitle={setTitle}
+            setHeaderActions={setHeaderActions}
           />
         </PluginSurfaceScope>
       </MarkdownOccurrenceContext.Provider>
@@ -337,9 +341,26 @@ export function PluginSurfaceScreenView({
       ) : null,
     [filterHosts, identity, params, pluginId, serverId, surface],
   );
+  // Keyed like the title: another screen or params starts with an empty header.
+  const headerSlot = useHeaderActionsSlot(runtimeKey);
+  const wrapHeaderActions = useCallback(
+    (node: ReactNode) =>
+      plugin ? (
+        <PluginInstallationProvider plugin={plugin}>{node}</PluginInstallationProvider>
+      ) : null,
+    [plugin],
+  );
+  const headerActions = useMemo(
+    () =>
+      plugin && surface && client ? (
+        <HeaderActionsOutlet slot={headerSlot} installation={plugin} wrap={wrapHeaderActions} />
+      ) : null,
+    [client, headerSlot, plugin, surface, wrapHeaderActions],
+  );
   const headerRight = useMemo(
     () => (
       <>
+        {headerActions}
         {hostFilter}
         <HeaderToggleButton
           accessibilityLabel="Close plugin"
@@ -353,7 +374,7 @@ export function PluginSurfaceScreenView({
         </HeaderToggleButton>
       </>
     ),
-    [hostFilter, onClose],
+    [headerActions, hostFilter, onClose],
   );
 
   return (
@@ -364,7 +385,14 @@ export function PluginSurfaceScreenView({
           onBack={onClose}
           title={title}
           titleTestID="plugin-surface-title"
-          actions={hostFilter}
+          actions={
+            headerActions || hostFilter ? (
+              <>
+                {headerActions}
+                {hostFilter}
+              </>
+            ) : null
+          }
         />
       ) : (
         <ScreenHeader left={headerLeft} right={headerRight} />
@@ -385,6 +413,7 @@ export function PluginSurfaceScreenView({
               params={params}
               focused={focused}
               setTitle={setTitle}
+              setHeaderActions={headerSlot.set}
               uniProps={pluginThemeMapping}
             />
           </SurfaceErrorBoundary>
