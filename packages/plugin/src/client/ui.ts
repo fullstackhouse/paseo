@@ -83,6 +83,11 @@ export type MenuEntry =
       /** Draws the row in the destructive tone. */
       destructive?: boolean;
       disabled?: boolean;
+      /**
+       * Marks the row as the current choice, for a menu that picks one value: the host draws its
+       * check after the label, as its own pickers do. Older hosts ignore it.
+       */
+      selected?: boolean;
       /** Runs after the menu closes. On iOS it runs a beat after the press. */
       onSelect(): void;
     }

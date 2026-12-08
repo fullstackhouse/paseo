@@ -1118,6 +1118,32 @@ host that only drops its connection keeps the screen open with its state. Removi
 out of its screens, as it does for every route on that host. Older apps ignore the
 field and show the picker.
 
+Pass `HeaderActions` for controls that belong in the header, such as a filter for the whole screen.
+Paseo draws it before the close button with the screen's own props, and passes the screen
+`headerActions: true` so it leaves those controls out of its body. A workspace tab has no Paseo
+header: there the screen gets no `headerActions` prop and keeps the controls in its body. Older apps
+ignore `HeaderActions` too, so the same check covers them.
+
+```tsx
+function Filter() {
+  return <Menu trigger={{ icon: "Folder", label, accessibilityLabel: "Category" }} items={items} />;
+}
+
+function Screen({ headerActions }: PluginScreenProps) {
+  return (
+    <View>
+      {headerActions ? null : <Filter />}
+      <List />
+    </View>
+  );
+}
+
+plugin.addScreen({ id: "main", title: "Main", Component: Screen, HeaderActions: Filter });
+```
+
+Keep state the header and the body share outside React, such as in a module store: they render in
+separate trees.
+
 When the title depends on data the screen loads, such as a pull request a `runId` param points at,
 call the `setTitle({ label, tooltip? })` prop from the screen. It replaces the registered title in
 the screen header and in its workspace tab, where `tooltip` shows on hover. A tab remembers it
@@ -1573,8 +1599,10 @@ import { Menu } from "@getpaseo/plugin/client/ui";
 | `disabled`    | `boolean`                                                      | `false`   | The trigger does not open the menu.                                              |
 | `testID`      | `string`                                                       | —         | Set on the trigger. Each row gets `${testID}-${id}`.                             |
 
-A row is `{ id, label, icon?, destructive?, disabled?, onSelect }`; `icon` is a Lucide name and
-`destructive` draws the row in the destructive tone. A separator is `{ id, separator: true }`.
+A row is `{ id, label, icon?, destructive?, disabled?, selected?, onSelect }`; `icon` is a Lucide
+name and `destructive` draws the row in the destructive tone. For a menu that picks one value, set
+`selected` on the current row: Paseo draws its check after the label, as its own pickers do. Hosts
+older than `selected` ignore it, so keep the current value in the trigger's `label` too. A separator is `{ id, separator: true }`.
 Paseo drops leading, trailing and consecutive separators, so build the list from conditions without
 tidying it. IDs must be unique within the menu.
 

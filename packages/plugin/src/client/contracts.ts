@@ -149,6 +149,11 @@ export interface PluginScreenProps extends PluginSurfaceProps {
    * A tab remembers the title across reloads. Undefined on older hosts.
    */
   setTitle?: (title: PluginScreenRuntimeTitle | null) => void;
+  /**
+   * True when Paseo draws the screen's `HeaderActions` in its header, so leave those controls out of
+   * the body. Undefined where there is no Paseo header (a workspace tab) and on older hosts.
+   */
+  headerActions?: boolean;
 }
 
 export interface PluginPopoverProps extends PluginHostProps {
@@ -579,6 +584,11 @@ export interface PluginScreenContribution<Text extends PluginText = string> {
    * Older apps ignore it and keep the picker. Defaults to `true`.
    */
   hostPicker?: boolean;
+  /**
+   * Controls for the screen's header, drawn before the close button with the screen's props. Where Paseo draws no
+   * header the screen gets no `headerActions` prop and keeps the controls in its body. Older apps ignore it.
+   */
+  HeaderActions?: ComponentType<PluginScreenProps>;
 }
 
 export interface PluginSurfaceContribution {

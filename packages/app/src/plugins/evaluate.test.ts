@@ -285,7 +285,7 @@ describe("evaluatePluginClientBundle", () => {
         const Item = require("react").memo(function Item() { return null; });
         plugin.addScreen({ id: "main", title: " Main ", Component: Screen });
         plugin.addScreen({ id: "bot", title: (params) => params.botId, Component: Screen });
-        plugin.addScreen({ id: "all", title: "All hosts", Component: Screen, hostPicker: false });
+        plugin.addScreen({ id: "all", title: "All hosts", Component: Screen, hostPicker: false, HeaderActions: Screen });
         plugin.addSidebarHeaderItem({ id: "main", title: " Example ", Component: Item });
         plugin.addSidebarFooterItem({ id: "main", title: "Status", Component: Item });
       `),
@@ -294,6 +294,11 @@ describe("evaluatePluginClientBundle", () => {
     expect(plugin.id).toBe("example");
     expect(plugin.surfaces.map((surface) => surface.id)).toEqual(["main", "bot", "all"]);
     expect(plugin.surfaces.map((surface) => surface.hostPicker)).toEqual([true, true, false]);
+    expect(plugin.surfaces.map((surface) => surface.HeaderActions !== undefined)).toEqual([
+      false,
+      false,
+      true,
+    ]);
     expect(plugin.surfaces[0]?.title).toBe("Main");
     expect(plugin.surfaces[1]?.title).toBeTypeOf("function");
     expect(plugin.sidebarItems.header.map(({ id, title }) => ({ id, title }))).toEqual([
@@ -323,6 +328,10 @@ describe("evaluatePluginClientBundle", () => {
     [
       `plugin.addScreen({ id: "main", title: "Main", Component: Screen, hostPicker: "no" });`,
       "Screen main hostPicker must be a boolean",
+    ],
+    [
+      `plugin.addScreen({ id: "main", title: "Main", Component: Screen, HeaderActions: "Filter" });`,
+      "Screen main HeaderActions is not a component",
     ],
   ])("rejects a malformed screen: %s", (call, message) => {
     expect(() =>

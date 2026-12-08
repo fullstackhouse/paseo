@@ -73,6 +73,23 @@ describe("plugin Menu", () => {
     expect(query("ask-menu-content")).toBeNull();
   });
 
+  it("marks the selected row as checked", () => {
+    mount(
+      <Menu
+        testID="category"
+        trigger={LABELLED_TRIGGER}
+        items={[
+          { id: "all", label: "All projects", onSelect: vi.fn() },
+          { id: "client", label: "Client", selected: true, onSelect: vi.fn() },
+        ]}
+      />,
+    );
+
+    act(() => element("category").click());
+    expect(element("category-client").getAttribute("aria-checked")).toBe("true");
+    expect(element("category-all").getAttribute("aria-checked")).toBeNull();
+  });
+
   it("ignores a disabled row", () => {
     const onSelect = vi.fn();
     mount(

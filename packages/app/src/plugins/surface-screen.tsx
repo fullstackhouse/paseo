@@ -117,6 +117,7 @@ function SurfaceRenderer({
   host,
   params,
   setTitle,
+  headerActions,
   theme,
 }: {
   Surface: ComponentType<PluginScreenProps>;
@@ -125,6 +126,7 @@ function SurfaceRenderer({
   host: PluginScreenProps["host"];
   params: PluginScreenParams;
   setTitle: (title: PluginScreenRuntimeTitle | null) => void;
+  headerActions?: boolean;
   theme: PluginTheme;
 }) {
   const navigation = usePluginHostNavigation(host.id);
@@ -137,12 +139,32 @@ function SurfaceRenderer({
         navigation={navigation}
         params={params}
         setTitle={setTitle}
+        headerActions={headerActions}
       />
     </PluginInstallationProvider>
   );
 }
 
 const ThemedSurfaceRenderer = withUnistyles(SurfaceRenderer);
+
+/** A screen's `HeaderActions`, rendered with the screen's props; a throw hides them, not the screen. */
+const ThemedHeaderActionsRenderer = withUnistyles(function HeaderActionsRenderer(
+  props: Parameters<typeof SurfaceRenderer>[0],
+) {
+  return (
+    <SurfaceErrorBoundary
+      installation={props.plugin}
+      Surface={props.Surface}
+      renderError={renderNoHeaderActions}
+    >
+      <SurfaceRenderer {...props} />
+    </SurfaceErrorBoundary>
+  );
+});
+
+function renderNoHeaderActions(): null {
+  return null;
+}
 
 function PluginHostFilter({
   serverId,
@@ -298,9 +320,27 @@ export function PluginSurfaceScreen() {
       ) : null,
     [filterHosts, identity, params, pluginId, serverId, surface],
   );
+  const HeaderActions = surface?.HeaderActions;
+  const headerActions = useMemo(
+    () =>
+      HeaderActions && plugin && client ? (
+        <ThemedHeaderActionsRenderer
+          Surface={HeaderActions}
+          plugin={plugin}
+          host={host}
+          layout={layout}
+          params={params}
+          setTitle={setTitle}
+          headerActions
+          uniProps={pluginThemeMapping}
+        />
+      ) : null,
+    [HeaderActions, client, host, layout, params, plugin, setTitle],
+  );
   const headerRight = useMemo(
     () => (
       <>
+        {headerActions}
         {hostFilter}
         <HeaderToggleButton
           accessibilityLabel="Close plugin"
@@ -314,7 +354,7 @@ export function PluginSurfaceScreen() {
         </HeaderToggleButton>
       </>
     ),
-    [close, hostFilter],
+    [close, headerActions, hostFilter],
   );
 
   return (
@@ -325,7 +365,14 @@ export function PluginSurfaceScreen() {
           onBack={close}
           title={title}
           titleTestID="plugin-surface-title"
-          actions={hostFilter}
+          actions={
+            headerActions || hostFilter ? (
+              <>
+                {headerActions}
+                {hostFilter}
+              </>
+            ) : null
+          }
         />
       ) : (
         <ScreenHeader left={headerLeft} right={headerRight} />
@@ -344,6 +391,7 @@ export function PluginSurfaceScreen() {
               layout={layout}
               params={params}
               setTitle={setTitle}
+              headerActions={HeaderActions ? true : undefined}
               uniProps={pluginThemeMapping}
             />
           </SurfaceErrorBoundary>
