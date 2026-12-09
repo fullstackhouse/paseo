@@ -8,6 +8,7 @@ import {
   hostProjectFromRoute,
   hostProjectFromWorkspace,
   resolveEquivalentHostProjectCandidate,
+  resolveInitialWorkspaceProject,
 } from "./host-project-model";
 import { normalizeWorkspaceDescriptor } from "@/stores/session-store";
 
@@ -160,5 +161,46 @@ describe("host project lookups", () => {
       projectKey: "remote:github.com/acme/app",
       hosts: [{ serverId: "host-a", projectId: "project-a" }],
     });
+  });
+});
+
+describe("resolveInitialWorkspaceProject", () => {
+  function otherProject(): HostProjectListItem {
+    return {
+      ...project(),
+      viewKey: "view:acme/blog",
+      projectKey: "remote:github.com/acme/blog",
+      projectName: "acme/blog",
+      hosts: [{ ...project().hosts[1]!, projectId: "prj_blog" }],
+    };
+  }
+
+  test("falls back to another project on a host without the route's project", () => {
+    const route = { ...project(), hosts: [project().hosts[0]!] };
+    expect(
+      resolveInitialWorkspaceProject({
+        routeProject: route,
+        lastActiveProject: null,
+        projects: [otherProject()],
+        serverId: "host-b",
+        allowAllProjects: true,
+      })?.projectName,
+    ).toBe("acme/blog");
+  });
+
+  test("with routeProjectOnly, picks the route's equivalent there or nothing", () => {
+    const route = { ...project(), hosts: [project().hosts[0]!] };
+    const input = {
+      routeProject: route,
+      lastActiveProject: otherProject(),
+      serverId: "host-b",
+      allowAllProjects: true,
+      routeProjectOnly: true,
+    };
+    expect(resolveInitialWorkspaceProject({ ...input, projects: [otherProject()] })).toBeNull();
+    expect(
+      resolveInitialWorkspaceProject({ ...input, projects: [otherProject(), project()] })
+        ?.projectName,
+    ).toBe("acme/app");
   });
 });

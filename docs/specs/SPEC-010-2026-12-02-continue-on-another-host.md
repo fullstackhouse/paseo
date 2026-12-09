@@ -41,14 +41,16 @@ sequenceDiagram
 
 Fork already has two targets: **Fork in a new tab** and **Fork in a new workspace** (`components/assistant-fork-menu.tsx`,
 `hooks/use-fork-agent.ts`). Add **Move to another host…**, shown when the app has two or more hosts. Forking to another
-host goes through **Fork in a new workspace**: picking another host in its host picker opens the sheet with that host
-selected, as long as the draft still carries the chat history. A separate "Fork on another host…" entry shipped first
-and was dropped, because it duplicated the host picker.
+host goes through **Fork in a new workspace** and stays on that screen: picking another host there matches the project
+by git remote, re-picks the agent with the sheet's `pickAgent`, and reads the history's images from the source host on
+submit (`continue-on-host/fork-host.ts`). A separate "Fork on another host…" entry shipped first and was dropped,
+because it duplicated the host picker; opening the sheet from that picker was dropped next, because the sheet lacks the
+screen's branch, prompt and attachment options.
 
 ```
 Fork (turn footer)
   Fork in a new tab
-  Fork in a new workspace  → another host picked → Continue on another host sheet
+  Fork in a new workspace  → any host, on the new-workspace screen
   Move to another host…    → the same sheet; the source workspace is archived after the start
 ```
 
