@@ -19,7 +19,7 @@ flowchart LR
   C -- pushed changes --> SUB[app + plugin subscribers]
 ```
 
-- A subscription's due read for a PR the workspace poller or a watch read within the last 30 s is skipped: the service takes that status instead.
+- A subscription's due read for a PR the workspace poller or a watch read within the last 30 s is skipped: the service takes that status instead. Not when a subscriber follows the PR's deployments: those reads carry none, so taking them would keep showing the last full read's list (often empty, read before the preview deployed) for as long as the poller keeps reading the PR.
 - A workspace poll also stands in for the lookup of its branch: the poller finds the branch's PR on every poll, so a followed lookup of the same repository and head branch is pushed back to its next due time instead of asking the forge again. A PR the poll finds that the branch list doesn't have yet is added to it.
 - `changeRequests.read` is a one-shot over the same cache (30-second TTL, in-flight reads shared). It stays for plugins that only need a value once.
 - The workspace poller keeps its own query: it reads merge policy and auto-merge facts per checkout (merge methods, auto-merge, merge queue, `viewerCanUpdateBranch`) that no subscriber needs, and moving those into the service's query would make every plugin read heavier. It feeds the cache; it doesn't read from it. Its own cadence follows the same tiers (`computeGithubNextInterval` in `services/github-service.ts`): 20 s while checks run, 120 s while the branch has no PR yet, 10 minutes otherwise. Every client observes every workspace in its sidebar, so an observed workspace is not one someone is looking at.
