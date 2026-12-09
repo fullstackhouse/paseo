@@ -87,7 +87,8 @@ import {
 import { useProjectIcons } from "@/projects/icons";
 import type { ComposerAttachment } from "@/attachments/types";
 import { useDraftWorkspaceAttachmentScopeKey } from "@/attachments/workspace-attachments-store";
-import { useForkHostHandoff } from "@/continue-on-host/use-fork-host-handoff";
+import { readForkHistoryImages, resolveForkSetupForHost } from "@/continue-on-host/fork-host";
+import { useProvidersSnapshot } from "@/hooks/use-providers-snapshot";
 import type { MessagePayload } from "@/composer/types";
 import type { UserComposerAttachment } from "@/attachments/types";
 import type { AgentAttachment, ForgeSearchItem } from "@getpaseo/protocol/messages";
@@ -546,7 +547,15 @@ async function createWorkspaceChatAgent(input: CreateChatAgentInput): Promise<Su
   const wirePayload = splitComposerAttachmentsForSubmit(attachments, {
     format: attachmentSubmitFormat,
   });
-  const images = await encodeImages(wirePayload.images);
+  const images = [
+    ...((await encodeImages(wirePayload.images)) ?? []),
+    ...(await readForkHistoryImages({
+      source: input.forkDraftSetup?.forkSource,
+      serverId,
+      attachments: wirePayload.attachments,
+      readFile: resolveForkSourceReadFile(input.forkDraftSetup),
+    })),
+  ];
   let navigated = false;
   const delivery: { outcome: SubmitOutcome } = { outcome: "background" };
   const initialAgent: NonNullable<CreateWorkspaceRequestOptions["agent"]> = {
@@ -561,7 +570,7 @@ async function createWorkspaceChatAgent(input: CreateChatAgentInput): Promise<Su
     ...(Object.keys(composerState.metadata).length > 0 ? { metadata: composerState.metadata } : {}),
     initialPrompt: text,
     clientMessageId: `${input.draftId}:initial-message`,
-    images: images?.length ? images : undefined,
+    images: images.length ? images : undefined,
     attachments: wirePayload.attachments?.length ? wirePayload.attachments : undefined,
   };
   const execute = async (): Promise<AgentSnapshotPayload> => {
@@ -620,6 +629,33 @@ async function createWorkspaceChatAgent(input: CreateChatAgentInput): Promise<Su
   }
   if (delivery.outcome === "background") clearConsumedDraft();
   return delivery.outcome;
+}
+
+function resolveForkSourceReadFile(forkDraftSetup: PendingWorkspaceDraftSetup | null | undefined) {
+  const sourceServerId = forkDraftSetup?.forkSource?.serverId;
+  const client = sourceServerId ? getHostRuntimeStore().getClient(sourceServerId) : null;
+  if (!client) return null;
+  return (cwd: string, path: string, maxBytes: number) =>
+    client.readFile(cwd, path, undefined, maxBytes);
+}
+
+/** A fork's agent setup for the picked host: another host gets a provider and model it has. */
+function useForkSetupForHost(input: {
+  forkDraftSetup: PendingWorkspaceDraftSetup | null | undefined;
+  serverId: string;
+  cwd: string | null;
+}): WorkspaceDraftTabSetup | undefined {
+  const { forkDraftSetup, serverId } = input;
+  const source = forkDraftSetup?.forkSource;
+  const isOtherHost = Boolean(source) && source?.serverId !== serverId;
+  const { entries } = useProvidersSnapshot(serverId, { cwd: input.cwd, enabled: isOtherHost });
+  return useMemo(
+    () =>
+      forkDraftSetup
+        ? resolveForkSetupForHost({ setup: forkDraftSetup.setup, source, serverId, entries })
+        : undefined,
+    [entries, forkDraftSetup, serverId, source],
+  );
 }
 
 function buildComposerConfig(input: {
@@ -1118,13 +1154,18 @@ export function NewWorkspaceScreen({
     () => resolveVisibleDraftContextScopeKeys({ isDraftHandoffActive, draftContextScopeKey }),
     [draftContextScopeKey, isDraftHandoffActive],
   );
+  const forkSetup = useForkSetupForHost({
+    forkDraftSetup,
+    serverId: selectedServerId,
+    cwd: selectedSourceDirectory,
+  });
   const chatDraft = useAgentInputDraft({
     draftKey,
     composer: buildComposerConfig({
       serverId: selectedServerId,
       workspaceDirectory: workspace?.workspaceDirectory ?? null,
       sourceDirectory: selectedSourceDirectory,
-      initialSetup: forkDraftSetup?.setup,
+      initialSetup: forkSetup,
     }),
   });
   const composerState = chatDraft.composerState;
@@ -1329,23 +1370,12 @@ export function NewWorkspaceScreen({
     [clearPickerSelectionForTargetChange, selectProjectOption, selectedProjectOptionId],
   );
 
-  const handOffForkToHost = useForkHostHandoff({ forkDraftSetup, draftContextScopeKey });
   const handleSelectWorkspaceHost = useCallback(
     (id: string) => {
-      if (handOffForkToHost(id)) {
-        handleHostPickerOpenChange(false);
-        return;
-      }
       handleSelectHost(id);
       clearPickerSelectionForTargetChange(selectedServerId, id);
     },
-    [
-      clearPickerSelectionForTargetChange,
-      handOffForkToHost,
-      handleHostPickerOpenChange,
-      handleSelectHost,
-      selectedServerId,
-    ],
+    [clearPickerSelectionForTargetChange, handleSelectHost, selectedServerId],
   );
 
   const handleAddProject = useCallback(() => {
