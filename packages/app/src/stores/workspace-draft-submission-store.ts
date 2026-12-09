@@ -3,7 +3,7 @@ import { create } from "zustand";
 import type { ComposerAttachment } from "@/attachments/types";
 import type { AgentProvider } from "@getpaseo/protocol/agent-types";
 import type { WorkspaceDraftTabSetup } from "@/workspace-tabs/model";
-import type { ContinueSource } from "@/continue-on-host/form-model";
+import type { ForkSource } from "@/continue-on-host/fork-host";
 
 export interface PendingWorkspaceDraftSubmission {
   /** Already-running creation. Mounting the draft only observes its result. */
@@ -30,8 +30,8 @@ export interface PendingWorkspaceDraftSubmission {
 export interface PendingWorkspaceDraftSetup {
   setup: WorkspaceDraftTabSetup;
   sourceDirectory?: string | null;
-  /** A fork's chat, ready for the Continue on another host sheet when another host is picked. */
-  continueSource?: ContinueSource | null;
+  /** The forked agent, so another host picked for the new workspace gets a model it has and the history's images. */
+  forkSource?: ForkSource | null;
 }
 
 interface WorkspaceDraftSubmissionState {
@@ -42,7 +42,7 @@ interface WorkspaceDraftSubmissionState {
     draftId: string;
     setup: WorkspaceDraftTabSetup;
     sourceDirectory?: string | null;
-    continueSource?: ContinueSource | null;
+    forkSource?: ForkSource | null;
   }) => void;
   clearDraftSetup: (input: { draftId: string }) => void;
   consumePending: (input: {
@@ -78,7 +78,7 @@ export const useWorkspaceDraftSubmissionStore = create<WorkspaceDraftSubmissionS
           [submission.draftId]: submission,
         },
       })),
-    setDraftSetup: ({ draftId, setup, sourceDirectory, continueSource }) => {
+    setDraftSetup: ({ draftId, setup, sourceDirectory, forkSource }) => {
       const normalizedDraftId = normalizeDraftId(draftId);
       if (!normalizedDraftId) return;
       set((state) => ({
@@ -87,7 +87,7 @@ export const useWorkspaceDraftSubmissionStore = create<WorkspaceDraftSubmissionS
           [normalizedDraftId]: {
             setup,
             sourceDirectory: sourceDirectory ?? null,
-            continueSource: continueSource ?? null,
+            forkSource: forkSource ?? null,
           },
         },
       }));

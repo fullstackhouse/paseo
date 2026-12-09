@@ -56,6 +56,8 @@ interface NewWorkspaceProjectPickerInput {
   lastActiveProject: HostProjectListItem | null;
   allowAllProjects: boolean;
   noProject: NoProjectInput;
+  /** A fork going to another host: only the forked project's equivalent there, else none. */
+  routeProjectOnly?: boolean;
 }
 
 interface NewWorkspaceProjectPickerState {
@@ -206,6 +208,7 @@ export function useNewWorkspaceProjectPicker({
   lastActiveProject,
   allowAllProjects,
   noProject,
+  routeProjectOnly = false,
 }: NewWorkspaceProjectPickerInput): NewWorkspaceProjectPickerState {
   const selectableProjects = useMemo(
     () =>
@@ -220,8 +223,16 @@ export function useNewWorkspaceProjectPicker({
         projects: selectableProjects,
         serverId: selectedServerId,
         allowAllProjects,
+        routeProjectOnly,
       }),
-    [allowAllProjects, lastActiveProject, routeProject, selectableProjects, selectedServerId],
+    [
+      allowAllProjects,
+      lastActiveProject,
+      routeProject,
+      routeProjectOnly,
+      selectableProjects,
+      selectedServerId,
+    ],
   );
 
   const selectionContextKey = createProjectSelectionContextKey({

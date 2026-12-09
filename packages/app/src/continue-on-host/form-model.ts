@@ -131,21 +131,6 @@ export function canForkOnAnotherHost(hostCount: number): boolean {
   return hostCount >= 2;
 }
 
-/**
- * Fork in a new workspace drafts on the source host. Picking another host there continues in the
- * sheet, which finds the project by remote, a model that host has, and carries the history images.
- * Once the chat history is removed from the draft it is a plain new workspace.
- */
-export function resolveForkHostHandoff(input: {
-  source: ContinueSource | null | undefined;
-  pickedServerId: string;
-  hasChatHistory: boolean;
-}): ContinueSource | null {
-  const { source } = input;
-  if (!source || !input.hasChatHistory || input.pickedServerId === source.serverId) return null;
-  return source;
-}
-
 /** Every host but the source, offline and too-old ones listed but not selectable. */
 export function listDestinationHosts(
   hosts: readonly ContinueHostInput[],
