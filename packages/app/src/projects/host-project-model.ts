@@ -213,8 +213,12 @@ export function resolveInitialWorkspaceProject(input: {
   projects: readonly HostProjectListItem[];
   serverId: string;
   allowAllProjects: boolean;
+  /** Only the route's project or its equivalent on this host; otherwise none, never another project. */
+  routeProjectOnly?: boolean;
 }): HostProjectListItem | null {
-  const candidates = [input.routeProject, input.lastActiveProject];
+  const candidates = input.routeProjectOnly
+    ? [input.routeProject]
+    : [input.routeProject, input.lastActiveProject];
   for (const candidate of candidates) {
     if (!candidate) {
       continue;
@@ -236,7 +240,7 @@ export function resolveInitialWorkspaceProject(input: {
     }
   }
 
-  return input.projects[0] ?? null;
+  return input.routeProjectOnly ? null : (input.projects[0] ?? null);
 }
 
 export function resolveInitialWorktreeProject(input: {
