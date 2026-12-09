@@ -369,6 +369,53 @@ describe("createPullRequestService", () => {
     expect(h.reads[1]!.options).toBeUndefined();
   });
 
+  it("finds a new preview on a PR the workspace poller keeps reading", async () => {
+    const h = harness();
+    h.results.set(PR_A, result({ deployments: [] }));
+    const { updates, onUpdate } = collect();
+    await h.service.subscribe(
+      "plugin:paseo-inbox",
+      { urls: [PR_A], priority: "visible", include: ["deployments"] },
+      onUpdate,
+    );
+    h.results.set(
+      PR_A,
+      result({
+        deployments: [
+          {
+            environment: "preview",
+            state: "SUCCESS",
+            url: "https://pr-1.preview.test",
+            createdAt: "2026-12-09T10:00:00Z",
+          },
+        ],
+      }),
+    );
+
+    // The poller reads the same head every 15 s, and each read lands before the next full read is due.
+    for (let elapsed = 0; elapsed < PULL_REQUEST_SLOW_INTERVAL_MS; elapsed += 15_000) {
+      await h.advance(15_000);
+      for (const observer of h.observers)
+        observer.read?.({
+          url: PR_A,
+          purpose: "workspace",
+          status: {
+            state: "open",
+            headSha: "abc",
+            checksState: "passed",
+            checks: [],
+            reviewDecision: null,
+          },
+        });
+      await settle();
+    }
+
+    expect(h.reads).toHaveLength(2);
+    expect(updates.at(-1)!.results[0]).toMatchObject({
+      deployments: [{ state: "SUCCESS", url: "https://pr-1.preview.test" }],
+    });
+  });
+
   it("follows the PRs of a branch and pushes when the list changes", async () => {
     const h = harness();
     h.results.set(PR_A, result());

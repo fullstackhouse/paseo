@@ -738,6 +738,7 @@ export function createPullRequestService({
     const { status } = read;
     const details = observedDetails(status, entry.result);
     if (!details) return;
+    const fullReadDueAt = entry.nextDueAt;
     settle(
       entry,
       {
@@ -751,8 +752,14 @@ export function createPullRequestService({
       now(),
     );
     entry.observedAt = entry.readAt;
-    // A deployment-following PR whose head moved needs its deployments read again.
-    if (wantsDeployments(entry) && !entry.result?.deployments) entry.nextDueAt = now();
+    if (wantsDeployments(entry)) {
+      // Observed reads carry no deployments, so they can't stand in for the full read that would
+      // find a new preview: keep its due time instead of pushing it back with every poll. A PR
+      // whose head moved has no deployments at all and needs that read now.
+      entry.nextDueAt = entry.result?.deployments
+        ? Math.min(entry.nextDueAt, fullReadDueAt)
+        : now();
+    }
     if (read.purpose === "workspace" && read.headRef) coverBranches(forge, entry, read.headRef);
     armTimer();
   }
@@ -833,12 +840,13 @@ export function createPullRequestService({
     const toRead: Entry[] = [];
     for (const entry of dueEntries) {
       // The workspace poller or a watch read it moments ago: take that instead of reading again. Counted from now, so
-      // a reuse window wider than the fast pace can't leave the entry due again at once.
+      // a reuse window wider than the fast pace can't leave the entry due again at once. Not for a PR someone follows
+      // deployments of: an observed read has none, so it would keep showing the last full read's (often none yet).
       if (
         entry.observedAt !== null &&
         entry.readAt === entry.observedAt &&
         at - entry.observedAt < OBSERVED_READ_REUSE_MS &&
-        !(wantsDeployments(entry) && !entry.result?.deployments)
+        !wantsDeployments(entry)
       ) {
         entry.nextDueAt = nextDue(entry, at);
         continue;
