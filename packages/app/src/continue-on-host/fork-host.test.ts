@@ -80,6 +80,17 @@ describe("resolveForkSetupForHost", () => {
     ).toMatchObject({ provider: "codex", model: "gpt-6", providerOptions: {} });
   });
 
+  it("keeps the source provider while the other host is still loading it", () => {
+    expect(
+      resolveForkSetupForHost({
+        setup: SETUP,
+        source: SOURCE,
+        serverId: "laptop",
+        entries: [{ ...entry("claude", []), status: "loading" }, entry("codex", ["gpt-6"])],
+      }),
+    ).toMatchObject({ provider: "claude", model: null });
+  });
+
   it("leaves the model open until the other host's providers load", () => {
     expect(
       resolveForkSetupForHost({ setup: SETUP, source: SOURCE, serverId: "laptop", entries: null }),

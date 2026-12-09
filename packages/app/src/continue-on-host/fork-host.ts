@@ -8,11 +8,12 @@ import { readHistoryImages, type HistoryImage } from "./history-images";
 /** The forked agent, as Fork in a new workspace needs it when the workspace goes to another host. */
 export type ForkSource = Pick<ContinueSource, "serverId" | "cwd" | "provider" | "model">;
 
-function isOtherHost(
+/** The fork's new workspace goes to a host other than the forked agent's. */
+export function isForkSourceOnOtherHost(
   source: ForkSource | null | undefined,
   serverId: string,
 ): source is ForkSource {
-  return Boolean(source) && source!.serverId !== serverId;
+  return source != null && source.serverId !== serverId;
 }
 
 /**
@@ -27,8 +28,11 @@ export function resolveForkSetupForHost(input: {
   entries: readonly ProviderSnapshotEntry[] | null | undefined;
 }): WorkspaceDraftTabSetup {
   const { setup, source } = input;
-  if (!isOtherHost(source, input.serverId)) return setup;
-  const choice = input.entries ? pickAgent(source, input.entries) : null;
+  if (!isForkSourceOnOtherHost(source, input.serverId)) return setup;
+  // Until that host has settled the source's provider, keep it rather than fall back to another.
+  const sourceEntry = input.entries?.find((entry) => entry.provider === source.provider);
+  const settled = input.entries && sourceEntry?.status !== "loading";
+  const choice = settled ? pickAgent(source, input.entries!) : null;
   const provider = choice?.provider ?? setup.provider;
   return {
     ...setup,
@@ -51,7 +55,7 @@ export async function readForkHistoryImages(input: {
   readFile: ((cwd: string, path: string, maxBytes: number) => Promise<FileReadResult>) | null;
 }): Promise<HistoryImage[]> {
   const { source, readFile } = input;
-  if (!isOtherHost(source, input.serverId) || !readFile) return [];
+  if (!isForkSourceOnOtherHost(source, input.serverId) || !readFile) return [];
   const history = input.attachments?.find(
     (attachment) => attachment.type === "text" && attachment.contextKind === "chat_history",
   );

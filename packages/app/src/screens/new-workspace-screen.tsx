@@ -87,7 +87,11 @@ import {
 import { useProjectIcons } from "@/projects/icons";
 import type { ComposerAttachment } from "@/attachments/types";
 import { useDraftWorkspaceAttachmentScopeKey } from "@/attachments/workspace-attachments-store";
-import { readForkHistoryImages, resolveForkSetupForHost } from "@/continue-on-host/fork-host";
+import {
+  isForkSourceOnOtherHost,
+  readForkHistoryImages,
+  resolveForkSetupForHost,
+} from "@/continue-on-host/fork-host";
 import { useProvidersSnapshot } from "@/hooks/use-providers-snapshot";
 import type { MessagePayload } from "@/composer/types";
 import type { UserComposerAttachment } from "@/attachments/types";
@@ -647,8 +651,10 @@ function useForkSetupForHost(input: {
 }): WorkspaceDraftTabSetup | undefined {
   const { forkDraftSetup, serverId } = input;
   const source = forkDraftSetup?.forkSource;
-  const isOtherHost = Boolean(source) && source?.serverId !== serverId;
-  const { entries } = useProvidersSnapshot(serverId, { cwd: input.cwd, enabled: isOtherHost });
+  const { entries } = useProvidersSnapshot(serverId, {
+    cwd: input.cwd,
+    enabled: isForkSourceOnOtherHost(source, serverId),
+  });
   return useMemo(
     () =>
       forkDraftSetup
@@ -1121,6 +1127,7 @@ export function NewWorkspaceScreen({
   const { workspace } = creationResult;
   const client = useHostRuntimeClient(selectedServerId);
   const isConnected = useHostRuntimeIsConnected(selectedServerId);
+  const forkDraftSetup = usePendingWorkspaceDraftSetup(draftId);
   const {
     selectedProject,
     selectedSourceDirectory,
@@ -1138,6 +1145,7 @@ export function NewWorkspaceScreen({
     routeProjectContextViewKey,
     lastActiveProject,
     allowAllProjects: supportsWorkspaceMultiplicity,
+    routeProjectOnly: isForkSourceOnOtherHost(forkDraftSetup?.forkSource, selectedServerId),
   });
   const projectIconTargets = useMemo(
     () => buildNewWorkspaceProjectIconTargets(projects, selectedServerId),
@@ -1148,7 +1156,6 @@ export function NewWorkspaceScreen({
     projects: projectIconTargets,
   });
   const draftKey = buildNewWorkspaceDraftKey(draftId);
-  const forkDraftSetup = usePendingWorkspaceDraftSetup(draftId);
   const draftContextScopeKey = useDraftWorkspaceAttachmentScopeKey(draftId);
   const visibleDraftContextScopeKeys = useMemo(
     () => resolveVisibleDraftContextScopeKeys({ isDraftHandoffActive, draftContextScopeKey }),
