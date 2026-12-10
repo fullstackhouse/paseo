@@ -164,7 +164,13 @@ export function useReportedWorkLookup(): ReportedWorkLookup {
   const nextAt = useMemo(() => nextAttentionChangeAt(entries, now), [entries, now]);
   useEffect(() => {
     if (nextAt === null) return undefined;
-    const id = setTimeout(() => setNow(Date.now()), Math.max(0, nextAt - Date.now()));
+    // Timers run on the monotonic clock, Date.now() on the wall clock, which can step back (a time
+    // sync after wake). A timer that fires before Date.now() reaches `nextAt` would leave `nextAt`
+    // unchanged, schedule nothing, and freeze every time-based verdict until reload.
+    const id = setTimeout(
+      () => setNow(Math.max(Date.now(), nextAt)),
+      Math.max(0, nextAt - Date.now()),
+    );
     return () => clearTimeout(id);
   }, [nextAt]);
   return useMemo(() => createReportedWorkLookup(entries, now), [entries, now]);
