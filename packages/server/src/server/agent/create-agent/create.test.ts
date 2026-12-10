@@ -247,17 +247,7 @@ test("session create inherits the mode of a same-provider caller agent only", as
     config: { provider: "codex", cwd: "/tmp/paseo-create-test" },
   });
 
-  // An internal helper (the Asks check) must not answer in its caller's plan or bypass mode.
-  await createAgentCommand(dependencies, {
-    ...input,
-    config: { provider: "claude", cwd: "/tmp/paseo-create-test", internal: true },
-  });
-
-  expect(stub.resolveCreateConfig.mock.calls.map(([call]) => call.parent)).toEqual([
-    caller,
-    null,
-    null,
-  ]);
+  expect(stub.resolveCreateConfig.mock.calls.map(([call]) => call.parent)).toEqual([caller, null]);
 });
 
 test("mcp create accepts provider-only internal input and leaves model undefined", async () => {

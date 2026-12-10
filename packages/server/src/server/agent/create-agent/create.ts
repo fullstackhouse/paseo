@@ -256,7 +256,6 @@ async function resolveSessionCreateAgent(
     parent: resolveSameProviderCaller(dependencies.agentManager, {
       callerAgentId: input.callerAgentId,
       provider: builtSessionConfig.provider,
-      internal: builtSessionConfig.internal === true,
     }),
     hasCaller: input.callerAgentId !== undefined,
     unattended: false,
@@ -519,16 +518,15 @@ function requireParentAgent(agentManager: AgentManager, parentAgentId: string): 
 
 /**
  * An agent started by another agent (`paseo run`, SDK) with no mode runs in its caller's mode, so an
- * auto-mode chain doesn't stall on Always Ask. Internal helpers (the Asks check) keep the provider's
- * native default: a plan-mode caller would leave them exploring instead of answering. A child on
- * another provider keeps that provider's native default too; MCP `create_agent` bridges or rejects
- * that case instead. Only a live caller counts, which a caller running `paseo run` always is.
+ * auto-mode chain doesn't stall on Always Ask. A child on another provider keeps that provider's
+ * native default; MCP `create_agent` bridges or rejects that case instead. Only a live caller
+ * counts, which a caller running `paseo run` always is.
  */
 function resolveSameProviderCaller(
   agentManager: AgentManager,
-  params: { callerAgentId: string | undefined; provider: string; internal: boolean },
+  params: { callerAgentId: string | undefined; provider: string },
 ): ManagedAgent | null {
-  if (params.callerAgentId === undefined || params.internal) return null;
+  if (params.callerAgentId === undefined) return null;
   const caller = agentManager.getAgent(params.callerAgentId);
   return caller?.provider === params.provider ? caller : null;
 }
