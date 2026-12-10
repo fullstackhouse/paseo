@@ -82,7 +82,7 @@ export interface CreateAgentFromSessionInput {
   env?: Record<string, string>;
   provisionalTitle: string | null;
   firstAgentContext: FirstAgentContext;
-  /** The agent that asked for this one. Its mode isn't inherited. */
+  /** The agent that asked for this one. A same-provider child inherits its mode; see `resolveSameProviderCaller`. */
   callerAgentId?: string;
 }
 
@@ -256,6 +256,7 @@ async function resolveSessionCreateAgent(
     parent: resolveSameProviderCaller(dependencies.agentManager, {
       callerAgentId: input.callerAgentId,
       provider: builtSessionConfig.provider,
+      internal: builtSessionConfig.internal === true,
     }),
     hasCaller: input.callerAgentId !== undefined,
     unattended: false,
@@ -518,14 +519,16 @@ function requireParentAgent(agentManager: AgentManager, parentAgentId: string): 
 
 /**
  * An agent started by another agent (`paseo run`, SDK) with no mode runs in its caller's mode, so an
- * auto-mode chain doesn't stall on Always Ask. Another provider's mode can't carry over, and
- * resolving it would throw (as MCP `create_agent` does), so those keep the target's default.
+ * auto-mode chain doesn't stall on Always Ask. Internal helpers (the Asks check) keep the provider's
+ * native default: a plan-mode caller would leave them exploring instead of answering. A child on
+ * another provider keeps that provider's native default too; MCP `create_agent` bridges or rejects
+ * that case instead. Only a live caller counts, which a caller running `paseo run` always is.
  */
 function resolveSameProviderCaller(
   agentManager: AgentManager,
-  params: { callerAgentId: string | undefined; provider: string },
+  params: { callerAgentId: string | undefined; provider: string; internal: boolean },
 ): ManagedAgent | null {
-  if (params.callerAgentId === undefined) return null;
+  if (params.callerAgentId === undefined || params.internal) return null;
   const caller = agentManager.getAgent(params.callerAgentId);
   return caller?.provider === params.provider ? caller : null;
 }
