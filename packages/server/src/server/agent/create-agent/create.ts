@@ -253,7 +253,10 @@ async function resolveSessionCreateAgent(
     provider: builtSessionConfig.provider,
     requestedMode: builtSessionConfig.modeId,
     providerOptions: builtSessionConfig.providerOptions,
-    parent: null,
+    parent: resolveSameProviderCaller(dependencies.agentManager, {
+      callerAgentId: input.callerAgentId,
+      provider: builtSessionConfig.provider,
+    }),
     hasCaller: input.callerAgentId !== undefined,
     unattended: false,
   });
@@ -511,6 +514,20 @@ function requireParentAgent(agentManager: AgentManager, parentAgentId: string): 
     throw new Error(`Parent agent ${parentAgentId} not found`);
   }
   return parentAgent;
+}
+
+/**
+ * An agent started by another agent (`paseo run`, SDK) with no mode runs in its caller's mode, so an
+ * auto-mode chain doesn't stall on Always Ask. Another provider's mode can't carry over, and
+ * resolving it would throw (as MCP `create_agent` does), so those keep the target's default.
+ */
+function resolveSameProviderCaller(
+  agentManager: AgentManager,
+  params: { callerAgentId: string | undefined; provider: string },
+): ManagedAgent | null {
+  if (params.callerAgentId === undefined) return null;
+  const caller = agentManager.getAgent(params.callerAgentId);
+  return caller?.provider === params.provider ? caller : null;
 }
 
 function resolveChildAgentCwd(params: {
