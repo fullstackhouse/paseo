@@ -1,10 +1,19 @@
-import { describe, expect, it } from "vitest";
-import type { WorkspaceSummaryItem } from "@/plugins/workspace-summary/store";
+/**
+ * @vitest-environment jsdom
+ */
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  workspaceSummaryStore,
+  type WorkspaceSummaryItem,
+} from "@/plugins/workspace-summary/store";
+import { WORKING_GRACE_MS } from "./attention";
 import {
   applyManualGroup,
   applyReportedWork,
   createReportedWorkLookup,
   isStatusDecidedByReport,
+  useReportedWorkLookup,
 } from "./reported-work";
 
 let nextKey = 0;
@@ -248,5 +257,42 @@ describe("createReportedWorkLookup in-progress work", () => {
         now - 60_000,
       )("s", "w"),
     ).toBe("working");
+  });
+});
+
+describe("useReportedWorkLookup", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // The grace timer runs on the monotonic clock and Date.now() on the wall clock, which can step
+  // back (an NTP correction after wake), so the timer can fire before Date.now() reaches its end.
+  it("keeps regrouping after the grace timer fires before the wall clock reaches it", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const start = new Date("2026-12-10T06:56:00Z").getTime();
+    vi.setSystemTime(start);
+    const card = { agentId: "a", state: "working" as const, updatedAt: start, lastLiveAt: start };
+    const registration = workspaceSummaryStore.add(
+      { serverId: "s", pluginId: "paseo-status", resolveText: (text) => String(text) },
+      { id: "status", workspaceId: "w", title: "Status", cards: [card] },
+    );
+    try {
+      const { result } = renderHook(() => useReportedWorkLookup());
+      expect(result.current("s", "w", { status: "attention" })).toBe("working");
+
+      vi.setSystemTime(Date.now() - 2_000);
+      act(() => {
+        vi.advanceTimersByTime(WORKING_GRACE_MS);
+      });
+      // An hour on, with the plugin still reporting the same card.
+      act(() => {
+        vi.advanceTimersByTime(60 * 60_000);
+        registration.update({ cards: [card] });
+      });
+
+      expect(result.current("s", "w", { status: "attention" })).toBeNull();
+    } finally {
+      registration.remove();
+    }
   });
 });
