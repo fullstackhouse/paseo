@@ -256,6 +256,7 @@ async function resolveSessionCreateAgent(
     parent: resolveSameProviderCaller(dependencies.agentManager, {
       callerAgentId: input.callerAgentId,
       provider: builtSessionConfig.provider,
+      structuredOutput: input.outputSchema !== undefined,
     }),
     hasCaller: input.callerAgentId !== undefined,
     unattended: false,
@@ -518,15 +519,18 @@ function requireParentAgent(agentManager: AgentManager, parentAgentId: string): 
 
 /**
  * An agent started by another agent (`paseo run`, SDK) with no mode runs in its caller's mode, so an
- * auto-mode chain doesn't stall on Always Ask. A child on another provider keeps that provider's
- * native default; MCP `create_agent` bridges or rejects that case instead. Only a live caller
- * counts, which a caller running `paseo run` always is.
+ * auto-mode chain doesn't stall on Always Ask. A one-shot helper asked for structured output (the
+ * Asks check) keeps the provider's native default: in a plan-mode caller's mode it would explore
+ * instead of answering, and in a bypass caller's it would run tools unasked on text it was handed.
+ * The wire carries no `internal` flag, so `outputSchema` is the signal. A child on another provider
+ * keeps that provider's native default; MCP `create_agent` bridges or rejects that case instead.
+ * Only a live caller counts, which a caller running `paseo run` always is.
  */
 function resolveSameProviderCaller(
   agentManager: AgentManager,
-  params: { callerAgentId: string | undefined; provider: string },
+  params: { callerAgentId: string | undefined; provider: string; structuredOutput: boolean },
 ): ManagedAgent | null {
-  if (params.callerAgentId === undefined) return null;
+  if (params.callerAgentId === undefined || params.structuredOutput) return null;
   const caller = agentManager.getAgent(params.callerAgentId);
   return caller?.provider === params.provider ? caller : null;
 }
