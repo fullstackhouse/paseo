@@ -1399,7 +1399,7 @@ test("create_agent_request does not title an existing workspace from the agent p
   expect(errors).toEqual([]);
 });
 
-test("create_agent_request tells provider config resolution whether a caller agent asked for it", async () => {
+test("create_agent_request marks only a caller agent's structured-output helper as caller-created", async () => {
   vi.useFakeTimers();
   const workdir = mkdtempSync(path.join(tmpdir(), "paseo-create-agent-caller-"));
   const errors: string[] = [];
@@ -1518,10 +1518,20 @@ test("create_agent_request tells provider config resolution whether a caller age
       attachments: [],
     });
     await vi.runAllTimersAsync();
+    await session.handleMessage({
+      type: "create_agent_request",
+      requestId: "req-create-helper",
+      workspaceId: "ws-existing",
+      config: { provider: "codex", cwd },
+      callerAgentId: callerAgent?.id,
+      outputSchema: { type: "object" },
+      attachments: [],
+    });
+    await vi.runAllTimersAsync();
 
     expect(
       providerSnapshots.resolveCreateConfig.mock.calls.map(([call]) => call.hasCaller),
-    ).toEqual([false, true]);
+    ).toEqual([false, false, true]);
   } finally {
     // Fake timers do not drain filesystem writes started by the initial prompt.
     await agentManager.flush();

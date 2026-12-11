@@ -248,6 +248,7 @@ async function resolveSessionCreateAgent(
 ): Promise<ResolvedCreateAgent> {
   const trimmedPrompt = input.initialPrompt?.trim();
   const builtSessionConfig = foldFeatureValues(input.config);
+  const structuredOutput = input.outputSchema !== undefined;
   const resolvedCreateConfig = await dependencies.providerSnapshotManager.resolveCreateConfig({
     cwd: builtSessionConfig.cwd,
     provider: builtSessionConfig.provider,
@@ -256,9 +257,11 @@ async function resolveSessionCreateAgent(
     parent: resolveSameProviderCaller(dependencies.agentManager, {
       callerAgentId: input.callerAgentId,
       provider: builtSessionConfig.provider,
-      structuredOutput: input.outputSchema !== undefined,
+      structuredOutput,
     }),
-    hasCaller: input.callerAgentId !== undefined,
+    // Only a caller's structured-output helper (the Asks check) keeps the native default; any other
+    // child the caller's mode doesn't reach (another provider) gets the provider's safe default.
+    hasCaller: input.callerAgentId !== undefined && structuredOutput,
     unattended: false,
   });
   const sessionConfig: AgentSessionConfig = {
@@ -523,7 +526,7 @@ function requireParentAgent(agentManager: AgentManager, parentAgentId: string): 
  * Asks check) keeps the provider's native default: in a plan-mode caller's mode it would explore
  * instead of answering, and in a bypass caller's it would run tools unasked on text it was handed.
  * The wire carries no `internal` flag, so `outputSchema` is the signal. A child on another provider
- * keeps that provider's native default; MCP `create_agent` bridges or rejects that case instead.
+ * gets that provider's safe default; MCP `create_agent` bridges or rejects that case instead.
  * Only a live caller counts, which a caller running `paseo run` always is.
  */
 function resolveSameProviderCaller(

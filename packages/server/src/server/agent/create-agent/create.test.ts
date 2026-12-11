@@ -182,7 +182,7 @@ test("session create applies the resolved mode from the provider create config",
   );
 });
 
-test("session create tells the provider config whether a caller agent created it", async () => {
+test("session create keeps only a caller agent's structured-output helper off the provider default", async () => {
   const snapshot = {
     id: "agent-1",
     provider: "claude",
@@ -209,9 +209,17 @@ test("session create tells the provider config whether a caller agent created it
   };
 
   await createAgentCommand(dependencies, input);
+  // `paseo run --provider codex` from a Claude agent: the target's safe default, not Always Ask.
   await createAgentCommand(dependencies, { ...input, callerAgentId: "owner-agent" });
+  // The Asks check keeps the native default.
+  await createAgentCommand(dependencies, {
+    ...input,
+    callerAgentId: "owner-agent",
+    outputSchema: { type: "object" },
+  });
 
   expect(stub.resolveCreateConfig.mock.calls.map(([call]) => call.hasCaller)).toEqual([
+    false,
     false,
     true,
   ]);

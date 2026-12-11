@@ -163,7 +163,7 @@ export interface ResolveProviderCreateConfigOptions {
   requestedMode: string | undefined;
   providerOptions: ProviderOptions | undefined;
   parent: ManagedAgent | null;
-  /** A caller agent created this one without being passed as `parent`; it keeps the provider's own default. */
+  /** A caller agent's structured-output helper (the Asks check); it keeps the provider's native default. */
   hasCaller: boolean;
   unattended: boolean;
 }
