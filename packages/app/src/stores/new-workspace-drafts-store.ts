@@ -199,8 +199,7 @@ export function restoreNewWorkspaceDraftSetup(entry: NewWorkspaceDraftEntry): vo
   });
 }
 
-/** Keeps the open New workspace draft's entry in step with the screen's host and project. */
-export function useRecordNewWorkspaceDraft(input: {
+interface NewWorkspaceDraftSource {
   draftKey: string;
   draftId?: string;
   serverId: string;
@@ -208,7 +207,44 @@ export function useRecordNewWorkspaceDraft(input: {
   project: HostProjectListItem | null;
   routeProjectName?: string;
   forkSetup: PendingWorkspaceDraftSetup | null | undefined;
-}): void {
+}
+
+function toDraftEntry(input: {
+  draftKey: string;
+  draftId?: string;
+  serverId: string;
+  sourceDirectory: string | null;
+  projectId: string | null;
+  projectName: string | undefined;
+  setup: WorkspaceDraftTabSetup | undefined;
+}): NewWorkspaceDraftEntry {
+  const { draftKey, draftId, serverId, sourceDirectory, projectId, projectName, setup } = input;
+  return {
+    draftKey,
+    ...(draftId ? { draftId } : {}),
+    serverId,
+    ...(sourceDirectory ? { sourceDirectory } : {}),
+    ...(projectId ? { projectId } : {}),
+    ...(projectName ? { projectName } : {}),
+    ...(setup ? { setup } : {}),
+  };
+}
+
+/** Lists a New workspace draft whose screen may already be gone, such as a failed creation's prompt. */
+export function recordNewWorkspaceDraft(input: NewWorkspaceDraftSource): void {
+  const { project, serverId } = input;
+  useNewWorkspaceDraftsStore.getState().recordDraft(
+    toDraftEntry({
+      ...input,
+      projectId: project ? getHostProjectId(project, serverId) : null,
+      projectName: project?.projectName ?? input.routeProjectName,
+      setup: input.forkSetup?.setup,
+    }),
+  );
+}
+
+/** Keeps the open New workspace draft's entry in step with the screen's host and project. */
+export function useRecordNewWorkspaceDraft(input: NewWorkspaceDraftSource): void {
   const { draftKey, draftId, serverId, sourceDirectory, project, routeProjectName } = input;
   const projectId = project ? getHostProjectId(project, serverId) : null;
   const projectName = project?.projectName ?? routeProjectName;
@@ -217,14 +253,16 @@ export function useRecordNewWorkspaceDraft(input: {
   const hasContent = useDraftStore((state) => isListedDraftRecord(state.drafts[draftKey]));
   useEffect(() => {
     if (!serverId || !hasContent) return;
-    useNewWorkspaceDraftsStore.getState().recordDraft({
-      draftKey,
-      ...(draftId ? { draftId } : {}),
-      serverId,
-      ...(sourceDirectory ? { sourceDirectory } : {}),
-      ...(projectId ? { projectId } : {}),
-      ...(projectName ? { projectName } : {}),
-      ...(setup ? { setup } : {}),
-    });
+    useNewWorkspaceDraftsStore.getState().recordDraft(
+      toDraftEntry({
+        draftKey,
+        draftId,
+        serverId,
+        sourceDirectory,
+        projectId,
+        projectName,
+        setup,
+      }),
+    );
   }, [draftId, draftKey, hasContent, projectId, projectName, serverId, setup, sourceDirectory]);
 }
