@@ -68,7 +68,8 @@ A view that throws shows a placeholder with **Use default view**.
 
 The view renders once across connected hosts. `active.workspace` and `active.agent` are refs or
 `null`. Use `navigation.openWorkspace`, `openAgent`, `openTerminal` or `openProject` with a ref;
-`openProject` starts the new workspace flow. Navigation closes the compact sidebar. Call
+`openProject` starts the new workspace flow; its optional second argument prefills it (see
+[Act on a ref](#act-on-a-ref)). Navigation closes the compact sidebar. Call
 `dismiss()` after navigation you implement yourself.
 
 ## Query refs, read each row
@@ -149,6 +150,15 @@ paseo.projects.ref(projectRef).open();
 await paseo.projects.ref(projectRef).createWorkspace();
 paseo.terminals.ref(terminalRef).focus();
 await paseo.terminals.ref(terminalRef).kill();
+```
+
+`open()` takes optional `{ prompt, provider, model, mode }` to prefill New workspace in that
+project: the prompt goes in the composer and the provider, model and mode are selected. Nothing is
+sent; the user reviews and submits. Each call opens a fresh draft, which shows under Drafts in the
+sidebar until it is sent or discarded.
+
+```tsx
+paseo.projects.ref(projectRef).open({ prompt: "Fix the flaky login test", provider: "claude" });
 ```
 
 Workspace and agent handles retain their existing methods. Assigning a new label creates it;

@@ -9,11 +9,12 @@ import type {
 import type { PaseoTerminal, PaseoTerminalHandle } from "@getpaseo/client";
 import type { PluginProjectSnapshot } from "../contracts.js";
 import type { AgentRef, ProjectRef, TerminalRef, WorkspaceRef } from "../refs.js";
-import type { PluginSidebarViewProps } from "./contracts.js";
+import type { PluginProjectOpenOptions, PluginSidebarViewProps } from "./contracts.js";
 
 export interface PluginProjectHandle {
   readonly ref: ProjectRef;
-  open(): void;
+  /** Opens New workspace in the project, prefilled with `options`; the user still submits. */
+  open(options?: PluginProjectOpenOptions): void;
   createWorkspace(
     input?: Omit<PaseoWorkspaceCreateOptions, "source"> & {
       source?: PaseoWorkspaceCreateOptions["source"];
@@ -70,7 +71,7 @@ export function createPluginReferenceApi(input: {
   function project(ref: ProjectRef): PluginProjectHandle {
     return {
       ref,
-      open: () => input.navigation.openProject(ref),
+      open: (options) => input.navigation.openProject(ref, options),
       async createWorkspace(options = {}) {
         const snapshot = input.readProject(ref);
         if (!snapshot) throw new Error("Project is no longer available");

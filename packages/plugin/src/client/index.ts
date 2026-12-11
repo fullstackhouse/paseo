@@ -18,6 +18,7 @@ export type {
   PluginScreenLocation,
   PluginSidebarItemProps,
   PluginSidebarViewProps,
+  PluginProjectOpenOptions,
   PluginSidebarViewContribution,
   PluginSidebarItemContribution,
   PluginWorkspaceRowBadgeItemProps,

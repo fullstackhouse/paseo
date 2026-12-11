@@ -179,13 +179,29 @@ export interface PluginSidebarItemContribution<Text extends PluginText = string>
   Component: ComponentType<PluginSidebarItemProps>;
 }
 
+/**
+ * What the New workspace screen starts with when a plugin opens a project. Everything is optional;
+ * what is left out keeps the screen's own defaults. Nothing is sent: the user reviews and submits.
+ */
+export interface PluginProjectOpenOptions {
+  /** Text put in the composer, with the cursor after it. */
+  prompt?: string;
+  /** The agent provider to select, by id as agents report it (`claude`, `codex`, …). */
+  provider?: string;
+  /** A model of `provider`; ignored without `provider`. */
+  model?: string;
+  /** A mode of `provider`; ignored without `provider`. */
+  mode?: string;
+}
+
 export interface PluginSidebarViewProps extends Pick<PluginHostProps, "theme" | "layout"> {
   active: { workspace: WorkspaceRef | null; agent: AgentRef | null };
   navigation: {
     openWorkspace(ref: WorkspaceRef): void;
     openAgent(ref: AgentRef): void;
     openTerminal(ref: TerminalRef): void;
-    openProject(ref: ProjectRef): void;
+    /** Opens New workspace in the project; `options` prefills it. */
+    openProject(ref: ProjectRef, options?: PluginProjectOpenOptions): void;
   };
   dismiss(): void;
 }
