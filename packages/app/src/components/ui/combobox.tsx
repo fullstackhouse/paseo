@@ -234,6 +234,8 @@ export interface ComboboxItemProps {
   /** Muted text before the label, such as a pull request number. */
   labelPrefix?: string;
   description?: string;
+  /** A line under the label, for row details too wide to sit beside it on a phone. */
+  detail?: ReactNode;
   kind?: "directory" | "file";
   leadingSlot?: ReactNode;
   trailingSlot?: ReactNode;
@@ -251,6 +253,7 @@ export function ComboboxItem({
   label,
   labelPrefix,
   description,
+  detail,
   kind,
   leadingSlot,
   trailingSlot,
@@ -302,6 +305,24 @@ export function ComboboxItem({
     [labelPrefix],
   );
 
+  const content = (
+    <View style={itemContentStyle}>
+      {labelPrefix ? (
+        <Text numberOfLines={1} style={styles.comboboxItemLabelPrefix}>
+          {labelPrefix}
+        </Text>
+      ) : null}
+      <Text numberOfLines={1} style={labelStyle}>
+        {label}
+      </Text>
+      {description ? (
+        <Text numberOfLines={1} style={styles.comboboxItemDescription}>
+          {description}
+        </Text>
+      ) : null}
+    </View>
+  );
+
   return (
     <Pressable
       testID={testID}
@@ -312,21 +333,14 @@ export function ComboboxItem({
       accessibilityLabel={accessibilityLabel ?? label}
     >
       {leadingContent}
-      <View style={itemContentStyle}>
-        {labelPrefix ? (
-          <Text numberOfLines={1} style={styles.comboboxItemLabelPrefix}>
-            {labelPrefix}
-          </Text>
-        ) : null}
-        <Text numberOfLines={1} style={labelStyle}>
-          {label}
-        </Text>
-        {description ? (
-          <Text numberOfLines={1} style={styles.comboboxItemDescription}>
-            {description}
-          </Text>
-        ) : null}
-      </View>
+      {detail ? (
+        <View style={styles.comboboxItemContentStack}>
+          {content}
+          {detail}
+        </View>
+      ) : (
+        content
+      )}
       {selected || trailingSlot ? (
         <View style={styles.comboboxItemTrailingContainer}>
           <View style={styles.comboboxItemTrailingSlot}>
@@ -1779,6 +1793,12 @@ const styles = StyleSheet.create((theme) => ({
   comboboxItemContent: {
     flex: 1,
     flexShrink: 1,
+  },
+  comboboxItemContentStack: {
+    flex: 1,
+    flexShrink: 1,
+    minWidth: 0,
+    gap: theme.spacing[1],
   },
   comboboxItemContentInline: {
     flexDirection: "row",

@@ -4,6 +4,7 @@ import type { GestureResponderEvent } from "react-native";
 import { Plus, Server, Settings } from "lucide-react-native";
 import { StyleSheet, useUnistyles } from "react-native-unistyles";
 import { HostStatusDot } from "@/components/host-status-dot";
+import { useIsCompactFormFactor } from "@/constants/layout";
 import { HostLoadCompact } from "@/host-load/compact-load";
 import { HostUsageCompact } from "@/usage/host-compact";
 import { Combobox, ComboboxItem, type ComboboxProps } from "@/components/ui/combobox";
@@ -92,6 +93,17 @@ export function HostPickerOption({
     },
     [onOpenHostSettings, serverId],
   );
+  const isCompact = useIsCompactFormFactor();
+  const metrics = useMemo(
+    () =>
+      showLoad ? (
+        <View style={styles.metrics}>
+          <HostUsageCompact serverId={serverId} />
+          <HostLoadCompact serverId={serverId} />
+        </View>
+      ) : null,
+    [serverId, showLoad],
+  );
   const trailingSlot = useMemo(() => {
     const settingsButton = onOpenHostSettings ? (
       <Pressable
@@ -103,20 +115,20 @@ export function HostPickerOption({
         <Settings size={theme.iconSize.sm} color={theme.colors.foregroundMuted} />
       </Pressable>
     ) : null;
-    if (!showLoad) return settingsButton ?? undefined;
+    // On a phone the metrics go under the host name, where they can wrap.
+    if (!metrics || isCompact) return settingsButton ?? undefined;
     return (
       <View style={styles.trailingWithLoad}>
-        <HostUsageCompact serverId={serverId} />
-        <HostLoadCompact serverId={serverId} />
+        {metrics}
         {settingsButton}
       </View>
     );
   }, [
     handleSettingsPress,
+    isCompact,
     label,
+    metrics,
     onOpenHostSettings,
-    serverId,
-    showLoad,
     theme.colors.foregroundMuted,
     theme.iconSize.sm,
   ]);
@@ -125,6 +137,7 @@ export function HostPickerOption({
     <ComboboxItem
       label={label}
       description={connectionLabel}
+      detail={isCompact ? metrics : undefined}
       leadingSlot={leadingSlot}
       trailingSlot={trailingSlot}
       selected={selected}
@@ -340,6 +353,13 @@ export function HostPicker({
 }
 
 const styles = StyleSheet.create((theme) => ({
+  metrics: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: theme.spacing[3],
+    rowGap: theme.spacing[1],
+  },
   trailingWithLoad: {
     flexDirection: "row",
     alignItems: "center",

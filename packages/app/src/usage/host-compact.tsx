@@ -60,8 +60,10 @@ function percentStyle(tone: UsageTone) {
 const styles = StyleSheet.create((theme) => ({
   row: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
-    gap: theme.spacing[3],
+    columnGap: theme.spacing[3],
+    rowGap: theme.spacing[1],
   },
   source: {
     flexDirection: "row",
