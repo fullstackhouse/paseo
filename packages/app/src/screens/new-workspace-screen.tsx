@@ -24,6 +24,7 @@ import { TitlebarDragRegion } from "@/components/desktop/titlebar-drag-region";
 import { MenuHeader } from "@/components/headers/menu-header";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useToast } from "@/contexts/toast-context";
+import type { ToastApi } from "@/components/toast-host";
 import { draftCreationKey } from "@/composer/draft/creation-key";
 import { useAgentInputDraft, type AgentInputDraft } from "@/composer/draft/input-draft";
 import { useForgeSearchQuery } from "@/git/use-forge-search-query";
@@ -94,7 +95,8 @@ import {
   isForkSourceOnOtherHost,
   readForkHistoryImages,
   resolveForkSetupForHost,
-} from "@/continue-on-host/fork-host";
+} from "@/fork/fork-host";
+import { archiveForkSource } from "@/fork/archive-fork-source";
 import { useProvidersSnapshot } from "@/hooks/use-providers-snapshot";
 import type { MessagePayload } from "@/composer/types";
 import type { UserComposerAttachment } from "@/attachments/types";
@@ -149,6 +151,7 @@ import {
 import { useNewWorkspaceForm } from "./new-workspace/form";
 import { ImportSessionButton } from "./new-workspace/import-session-button";
 import { StartAnotherButton } from "./new-workspace/start-another-button";
+import { ArchiveForkSourceSwitch } from "./new-workspace/archive-fork-source-switch";
 import { RecentProjectCards } from "./new-workspace/recent-project-cards";
 import type { RecentProjectChoice } from "./new-workspace/project-picker";
 import { useImportSession } from "@/hooks/use-import-session";
@@ -468,6 +471,8 @@ interface CreateChatAgentInput {
   supportsForgeSearch: boolean;
   resolveClient: () => DaemonClient;
   isStillOnCreateScreen: () => boolean;
+  /** Runs once the agent has started, with the workspace it started in. */
+  onAgentStarted?: (workspace: { serverId: string; workspaceId: string }) => void;
   labels: {
     composerStateRequired: string;
     selectModel: string;
@@ -581,8 +586,9 @@ async function createWorkspaceChatAgent(input: CreateChatAgentInput): Promise<Su
     images: images.length ? images : undefined,
     attachments: wirePayload.attachments?.length ? wirePayload.attachments : undefined,
   };
+  let createdWorkspaceId: string | null = null;
   const execute = async (): Promise<AgentSnapshotPayload> => {
-    const { agent } = await ensureWorkspace({
+    const { workspace: created, agent } = await ensureWorkspace({
       cwd,
       prompt: text,
       attachments: workspaceNamingAttachments,
@@ -623,6 +629,7 @@ async function createWorkspaceChatAgent(input: CreateChatAgentInput): Promise<Su
       },
     });
     if (!agent) throw new Error("Workspace creation returned no agent");
+    createdWorkspaceId = created.id;
     return agent;
   };
   // A retry after a failed agent start belongs to the ready workspace's draft, not to this creation.
@@ -634,6 +641,7 @@ async function createWorkspaceChatAgent(input: CreateChatAgentInput): Promise<Su
     if (delivery.outcome === "navigated") return delivery.outcome;
     throw error;
   }
+  if (createdWorkspaceId) input.onAgentStarted?.({ serverId, workspaceId: createdWorkspaceId });
   if (delivery.outcome === "background") clearConsumedDraft();
   return delivery.outcome;
 }
@@ -1129,6 +1137,11 @@ export function NewWorkspaceScreen({
   const client = useHostRuntimeClient(selectedServerId);
   const isConnected = useHostRuntimeIsConnected(selectedServerId);
   const forkDraftSetup = usePendingWorkspaceDraftSetup(draftId);
+  const archiveForkSourceSwitch = useArchiveForkSourceSwitch({
+    draftId,
+    forkDraftSetup,
+    toast,
+  });
   const {
     selectedProject,
     selectedSourceDirectory,
@@ -1610,6 +1623,7 @@ export function NewWorkspaceScreen({
           supportsForgeSearch,
           resolveClient: withConnectedClient,
           isStillOnCreateScreen,
+          onAgentStarted: archiveForkSourceSwitch.onAgentStarted,
           labels: {
             composerStateRequired: t("newWorkspace.errors.composerStateRequired"),
             selectModel: t("newWorkspace.errors.selectModel"),
@@ -1632,6 +1646,7 @@ export function NewWorkspaceScreen({
       }
     },
     [
+      archiveForkSourceSwitch.onAgentStarted,
       composerState,
       draftContextScopeKey,
       creationIdentity,
@@ -1970,12 +1985,56 @@ export function NewWorkspaceScreen({
         onImportSession={importSession.open}
       >
         {composer}
+        <ArchiveForkSourceSwitch
+          compact={isCompact}
+          value={archiveForkSourceSwitch.value}
+          onValueChange={archiveForkSourceSwitch.onValueChange}
+          disabled={isPending}
+        />
         <StartAnotherButton compact={isCompact} onPress={handleStartAnother} />
       </NewWorkspaceLayout>
       {importSession.sheet}
       <InitialBranchSheet request={emptyRepositoryRequest} />
     </FileDropZone>
   );
+}
+
+/**
+ * Archive the original workspace, for a fork's draft: off until turned on for this draft. Once
+ * the fork's agent starts, archives the workspace the chat was forked from.
+ */
+function useArchiveForkSourceSwitch(input: {
+  draftId: string | undefined;
+  forkDraftSetup: PendingWorkspaceDraftSetup | null | undefined;
+  toast: ToastApi;
+}) {
+  const { draftId, toast } = input;
+  const source = input.forkDraftSetup?.forkSource ?? null;
+  const { t } = useTranslation();
+  const [onForDraftId, setOnForDraftId] = useState<string | null>(null);
+  const value = source != null && draftId != null && onForDraftId === draftId;
+  const onValueChange = useCallback(
+    (next: boolean) => setOnForDraftId(next ? (draftId ?? null) : null),
+    [draftId],
+  );
+  const onAgentStarted = useCallback(
+    (created: { serverId: string; workspaceId: string }) => {
+      if (!value || !source) return;
+      void archiveForkSource({
+        source,
+        created,
+        toast,
+        failureMessage: (reason) => t("newWorkspace.archiveForkSource.failed", { reason }),
+        hostDisconnectedMessage: t("sidebar.workspace.toasts.hostDisconnected"),
+      });
+    },
+    [source, t, toast, value],
+  );
+  return {
+    value,
+    onValueChange: source && draftId ? onValueChange : null,
+    onAgentStarted: value ? onAgentStarted : undefined,
+  };
 }
 
 /**

@@ -39,64 +39,31 @@ sequenceDiagram
 
 ## Stage 1: Fork on another host
 
-Fork already has two targets: **Fork in a new tab** and **Fork in a new workspace** (`components/assistant-fork-menu.tsx`,
-`hooks/use-fork-agent.ts`). Add **Move to another host…**, shown when the app has two or more hosts. Forking to another
-host goes through **Fork in a new workspace** and stays on that screen: picking another host there matches the project
-by git remote, re-picks the agent with the sheet's `pickAgent`, and reads the history's images from the source host on
-submit (`continue-on-host/fork-host.ts`). A separate "Fork on another host…" entry shipped first and was dropped,
-because it duplicated the host picker; opening the sheet from that picker was dropped next, because the sheet lacks the
-screen's branch, prompt and attachment options.
+Fork has two targets: **Fork in a new tab** and **Fork in a new workspace** (`components/assistant-fork-menu.tsx`,
+`hooks/use-fork-agent.ts`). Forking to another host goes through **Fork in a new workspace** and stays on that screen:
+picking another host there matches the project by git remote, re-picks the agent with `pickAgent`, and reads the
+history's images from the source host on submit (`fork/fork-host.ts`).
 
 ```
 Fork (turn footer)
   Fork in a new tab
   Fork in a new workspace  → any host, on the new-workspace screen
-  Move to another host…    → the same sheet; the source workspace is archived after the start
+                             [ ] Archive the original workspace
 ```
 
 The fork context is already plain text (`chat_history` text attachment), so it travels to any host. Images from the
 history (`fork` attaches up to 10) are read from host A by the app and attached as image data, not as paths on A.
 
-## The sheet: Continue on another host
+Moving a chat is a fork with **Archive the original workspace** on. The switch shows on a fork's new-workspace screen,
+off for every fork. Once the new agent has started, the app archives the source workspace on the source host, or only
+the source agent when it has no workspace, and leaves it alone when the fork landed in that same workspace. The archive
+goes through the app's own connection to the source, like the sidebar's Archive, with its Undo toast. It runs without
+the uncommitted-work confirm, so the switch says that up front (`fork/archive-fork-source.ts`).
 
-Shared by Fork and by agent suggestions (stage 2).
-
-```
-┌ Continue on another host ────────────────┐
-│ Host      [ MacBook ▾ ]   ● online        │
-│ Project   [ casteo ▾ ]                    │
-│ Where     (•) New worktree  ( ) Main      │
-│ Agent     [ Claude · Opus ▾ ]             │
-│ From work-box                             │
-│ ┌───────────────────────────────────────┐ │
-│ │ chat history / prompt (full, editable)│ │
-│ └───────────────────────────────────────┘ │
-│              [ Cancel ]  [ Start agent ]  │
-└──────────────────────────────────────────┘
-```
-
-- **Host:** every connected host except the source (the source keeps the existing Fork targets). Offline hosts are
-  listed, disabled. Remembered: the last host picked from each source host is preselected.
-- **Project:** the destination's projects; preselected when one has the same remote URL as the source workspace's
-  project. A host without projects shows "Add a project on <host> first".
-- **Where:** a new worktree workspace (default) or the project's main checkout.
-- **Agent:** the source agent's provider and model when the destination has them, else the destination's default.
-  Mode comes from the destination's defaults, never from the source, so a host can't hand another a
-  bypass-permissions agent.
-- **Context:** what the new agent gets, headed with the source host's name, so you know whose words these are. You
-  can edit it. The agent gets exactly what the box shows.
-
-On **Start agent** the app creates the workspace and agent on the destination with a request id derived from the
-source (host, agent, and fork boundary or suggestion id), so retrying after a dropped connection can't start two. It then
-opens the new agent. Failure keeps the sheet open with the error; an unknown outcome offers **Check again** with the
-same id.
-
-Nothing is reported to the source agent in stage 1. After a Fork the source keeps going. After a **Move** (sheet title
-"Move to another host", button **Move agent**) the app archives the source workspace on the source host once the new
-agent has started, or only the source agent when it has no workspace. The archive goes through the app's own
-connection to the source, like the sidebar's Archive, with its Undo toast. It runs without the uncommitted-work confirm,
-so the sheet warns about that before you start. Move is for work that has finished on the source; Fork is for when
-both hosts keep working, say the backend on A while B runs browser QA.
+History: a "Fork on another host…" entry and a **Move to another host…** entry each opened a separate Continue on
+another host sheet (host, project, Where, agent, editable context, idempotent **Start agent**). Both were removed
+(#412, then this change) because the sheet duplicated the new-workspace screen with fewer options: no branch, prompt or
+attachments.
 
 ## Stage 2: agents suggest the move
 
@@ -110,7 +77,7 @@ suggest_continue_on_host({
 ```
 
 - The tool returns at once. It shows a card in the agent's chat: the first lines of the briefing and
-  **Continue on another host**, which opens the sheet with the briefing as context. The card stays until you start or
+  **Continue on another host**, which opens a fork's new-workspace screen with the briefing as context. The card stays until you start or
   dismiss it, and it counts as waiting on you in the workspace's attention.
 - On start, the app tells the source daemon the result (`agent.continue_on_host.result.request` with the suggestion
   id, destination host label and agent id). The daemon sends it to the agent as a message: "Started on MacBook:
@@ -123,8 +90,8 @@ suggest_continue_on_host({
 **Hosts that can already reach each other.** When A has B saved as a connected host, A's agents already start agents on B
 with `create_agent` and `serverId` (`docs/connected-hosts.md`), with no card and no confirm. You chose that when you
 saved B on A. The suggestion is for the other case, A with no route to B. The agent instruction says which: call
-`list_hosts`; if the destination is there, delegate; otherwise `suggest_continue_on_host`. The sheet still lists
-every host the app connects to, including ones A could reach, so you can always pick.
+`list_hosts`; if the destination is there, delegate; otherwise `suggest_continue_on_host`. The new-workspace
+screen still lists every host the app connects to, including ones A could reach, so you can always pick.
 
 Plugins need nothing new: a plugin that wants this tells its agent to call the tool.
 
@@ -147,9 +114,9 @@ Plugins need nothing new: a plugin that wants this tells its agent to call the t
 
 ## Verification
 
-- Unit: target list (hidden with one host), project preselection by remote URL, agent preselection fallback, mode
-  never copied, request id derivation.
+- Unit: project preselection by remote URL, agent preselection fallback, mode never copied, what Archive the
+  original workspace archives.
 - App e2e: two isolated daemons connected to one app; fork on A → Another host → B; one agent on B with the history
-  text; retry with the same id creates nothing new. An agent on A calls `suggest_continue_on_host`; the card starts
+  text. Browser e2e: a fork with Archive the original workspace on archives the source workspace. An agent on A calls `suggest_continue_on_host`; the card starts
   an agent on B and A's agent gets the "Started on" message; dismiss sends "Not moved".
 - Manual: phone with a work box and a laptop; fork from the phone, open the agent on the laptop.

@@ -46,7 +46,6 @@ import { InterruptedAgentsCalloutSource } from "@/interrupted-agents/callout-sou
 import { DownloadToast } from "@/components/download-toast";
 import { QuittingOverlay } from "@/components/quitting-overlay";
 import { KeyboardShortcutsDialog } from "@/components/keyboard-shortcuts-dialog";
-import { ContinueOnHostSheet } from "@/continue-on-host/sheet";
 import { ChangelogHost } from "@/changelog";
 import { OnboardingHost, useIsSetupDecisionPending } from "@/onboarding";
 import { AppDiagnosticHost } from "@/components/app-diagnostic-host";
@@ -583,7 +582,6 @@ function AppContainer({ children, chromeEnabled: chromeEnabledOverride }: AppCon
         <HostConfirmationSheet />
         <ProviderSettingsHost />
         <WorkspaceSetupDialog />
-        <ContinueOnHostSheet />
         <KeyboardShortcutsDialog />
         <AppDiagnosticHost />
         <ChangelogHost />

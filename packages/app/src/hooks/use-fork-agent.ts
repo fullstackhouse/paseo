@@ -9,14 +9,7 @@ import type { AssistantForkTarget } from "@/components/assistant-fork-menu";
 import type { ToastApi } from "@/components/toast-host";
 import type { AgentScreenAgent } from "@/hooks/use-agent-screen-state-machine";
 import { useStableEvent } from "@/hooks/use-stable-event";
-import {
-  type ContinueIntent,
-  type ContinueSource,
-  withContinuePrompt,
-} from "@/continue-on-host/form-model";
-import { useContinueOnHostStore } from "@/continue-on-host/store";
 import { useHostFeature } from "@/runtime/host-features";
-import { useHosts } from "@/runtime/host-runtime";
 import { generateDraftId } from "@/stores/draft-keys";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { useSessionStore } from "@/stores/session-store";
@@ -98,67 +91,11 @@ function buildChatHistoryAttachment(input: {
 }
 
 /**
- * The source project's equivalence key (`remote:host/path` for git remotes), which matches the same
- * repo on other hosts. The agent's placement names the host-local project id, so read the key from
- * the source host's project list.
- */
-function resolveSourceProjectKey(input: {
-  serverId: string;
-  workspaceId?: string;
-  agent: ForkAgentSource;
-}): string | null {
-  const session = useSessionStore.getState().sessions[input.serverId];
-  const placementKey = input.agent.projectPlacement?.projectKey ?? null;
-  const projectId =
-    (input.workspaceId ? session?.workspaces.get(input.workspaceId)?.projectId : undefined) ??
-    placementKey;
-  return (projectId ? session?.projects.get(projectId)?.projectKey : null) ?? placementKey;
-}
-
-/**
  * The running model id ("claude-haiku-5-5") matches other hosts' catalogs; the configured value can
  * be a provider alias ("haiku") that the catalog doesn't list.
  */
 function resolveForkSourceModel(agent: ForkAgentSource): string | null {
   return agent.runtimeInfo?.model ?? agent.model ?? null;
-}
-
-/** Move to another host… hands the chat history to the Continue on another host sheet. */
-function buildContinueSource(input: {
-  intent: ContinueIntent;
-  serverId: string;
-  workspaceId: string | null;
-  hostLabel: string;
-  agentId: string;
-  agent: ForkAgentSource;
-  projectKey: string | null;
-  payload: Awaited<ReturnType<DaemonClient["buildAgentForkContext"]>>;
-  missingAttachmentMessage: string;
-  continuePrompt: string;
-}): ContinueSource {
-  const { agent, payload } = input;
-  if (!payload.attachment) {
-    throw new Error(input.missingAttachmentMessage);
-  }
-  return {
-    intent: input.intent,
-    serverId: input.serverId,
-    workspaceId: input.workspaceId,
-    hostLabel: input.hostLabel,
-    agentId: input.agentId,
-    cwd: agent.cwd,
-    provider: agent.provider ?? null,
-    model: resolveForkSourceModel(agent),
-    projectKey: input.projectKey,
-    boundary: { messageId: payload.boundaryMessageId, cursor: payload.boundaryCursor ?? null },
-    context: withContinuePrompt(payload.attachment.text, input.continuePrompt),
-    contextTitle: payload.attachment.title ?? null,
-  };
-}
-
-/** Move to another host… opens the Continue on another host sheet; the rest fork on this host. */
-function resolveContinueIntent(target: AssistantForkTarget): ContinueIntent | null {
-  return target === "host-move" ? "move" : null;
 }
 
 function buildForkDraftSetup(agent: ForkAgentSource): WorkspaceDraftTabSetup | undefined {
@@ -197,7 +134,6 @@ export function useForkAgent(
   const router = useRouter();
   const client = useSessionStore((state) => state.sessions[serverId]?.client ?? null);
   const supportsAgentForkContext = useHostFeature(serverId, "agentForkContext") && !readOnly;
-  const sourceHostLabel = useHosts().find((host) => host.serverId === serverId)?.label ?? serverId;
 
   return useStableEvent(async ({ agentId, agent, workspaceId, target, boundary }) => {
     try {
@@ -207,25 +143,6 @@ export function useForkAgent(
       }
       if (!client) {
         throw new Error(t("workspace.terminal.hostDisconnected"));
-      }
-      const continueIntent = resolveContinueIntent(target);
-      if (continueIntent) {
-        const payload = await client.buildAgentForkContext(agentId, boundary);
-        useContinueOnHostStore.getState().open(
-          buildContinueSource({
-            intent: continueIntent,
-            serverId,
-            workspaceId: workspaceId ?? null,
-            hostLabel: sourceHostLabel,
-            agentId,
-            agent,
-            projectKey: resolveSourceProjectKey({ serverId, workspaceId, agent }),
-            payload,
-            missingAttachmentMessage: t("message.actions.forkFailed"),
-            continuePrompt: t("continueOnHost.continueFromHere"),
-          }),
-        );
-        return;
       }
       const draftSetup = buildForkDraftSetup(agent);
       const prepareForkDraft = async () => {
@@ -268,6 +185,8 @@ export function useForkAgent(
           sourceDirectory,
           forkSource: {
             serverId,
+            agentId,
+            workspaceId: workspaceId ?? null,
             cwd: agent.cwd,
             provider: agent.provider ?? null,
             model: resolveForkSourceModel(agent),
