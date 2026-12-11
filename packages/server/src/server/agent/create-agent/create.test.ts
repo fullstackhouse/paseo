@@ -217,6 +217,46 @@ test("session create tells the provider config whether a caller agent created it
   ]);
 });
 
+test("session create inherits the mode of a same-provider caller agent only", async () => {
+  const caller = { id: "owner-agent", provider: "claude", currentModeId: "auto" } as ManagedAgent;
+  const snapshot = { id: "agent-1", provider: "claude", cwd: "/tmp/paseo-create-test" };
+  const stub = createProviderSnapshotManagerStub();
+  const dependencies: Parameters<typeof createAgentCommand>[0] = {
+    agentManager: {
+      createAgent: vi.fn(async () => snapshot),
+      getAgent: vi.fn((id: string) => (id === caller.id ? caller : snapshot)),
+    } as unknown as Parameters<typeof createAgentCommand>[0]["agentManager"],
+    agentStorage: {} as Parameters<typeof createAgentCommand>[0]["agentStorage"],
+    logger: createTestLogger(),
+    providerSnapshotManager: stub.manager,
+  };
+  const input = {
+    kind: "session" as const,
+    config: { provider: "claude", cwd: "/tmp/paseo-create-test" },
+    workspaceId: "ws-create-test",
+    labels: {},
+    provisionalTitle: null,
+    firstAgentContext: { attachments: [] },
+    callerAgentId: caller.id,
+  };
+
+  await createAgentCommand(dependencies, input);
+  // `paseo run --provider codex` from a Claude agent keeps the target's own default.
+  await createAgentCommand(dependencies, {
+    ...input,
+    config: { provider: "codex", cwd: "/tmp/paseo-create-test" },
+  });
+
+  // A structured-output helper (the Asks check) must not answer in its caller's plan or bypass mode.
+  await createAgentCommand(dependencies, { ...input, outputSchema: { type: "object" } });
+
+  expect(stub.resolveCreateConfig.mock.calls.map(([call]) => call.parent)).toEqual([
+    caller,
+    null,
+    null,
+  ]);
+});
+
 test("mcp create accepts provider-only internal input and leaves model undefined", async () => {
   const snapshot = {
     id: "agent-1",
