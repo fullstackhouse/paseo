@@ -4,18 +4,13 @@ import {
 } from "./adaptive-workspace-chrome";
 import { planTimelineTailFetch } from "@/timeline/timeline-sync-plan";
 import { useHostFeature } from "@/runtime/host-features";
-import {
-  AssistantFileLinkResolverProvider,
-  createInlinePathOpener,
-  type AssistantFileLinkResolverProviderProps,
-  type InlinePathTarget,
-} from "@/assistant-file-links";
+import { createInlinePathOpener, type InlinePathTarget } from "@/assistant-file-links";
 import { openWorkspaceExplorerDirectory } from "@/file-explorer/workspace-tree";
+import { WorkspaceMarkdownLinks } from "@/components/markdown/workspace-links";
 import { useWorkspaceFileActions } from "@/workspace/file-actions";
 import { useWindowLayout, resolveWorkspaceActionPlacement } from "@/window-layout";
 import { revealWorkspaceTab } from "@/workspace-tabs/navigation";
 import { ExplorerSidebarDock } from "@/screens/workspace/explorer-sidebar";
-import { ForgeShorthandProvider } from "@/git/forge-shorthand";
 import { ExplorerFrame } from "./explorer-sidebar/frame";
 import { WorkspaceTabDragScope } from "@/components/workspace-tab-drag-scope";
 import {
@@ -3440,27 +3435,6 @@ function PostUnarchiveOverlayShell({
       ) : null}
       {overlay ? <View style={styles.postUnarchiveOverlay}>{overlay}</View> : null}
     </View>
-  );
-}
-
-/** File links and forge references for every Markdown surface in the workspace. */
-function WorkspaceMarkdownLinks({
-  workspaceDescriptor,
-  children,
-  ...fileLinks
-}: AssistantFileLinkResolverProviderProps & {
-  workspaceDescriptor: WorkspaceDescriptor | null | undefined;
-}) {
-  return (
-    <AssistantFileLinkResolverProvider {...fileLinks}>
-      <ForgeShorthandProvider
-        forge={workspaceDescriptor?.forge}
-        remoteUrl={workspaceDescriptor?.gitRuntime?.remoteUrl}
-        forgeWeb={workspaceDescriptor?.forgeWeb}
-      >
-        {children}
-      </ForgeShorthandProvider>
-    </AssistantFileLinkResolverProvider>
   );
 }
 
