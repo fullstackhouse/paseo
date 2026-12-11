@@ -28,6 +28,7 @@ import {
 } from "@getpaseo/protocol/agent-labels";
 import type { Logger } from "pino";
 import { isLatestTurnQuiet, withoutNoUpdates } from "@getpaseo/protocol/quiet-turn";
+import { isTimelineTurnTrigger } from "@getpaseo/protocol/timeline-turn";
 import type { ToolPolicy } from "@getpaseo/protocol/agent-types";
 import type { ProviderPaseoToolsPolicy } from "@getpaseo/protocol/provider-config";
 import { z } from "zod";
@@ -546,6 +547,12 @@ interface ManagedAgentBase {
   workedMs?: number;
   lastUsage?: AgentUsage;
   lastError?: string;
+  /**
+   * FSH: the failure an autonomous turn started from, until the agent produces something in it. A
+   * wake-up the provider refuses without a reply (a task notification while still over a usage
+   * limit) ends as a completed turn, which must not turn the failure into a finish.
+   */
+  failureBeforeTurn?: string;
   attention: AttentionState;
   foregroundTurnWaiters: Set<ForegroundTurnWaiter>;
   finalizedForegroundTurnIds: Set<string>;
@@ -920,6 +927,20 @@ const RETIRED_INTERNAL_AGENT_LIMIT = 500;
 export interface RetiredInternalAgent {
   record: ArchivedStoredAgentRecord;
   lastMessage: string | null;
+}
+
+/** FSH: something the agent itself did in its turn, not the message that woke it. */
+function isAgentOutput(event: AgentStreamEvent): boolean {
+  if (event.type === "permission_requested") return true;
+  if (event.type !== "timeline") return false;
+  const { item } = event;
+  if (item.type === "assistant_message" || item.type === "reasoning") return true;
+  return (
+    item.type === "tool_call" &&
+    item.name !== "task_notification" &&
+    item.name !== "change_request_update" &&
+    !isTimelineTurnTrigger(item)
+  );
 }
 
 function totalWorkedMs(
@@ -5639,6 +5660,7 @@ export class AgentManager {
     // Only update timestamp for live events, not history replay
     if (!options?.fromHistory) {
       this.touchUpdatedAt(agent);
+      if (isAgentOutput(event)) agent.failureBeforeTurn = undefined;
       if (this.agentStreamCoalescer.handle(agent.id, event)) {
         this.traceCoalescerBuffered(agent, event, eventTurnId);
         return false;
@@ -5933,13 +5955,19 @@ export class AgentManager {
       "agent.manager.turn.completed",
     );
     if (terminalDisposition === "stale") return;
-    this.notifyTurnEnded(agent.id, {});
+    const keptFailure = isForegroundEvent ? undefined : agent.failureBeforeTurn;
+    agent.failureBeforeTurn = undefined;
+    this.notifyTurnEnded(agent.id, keptFailure ? { error: keptFailure } : {});
     if (event.usage) {
       agent.lastUsage = { ...agent.lastUsage, ...event.usage };
     }
     // If no usage on turn_completed, keep lastUsage as-is so context window
     // data accumulated during streaming isn't lost when the provider omits
     // it from the completion event.
+    if (keptFailure && !agent.activeForegroundTurnId && !agent.pendingReplacement) {
+      this.keepFailure(agent, keptFailure);
+      return;
+    }
     agent.lastError = undefined;
     if (
       !isForegroundEvent &&
@@ -6153,6 +6181,7 @@ export class AgentManager {
     if (eventTurnId) {
       this.openActiveTurn(agent, eventTurnId, new Date());
     }
+    agent.failureBeforeTurn = agent.lifecycle === "error" ? agent.lastError : undefined;
     agent.lastError = undefined;
     // Nobody read the agent, so an unread finish stays unread. Clearing it would make every
     // turn the agent starts on its own, such as a reaction to background output, notify again.
@@ -6472,6 +6501,23 @@ export class AgentManager {
         attentionTimestamp: new Date(),
       };
       this.broadcastAgentAttention(agent, "finished");
+    }
+  }
+
+  /**
+   * FSH: an autonomous turn on a failed agent ended without the agent doing anything, so it still
+   * fails the same way. Its failure shows again, unread, without a second notification.
+   */
+  private keepFailure(agent: ActiveManagedAgent, error: string): void {
+    agent.lastError = error;
+    agent.lifecycle = "error";
+    this.clearedAttention.delete(agent.id);
+    if (raisesAttention(agent)) {
+      agent.attention = {
+        requiresAttention: true,
+        attentionReason: "error",
+        attentionTimestamp: new Date(),
+      };
     }
   }
 

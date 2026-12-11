@@ -9277,6 +9277,74 @@ test("applies live autonomous events and preserves usage omitted from completion
   expect(lifecycleUpdates).toContain("idle");
 });
 
+test("a wake-up that ends without a reply keeps a failed agent failed", async () => {
+  const workdir = mkdtempSync(join(tmpdir(), "agent-manager-kept-failure-"));
+  const storage = new AgentStorage(join(workdir, "agents"), logger);
+  let session: TestAgentSession | null = null;
+  class LiveEventClient extends TestAgentClient {
+    override async createSession(config: AgentSessionConfig): Promise<AgentSession> {
+      session = new TestAgentSession(config);
+      return session;
+    }
+  }
+  const manager = new AgentManager({
+    clients: { codex: new LiveEventClient() },
+    registry: storage,
+    logger,
+    idFactory: () => "00000000-0000-4000-8000-000000000126",
+  });
+  const { id } = await manager.createAgent({ provider: "codex", cwd: workdir }, undefined, {
+    workspaceId: undefined,
+  });
+  const ended: unknown[] = [];
+  manager.onTurnEnded((_agentId, end) => ended.push(end));
+  const limit = "You've hit your 5-hour limit · resets 9:30pm (Europe/Warsaw)";
+  const turn = (turnId: string, ...events: AgentStreamEvent[]) => {
+    session!.pushEvent({ type: "turn_started", provider: "codex", turnId });
+    for (const event of events) session!.pushEvent({ ...event, turnId });
+  };
+
+  turn("wake-1", { type: "turn_failed", provider: "codex", error: limit });
+  await vi.waitFor(() => expect(manager.getAgent(id)?.lifecycle).toBe("error"));
+  // The user reads the failure, then a background task's notification wakes the agent again and
+  // the provider refuses it without a reply.
+  await manager.clearAgentAttention(id);
+  turn(
+    "wake-2",
+    {
+      type: "timeline",
+      provider: "codex",
+      item: {
+        type: "tool_call",
+        callId: "n1",
+        name: "task_notification",
+        status: "completed",
+        detail: { type: "unknown", input: null, output: null },
+        error: null,
+      },
+    },
+    { type: "turn_completed", provider: "codex" },
+  );
+
+  await vi.waitFor(() => expect(ended).toHaveLength(2));
+  const agent = manager.getAgent(id)!;
+  expect(agent.lifecycle).toBe("error");
+  expect(agent.lastError).toBe(limit);
+  expect(agent.attention).toMatchObject({ requiresAttention: true, attentionReason: "error" });
+  // Limit-resume keeps the agent's wait for the reset.
+  expect(ended[1]).toEqual({ error: limit });
+
+  // A wake-up the agent answers ends the failure.
+  turn(
+    "wake-3",
+    { type: "timeline", provider: "codex", item: { type: "assistant_message", text: "Back." } },
+    { type: "turn_completed", provider: "codex" },
+  );
+  await vi.waitFor(() => expect(manager.getAgent(id)?.lifecycle).toBe("idle"));
+  expect(manager.getAgent(id)?.lastError).toBeUndefined();
+  expect(ended[2]).toEqual({});
+});
+
 test("ignores stale autonomous terminals without lowering the active turn lifecycle", async () => {
   const workdir = mkdtempSync(join(tmpdir(), "agent-manager-stale-autonomous-terminal-"));
   const storage = new AgentStorage(join(workdir, "agents"), logger);
@@ -9371,6 +9439,13 @@ test("ignores stale autonomous terminals without lowering the active turn lifecy
     expect(manager.getTimeline(snapshot.id)).toEqual(timelineBeforeStaleTerminals);
   }
 
+  // turn-b replies; a turn that shows nothing would keep the prior failure.
+  capturedSession!.pushEvent({
+    type: "timeline",
+    provider: "codex",
+    turnId: "turn-b",
+    item: { type: "assistant_message", text: "turn-b reply" },
+  });
   capturedSession!.pushEvent({ type: "turn_completed", provider: "codex", turnId: "turn-b" });
   await vi.waitFor(() => {
     const settled = manager.getAgent(snapshot.id);
@@ -10778,6 +10853,12 @@ test.each([
     expect((await storage.get(agent.id))?.lastError).toBeUndefined();
 
     const settled = waitForAgentLifecycle(manager, agent.id, status);
+    client.session.pushEvent({
+      type: "timeline",
+      provider: "codex",
+      turnId: "recovered-turn",
+      item: { type: "assistant_message", text: "Recovered." },
+    });
     client.session.pushEvent({
       type: terminal,
       provider: "codex",
