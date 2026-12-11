@@ -62,7 +62,7 @@ or unpushed work asks first, and the archive has the Undo toast (`fork/archive-f
 
 History: a "Fork on another host…" entry and a **Move to another host…** entry each opened a separate Continue on
 another host sheet (host, project, Where, agent, editable context, idempotent **Start agent**). Both were removed
-(#412, then this change) because the sheet duplicated the new-workspace screen with fewer options: no branch, prompt or
+(#412, then #423) because the sheet duplicated the new-workspace screen with fewer options: no branch, prompt or
 attachments.
 
 ## Stage 2: agents suggest the move
