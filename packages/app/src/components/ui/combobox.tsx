@@ -124,6 +124,8 @@ export interface ComboboxProps {
   desktopPreventInitialFlash?: boolean;
   /** Minimum width for the desktop popover (overrides trigger-based width). */
   desktopMinWidth?: number;
+  /** Widest the desktop popover grows to fit its rows; 400 unless rows carry more, like the Hosts menu. */
+  desktopMaxWidth?: number;
   /** Keep the desktop popover at its opening width as its content changes. */
   desktopLockWidth?: boolean;
   /** Fixed height for the desktop popover (overrides default 400px max). */
@@ -1337,6 +1339,7 @@ export function Combobox({
   desktopPlacement = "bottom-start",
   desktopPreventInitialFlash = true,
   desktopMinWidth,
+  desktopMaxWidth,
   desktopLockWidth,
   desktopFixedHeight,
   stickyHeader,
@@ -1581,6 +1584,7 @@ export function Combobox({
     () =>
       buildDesktopFrameStyle({
         desktopMinWidth,
+        desktopMaxWidth,
         desktopLockWidth: Boolean(desktopLockWidth),
         referenceWidth,
         desktopFixedHeight,
@@ -1590,6 +1594,7 @@ export function Combobox({
       }),
     [
       desktopMinWidth,
+      desktopMaxWidth,
       desktopLockWidth,
       referenceWidth,
       desktopFixedHeight,
