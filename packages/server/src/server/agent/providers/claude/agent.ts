@@ -1,5 +1,9 @@
 import { setImmediate } from "node:timers/promises";
 import { ClaudeResultMeter } from "./metrics.js";
+import {
+  readClaudeOAuthTokenFile,
+  CLAUDE_CREDENTIAL_REFRESH_DEFERRED,
+} from "./oauth-token-file.js";
 import { ClaudeRuntimeSafety } from "./runtime-safety.js";
 import type { ProviderOptions } from "@getpaseo/protocol/agent-types";
 import { applyProviderOptionsPatch } from "../../option-controls.js";
@@ -2743,8 +2747,11 @@ class ClaudeAgentSession implements AgentSession {
   private readonly runtimeSafety = new ClaudeRuntimeSafety();
   private readonly backgroundStops = new Map<string, (outcome: string) => void>();
   private processingSdkMessages = 0;
-  private readonly harnessEnvironment: Record<string, string>;
-  private readonly usageSessionKey = randomUUID();
+  private harnessEnvironment: Record<string, string>;
+  private readonly oauthTokenFile = process.env.PASEO_CLAUDE_OAUTH_TOKEN_FILE;
+  private admittingTurn = false;
+  private queryAdmission: Promise<unknown> = Promise.resolve();
+  private usageSessionKey = randomUUID();
   private childProcess: ChildProcess | null = null;
   private input: AsyncMessageInput<SDKUserMessage> | null = null;
   /** The exact SDK query/input pair that owns the current foreground turn. */
@@ -2886,6 +2893,10 @@ class ClaudeAgentSession implements AgentSession {
     this.defaults = options.defaults;
     this.runtimeSettings = options.runtimeSettings;
     this.harnessEnvironment = this.buildSdkEnv();
+    if (this.oauthTokenFile !== undefined) {
+      // A configured file is authoritative; never attribute a new session to inherited auth.
+      delete this.harnessEnvironment.CLAUDE_CODE_OAUTH_TOKEN;
+    }
     this.persistSession = options.persistSession;
     this.logger = options.logger.child({ agentId: this.agentId });
     this.queryFactory = options.queryFactory;
@@ -3008,12 +3019,29 @@ class ClaudeAgentSession implements AgentSession {
     options?: AgentRunOptions,
   ): Promise<{ turnId: string }> {
     await this.ensureHistoryReady();
+    if (this.admittingTurn) throw new Error("A foreground turn is already being admitted");
+    this.admittingTurn = true;
+    try {
+      return await this.startAdmittedTurn(prompt, options);
+    } finally {
+      this.admittingTurn = false;
+    }
+  }
+
+  private async startAdmittedTurn(
+    prompt: AgentPromptInput,
+    options?: AgentRunOptions,
+  ): Promise<{ turnId: string }> {
     if (this.closed) {
       throw new Error("Claude session is closed");
     }
     if (this.activeForegroundTurnId) {
       throw new Error("A foreground turn is already active");
     }
+
+    // Check before marking the incoming prompt active: it owns no work in the old process yet.
+    await this.withQueryAdmission(() => this.refreshOAuthCredentials());
+    if (this.closed) throw new Error("Claude session is closed");
 
     const slashCommand = this.resolveSlashCommandInvocation(prompt);
     if (slashCommand?.commandName === REWIND_COMMAND_NAME) {
@@ -3670,7 +3698,7 @@ class ClaudeAgentSession implements AgentSession {
   }
 
   async canStopRuntime(): Promise<boolean> {
-    return this.isRuntimeSafeToStop();
+    return !this.admittingTurn && this.isRuntimeSafeToStop();
   }
 
   private isRuntimeSafeToStop(): boolean {
@@ -4289,7 +4317,35 @@ class ClaudeAgentSession implements AgentSession {
     }
   }
 
-  private async ensureQuery(launchMode: PermissionMode = this.currentMode): Promise<Query> {
+  private withQueryAdmission<T>(operation: () => Promise<T>): Promise<T> {
+    const result = this.queryAdmission.then(operation);
+    this.queryAdmission = result.catch(() => undefined);
+    return result;
+  }
+
+  private async refreshOAuthCredentials(): Promise<void> {
+    if (this.oauthTokenFile === undefined) return;
+    const token = await readClaudeOAuthTokenFile(this.oauthTokenFile, this.harnessEnvironment);
+    if (this.closed) throw new Error("Claude session is closed");
+    if (token === this.harnessEnvironment.CLAUDE_CODE_OAUTH_TOKEN) return;
+    if (this.query) {
+      // No await between the safety check and detach. Pending prompts, permissions, autonomous
+      // turns, background tasks and undelivered completions all keep their original process.
+      if (!this.isRuntimeSafeToStop()) {
+        throw new Error(CLAUDE_CREDENTIAL_REFRESH_DEFERRED);
+      }
+      await this.retireQuery();
+    }
+    this.harnessEnvironment = { ...this.harnessEnvironment, CLAUDE_CODE_OAUTH_TOKEN: token };
+    // Usage sources cache attribution by key; retain old descriptors for in-flight reports.
+    this.usageSessionKey = randomUUID();
+  }
+
+  private ensureQuery(launchMode: PermissionMode = this.currentMode): Promise<Query> {
+    return this.withQueryAdmission(() => this.ensureAdmittedQuery(launchMode));
+  }
+
+  private async ensureAdmittedQuery(launchMode: PermissionMode): Promise<Query> {
     await this.ensureHistoryReady();
     for (;;) {
       if (this.closed) {
@@ -4404,6 +4460,7 @@ class ClaudeAgentSession implements AgentSession {
       await this.retireQuery();
     }
 
+    await this.refreshOAuthCredentials();
     // Preserve claudeSessionId across query recreation so buildOptions() passes
     // resume: sessionId and the new query continues the existing conversation.
     this.persistence = null;
@@ -4437,6 +4494,8 @@ class ClaudeAgentSession implements AgentSession {
         {
           runtimeSettings: this.runtimeSettings,
           launchEnv: this.launchEnv,
+          oauthToken:
+            this.oauthTokenFile === undefined ? undefined : options.env?.CLAUDE_CODE_OAUTH_TOKEN,
           wrap: this.wrap,
           queryFactory: this.queryFactory,
           onChildProcess: (child) => {
@@ -4635,6 +4694,8 @@ class ClaudeAgentSession implements AgentSession {
 
   usageSession() {
     if (this.closed) return null;
+    if (this.oauthTokenFile !== undefined && !this.harnessEnvironment.CLAUDE_CODE_OAUTH_TOKEN)
+      return null;
     return {
       provider: "claude",
       model: this.config.model,

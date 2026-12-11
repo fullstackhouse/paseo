@@ -1149,6 +1149,8 @@ export const AgentSnapshotPayloadSchema = z.object({
    * cross-host subscriptions cannot cycle. Absent from older daemons.
    */
   localWaitingOn: z.number().int().nonnegative().optional(),
+  // Inspection-only preflight; admission must still revalidate before replacing a runtime.
+  runtimeCanStop: z.boolean().optional(),
   activeTurn: AgentActiveTurnPayloadSchema.nullable().optional(),
   nextTurnPending: z.boolean().optional(),
   // Time in finished turns. The open turn is activeTurn and is not in the total.
@@ -5361,6 +5363,7 @@ export const ServerInfoStatusPayloadSchema = z
         checkoutCreateInitialBranch: z.boolean().optional(),
         // COMPAT(hostResourceUsage): added in v0.17.2 (FSH fork), remove gate after 2027-06-02.
         hostResourceUsage: z.boolean().optional(),
+        claudeOAuthTokenFile: z.boolean().optional(),
         // COMPAT(hostResourceHistory): added in v0.17.2 (FSH fork), remove gate after 2027-06-02.
         hostResourceHistory: z.boolean().optional(),
       })

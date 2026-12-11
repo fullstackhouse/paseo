@@ -2472,6 +2472,35 @@ export class AgentManager {
     return agent?.session?.usageSession?.() ?? null;
   }
 
+  /** Read-only inspection; no provider process is created or stopped. */
+  async runtimeCanStop(id: string): Promise<boolean> {
+    const agent = this.agents.get(id);
+    if (!agent) {
+      return (
+        !this.runs.hasRun(id) &&
+        !this.lifecycleMutationTails.has(id) &&
+        !this.foregroundMutationTails.has(id) &&
+        !this.replacementMutationTails.has(id) &&
+        !this.sessionEventTails.has(id) &&
+        !this.collectingRuntimes.has(id)
+      );
+    }
+    const session = agent.session;
+    const updatedAt = agent.updatedAt;
+    const eligible = () =>
+      this.agents.get(id) === agent &&
+      agent.session === session &&
+      agent.updatedAt === updatedAt &&
+      !this.collectingRuntimes.has(id) &&
+      this.runtimeHasNoPendingWork(agent);
+    if (!eligible() || !session.canStopRuntime) return false;
+    try {
+      return (await session.canStopRuntime()) && eligible();
+    } catch {
+      return false;
+    }
+  }
+
   getAgent(id: string): ManagedAgent | null {
     const agent = this.agents.get(id);
     return agent ? { ...agent } : null;

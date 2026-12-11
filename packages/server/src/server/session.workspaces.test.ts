@@ -4336,7 +4336,15 @@ test("fetch_recent_provider_sessions_request reports filteredAlreadyImportedCoun
 
 test("fetch_agent_request still resolves archived historical agents", async () => {
   const emitted: SessionOutboundMessage[] = [];
-  const session = createSessionForWorkspaceTests();
+  const inspectedAgentIds: string[] = [];
+  const session = createSessionForWorkspaceTests({
+    agentManager: {
+      runtimeCanStop: async (agentId: string) => {
+        inspectedAgentIds.push(agentId);
+        return false;
+      },
+    },
+  });
   const agent = {
     ...makeAgent({
       id: "archived-history-agent",
@@ -4376,12 +4384,13 @@ test("fetch_agent_request still resolves archived historical agents", async () =
     agentId: "Archived History Agent",
   });
 
+  expect(inspectedAgentIds).toEqual([agent.id]);
   expect(emitted).toEqual([
     {
       type: "fetch_agent_response",
       payload: {
         requestId: "req-agent-detail",
-        agent,
+        agent: { ...agent, runtimeCanStop: false },
         project: expect.objectContaining({
           projectKey: "proj-history-detail",
         }),

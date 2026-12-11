@@ -31,6 +31,34 @@ agent catalog during startup, raise the limit in milliseconds:
 The limit applies independently to every provider refresh and covers availability plus the entire
 catalog probe. `PASEO_PROVIDER_REFRESH_TIMEOUT_MS` sets it when the config field is absent.
 
+## Rotating Claude credentials on a shared host
+
+Set the daemon's `PASEO_CLAUDE_OAUTH_TOKEN_FILE` to an absolute path containing one
+plain `sk-ant-oat01-…` OAuth token. The host credential controller owns this file;
+keep its parent directory unwritable by agents and replace the file atomically.
+Remove static authentication from the service environment. API keys, custom API
+endpoints, Bedrock, Vertex and Foundry cannot be combined with this source.
+This opt-in path is separate from Claude's normal login and macOS Keychain.
+
+Each new turn validates the file. A changed token replaces only that session's
+Claude process, preserving its conversation ID, once it has no active turn,
+queued prompt, permission request, background task or undelivered completion.
+Inspect the affected agent and wait for `RuntimeCanStop: true` before retrying it.
+The inspected value is a preflight: work can start between inspection and admission.
+In that race, the provider rejects the prompt before writing any SDK input, with
+`CLAUDE_CREDENTIAL_REFRESH_DEFERRED: Claude credential refresh is waiting for this session's active work`.
+The manager records that prompt as rejected and preserves the exact error in its
+failed turn. Controllers may retry only this definitive rejection tied to their
+unique delivery marker, using a fresh marker once the session is safe. Generic
+errors and timeouts are ambiguous and must not trigger a duplicate delivery. Other agents keep running.
+An absent or invalid file fails the new turn without falling back to old credentials.
+
+Controllers check `paseo --json daemon status` for
+`features.claudeOAuthTokenFile: true` before enabling this integration, then verify
+the running daemon's configured file path. The capability reports binary support,
+not whether a file has been configured or validated. Installing support and changing
+the service environment may require a planned restart; credential rotation does not.
+
 ## Provider options
 
 Set provider defaults in `agents.providers.<id>.options`. At agent creation, use

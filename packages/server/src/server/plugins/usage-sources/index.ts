@@ -296,7 +296,7 @@ export class UsageSourceRegistry {
     const reports =
       this.listeners.size > 0 || this.byTarget.size > 0
         ? await this.observedReports(agentId, observation.sourceId)
-        : (this.byAgent.get(agentId)?.reports ?? new Map<string, KnownReport>());
+        : (this.currentAgentScope(agentId) ?? new Map<string, KnownReport>());
     for (const [id, report] of reports) {
       if (
         report.source.id === observation.sourceId &&
@@ -320,17 +320,27 @@ export class UsageSourceRegistry {
     return false;
   }
 
+  /** The agent's listed reports, while they still belong to its current query. */
+  private currentAgentScope(agentId: string): Map<string, KnownReport> | undefined {
+    const session = this.agents.usageSession(agentId);
+    const listed = this.byAgent.get(agentId);
+    return session && listed?.sessionIdentity === agentSessionIdentity(session)
+      ? listed.reports
+      : undefined;
+  }
+
   private async observedReports(
     agentId: string,
     sourceId: string,
   ): Promise<Map<string, KnownReport>> {
-    const listed = this.byAgent.get(agentId)?.reports;
-    if (listed) return listed;
     const session = this.agents.usageSession(agentId);
     if (!session) {
       this.observedAgents.delete(agentId);
       return new Map();
     }
+    // FSH: a listed scope from the agent's previous query (before a credential reload) is stale.
+    const listed = this.byAgent.get(agentId);
+    if (listed?.sessionIdentity === agentSessionIdentity(session)) return listed.reports;
     let bySource = this.observedAgents.get(agentId);
     const observed = bySource?.get(sourceId);
     if (observed?.sessionKey === session.sessionKey) return observed.reports;
