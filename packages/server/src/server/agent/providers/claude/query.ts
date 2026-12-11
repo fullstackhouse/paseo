@@ -23,6 +23,8 @@ export interface ClaudeQueryContext {
   /** Start Claude Code as `[...wrap, command, ...args]`. */
   wrap?: AgentLaunchContext["wrap"];
   queryFactory?: ClaudeQueryFactory;
+  /** Authoritative per-query snapshot; runtime/launch env must not override it. */
+  oauthToken?: string;
   /** Called with the spawned child process so the caller can tree-kill it on close. */
   onChildProcess?: (child: ChildProcess) => void;
 }
@@ -105,6 +107,9 @@ function applyRuntimeSettingsToClaudeOptions(
       // or the user overrides the command via runtime settings, use that directly.
       const isDefaultRuntime = resolved.command === "node" || resolved.command === "bun";
       const providerEnvSpec = createClaudeSpawnEnvSpec(spawnOptions.env, context);
+      if (context.oauthToken !== undefined) {
+        providerEnvSpec.envOverlay.CLAUDE_CODE_OAUTH_TOKEN = context.oauthToken;
+      }
       // Keep the SDK's own version marker. Without it and without an entrypoint, Claude Code
       // labels the process a bare `claude -p` run (`sdk-cli`) and never writes the automatic
       // chat title (`ai-title`) to the transcript. The SDK sets this to its own version on
