@@ -980,6 +980,8 @@ export const AgentSnapshotPayloadSchema = z.object({
   lastReplyAt: z.string().nullable().optional(),
   status: AgentStatusSchema,
   backgroundWork: AgentBackgroundWorkSummarySchema.optional(),
+  // Inspection-only preflight; admission must still revalidate before replacing a runtime.
+  runtimeCanStop: z.boolean().optional(),
   activeTurn: AgentActiveTurnPayloadSchema.nullable().optional(),
   // Time in finished turns. The open turn is activeTurn and is not in the total.
   workedMs: z.number().optional(),
@@ -4805,6 +4807,7 @@ export const ServerInfoStatusPayloadSchema = z
         checkoutCreateInitialBranch: z.boolean().optional(),
         // COMPAT(hostResourceUsage): added in v0.17.2 (FSH fork), remove gate after 2027-06-02.
         hostResourceUsage: z.boolean().optional(),
+        claudeOAuthTokenFile: z.boolean().optional(),
         // COMPAT(hostResourceHistory): added in v0.17.2 (FSH fork), remove gate after 2027-06-02.
         hostResourceHistory: z.boolean().optional(),
       })

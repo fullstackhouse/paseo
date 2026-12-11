@@ -9190,6 +9190,7 @@ export class Session {
       return;
     }
 
+    agent.runtimeCanStop = await this.agentManager.runtimeCanStop(resolved.agentId);
     const project = agent.workspaceId
       ? await this.buildProjectPlacementForWorkspaceId(agent.workspaceId)
       : null;
