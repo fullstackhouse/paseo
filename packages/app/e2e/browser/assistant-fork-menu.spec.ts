@@ -35,6 +35,11 @@ const test = base.extend<{
   },
 });
 
+async function listWorkspaceIds(session: MockAgentWorkspace): Promise<string[]> {
+  const { entries } = await session.client.fetchWorkspaces();
+  return entries.map((entry) => entry.id);
+}
+
 test.describe("Assistant fork menu", () => {
   test.describe.configure({ timeout: 180_000 });
 
@@ -219,5 +224,37 @@ test.describe("Assistant fork menu", () => {
     const userMessage = page.getByTestId("user-message").filter({ hasText: "Chat history" }).last();
     await expect(userMessage).toBeVisible({ timeout: 30_000 });
     await expect(userMessage).not.toContainText("Source agent:");
+  });
+
+  test("archives the original workspace once the fork's agent starts", async ({
+    page,
+    seedForkWorkspace,
+  }) => {
+    const session = await seedForkWorkspace({
+      repoPrefix: "assistant-fork-archive-",
+      title: "Assistant fork archive",
+      initialPrompt: "emit 1 coalesced agent stream updates for assistant fork archive.",
+      model: "ten-second-stream",
+    });
+
+    await openAgentRoute(page, session);
+    await expectComposerVisible(page);
+    await awaitAssistantMessage(page);
+    await session.client.waitForFinish(session.agentId, 45_000);
+
+    await forkMostRecentAssistantTurnToNewWorkspace(page);
+    await expectChatHistoryAttachment(page);
+    const archiveSwitch = page.getByTestId("new-workspace-archive-fork-source");
+    await expect(archiveSwitch).toHaveAttribute("aria-checked", "false");
+    await archiveSwitch.click();
+    await expect(archiveSwitch).toHaveAttribute("aria-checked", "true");
+
+    await submitNewWorkspaceEmpty(page);
+
+    const userMessage = page.getByTestId("user-message").filter({ hasText: "Chat history" }).last();
+    await expect(userMessage).toBeVisible({ timeout: 30_000 });
+    await expect
+      .poll(() => listWorkspaceIds(session), { timeout: 30_000 })
+      .not.toContain(session.workspaceId);
   });
 });
