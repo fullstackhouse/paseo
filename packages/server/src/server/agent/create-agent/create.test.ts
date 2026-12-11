@@ -182,18 +182,14 @@ test("session create applies the resolved mode from the provider create config",
   );
 });
 
-test("session create keeps only a caller agent's structured-output helper off the provider default", async () => {
-  const snapshot = {
-    id: "agent-1",
-    provider: "claude",
-    cwd: "/tmp/paseo-create-test",
-    runtimeInfo: null,
-  } as ManagedAgent;
+test("session create gives a caller agent's cross-provider child the provider default, not its helper", async () => {
+  const caller = { id: "owner-agent", provider: "codex", currentModeId: "auto" } as ManagedAgent;
+  const snapshot = { id: "agent-1", provider: "claude", cwd: "/tmp/paseo-create-test" };
   const stub = createProviderSnapshotManagerStub();
   const dependencies: Parameters<typeof createAgentCommand>[0] = {
     agentManager: {
       createAgent: vi.fn(async () => snapshot),
-      getAgent: vi.fn(() => snapshot),
+      getAgent: vi.fn((id: string) => (id === caller.id ? caller : snapshot)),
     } as unknown as Parameters<typeof createAgentCommand>[0]["agentManager"],
     agentStorage: {} as Parameters<typeof createAgentCommand>[0]["agentStorage"],
     logger: createTestLogger(),
@@ -209,19 +205,24 @@ test("session create keeps only a caller agent's structured-output helper off th
   };
 
   await createAgentCommand(dependencies, input);
-  // `paseo run --provider codex` from a Claude agent: the target's safe default, not Always Ask.
-  await createAgentCommand(dependencies, { ...input, callerAgentId: "owner-agent" });
+  // `paseo run --provider claude` from a Codex agent: Claude's default mode, not Always Ask.
+  await createAgentCommand(dependencies, { ...input, callerAgentId: caller.id });
   // The Asks check keeps the native default.
   await createAgentCommand(dependencies, {
     ...input,
-    callerAgentId: "owner-agent",
+    callerAgentId: caller.id,
     outputSchema: { type: "object" },
   });
 
-  expect(stub.resolveCreateConfig.mock.calls.map(([call]) => call.hasCaller)).toEqual([
-    false,
-    false,
-    true,
+  expect(
+    stub.resolveCreateConfig.mock.calls.map(([call]) => ({
+      parent: call.parent,
+      hasCaller: call.hasCaller,
+    })),
+  ).toEqual([
+    { parent: null, hasCaller: false },
+    { parent: null, hasCaller: false },
+    { parent: null, hasCaller: true },
   ]);
 });
 
@@ -249,7 +250,7 @@ test("session create inherits the mode of a same-provider caller agent only", as
   };
 
   await createAgentCommand(dependencies, input);
-  // `paseo run --provider codex` from a Claude agent keeps the target's own default.
+  // `paseo run --provider codex` from a Claude agent gets the target's default, not the caller's mode.
   await createAgentCommand(dependencies, {
     ...input,
     config: { provider: "codex", cwd: "/tmp/paseo-create-test" },
