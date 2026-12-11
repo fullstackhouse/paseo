@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import {
   AssistantFileLinkResolverProvider,
+  useAssistantFileLinkEnvironment,
   type AssistantFileLinkResolverProviderProps,
   type InlinePathTarget,
 } from "@/assistant-file-links";
@@ -34,8 +35,9 @@ export function WorkspaceMarkdownLinks({
 }
 
 /**
- * Markdown links for a workspace you are not looking at, such as an ask on the Asks screen: paths
- * resolve against that workspace on its host, and a file opens in its file tab there.
+ * Markdown links for a workspace you may not be looking at, such as an ask on the Asks screen: paths
+ * resolve against that workspace on its host, and a file opens in its file tab there. Inside that
+ * workspace's own screen its links stay as they are, so side-pane placement and folders still work.
  */
 export function RemoteWorkspaceMarkdownLinks({
   serverId,
@@ -50,12 +52,19 @@ export function RemoteWorkspaceMarkdownLinks({
   const workspace = useWorkspace(serverId, workspaceId);
   const toast = useToast();
   const workspaceRoot = workspace?.workspaceDirectory || undefined;
+  const surrounding = useAssistantFileLinkEnvironment();
   const openFile = useStableEvent((target: InlinePathTarget) => {
     openRemoteWorkspaceFile(
       { serverId, workspaceId, workspaceRoot, target },
       { requestWorkspaceRecovery: requestWorkspaceRecoveryFromLink, navigateToWorkspace },
     );
   });
+  const onScreen =
+    !!workspaceRoot &&
+    !!surrounding.onOpenWorkspaceFile &&
+    surrounding.serverId === serverId &&
+    surrounding.workspaceRoot === workspaceRoot;
+  if (onScreen) return children;
   return (
     <WorkspaceMarkdownLinks
       workspace={workspace}
