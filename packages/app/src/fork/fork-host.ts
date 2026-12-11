@@ -1,12 +1,21 @@
 import type { FileReadResult } from "@getpaseo/client/internal/daemon-client";
-import type { ProviderSnapshotEntry } from "@getpaseo/protocol/agent-types";
+import type { AgentProvider, ProviderSnapshotEntry } from "@getpaseo/protocol/agent-types";
 import type { AgentAttachment } from "@getpaseo/protocol/messages";
+import { filterSelectableModels, findModelByReference } from "@/provider-selection/model-catalog";
+import { resolveDefaultModelId } from "@/provider-selection/resolve-agent-form";
 import type { WorkspaceDraftTabSetup } from "@/workspace-tabs/model";
-import { pickAgent, type ContinueSource } from "./form-model";
 import { readHistoryImages, type HistoryImage } from "./history-images";
 
-/** The forked agent, as Fork in a new workspace needs it when the workspace goes to another host. */
-export type ForkSource = Pick<ContinueSource, "serverId" | "cwd" | "provider" | "model">;
+/** The forked agent, as Fork in a new workspace needs it for another host and for archiving it. */
+export interface ForkSource {
+  serverId: string;
+  agentId: string;
+  /** Archive the original workspace archives this one, or only the agent when it has none. */
+  workspaceId: string | null;
+  cwd: string;
+  provider: AgentProvider | null;
+  model: string | null;
+}
 
 /** The fork's new workspace goes to a host other than the forked agent's. */
 export function isForkSourceOnOtherHost(
@@ -17,8 +26,32 @@ export function isForkSourceOnOtherHost(
 }
 
 /**
+ * The source's provider and model when the host has them, else the source provider's default
+ * model there, else the host's first ready provider and its default model. Mode is never chosen
+ * here: the host applies its own default.
+ */
+export function pickAgent(
+  source: { provider: AgentProvider | null; model: string | null },
+  entries: readonly ProviderSnapshotEntry[],
+): { provider: AgentProvider; model: string } | null {
+  const ready = entries.filter((entry) => entry.enabled && entry.status === "ready");
+  const sameProvider = ready.find((entry) => entry.provider === source.provider);
+  if (sameProvider) {
+    const models = filterSelectableModels(sameProvider.models ?? null);
+    const sameModel = findModelByReference(models, source.model ?? "");
+    const model = sameModel?.id ?? resolveDefaultModelId(models);
+    if (model) return { provider: sameProvider.provider, model };
+  }
+  for (const entry of ready) {
+    const model = resolveDefaultModelId(filterSelectableModels(entry.models ?? null));
+    if (model) return { provider: entry.provider, model };
+  }
+  return null;
+}
+
+/**
  * The fork's agent setup on the host its new workspace goes to. Another host gets the source's
- * provider and model when it has them, else its own default (as in Continue on another host);
+ * provider and model when it has them, else its own default;
  * mode and thinking are left to that host.
  */
 export function resolveForkSetupForHost(input: {
