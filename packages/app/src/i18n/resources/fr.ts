@@ -1597,7 +1597,7 @@ export const fr: TranslationResources = {
     startAnother: "En créer un autre",
     archiveForkSource: {
       label: "Archiver l'espace de travail d'origine",
-      hint: "Dès que le nouvel agent démarre. Le travail non validé y est supprimé.",
+      hint: "Dès que le nouvel agent démarre. Un worktree avec du travail non validé ou non poussé demande d'abord.",
       failed: "Démarré, mais impossible d'archiver l'espace de travail d'origine : {{reason}}",
     },
     isolation: {

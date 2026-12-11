@@ -1553,7 +1553,7 @@ export const zhCN: TranslationResources = {
     startAnother: "再创建一个",
     archiveForkSource: {
       label: "归档原工作区",
-      hint: "新代理启动后归档。那里未提交的工作会被删除。",
+      hint: "新代理启动后归档。有未提交或未推送工作的 worktree 会先询问。",
       failed: "已启动，但无法归档原工作区：{{reason}}",
     },
     isolation: {

@@ -1603,7 +1603,7 @@ export const es: TranslationResources = {
     startAnother: "Crear otro",
     archiveForkSource: {
       label: "Archivar el espacio de trabajo original",
-      hint: "Cuando arranque el nuevo agente. Se borra el trabajo sin confirmar.",
+      hint: "Cuando arranque el nuevo agente. Un worktree con trabajo sin confirmar o sin subir pregunta antes.",
       failed: "Iniciado, pero no se pudo archivar el espacio de trabajo original: {{reason}}",
     },
     isolation: {

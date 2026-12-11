@@ -1572,7 +1572,7 @@ export const ko: TranslationResources = {
     startAnother: "다른 워크스페이스 시작",
     archiveForkSource: {
       label: "원래 워크스페이스 보관",
-      hint: "새 에이전트가 시작되면 보관합니다. 커밋하지 않은 작업은 삭제됩니다.",
+      hint: "새 에이전트가 시작되면 보관합니다. 커밋하지 않았거나 푸시하지 않은 작업이 있는 워크트리는 먼저 확인합니다.",
       failed: "시작했지만 원래 워크스페이스를 보관하지 못했습니다: {{reason}}",
     },
     isolation: {

@@ -1576,7 +1576,7 @@ export const en = {
     startAnother: "Start another",
     archiveForkSource: {
       label: "Archive the original workspace",
-      hint: "Once the new agent starts. Uncommitted work there is deleted.",
+      hint: "Once the new agent starts. A worktree with uncommitted or unpushed work asks first.",
       failed: "Started, but couldn't archive the original workspace: {{reason}}",
     },
     isolation: {

@@ -1582,7 +1582,7 @@ export const ja: TranslationResources = {
     startAnother: "別のワークスペースを作成",
     archiveForkSource: {
       label: "元のワークスペースをアーカイブ",
-      hint: "新しいエージェントの起動後に実行。未コミットの作業は削除されます。",
+      hint: "新しいエージェントの起動後に実行。未コミットまたは未プッシュの作業があるワークツリーは先に確認します。",
       failed: "起動しましたが、元のワークスペースをアーカイブできませんでした: {{reason}}",
     },
     isolation: {

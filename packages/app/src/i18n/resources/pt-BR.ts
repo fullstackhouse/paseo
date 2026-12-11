@@ -1593,7 +1593,7 @@ export const ptBR: TranslationResources = {
     startAnother: "Criar outro",
     archiveForkSource: {
       label: "Arquivar o workspace original",
-      hint: "Quando o novo agente iniciar. O trabalho não commitado lá é apagado.",
+      hint: "Quando o novo agente iniciar. Um worktree com trabalho não commitado ou não enviado pergunta antes.",
       failed: "Iniciado, mas não foi possível arquivar o workspace original: {{reason}}",
     },
     isolation: {

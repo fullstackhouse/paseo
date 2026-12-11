@@ -57,8 +57,8 @@ history (`fork` attaches up to 10) are read from host A by the app and attached 
 Moving a chat is a fork with **Archive the original workspace** on. The switch shows on a fork's new-workspace screen,
 off for every fork. Once the new agent has started, the app archives the source workspace on the source host, or only
 the source agent when it has no workspace, and leaves it alone when the fork landed in that same workspace. The archive
-goes through the app's own connection to the source, like the sidebar's Archive, with its Undo toast. It runs without
-the uncommitted-work confirm, so the switch says that up front (`fork/archive-fork-source.ts`).
+goes through the app's own connection to the source and works like the sidebar's Archive: a worktree with uncommitted
+or unpushed work asks first, and the archive has the Undo toast (`fork/archive-fork-source.ts`).
 
 History: a "Fork on another host…" entry and a **Move to another host…** entry each opened a separate Continue on
 another host sheet (host, project, Where, agent, editable context, idempotent **Start agent**). Both were removed

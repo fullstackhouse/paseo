@@ -28,7 +28,7 @@ describe("resolveForkArchiveTarget", () => {
         { ...SOURCE, workspaceId: null },
         { serverId: "work-box", workspaceId: "ws-2" },
       ),
-    ).toEqual({ kind: "agent", serverId: "work-box", agentId: "agent-1" });
+    ).toEqual({ kind: "agent", agentId: "agent-1" });
   });
 
   it("leaves the workspace alone when the fork landed in it", () => {

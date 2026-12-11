@@ -3,7 +3,7 @@ import type { ForkSource } from "./fork-host";
 
 export type ForkArchiveTarget =
   | { kind: "workspace"; workspace: WorkspaceArchiveTarget }
-  | { kind: "agent"; serverId: string; agentId: string };
+  | { kind: "agent"; agentId: string };
 
 /**
  * What Archive the original workspace archives once the fork's agent starts: the source workspace,
@@ -14,7 +14,7 @@ export function resolveForkArchiveTarget(
   created: WorkspaceArchiveTarget,
 ): ForkArchiveTarget | null {
   if (!source.workspaceId) {
-    return { kind: "agent", serverId: source.serverId, agentId: source.agentId };
+    return { kind: "agent", agentId: source.agentId };
   }
   if (source.serverId === created.serverId && source.workspaceId === created.workspaceId) {
     return null;

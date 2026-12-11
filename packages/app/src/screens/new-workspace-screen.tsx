@@ -1141,6 +1141,7 @@ export function NewWorkspaceScreen({
     draftId,
     forkDraftSetup,
     toast,
+    isTerminalLaunch,
   });
   const {
     selectedProject,
@@ -2007,6 +2008,8 @@ function useArchiveForkSourceSwitch(input: {
   draftId: string | undefined;
   forkDraftSetup: PendingWorkspaceDraftSetup | null | undefined;
   toast: ToastApi;
+  /** A terminal launch starts no agent, so there is nothing to archive after. */
+  isTerminalLaunch: boolean;
 }) {
   const { draftId, toast } = input;
   const source = input.forkDraftSetup?.forkSource ?? null;
@@ -2032,7 +2035,7 @@ function useArchiveForkSourceSwitch(input: {
   );
   return {
     value,
-    onValueChange: source && draftId ? onValueChange : null,
+    onValueChange: source && draftId && !input.isTerminalLaunch ? onValueChange : null,
     onAgentStarted: value ? onAgentStarted : undefined,
   };
 }
