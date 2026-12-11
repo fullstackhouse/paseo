@@ -3,10 +3,17 @@ import type { FileReadResult } from "@getpaseo/client/internal/daemon-client";
 import type { ProviderSnapshotEntry } from "@getpaseo/protocol/agent-types";
 import type { AgentAttachment } from "@getpaseo/protocol/messages";
 import type { WorkspaceDraftTabSetup } from "@/workspace-tabs/model";
-import { readForkHistoryImages, resolveForkSetupForHost, type ForkSource } from "./fork-host";
+import {
+  pickAgent,
+  readForkHistoryImages,
+  resolveForkSetupForHost,
+  type ForkSource,
+} from "./fork-host";
 
 const SOURCE: ForkSource = {
   serverId: "work-box",
+  agentId: "agent-1",
+  workspaceId: "ws-1",
   cwd: "/home/me/shop-api",
   provider: "claude",
   model: "claude-opus-5-5",
@@ -21,11 +28,16 @@ const SETUP: WorkspaceDraftTabSetup = {
   providerOptions: { fast: true },
 };
 
-function entry(provider: string, models: string[]): ProviderSnapshotEntry {
+function entry(
+  provider: string,
+  models: string[],
+  overrides: Partial<ProviderSnapshotEntry> = {},
+): ProviderSnapshotEntry {
   return {
     provider,
     status: "ready",
     enabled: true,
+    ...overrides,
     models: models.map((id, index) => ({
       provider,
       id,
@@ -34,6 +46,36 @@ function entry(provider: string, models: string[]): ProviderSnapshotEntry {
     })),
   };
 }
+
+describe("pickAgent", () => {
+  const source = { provider: "claude", model: "opus" };
+
+  it("keeps the source provider and model when the host has them", () => {
+    expect(
+      pickAgent(source, [entry("codex", ["gpt"]), entry("claude", ["sonnet", "opus"])]),
+    ).toEqual({ provider: "claude", model: "opus" });
+  });
+
+  it("uses the source provider's default model when the model is missing", () => {
+    expect(pickAgent(source, [entry("claude", ["sonnet"])])).toEqual({
+      provider: "claude",
+      model: "sonnet",
+    });
+  });
+
+  it("falls back to the host's first ready provider", () => {
+    expect(
+      pickAgent(source, [
+        entry("claude", ["opus"], { status: "unavailable" }),
+        entry("codex", ["gpt"]),
+      ]),
+    ).toEqual({ provider: "codex", model: "gpt" });
+  });
+
+  it("picks nothing when the host has no ready provider", () => {
+    expect(pickAgent(source, [entry("claude", ["opus"], { enabled: false })])).toBeNull();
+  });
+});
 
 describe("resolveForkSetupForHost", () => {
   it("keeps the source agent's whole setup on the source host", () => {

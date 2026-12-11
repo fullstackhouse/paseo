@@ -1,5 +1,8 @@
 # Continue on another host — UI map
 
+> Superseded for stage 1: the Continue on another host sheet and **Move to another host…** were removed. Forking to
+> another host and moving a chat both go through Fork in a new workspace; see [the spec](./SPEC-010-2026-12-02-continue-on-another-host.md#stage-1-fork-on-another-host).
+
 Companion to [the spec](./SPEC-010-2026-12-02-continue-on-another-host.md). Every view, every change to an existing screen, and how
 you move between them.
 
