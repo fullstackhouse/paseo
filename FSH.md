@@ -51,6 +51,8 @@ temporary by design: every patch is meant to go upstream and then drop out of `f
 
 - FSH-only (upstreamable): MCP `create_workspace`, `list_workspaces` and `create_agent` return a `paseo://` link as `url`, and the Paseo skill tells agents to link the workspaces they point you at. Upstream opens these links in the app (getpaseo/paseo#12083).
 
+- FSH-only (upstreamable): plugin `Markdown` takes `workspace: { serverId, workspaceId }`. File paths and `#123` references in it resolve against that workspace and open in its file tab, wherever the Markdown is shown. Asks passes the ask's workspace, so paths in an ask body open from the Asks screen; before, they looked like links and did nothing. Older hosts ignore the prop
+
 - FSH-only (not upstream yet): plugin Markdown supports inline review annotations with source line ranges and advertises `supportsBlockAnnotations`. Inbox and Asks use the shared renderer, including Mermaid diagrams; older hosts show update guidance for annotated documents.
 
 - getpaseo/paseo#7692: Cmd+Shift+[ / ] for previous/next tab on macOS desktop
