@@ -5955,16 +5955,21 @@ export class AgentManager {
       "agent.manager.turn.completed",
     );
     if (terminalDisposition === "stale") return;
-    const keptFailure = isForegroundEvent ? undefined : agent.failureBeforeTurn;
+    const keptFailure =
+      isForegroundEvent || agent.activeForegroundTurnId || agent.pendingReplacement
+        ? undefined
+        : agent.failureBeforeTurn;
     agent.failureBeforeTurn = undefined;
-    this.notifyTurnEnded(agent.id, keptFailure ? { error: keptFailure } : {});
+    // A kept failure is no news, so turn-end listeners hear nothing: limit-resume keeps the wait
+    // it already has instead of re-arming from the old error text.
+    if (!keptFailure) this.notifyTurnEnded(agent.id, {});
     if (event.usage) {
       agent.lastUsage = { ...agent.lastUsage, ...event.usage };
     }
     // If no usage on turn_completed, keep lastUsage as-is so context window
     // data accumulated during streaming isn't lost when the provider omits
     // it from the completion event.
-    if (keptFailure && !agent.activeForegroundTurnId && !agent.pendingReplacement) {
+    if (keptFailure) {
       this.keepFailure(agent, keptFailure);
       return;
     }
@@ -6090,6 +6095,7 @@ export class AgentManager {
       "handleStreamEvent: turn_failed",
     );
     if (terminalDisposition === "stale") return;
+    agent.failureBeforeTurn = undefined;
     if (!options?.fromHistory)
       this.notifyTurnEnded(agent.id, {
         error: event.error,
@@ -6141,6 +6147,7 @@ export class AgentManager {
       "agent.manager.turn.canceled",
     );
     if (terminalDisposition === "stale") return;
+    agent.failureBeforeTurn = undefined;
     if (!options?.fromHistory) this.notifyTurnEnded(agent.id, { canceled: true });
     if (!isForegroundEvent && !agent.activeForegroundTurnId && !agent.pendingReplacement) {
       agent.lifecycle = "idle";

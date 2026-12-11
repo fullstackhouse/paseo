@@ -9326,13 +9326,17 @@ test("a wake-up that ends without a reply keeps a failed agent failed", async ()
     { type: "turn_completed", provider: "codex" },
   );
 
-  await vi.waitFor(() => expect(ended).toHaveLength(2));
+  await vi.waitFor(() =>
+    expect(manager.getAgent(id)?.attention).toMatchObject({
+      requiresAttention: true,
+      attentionReason: "error",
+    }),
+  );
   const agent = manager.getAgent(id)!;
   expect(agent.lifecycle).toBe("error");
   expect(agent.lastError).toBe(limit);
-  expect(agent.attention).toMatchObject({ requiresAttention: true, attentionReason: "error" });
-  // Limit-resume keeps the agent's wait for the reset.
-  expect(ended[1]).toEqual({ error: limit });
+  // No turn end is reported, so limit-resume keeps the wait and timer it already has.
+  expect(ended).toHaveLength(1);
 
   // A wake-up the agent answers ends the failure.
   turn(
@@ -9342,7 +9346,17 @@ test("a wake-up that ends without a reply keeps a failed agent failed", async ()
   );
   await vi.waitFor(() => expect(manager.getAgent(id)?.lifecycle).toBe("idle"));
   expect(manager.getAgent(id)?.lastError).toBeUndefined();
-  expect(ended[2]).toEqual({});
+  expect(ended[1]).toEqual({});
+
+  // A stopped wake-up forgets the failure: a later untracked completion doesn't bring it back.
+  turn("wake-4", { type: "turn_failed", provider: "codex", error: limit });
+  await vi.waitFor(() => expect(manager.getAgent(id)?.lifecycle).toBe("error"));
+  turn("wake-5", { type: "turn_canceled", provider: "codex", reason: "stopped" });
+  await vi.waitFor(() => expect(manager.getAgent(id)?.lifecycle).toBe("idle"));
+  session!.pushEvent({ type: "turn_completed", provider: "codex" });
+  await vi.waitFor(() => expect(ended).toHaveLength(5));
+  expect(manager.getAgent(id)?.lifecycle).toBe("idle");
+  expect(manager.getAgent(id)?.lastError).toBeUndefined();
 });
 
 test("ignores stale autonomous terminals without lowering the active turn lifecycle", async () => {
