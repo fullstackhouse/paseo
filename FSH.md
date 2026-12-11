@@ -53,6 +53,8 @@ temporary by design: every patch is meant to go upstream and then drop out of `f
 
 - FSH-only (upstreamable): `paseo://h/<server>/workspace/<id>` and `…/agent/<id>` links in chat and in plugins (Asks links and buttons, through `openExternalUrl` and `ExternalLink`) open inside the app on every platform; before, the app dropped them. An archived workspace's link shows **Workspace archived · Unarchive**. MCP `create_workspace`, `list_workspaces` and `create_agent` return the link as `url`, and the Paseo skill tells agents to link the workspaces they point you at.
 
+- FSH-only (upstreamable): plugin `Markdown` takes `workspace: { serverId, workspaceId }`. File paths and `#123` references in it resolve against that workspace and open in its file tab, wherever the Markdown is shown. Asks passes the ask's workspace, so paths in an ask body open from the Asks screen; before, they looked like links and did nothing. Older hosts ignore the prop
+
 - FSH-only (not upstream yet): plugin Markdown supports inline review annotations with source line ranges and advertises `supportsBlockAnnotations`. Inbox and Asks use the shared renderer, including Mermaid diagrams; older hosts show update guidance for annotated documents.
 
 - FSH-only (upstreamable): plugin and SDK agent handles read an agent's provider subagents (`agents.ref(id).providerSubagents.list()/subscribe()`, gated on `features.providerSubagents`) and the heartbeats that prompt it (`agents.ref(id).heartbeats.list()`). Event subscriptions take an optional `providerSubagentFilter` (parent agents, update kinds) so a subagent subscription receives only its agent's changes, gated on `features.providerSubagentEventFilter`
