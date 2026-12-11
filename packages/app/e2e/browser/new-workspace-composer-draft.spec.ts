@@ -186,3 +186,33 @@ test("fullscreen creation returns inline and keeps submission locked when reopen
     await project.cleanup();
   }
 });
+
+test("a second New workspace screen opens empty while a creation is pending", async ({ page }) => {
+  const project = await seedWorkspace({ repoPrefix: "new-workspace-second-screen-" });
+  const delay = await delayBrowserWorkspaceCreatedResponse(page);
+  try {
+    await gotoAppShell(page);
+    await waitForSidebarHydration(page);
+    await openNewWorkspaceComposer(page, project);
+    await fillNewWorkspaceDraft(page, DRAFT);
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await delay.waitForCreateRequest();
+
+    await test.step("the pending prompt is not offered again", async () => {
+      await openGlobalNewWorkspaceComposer(page);
+      await expectNewWorkspaceDraft(page, "");
+      await expect(composerLocator(page)).toBeEditable();
+    });
+    await test.step("the first creation finishing keeps the prompt typed on the second screen", async () => {
+      await fillNewWorkspaceDraft(page, "Write the release notes.");
+      delay.release();
+      await page.waitForURL((url) => url.pathname.includes("/workspace/"));
+      await openGlobalNewWorkspaceComposer(page);
+      await expectNewWorkspaceDraft(page, "Write the release notes.");
+    });
+    expect(delay.agentRequests).toHaveLength(1);
+  } finally {
+    delay.release();
+    await project.cleanup();
+  }
+});

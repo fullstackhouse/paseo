@@ -25,7 +25,7 @@ import { MenuHeader } from "@/components/headers/menu-header";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useToast } from "@/contexts/toast-context";
 import { draftCreationKey } from "@/composer/draft/creation-key";
-import { useAgentInputDraft } from "@/composer/draft/input-draft";
+import { useAgentInputDraft, type AgentInputDraft } from "@/composer/draft/input-draft";
 import { useForgeSearchQuery } from "@/git/use-forge-search-query";
 import { getForgePresentation } from "@/git/forge";
 import { useCheckoutPrStatusQuery } from "@/git/use-pr-status-query";
@@ -159,6 +159,8 @@ import {
   handOffDraftMetadata,
 } from "./new-workspace/background-handoff";
 import { useNewWorkspaceScreenPresence } from "./new-workspace/screen-presence";
+import { takeWorkspacePrompt, type TakenWorkspacePrompt } from "./new-workspace/taken-prompt";
+import type { ComposerTextSource } from "@/composer/text-source";
 
 function useIsNewWorkspaceDraftHandoffActive(input: {
   draftId: string | undefined;
@@ -335,7 +337,6 @@ interface SubmitDraftInput {
   };
   serverId: string;
   draftKey: string;
-  clearDraft: (lifecycle: "sent" | "abandoned") => void;
   draftId?: string;
   draftContextScopeKey: string | null;
   initialSetup?: WorkspaceDraftTabSetup;
@@ -531,7 +532,7 @@ function runCreateChatAgent(input: CreateChatAgentInput): Promise<SubmitOutcome>
 }
 
 async function createWorkspaceChatAgent(input: CreateChatAgentInput): Promise<SubmitOutcome> {
-  const { payload, composerState, ensureWorkspace, serverId, clearDraft } = input;
+  const { payload, composerState, ensureWorkspace, serverId } = input;
   const clearConsumedDraft = captureWorkspaceDraftCleanup(input);
   const { text, attachments, cwd } = payload;
   if (!composerState) {
@@ -605,7 +606,6 @@ async function createWorkspaceChatAgent(input: CreateChatAgentInput): Promise<Su
           resolveClient: input.resolveClient,
           isStillOnCreateScreen: input.isStillOnCreateScreen,
           serverId,
-          clearDraft,
           draftId: input.draftId,
           initialSetup,
           workspaceId: workspace.id,
@@ -727,7 +727,6 @@ function resolveWorkspaceDraftSubmissionConfig(input: {
 function submitWorkspaceDraft(input: SubmitDraftInput): SubmitOutcome {
   const {
     serverId,
-    clearDraft,
     draftId: draftIdInput,
     workspaceId,
     workspaceDirectory,
@@ -782,7 +781,6 @@ function submitWorkspaceDraft(input: SubmitDraftInput): SubmitOutcome {
     agentCreation: input.agentCreation,
   });
   handOffDraftMetadata({ serverId, draftId, metadata: composerState.metadata });
-  clearDraft("sent");
   navigateToWorkspace({
     serverId,
     workspaceId,
@@ -1424,7 +1422,7 @@ export function NewWorkspaceScreen({
   }, []);
 
   const handleClearDraft = useCallback(() => {
-    // No-op: screen navigates away on success, text should stay for retry on error
+    // No-op: submitting already moved the prompt out of the draft, and a failure puts it back.
   }, []);
 
   const handlePickerOpenChange = useCallback((nextOpen: boolean) => {
@@ -1535,13 +1533,21 @@ export function NewWorkspaceScreen({
     ],
   );
 
+  const { setTakenPrompt, returnInputToDraft, composerInput } = useTakenPrompt(chatDraft);
+
   const handleSubmitNewWorkspace = useCallback(
     async (payload: MessagePayload) => {
+      // Before the first await: until then another New workspace screen can submit the prompt too.
+      const isEmpty = isEmptyWorkspaceSubmission(payload);
+      const taken = isEmpty
+        ? null
+        : takeWorkspacePrompt({ draftKey, text: payload.text, clearDraft: chatDraft.clear });
+      setTakenPrompt(taken);
       try {
         setErrorMessage(null);
         await composerState?.persistFormPreferences();
         await updateFormPreferences({ launchTarget });
-        if (isEmptyWorkspaceSubmission(payload)) {
+        if (isEmpty) {
           setPendingAction("empty");
           let outcome: SubmitOutcome = "background";
           await runCreateEmptyWorkspace({
@@ -1586,14 +1592,19 @@ export function NewWorkspaceScreen({
         });
         if (outcome === "background") {
           setPendingAction(null);
+          returnInputToDraft();
         }
       } catch (error) {
         const message = toErrorMessage(error);
+        taken?.giveBack();
+        if (taken) returnInputToDraft();
         setPendingAction(null);
         setErrorMessage(message);
         if (!isStillOnCreateScreen()) {
           toast.error(message);
         }
+      } finally {
+        taken?.release();
       }
     },
     [
@@ -1602,6 +1613,8 @@ export function NewWorkspaceScreen({
       creationIdentity,
       chatDraft.clear,
       draftKey,
+      returnInputToDraft,
+      setTakenPrompt,
       ensureWorkspace,
       forkDraftSetup,
       isStillOnCreateScreen,
@@ -1903,10 +1916,10 @@ export function NewWorkspaceScreen({
       waitForForgeAutoAttachOnSubmit
       submitBehavior="preserve-and-lock"
       blurOnSubmit={true}
-      textSource={chatDraft.textSource}
+      textSource={composerInput.textSource}
       onChangeText={chatDraft.editText}
       textReplacement={chatDraft.textReplacement}
-      attachments={chatDraft.attachments}
+      attachments={composerInput.attachments}
       attachmentScopeKeys={visibleDraftContextScopeKeys}
       onChangeAttachments={chatDraft.setAttachments}
       onForgeChangeRequestDetected={handleForgeChangeRequestDetected}
@@ -1938,6 +1951,31 @@ export function NewWorkspaceScreen({
       <InitialBranchSheet request={emptyRepositoryRequest} />
     </FileDropZone>
   );
+}
+
+/**
+ * The prompt a running creation took from the draft. The locked composer shows it while the draft
+ * is empty, and the input goes back to the draft once the creation lets go of it.
+ */
+function useTakenPrompt(chatDraft: AgentInputDraft) {
+  const [takenPrompt, setTakenPrompt] = useState<TakenWorkspacePrompt | null>(null);
+  const { replaceText, textSource, attachments } = chatDraft;
+  // The input keeps showing what it last displayed until told otherwise.
+  const returnInputToDraft = useCallback(() => {
+    setTakenPrompt(null);
+    replaceText(textSource.getSnapshot());
+  }, [replaceText, textSource]);
+  const composerInput = useMemo(
+    (): { textSource: ComposerTextSource; attachments: UserComposerAttachment[] } =>
+      takenPrompt
+        ? {
+            textSource: { getSnapshot: () => takenPrompt.text, subscribe: () => () => {} },
+            attachments: takenPrompt.attachments,
+          }
+        : { textSource, attachments },
+    [attachments, takenPrompt, textSource],
+  );
+  return { setTakenPrompt, returnInputToDraft, composerInput };
 }
 
 /**
@@ -2001,7 +2039,8 @@ function usePluginSetup(input: {
 
 /**
  * "Start another" while a creation is in flight: detach it so it finishes in the background
- * without navigating, hand its text to the creation, and remount a fresh form. Null while idle.
+ * without navigating, drop the draft's setup and context the creation already carries, and remount
+ * a fresh form. Null while idle.
  */
 function useStartAnother(input: {
   onStartAnother: NewWorkspaceScreenProps["onStartAnother"];
