@@ -2372,6 +2372,7 @@ export class VoiceAssistantWebSocketServer {
         checkoutCreateInitialBranch: true,
         // COMPAT(hostResourceUsage): added in v0.17.2 (FSH fork), remove gate after 2027-06-02.
         hostResourceUsage: true,
+        claudeOAuthTokenFile: true,
         // COMPAT(hostResourceHistory): added in v0.17.2 (FSH fork), remove gate after 2027-06-02.
         hostResourceHistory: true,
       },

@@ -68,7 +68,10 @@ export class UsageSourceRegistry {
   private readonly sources = new Map<string, UsageSource>();
   private readonly known = new Map<string, KnownReport>();
   private defaults = new Map<string, KnownReport>();
-  private readonly byAgent = new Map<string, Map<string, KnownReport>>();
+  private readonly byAgent = new Map<
+    string,
+    { sessionKey: string; reports: Map<string, KnownReport> }
+  >();
   private readonly cache = new Map<string, { at: number; entry: UsageReportEntry }>();
   private readonly successful = new Map<string, NonNullable<UsageReportEntry["lastSuccessful"]>>();
   private readonly pending = new Map<string, Promise<UsageReportEntry>>();
@@ -86,7 +89,10 @@ export class UsageSourceRegistry {
   private readonly agentReadings = new Map<string, AgentObservedUsageWindow[]>();
   // Readings from agents no client had listed while no app listened, by agent and source. The
   // next listing places them, so they are not lost to a report nobody had fetched yet.
-  private readonly unlistedReadings = new Map<string, Map<string, AgentObservedUsageWindow[]>>();
+  private readonly unlistedReadings = new Map<
+    string,
+    { sessionKey: string; readings: Map<string, AgentObservedUsageWindow[]> }
+  >();
 
   constructor(
     private readonly now: () => number = Date.now,
@@ -105,7 +111,7 @@ export class UsageSourceRegistry {
     this.sources.delete(id);
     const keyed: Array<Map<string, unknown>> = [
       this.defaults,
-      ...this.byAgent.values(),
+      ...[...this.byAgent.values()].map((entry) => entry.reports),
       this.known,
       this.cache,
       this.successful,
@@ -117,7 +123,7 @@ export class UsageSourceRegistry {
     for (const map of keyed) {
       for (const key of map.keys()) if (key.startsWith(`${id}:`)) map.delete(key);
     }
-    for (const readings of this.unlistedReadings.values()) readings.delete(id);
+    for (const { readings } of this.unlistedReadings.values()) readings.delete(id);
   }
 
   /** Called with each report the registry updates on its own, outside any list request. */
@@ -140,16 +146,22 @@ export class UsageSourceRegistry {
     const listening = this.listeners.size > 0;
     if (!listening && !this.byAgent.has(agentId)) {
       if (observation.windows.length === 0) return;
-      const readings = this.unlistedReadings.get(agentId) ?? new Map();
+      const session = this.agents.usageSession(agentId);
+      if (!session) return;
+      const previous = this.unlistedReadings.get(agentId);
+      const readings =
+        previous?.sessionKey === session.sessionKey
+          ? previous.readings
+          : new Map<string, AgentObservedUsageWindow[]>();
       readings.set(
         observation.sourceId,
         latestReadings(readings.get(observation.sourceId), observation.windows),
       );
-      this.unlistedReadings.set(agentId, readings);
+      this.unlistedReadings.set(agentId, { sessionKey: session.sessionKey, readings });
       return;
     }
     // This reading is newer than any held for the agent, so a held one must not land after it.
-    this.unlistedReadings.get(agentId)?.delete(observation.sourceId);
+    this.unlistedReadings.get(agentId)?.readings.delete(observation.sourceId);
     await this.placeObservation(await this.observedReports(agentId), observation, listening);
   }
 
@@ -177,7 +189,8 @@ export class UsageSourceRegistry {
     const pending = [...this.unlistedReadings];
     this.unlistedReadings.clear();
     await Promise.all(
-      pending.map(async ([agentId, readings]) => {
+      pending.map(async ([agentId, { sessionKey, readings }]) => {
+        if (this.agents.usageSession(agentId)?.sessionKey !== sessionKey) return;
         const reports = await this.observedReports(agentId);
         for (const [sourceId, held] of readings) {
           const windows = held.filter((window) => !hasReset(window.resetsAt, this.now()));
@@ -189,12 +202,16 @@ export class UsageSourceRegistry {
   }
 
   private async observedReports(agentId: string): Promise<Map<string, KnownReport>> {
-    const listed = this.byAgent.get(agentId);
-    if (listed) return listed;
     const session = this.agents.usageSession(agentId);
     if (!session) {
       this.observedAgents.delete(agentId);
       return new Map();
+    }
+    const listed = this.byAgent.get(agentId);
+    if (listed) {
+      return listed.sessionKey === session.sessionKey
+        ? listed.reports
+        : this.discoverAgent(agentId);
     }
     const observed = this.observedAgents.get(agentId);
     if (observed?.sessionKey === session.sessionKey) return observed.reports;
@@ -322,13 +339,16 @@ export class UsageSourceRegistry {
       return new Map();
     }
 
-    this.byAgent.set(agentId, reports);
+    this.byAgent.set(agentId, { sessionKey: session.sessionKey, reports });
     return reports;
   }
 
   private mergeKnown(): void {
     this.known.clear();
-    for (const reports of [this.defaults, ...this.byAgent.values()]) {
+    for (const reports of [
+      this.defaults,
+      ...[...this.byAgent.values()].map((entry) => entry.reports),
+    ]) {
       for (const [id, report] of reports) {
         if (this.sources.get(report.source.id) !== report.source) continue;
         const known = this.known.get(id);
@@ -351,9 +371,11 @@ export class UsageSourceRegistry {
 
   private activeCacheKeys(): Set<string> {
     return new Set(
-      [this.known, this.defaults, ...this.byAgent.values()].flatMap((reports) =>
-        [...reports].map(([id, report]) => cacheIdentity(id, report)),
-      ),
+      [
+        this.known,
+        this.defaults,
+        ...[...this.byAgent.values()].map((entry) => entry.reports),
+      ].flatMap((reports) => [...reports].map(([id, report]) => cacheIdentity(id, report))),
     );
   }
 

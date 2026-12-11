@@ -81,8 +81,8 @@ async function probeDaemonStatus(
         "DAEMON_REPLACED",
         "Supervisor exited or was replaced during status observation.",
       );
-    const info = client.getLastServerInfoMessage();
-    live = { serverId: info?.serverId, daemonVersion: info?.version };
+    const { serverId, version, features } = client.getLastServerInfoMessage() ?? {};
+    live = { serverId, daemonVersion: version, features };
     connectedDaemon = client.isConnected ? "reachable" : "unreachable";
     if (!status) {
       const failure = toCommandError(requestError);

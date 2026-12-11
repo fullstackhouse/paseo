@@ -1412,3 +1412,60 @@ test("readings waiting for a token-only card keep each window's latest value", a
   });
   expect(usedPcts((await registry.listReports())[0]!)).toEqual([42, 64]);
 });
+
+test("a listed agent's first usage after credential rotation belongs to its new query", async () => {
+  let session = { provider: "claude", env: { account: "old" }, sessionKey: "old-query" };
+  const registry = new UsageSourceRegistry(Date.now, 300_000, undefined, {
+    hasAgent: () => true,
+    usageSession: () => session,
+  });
+  registry.register({
+    id: "claude",
+    label: "Claude",
+    discover: async (scope) =>
+      scope.kind === "session" ? [{ key: scope.env.account, input: scope.env.account }] : [],
+    fetch: async () => ({
+      status: "available",
+      windows: [{ id: "five_hour", label: "Session", usedPct: 0, resetsAt: null }],
+    }),
+  });
+  const changes: Array<{ id: string; usedPct: unknown }> = [];
+  registry.subscribe((entry) =>
+    changes.push({ id: entry.id, usedPct: entry.report.windows?.[0]?.usedPct }),
+  );
+  await registry.listReports({ agentId: "agent" });
+  session = { provider: "claude", env: { account: "new" }, sessionKey: "new-query" };
+  await registry.observeUsage("agent", {
+    sourceId: "claude",
+    windows: [{ id: "five_hour", usedPct: 23, resetsAt: null }],
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  expect(changes.some((entry) => entry.id === "claude:old" && entry.usedPct === 23)).toBe(false);
+  expect(changes.some((entry) => entry.id === "claude:new")).toBe(true);
+});
+
+test("held usage from an unlisted old query never fills a rotated query's account", async () => {
+  let session = { provider: "claude", env: { account: "old" }, sessionKey: "old-query" };
+  const registry = new UsageSourceRegistry(Date.now, 300_000, undefined, {
+    hasAgent: () => true,
+    usageSession: () => session,
+  });
+  registry.register({
+    id: "claude",
+    label: "Claude",
+    discover: async (scope) =>
+      scope.kind === "session" ? [{ key: scope.env.account, input: scope.env.account }] : [],
+    fetch: async () => ({
+      status: "available",
+      windows: [{ id: "five_hour", label: "Session", resetsAt: null }],
+    }),
+  });
+  await registry.observeUsage("agent", {
+    sourceId: "claude",
+    windows: [{ id: "five_hour", usedPct: 99, resetsAt: null }],
+  });
+  session = { provider: "claude", env: { account: "new" }, sessionKey: "new-query" };
+  const [report] = await registry.listReports({ agentId: "agent" });
+  expect(report.id).toBe("claude:new");
+  expect(report.report.windows?.[0]?.usedPct).toBeUndefined();
+});

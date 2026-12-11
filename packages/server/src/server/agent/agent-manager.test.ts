@@ -17233,3 +17233,47 @@ test("reports each live turn end to turn-end listeners", async () => {
   });
   unsubscribe();
 });
+
+test("runtime inspection honors provider veto and rechecks work admitted during the probe", async () => {
+  const h = idleCleanupHarness();
+  const agent = await h.create();
+  h.probes[0] = async () => false;
+  expect(await h.manager.runtimeCanStop(agent.id)).toBe(false);
+  h.probes[0] = async () => true;
+  expect(await h.manager.runtimeCanStop(agent.id)).toBe(true);
+  const entered = deferred<void>();
+  const release = deferred<boolean>();
+  h.probes[0] = async () => {
+    entered.resolve();
+    return release.promise;
+  };
+  const inspection = h.manager.runtimeCanStop(agent.id);
+  await entered.promise;
+  await h.manager.runAgent(agent.id, "A new turn changes the inspected runtime");
+  release.resolve(true);
+  expect(await inspection).toBe(false);
+  expect(h.closes).toBe(0);
+});
+
+test("runtime inspection permits safe quota-failed and released runtimes", async () => {
+  const h = idleCleanupHarness();
+  const agent = await h.create();
+  h.probes[0] = async () => true;
+  const session = h.sessions[0] as TestAgentSession;
+  const running = waitForAgentLifecycle(h.manager, agent.id, "running");
+  session.pushEvent({ type: "turn_started", provider: "codex", turnId: "limited-turn" });
+  await running;
+  const failed = waitForAgentLifecycle(h.manager, agent.id, "error");
+  session.pushEvent({
+    type: "turn_failed",
+    provider: "codex",
+    turnId: "limited-turn",
+    error: "Usage limit reached",
+  });
+  await failed;
+  await expect.poll(() => h.manager.runtimeCanStop(agent.id)).toBe(true);
+  expect(h.manager.getAgent(agent.id)?.lifecycle).toBe("error");
+  await h.manager.closeAgent(agent.id);
+  expect(h.manager.getAgent(agent.id)).toBeNull();
+  expect(await h.manager.runtimeCanStop(agent.id)).toBe(true);
+});
