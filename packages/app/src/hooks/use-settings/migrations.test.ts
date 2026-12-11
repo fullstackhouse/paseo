@@ -54,6 +54,7 @@ describe("migrateAppSettings", () => {
       "steer-default",
       "collapse-tool-calls-default",
       "explorer-always-default",
+      "auto-install-updates-default",
     ]);
   });
 
@@ -77,6 +78,7 @@ describe("migrateAppSettings", () => {
       "steer-default",
       "collapse-tool-calls-default",
       "explorer-always-default",
+      "auto-install-updates-default",
     ]);
   });
 
@@ -90,6 +92,7 @@ describe("migrateAppSettings", () => {
       "steer-default",
       "collapse-tool-calls-default",
       "explorer-always-default",
+      "auto-install-updates-default",
     ]);
   });
 
@@ -105,6 +108,7 @@ describe("migrateAppSettings", () => {
       "steer-default",
       "collapse-tool-calls-default",
       "explorer-always-default",
+      "auto-install-updates-default",
     ]);
   });
 
@@ -120,6 +124,7 @@ describe("migrateAppSettings", () => {
       "steer-default",
       "collapse-tool-calls-default",
       "explorer-always-default",
+      "auto-install-updates-default",
       "mobile-content-16",
     ]);
   });
@@ -136,6 +141,7 @@ describe("migrateAppSettings", () => {
       "steer-default",
       "collapse-tool-calls-default",
       "explorer-always-default",
+      "auto-install-updates-default",
     ]);
   });
 
@@ -216,6 +222,7 @@ describe("migrateAppSettings", () => {
       "steer-default",
       "collapse-tool-calls-default",
       "explorer-always-default",
+      "auto-install-updates-default",
     ]);
   });
 
@@ -232,6 +239,19 @@ describe("migrateAppSettings", () => {
 
     const never: AppSettings = { ...DEFAULT_CLIENT_SETTINGS, explorerOnWorkspaceEnter: "never" };
     expect((await migrateAppSettings(never, storage)).explorerOnWorkspaceEnter).toBe("never");
+  });
+
+  it("turns on installing updates when idle once, then keeps a later off", async () => {
+    const storage = createInMemoryKeyValueStorage();
+    const off: AppSettings = { ...DEFAULT_CLIENT_SETTINGS, autoInstallUpdatesWhenIdle: false };
+
+    const first = await migrateAppSettings(off, storage);
+    expect(first.autoInstallUpdatesWhenIdle).toBe(true);
+    expect(
+      JSON.parse(storage.entries.get(APP_SETTINGS_KEY) ?? "{}").autoInstallUpdatesWhenIdle,
+    ).toBe(true);
+
+    expect((await migrateAppSettings(off, storage)).autoInstallUpdatesWhenIdle).toBe(false);
   });
 
   it("leaves a fresh profile's seeded Explorer setting alone", async () => {

@@ -31,6 +31,13 @@ const COLLAPSE_TOOL_CALLS_DEFAULT_MIGRATION = "collapse-tool-calls-default";
  */
 const EXPLORER_ALWAYS_DEFAULT_MIGRATION = "explorer-always-default";
 
+/**
+ * "Install updates when idle" defaulted to off, and that default was materialized into storage,
+ * so a stored off cannot be told apart from a deliberate one. This turns it on for every existing
+ * install once; turning it off afterwards sticks.
+ */
+const AUTO_INSTALL_UPDATES_DEFAULT_MIGRATION = "auto-install-updates-default";
+
 /** Existing mobile installs materialized the old 15px content default in storage. */
 const MOBILE_CONTENT_16_MIGRATION = "mobile-content-16";
 
@@ -89,6 +96,14 @@ export async function migrateAppSettings(
         ? migrated
         : { ...migrated, explorerOnWorkspaceEnter: "always" };
     applied.add(EXPLORER_ALWAYS_DEFAULT_MIGRATION);
+    addedMigration = true;
+  }
+
+  if (!applied.has(AUTO_INSTALL_UPDATES_DEFAULT_MIGRATION)) {
+    migrated = migrated.autoInstallUpdatesWhenIdle
+      ? migrated
+      : { ...migrated, autoInstallUpdatesWhenIdle: true };
+    applied.add(AUTO_INSTALL_UPDATES_DEFAULT_MIGRATION);
     addedMigration = true;
   }
 
