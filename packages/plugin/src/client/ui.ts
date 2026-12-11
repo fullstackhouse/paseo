@@ -278,6 +278,12 @@ export interface MarkdownProps {
   compact?: boolean;
   /** Insert review annotations after blocks. Return null to keep adjacent text together. */
   afterBlock?: (block: MarkdownBlockRange) => ReactNode;
+  /**
+   * The workspace the text is about. File paths and `#123` references resolve against it, and a
+   * file opens in its file tab. Without it, they follow the workspace on screen, if any. Older
+   * hosts ignore it.
+   */
+  workspace?: { readonly serverId: string; readonly workspaceId: string };
 }
 
 /** Renders Markdown using Paseo’s theme, selection, and link behavior. */
