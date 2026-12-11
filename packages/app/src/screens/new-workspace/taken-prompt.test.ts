@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { collectRetainedAttachmentIds } from "@/attachments/gc-retention";
 import type { UserComposerAttachment } from "@/attachments/types";
+import { buildNewWorkspaceDraftKey } from "@/stores/draft-keys";
 import { useDraftStore } from "@/stores/draft-store";
 import { takeWorkspacePrompt } from "./taken-prompt";
 
@@ -61,7 +62,7 @@ describe("takeWorkspacePrompt", () => {
     const requestsBefore =
       useDraftStore.getState().textReplacementRequestByDraftKey[DRAFT_KEY] ?? 0;
 
-    taken.giveBack();
+    expect(taken.giveBack()).toBeNull();
 
     expect(draftInput()).toEqual({ text: "fix the login bug", attachments: [IMAGE] });
     expect(useDraftStore.getState().metadataByDraftKey[DRAFT_KEY]).toEqual({ ticket: "T-1" });
@@ -71,15 +72,22 @@ describe("takeWorkspacePrompt", () => {
     taken.release();
   });
 
-  it("keeps a prompt typed on another screen when the creation fails", () => {
+  it("moves a failed prompt to a draft of its own when another screen typed a newer one", () => {
     const taken = take();
     useDraftStore.getState().editDraftText({ draftKey: DRAFT_KEY, text: "write the docs" });
     useDraftStore.getState().patchDraftMetadata({ draftKey: DRAFT_KEY, patch: { ticket: "T-2" } });
 
-    taken.giveBack();
+    const ownDraftId = taken.giveBack();
 
     expect(draftInput()).toEqual({ text: "write the docs", attachments: [] });
     expect(useDraftStore.getState().metadataByDraftKey[DRAFT_KEY]).toEqual({ ticket: "T-2" });
+    expect(ownDraftId).not.toBeNull();
+    const ownDraftKey = buildNewWorkspaceDraftKey(ownDraftId ?? undefined);
+    expect(useDraftStore.getState().getDraftInput(ownDraftKey)).toEqual({
+      text: "fix the login bug",
+      attachments: [IMAGE],
+    });
+    expect(useDraftStore.getState().metadataByDraftKey[ownDraftKey]).toEqual({ ticket: "T-1" });
     taken.release();
   });
 

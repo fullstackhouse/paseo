@@ -1,11 +1,14 @@
+import type { Page } from "@playwright/test";
 import { chooseModel, startWithoutRememberedModel } from "../support/helpers/model-memory";
 import {
+  attachComposerTestImage,
   composerLocator,
   enterComposerFullscreen,
   exitComposerFullscreen,
   resizeComposerViewport,
 } from "../support/helpers/composer";
-import { expect, test } from "../support/fixtures";
+import { test } from "../support/creation-fixtures";
+import { expect } from "../support/fixtures";
 import { gotoAppShell } from "../support/helpers/app";
 import { getE2EDaemonPort } from "../support/helpers/daemon-port";
 import {
@@ -216,3 +219,71 @@ test("a second New workspace screen opens empty while a creation is pending", as
     await project.cleanup();
   }
 });
+
+test.describe("New workspace creation failure", () => {
+  test("gives the prompt and its image back, editable", async ({
+    creation,
+    workspaceProvision,
+    page,
+  }) => {
+    await creation.openWorkspaceForm("local");
+    await fillNewWorkspaceDraft(page, DRAFT);
+    await attachComposerTestImage(page);
+    await workspaceProvision.hold();
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await expect(composerLocator(page)).not.toBeEditable();
+
+    await workspaceProvision.fail();
+
+    await expect(
+      page.getByTestId("composer-error").filter({ visible: true }).first(),
+    ).toContainText("Workspace provisioning failed for test");
+    await expect(composerLocator(page)).toHaveValue(DRAFT);
+    await expect(composerLocator(page)).toBeEditable();
+    await expect(
+      page.getByTestId("composer-image-attachment-pill").filter({ visible: true }),
+    ).toHaveCount(1);
+  });
+
+  test("keeps the failed prompt on its screen and under Drafts when another screen typed a newer one", async ({
+    creation,
+    workspaceProvision,
+    page,
+  }) => {
+    await creation.openWorkspaceForm("local");
+    await fillNewWorkspaceDraft(page, DRAFT);
+    await attachComposerTestImage(page);
+    await workspaceProvision.hold();
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+
+    await openGlobalNewWorkspaceComposer(page);
+    await fillNewWorkspaceDraft(page, "Write the release notes.");
+    await waitForTypedTextToReachDraft(page);
+    await workspaceProvision.fail();
+
+    await expectNewWorkspaceDraft(page, "Write the release notes.");
+    await expect(
+      page
+        .locator('[data-testid^="sidebar-draft-row-new-workspace:draft:"]:visible')
+        .filter({ hasText: "Please investigate the workspace startup failure." }),
+    ).toBeVisible();
+
+    await page.goBack();
+    await expect(
+      page.getByTestId("composer-error").filter({ visible: true }).first(),
+    ).toContainText("Workspace provisioning failed for test");
+    await expectNewWorkspaceDraft(page, DRAFT);
+    await expect(composerLocator(page)).toBeEditable();
+    await expect(
+      page.getByTestId("composer-image-attachment-pill").filter({ visible: true }),
+    ).toHaveCount(1);
+  });
+});
+
+// Typed text reaches the draft after the next paint (AfterPaintPublication): one frame, then a task.
+async function waitForTypedTextToReachDraft(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}

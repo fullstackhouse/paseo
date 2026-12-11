@@ -52,7 +52,10 @@ import {
 import { normalizeWorkspaceDescriptor, type WorkspaceDescriptor } from "@/stores/session-store";
 import { useWorkspace } from "@/stores/session-store-hooks";
 import { buildNewWorkspaceDraftKey, generateDraftId } from "@/stores/draft-keys";
-import { useRecordNewWorkspaceDraft } from "@/stores/new-workspace-drafts-store";
+import {
+  recordNewWorkspaceDraft,
+  useRecordNewWorkspaceDraft,
+} from "@/stores/new-workspace-drafts-store";
 import { useOpenAddProject } from "@/hooks/use-open-add-project";
 import { isActiveCreateFlowForDraft, useCreateFlowStore } from "@/stores/create-flow-store";
 import {
@@ -1153,7 +1156,10 @@ export function NewWorkspaceScreen({
   const projectIconDataByProjectViewKey = useProjectIcons({
     projects: projectIconTargets,
   });
-  const draftKey = buildNewWorkspaceDraftKey(draftId);
+  // Set when a failed creation's prompt could not go back into the shared draft.
+  const [ownDraftId, setOwnDraftId] = useState<string | null>(null);
+  const openDraftId = ownDraftId ?? draftId;
+  const draftKey = buildNewWorkspaceDraftKey(openDraftId);
   const draftContextScopeKey = useDraftWorkspaceAttachmentScopeKey(draftId);
   const visibleDraftContextScopeKeys = useMemo(
     () => resolveVisibleDraftContextScopeKeys({ isDraftHandoffActive, draftContextScopeKey }),
@@ -1176,7 +1182,7 @@ export function NewWorkspaceScreen({
   const composerState = chatDraft.composerState;
   useRecordNewWorkspaceDraft({
     draftKey,
-    draftId,
+    draftId: openDraftId,
     serverId: selectedServerId,
     sourceDirectory: selectedSourceDirectory,
     project: selectedProject,
@@ -1533,7 +1539,26 @@ export function NewWorkspaceScreen({
     ],
   );
 
-  const { setTakenPrompt, returnInputToDraft, composerInput } = useTakenPrompt(chatDraft);
+  // Listed under Drafts right away: this screen may sit behind another New workspace screen, or be gone.
+  const switchToOwnDraft = useCallback(
+    (nextDraftId: string) => {
+      recordNewWorkspaceDraft({
+        draftKey: buildNewWorkspaceDraftKey(nextDraftId),
+        draftId: nextDraftId,
+        serverId: selectedServerId,
+        sourceDirectory: selectedSourceDirectory,
+        project: selectedProject,
+        routeProjectName: displayNameProp,
+        forkSetup: forkDraftSetup,
+      });
+      setOwnDraftId(nextDraftId);
+    },
+    [displayNameProp, forkDraftSetup, selectedProject, selectedServerId, selectedSourceDirectory],
+  );
+  const { setTakenPrompt, returnInputToDraft, giveBackTakenPrompt, composerInput } = useTakenPrompt(
+    chatDraft,
+    switchToOwnDraft,
+  );
 
   const handleSubmitNewWorkspace = useCallback(
     async (payload: MessagePayload) => {
@@ -1596,8 +1621,7 @@ export function NewWorkspaceScreen({
         }
       } catch (error) {
         const message = toErrorMessage(error);
-        taken?.giveBack();
-        if (taken) returnInputToDraft();
+        if (taken) giveBackTakenPrompt(taken);
         setPendingAction(null);
         setErrorMessage(message);
         if (!isStillOnCreateScreen()) {
@@ -1613,6 +1637,7 @@ export function NewWorkspaceScreen({
       creationIdentity,
       chatDraft.clear,
       draftKey,
+      giveBackTakenPrompt,
       returnInputToDraft,
       setTakenPrompt,
       ensureWorkspace,
@@ -1957,7 +1982,7 @@ export function NewWorkspaceScreen({
  * The prompt a running creation took from the draft. The locked composer shows it while the draft
  * is empty, and the input goes back to the draft once the creation lets go of it.
  */
-function useTakenPrompt(chatDraft: AgentInputDraft) {
+function useTakenPrompt(chatDraft: AgentInputDraft, switchToOwnDraft: (draftId: string) => void) {
   const [takenPrompt, setTakenPrompt] = useState<TakenWorkspacePrompt | null>(null);
   const { replaceText, textSource, attachments } = chatDraft;
   // The input keeps showing what it last displayed until told otherwise.
@@ -1965,6 +1990,20 @@ function useTakenPrompt(chatDraft: AgentInputDraft) {
     setTakenPrompt(null);
     replaceText(textSource.getSnapshot());
   }, [replaceText, textSource]);
+  // Another screen typed a newer prompt into the shared draft: this screen keeps the failed one, on
+  // a draft of its own, editable. Switching draft keys shows that draft's text in the input.
+  const giveBackTakenPrompt = useCallback(
+    (taken: TakenWorkspacePrompt) => {
+      const ownDraftId = taken.giveBack();
+      if (ownDraftId == null) {
+        returnInputToDraft();
+        return;
+      }
+      setTakenPrompt(null);
+      switchToOwnDraft(ownDraftId);
+    },
+    [returnInputToDraft, switchToOwnDraft],
+  );
   const composerInput = useMemo(
     (): { textSource: ComposerTextSource; attachments: UserComposerAttachment[] } =>
       takenPrompt
@@ -1975,7 +2014,7 @@ function useTakenPrompt(chatDraft: AgentInputDraft) {
         : { textSource, attachments },
     [attachments, takenPrompt, textSource],
   );
-  return { setTakenPrompt, returnInputToDraft, composerInput };
+  return { setTakenPrompt, returnInputToDraft, giveBackTakenPrompt, composerInput };
 }
 
 /**
