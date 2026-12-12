@@ -80,6 +80,7 @@ function installed(serverId: string, themes: PluginThemeContribution[]): Install
     clientSlashCommands: [],
     linkHandlers: [],
     attachmentSources: [],
+    attachmentActions: [],
     themes,
     timelineTransformers: [],
     timelineRenderers: [],

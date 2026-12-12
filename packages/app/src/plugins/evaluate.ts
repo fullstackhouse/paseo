@@ -32,6 +32,7 @@ import type {
   EvaluatedPlugin,
   PluginSidebarSection,
   PluginAttachmentSourceContribution,
+  PluginAttachmentActionContribution,
   PluginThemeContribution,
   PluginCommandCenterItemContribution,
   PluginClientSlashCommandContribution,
@@ -151,6 +152,7 @@ export function runPluginClientBundle(
     clientSlashCommands: [],
     linkHandlers: [],
     attachmentSources: [],
+    attachmentActions: [],
     themes: [],
     timelineTransformers: [],
     timelineRenderers: [],
@@ -171,6 +173,7 @@ export function runPluginClientBundle(
   const clientSlashCommandNames = new Set<string>();
   const linkHandlerIds = new Set<string>();
   const attachmentSourceIds = new Set<string>();
+  const attachmentActionIds = new Set<string>();
   const themeIds = new Set<string>();
   const timelineTransformerIds = new Set<string>();
   const timelineRendererIds = new Set<string>();
@@ -550,6 +553,27 @@ export function runPluginClientBundle(
         () => attachmentSourceIds.delete(normalizedId),
       );
     },
+    addAttachmentAction(contribution: PluginAttachmentActionContribution) {
+      const normalizedId = requireId(contribution.id, "attachment action id");
+      if (attachmentActionIds.has(normalizedId)) {
+        throw new Error(`Duplicate attachment action: ${normalizedId}`);
+      }
+      const title = normalizePluginText(contribution.title);
+      if (!title) throw new Error(`Attachment action ${normalizedId} has no title`);
+      const icon = parseSerializablePluginIcon(
+        `Attachment action ${normalizedId}`,
+        contribution.icon,
+      );
+      if (!isComponentType(contribution.Component)) {
+        throw new Error(`Attachment action ${normalizedId} is not a component`);
+      }
+      attachmentActionIds.add(normalizedId);
+      return register(
+        collector.attachmentActions,
+        { id: normalizedId, title, icon, Component: contribution.Component },
+        () => attachmentActionIds.delete(normalizedId),
+      );
+    },
     addTheme(contribution: PluginThemeContribution) {
       const normalizedId = requireId(contribution.id, "theme id");
       if (themeIds.has(normalizedId)) throw new Error(`Duplicate theme: ${normalizedId}`);
@@ -707,6 +731,7 @@ export function runPluginClientBundle(
     clientSlashCommands: collector.clientSlashCommands,
     linkHandlers: collector.linkHandlers,
     attachmentSources: collector.attachmentSources,
+    attachmentActions: collector.attachmentActions,
     themes: collector.themes,
     timelineTransformers: collector.timelineTransformers,
     timelineRenderers: collector.timelineRenderers,

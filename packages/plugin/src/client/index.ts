@@ -103,6 +103,8 @@ export {
 } from "./client-state.js";
 export { useComposer, useComposers } from "./composer.js";
 export type {
+  PluginAttachmentActionContribution,
+  PluginAttachmentActionProps,
   PluginComposer,
   PluginComposerAttachment,
   PluginComposerFocusOptions,

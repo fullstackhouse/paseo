@@ -2973,6 +2973,36 @@ export default function contribute(server: PluginServerContext) {
 
 Composer 菜单、搜索选择器、选中后的胶囊、草稿状态和提交都由 Paseo 负责。`text` 的值就是发送给 Agent 的完整快照。`icon` 是 Lucide 名称或 `{ svg }`；参见[图标](#icons)。
 
+### 附件操作 {#attachment-actions}
+
+如果菜单项需要你自己的界面而不是搜索选择器，请使用附件操作，例如输入密码这类不能放进 Paseo 普通输入框的内容。用户选中菜单项时，Paseo 挂载 `Component`；你调用 `close()` 时，Paseo 将其卸载。请自己绘制 `Modal`，并用 `insertText` 把 Agent 需要读取的内容插入消息：
+
+```tsx
+import type { PluginAttachmentActionProps, PluginClientContext } from "@getpaseo/plugin/client";
+import { Modal } from "@getpaseo/plugin/client/ui";
+
+function AttachNote({ insertText, close }: PluginAttachmentActionProps) {
+  return (
+    <Modal title="Attach a note" open onOpenChange={(open) => !open && close()}>
+      {/* your form; on submit: */}
+      {/* insertText("[Note attached]\n"); close(); */}
+    </Modal>
+  );
+}
+
+export default function contribute(client: PluginClientContext) {
+  client.addAttachmentAction?.({
+    id: "note",
+    title: "Attach note",
+    icon: "StickyNote",
+    Component: AttachNote,
+  });
+  return () => {};
+}
+```
+
+`agentId` 是 Composer 背后正在运行的 Agent。在草稿或新工作区的 Composer 中还没有 Agent，此时它为 undefined。旧版应用上 `addAttachmentAction` 为 undefined，请先检查，再回退到 [Composer 项](#composer-items)。
+
 ## 主机与生命周期 {#hosts-and-lifecycle}
 
 插件按 daemon 安装。当同一个贡献存在于多台已连接的主机上时，Paseo 只显示一个侧边栏项，并添加一个主机选择器。所选的主机提供插件包、Paseo API、RPC 传输以及查询缓存。当所选主机离线时，调用永远不会转到另一台主机。自己展示所有主机的界面可以用 [`hostPicker: false`](#screens-and-sidebar-items) 去掉选择器，并用 [`getPluginRpc`](#call-your-plugin-on-another-host) 访问其他主机。

@@ -699,6 +699,50 @@ describe("evaluatePluginClientBundle", () => {
     ).toThrow("Composer item flag is not a component");
   });
 
+  it("collects attachment actions and releases an id on removal", () => {
+    const plugin = evaluatePluginClientBundle(
+      "secrets",
+      bundle(`
+        function Attach() { return null; }
+        const remove = plugin.addAttachmentAction({ id: "secret", title: "Attach secret", icon: "Blocks", Component: Attach });
+        remove();
+        plugin.addAttachmentAction({ id: "secret", title: "Attach secret", icon: "Blocks", Component: Attach });
+      `),
+    );
+    expect(plugin.attachmentActions.map(({ id, title, icon }) => ({ id, title, icon }))).toEqual([
+      { id: "secret", title: "Attach secret", icon: "Blocks" },
+    ]);
+  });
+
+  it("rejects duplicate, untitled and non-component attachment actions", () => {
+    expect(() =>
+      evaluatePluginClientBundle(
+        "secrets",
+        bundle(`
+          function Attach() { return null; }
+          plugin.addAttachmentAction({ id: "secret", title: "Attach secret", icon: "Blocks", Component: Attach });
+          plugin.addAttachmentAction({ id: "secret", title: "Attach secret", icon: "Blocks", Component: Attach });
+        `),
+      ),
+    ).toThrow("Duplicate attachment action: secret");
+    expect(() =>
+      evaluatePluginClientBundle(
+        "secrets",
+        bundle(
+          `plugin.addAttachmentAction({ id: "secret", title: " ", icon: "Blocks", Component: function A() { return null; } })`,
+        ),
+      ),
+    ).toThrow("Attachment action secret has no title");
+    expect(() =>
+      evaluatePluginClientBundle(
+        "secrets",
+        bundle(
+          `plugin.addAttachmentAction({ id: "secret", title: "Attach secret", icon: "Blocks", Component: "nope" })`,
+        ),
+      ),
+    ).toThrow("Attachment action secret is not a component");
+  });
+
   it("runs the client entry with the full runtime context", () => {
     const plugin = evaluatePluginClientBundle(
       "review",

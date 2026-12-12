@@ -12,6 +12,7 @@ import type {
   PluginCommandCenterItemContribution as SDKPluginCommandCenterItemContribution,
   PluginClientSlashCommandContribution as SDKPluginClientSlashCommandContribution,
   PluginLinkHandlerContribution as SDKPluginLinkHandlerContribution,
+  PluginAttachmentActionContribution as SDKPluginAttachmentActionContribution,
   PluginComposerItemContribution,
   PluginNewWorkspaceItemContribution,
   PluginComposerPillContribution as SDKPluginComposerPillContribution,
@@ -29,6 +30,7 @@ import type {
 
 type PluginFilePanelContribution = SDKPluginFilePanelContribution<PluginText>;
 type PluginAttachmentSourceContribution = SDKPluginAttachmentSourceContribution<PluginText>;
+type PluginAttachmentActionContribution = SDKPluginAttachmentActionContribution<PluginText>;
 type PluginThemeContribution = SDKPluginThemeContribution<PluginText>;
 type PluginCommandCenterItemContribution = SDKPluginCommandCenterItemContribution<PluginText>;
 type PluginClientSlashCommandContribution = SDKPluginClientSlashCommandContribution<PluginText>;
@@ -70,6 +72,7 @@ export interface EvaluatedPlugin {
   clientSlashCommands: PluginClientSlashCommandContribution[];
   linkHandlers: PluginLinkHandlerContribution[];
   attachmentSources: PluginAttachmentSourceContribution[];
+  attachmentActions: PluginAttachmentActionContribution[];
   themes: PluginThemeContribution[];
   timelineTransformers: PluginTimelineTransformerContribution[];
   timelineRenderers: PluginTimelineRendererContribution[];
@@ -97,6 +100,7 @@ export interface InstalledPlugin extends EvaluatedPlugin {
 export type {
   PluginFilePanelContribution,
   PluginAttachmentSourceContribution,
+  PluginAttachmentActionContribution,
   PluginCommandCenterItemContribution,
   PluginClientSlashCommandContribution,
   PluginLinkHandlerContribution,
