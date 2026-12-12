@@ -44,6 +44,7 @@ import type {
   PluginWorkspaceRowBadgeItemContribution,
 } from "./types";
 import type { ComponentType } from "react";
+import { forkPluginAgentInNewWorkspace } from "./fork-agent";
 import { parsePluginIcon, parseSerializablePluginIcon } from "./icons";
 import { parsePluginThemeContribution } from "./themes";
 
@@ -654,6 +655,7 @@ export function runPluginClientBundle(
         openExternalUrl: openUrlOrPaseoAppLink,
         getPaseoClient: (serverId: string) => runtime.hosts.getPaseoClient(serverId),
         getPluginRpc: (serverId: string) => runtime.hosts.getPluginRpc(serverId),
+        forkAgentInNewWorkspace: forkPluginAgentInNewWorkspace,
         useBlockPanelSwipes: useBlockMobilePanelOpenGestures,
         useDictation: () => usePluginDictation(runtime.serverId),
         useSendKeys: usePluginSendKeys,
