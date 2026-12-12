@@ -380,6 +380,27 @@ export async function expectReadyUpdateCheckResult(page: Page, version: string):
   await expect(page.getByRole("button", { name: `Update to ${normalizedVersion}` })).toBeEnabled();
 }
 
+/**
+ * Starts the app with "Install updates when idle" off, for specs about the manual install flow.
+ * The setting defaults to on, and its migration turns a stored `false` on unless it already ran.
+ */
+export async function turnOffAutoInstallUpdates(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const settingsKey = "@paseo:app-settings";
+    const stored = JSON.parse(localStorage.getItem(settingsKey) ?? "{}");
+    localStorage.setItem(
+      settingsKey,
+      JSON.stringify({ ...stored, autoInstallUpdatesWhenIdle: false }),
+    );
+    const migrationsKey = "@paseo:settings-migrations";
+    const marker = JSON.parse(localStorage.getItem(migrationsKey) ?? '{"applied":[]}');
+    if (!marker.applied.includes("auto-install-updates-default")) {
+      marker.applied.push("auto-install-updates-default");
+    }
+    localStorage.setItem(migrationsKey, JSON.stringify(marker));
+  });
+}
+
 export async function clickInstallUpdate(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Install & restart" }).click();
 }
