@@ -38,6 +38,7 @@ import {
 } from "@getpaseo/protocol/agent-labels";
 import type { Logger } from "pino";
 import { isLatestTurnQuiet, type QuietTurnRow } from "@getpaseo/protocol/quiet-turn";
+import { isTimelineTurnTrigger } from "@getpaseo/protocol/timeline-turn";
 import type { ProviderPaseoToolsPolicy } from "@getpaseo/protocol/provider-config";
 import { z } from "zod";
 import type { TerminalManager } from "../../terminal/terminal-manager.js";
@@ -827,6 +828,12 @@ interface ManagedAgentBase {
    * Kept as `lastError` and an error lifecycle through the turn's end; the next run clears it.
    */
   historySaveError?: string;
+  /**
+   * FSH: the failure an autonomous turn started from, until the agent produces something in it. A
+   * wake-up the provider refuses without a reply (a task notification while still over a usage
+   * limit) ends as a completed turn, which must not turn the failure into a finish.
+   */
+  failureBeforeTurn?: string;
   attention: AttentionState;
   foregroundTurnWaiters: Set<ForegroundTurnWaiter>;
   finalizedForegroundTurnIds: Set<string>;
@@ -1367,6 +1374,20 @@ function extractSwitchSourceFromStored(storedRecord: StoredAgentRecord) {
 
 const PROVIDER_AVAILABILITY_TTL_MS = 60_000;
 const PROVIDER_AVAILABILITY_ERROR_TTL_MS = 10_000;
+
+/** FSH: something the agent itself did in its turn, not the message that woke it. */
+function isAgentOutput(event: AgentStreamEvent): boolean {
+  if (event.type === "permission_requested") return true;
+  if (event.type !== "timeline") return false;
+  const { item } = event;
+  if (item.type === "assistant_message" || item.type === "reasoning") return true;
+  return (
+    item.type === "tool_call" &&
+    item.name !== "task_notification" &&
+    item.name !== "change_request_update" &&
+    !isTimelineTurnTrigger(item)
+  );
+}
 
 function totalWorkedMs(
   agent: Pick<ManagedAgentBase, "workedMs" | "activeTurnStartedAt">,
@@ -8031,6 +8052,7 @@ export class AgentManager {
       if (streamEventRecordsActivity({ event, lifecycle: agent.lifecycle })) {
         this.touchUpdatedAt(agent);
       }
+      if (isAgentOutput(event)) agent.failureBeforeTurn = undefined;
       if (this.agentStreamCoalescer.handle(agent.id, event)) {
         this.traceCoalescerBuffered(agent, event, eventTurnId);
         return false;
@@ -8109,6 +8131,8 @@ export class AgentManager {
       !isForegroundEvent &&
       !agent.activeForegroundTurnId &&
       agent.lifecycle !== "idle" &&
+      // FSH: a wake-up that ended without a reply keeps its failure (see keepFailure).
+      agent.lifecycle !== "error" &&
       agent.pendingTurnClaim !== "replacement"
     ) {
       (agent as ActiveManagedAgent).lifecycle = agent.historySaveError ? "error" : "idle";
@@ -8291,6 +8315,7 @@ export class AgentManager {
           agent,
           event,
           eventTurnId,
+          isForegroundEvent,
           terminalDisposition,
         });
         return undefined;
@@ -8378,9 +8403,10 @@ export class AgentManager {
     agent: ActiveManagedAgent;
     event: Extract<AgentStreamEvent, { type: "turn_completed" }>;
     eventTurnId: string | undefined;
+    isForegroundEvent: boolean;
     terminalDisposition: ActiveTurnTerminalDisposition;
   }): void {
-    const { agent, event, eventTurnId, terminalDisposition } = params;
+    const { agent, event, eventTurnId, isForegroundEvent, terminalDisposition } = params;
     this.logger.trace(
       {
         agentId: agent.id,
@@ -8393,13 +8419,24 @@ export class AgentManager {
       "agent.manager.turn.completed",
     );
     if (terminalDisposition === "stale") return;
-    this.notifyTurnEnded(agent.id, {});
+    const keptFailure =
+      isForegroundEvent || agent.activeForegroundTurnId || agent.pendingReplacement
+        ? undefined
+        : agent.failureBeforeTurn;
+    agent.failureBeforeTurn = undefined;
+    // A kept failure is no news, so turn-end listeners hear nothing: limit-resume keeps the wait
+    // it already has instead of re-arming from the old error text.
+    if (!keptFailure) this.notifyTurnEnded(agent.id, {});
     if (event.usage) {
       agent.lastUsage = { ...agent.lastUsage, ...event.usage };
     }
     // If no usage on turn_completed, keep lastUsage as-is so context window
     // data accumulated during streaming isn't lost when the provider omits
     // it from the completion event.
+    if (keptFailure) {
+      this.keepFailure(agent, keptFailure);
+      return;
+    }
     agent.lastError = agent.historySaveError;
     void this.refreshRuntimeInfo(agent);
     void this.syncProviderTitle(agent).catch((error) => {
@@ -8514,6 +8551,7 @@ export class AgentManager {
       "handleStreamEvent: turn_failed",
     );
     if (terminalDisposition === "stale") return;
+    agent.failureBeforeTurn = undefined;
     if (!options?.fromHistory)
       this.notifyTurnEnded(agent.id, {
         error: event.error,
@@ -8564,6 +8602,7 @@ export class AgentManager {
       "agent.manager.turn.canceled",
     );
     if (terminalDisposition === "stale") return;
+    agent.failureBeforeTurn = undefined;
     if (!options?.fromHistory) this.notifyTurnEnded(agent.id, { canceled: true });
     if (
       !isForegroundEvent &&
@@ -8608,6 +8647,7 @@ export class AgentManager {
     if (eventTurnId) {
       this.openActiveTurn(agent, eventTurnId, new Date());
     }
+    agent.failureBeforeTurn = agent.lifecycle === "error" ? agent.lastError : undefined;
     agent.lastError = undefined;
     // Nobody read the agent, so an unread finish stays unread. Clearing it would make every
     // turn the agent starts on its own, such as a reaction to background output, notify again.
@@ -9144,6 +9184,23 @@ export class AgentManager {
     rows.push({ ...(turnId !== undefined ? { turnId } : {}), item });
     if (rows.length > RECENT_ROWS_LIMIT) rows.splice(0, rows.length - RECENT_ROWS_LIMIT);
     this.recentRows.set(agentId, rows);
+  }
+
+  /**
+   * FSH: an autonomous turn on a failed agent ended without the agent doing anything, so it still
+   * fails the same way. Its failure shows again, unread, without a second notification.
+   */
+  private keepFailure(agent: ActiveManagedAgent, error: string): void {
+    agent.lastError = error;
+    agent.lifecycle = "error";
+    this.clearedAttention.delete(agent.id);
+    if (raisesAttention(agent)) {
+      agent.attention = {
+        requiresAttention: true,
+        attentionReason: "error",
+        attentionTimestamp: new Date(),
+      };
+    }
   }
 
   private clearAttentionForTurn(agent: ManagedAgent): void {
