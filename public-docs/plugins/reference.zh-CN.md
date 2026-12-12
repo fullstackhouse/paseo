@@ -2660,7 +2660,7 @@ export function watch(serverId: string, onAsks: (asks: unknown) => void) {
 另一台主机上与你同 ID 的插件可能是其他版本，或者来自其他来源的不同代码：插件 ID 只在同一个 daemon 内唯一。
 请把它返回的内容视为来自该主机的数据。
 
-#### 把智能体分叉到新工作区
+#### 把智能体分叉到新工作区 {#fork-an-agent-into-a-new-workspace}
 
 `forkAgentInNewWorkspace` 为一个智能体打开 **Fork in a new workspace**，和它回合下方的 Fork 按钮一样：
 附上智能体的聊天记录，并把你的 `prompt` 放进输入框。用户在那里选择主机、项目和智能体，所以工作可以转到
