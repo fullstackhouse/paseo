@@ -42,10 +42,7 @@ export interface ArchiveDependencies {
   workspaceArchiveOperations?: Pick<WorkspaceArchiveOperations, "withCheckout">;
   github: ForgeService;
   workspaceGitService: Pick<WorkspaceGitService, "getSnapshot" | "invalidateWorktrees">;
-  agentManager: Pick<
-    AgentManager,
-    "listAgents" | "getAgent" | "archiveAgent" | "archiveSnapshot" | "clearAgentAttention"
-  >;
+  agentManager: Pick<AgentManager, "listAgents" | "getAgent" | "archiveAgent" | "archiveSnapshot">;
   agentStorage: Pick<AgentStorage, "listByWorkspace">;
   // Resolves the worktree at a path to its workspaceId for archive-by-path. The
   // path uniquely identifies a worktree workspace; this is a directory lookup for
@@ -393,17 +390,6 @@ async function resolveArchiveTarget(
   };
 }
 
-// Archived agents no longer need the user. Clearing attention first, as a single agent's archive
-// does, also takes their notifications back off phones.
-async function archiveLiveAgent(
-  agentManager: ArchiveDependencies["agentManager"],
-  agentId: string,
-  archivedAt: string,
-): Promise<unknown> {
-  await agentManager.clearAgentAttention(agentId).catch(() => undefined);
-  return agentManager.archiveAgent(agentId, archivedAt);
-}
-
 async function stopWorkspaceSetups(
   dependencies: ArchiveDependencies,
   workspaceIds: string[],
@@ -732,7 +718,7 @@ export async function archiveWorkspaceContents(
     Promise.allSettled(
       agentIdsToArchive.map((agentId) =>
         dependencies.agentManager.getAgent(agentId)
-          ? archiveLiveAgent(dependencies.agentManager, agentId, archivedAt)
+          ? dependencies.agentManager.archiveAgent(agentId, archivedAt)
           : dependencies.agentManager.archiveSnapshot(agentId, archivedAt),
       ),
     ),

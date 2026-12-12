@@ -149,7 +149,6 @@ function createArchiveDeps(input: ArchiveDepsInput): ArchiveTestDependencies {
     agentManager: {
       listAgents: () => [],
       getAgent: () => null,
-      clearAgentAttention: vi.fn(async () => {}),
       archiveAgent: vi.fn(async (agentId: string) => {
         archivedAgentIds.push(agentId);
         return { archivedAt: new Date().toISOString() };
@@ -921,7 +920,6 @@ describe("archiveByScope", () => {
       listAgents: () => [{ id: liveAgentId, workspaceId: targetWorkspaceId }] as ManagedAgent[],
       getAgent: (agentId: string) =>
         agentId === liveAgentId ? ({ id: liveAgentId } as ManagedAgent) : null,
-      clearAgentAttention: vi.fn(async () => {}),
       archiveAgent: vi.fn(async (agentId: string) => {
         deps.archivedAgentIds.push(agentId);
         return { archivedAt: new Date().toISOString() };
@@ -956,39 +954,6 @@ describe("archiveByScope", () => {
     expect(result.archivedAgentIds).not.toContain(otherStoredAgentId);
     expect(deps.archivedSnapshotIds).toEqual([targetStoredAgentId]);
     expect(existsSync(worktree.worktreePath)).toBe(false);
-  });
-
-  test("clears a live agent's attention before archiving it, like a single agent's archive", async () => {
-    const { tempDir, repoDir } = createGitRepo();
-    const paseoHome = path.join(tempDir, ".paseo");
-    const worktree = await createPaseoOwnedWorktree(repoDir, paseoHome, "attention-scope");
-    const workspaceId = "ws-attention";
-    const calls: string[] = [];
-
-    const deps = createArchiveDeps({
-      paseoHome,
-      activeWorkspaces: [{ workspaceId, cwd: worktree.worktreePath, kind: "worktree" }],
-    });
-    deps.agentManager = {
-      listAgents: () => [{ id: "agent-unread", workspaceId }] as ManagedAgent[],
-      getAgent: (agentId: string) =>
-        agentId === "agent-unread" ? ({ id: agentId } as ManagedAgent) : null,
-      clearAgentAttention: vi.fn(async (agentId: string) => {
-        calls.push(`clear ${agentId}`);
-      }),
-      archiveAgent: vi.fn(async (agentId: string) => {
-        calls.push(`archive ${agentId}`);
-        return { archivedAt: new Date().toISOString() };
-      }),
-      archiveSnapshot: vi.fn(async () => ({})),
-    };
-
-    await archiveByScope(deps, {
-      scope: { kind: "workspace", workspaceId },
-      requestId: "req-attention",
-    });
-
-    expect(calls).toEqual(["clear agent-unread", "archive agent-unread"]);
   });
 
   test("archives the durable snapshot when an observed live agent closes before teardown", async () => {
