@@ -56,6 +56,7 @@ import type {
   AgentAttentionEvent,
   AgentManager,
   AgentMetricsSnapshot,
+  ManagedAgent,
 } from "./agent/agent-manager.js";
 import type { AgentStorage } from "./agent/agent-storage.js";
 import type { DownloadTokenStore } from "./file-download/token-store.js";
@@ -3933,6 +3934,12 @@ export class VoiceAssistantWebSocketServer {
     return attention;
   }
 
+  /** The stored title wins: renames and generated titles land there, not in the live config. */
+  private async resolveAgentTitle(agent: ManagedAgent): Promise<string | null> {
+    const record = await this.agentStorage.get(agent.id);
+    return record?.title ?? agent.config.title ?? null;
+  }
+
   private async broadcastAgentAttention(params: AgentAttentionEvent): Promise<void> {
     const agent = this.agentManager.getAgent(params.agentId);
     if (!agent?.workspaceId) {
@@ -3973,6 +3980,7 @@ export class VoiceAssistantWebSocketServer {
       serverId: this.serverId,
       workspaceId: agent.workspaceId,
       agentId: params.agentId,
+      agentTitle: await this.resolveAgentTitle(agent),
       assistantMessage,
       permissionRequest: findLatestPermissionRequest(agent.pendingPermissions),
     });
