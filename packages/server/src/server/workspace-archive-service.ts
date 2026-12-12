@@ -44,7 +44,10 @@ export interface ArchiveDependencies {
   github: ForgeService;
   workspaceGitService: Pick<WorkspaceGitService, "invalidateWorktrees" | "scheduleRefreshForCwd">;
   projectConfigStore: Pick<ProjectConfigStore, "read">;
-  agentManager: Pick<AgentManager, "listAgents" | "getAgent" | "archiveAgent" | "archiveSnapshot">;
+  agentManager: Pick<
+    AgentManager,
+    "listAgents" | "getAgent" | "archiveAgent" | "archiveSnapshot" | "clearAgentAttention"
+  >;
   agentStorage: Pick<AgentStorage, "listByWorkspace">;
   // Resolves the worktree at a path to its workspaceId for archive-by-path. The
   // path uniquely identifies a worktree workspace; this is a directory lookup for
@@ -143,6 +146,20 @@ export type ArchiveWorkspaceContentsDependencies = Pick<
 // its persisted-but-not-running agent snapshots, and its terminals. Scoped by
 // workspaceId so a sibling workspace sharing the same directory is untouched.
 // Returns the set of archived agent ids.
+// Archived agents no longer need the user. Clearing attention first, as a single agent's archive
+// does, also takes their notifications back off phones.
+async function archiveLiveAgent(
+  agentManager: ArchiveDependencies["agentManager"],
+  agentId: string,
+  archivedAt: string,
+  archiveOptions: { actorAgentId: string } | undefined,
+): Promise<unknown> {
+  await agentManager.clearAgentAttention(agentId).catch(() => undefined);
+  return archiveOptions
+    ? agentManager.archiveAgent(agentId, archivedAt, archiveOptions)
+    : agentManager.archiveAgent(agentId, archivedAt);
+}
+
 export async function archiveWorkspaceContents(
   dependencies: ArchiveWorkspaceContentsDependencies,
   workspaceId: string,
@@ -185,9 +202,7 @@ export async function archiveWorkspaceContents(
           ? { actorAgentId: options.actorAgentId }
           : undefined;
         if (dependencies.agentManager.getAgent(agentId)) {
-          return archiveOptions
-            ? dependencies.agentManager.archiveAgent(agentId, archivedAt, archiveOptions)
-            : dependencies.agentManager.archiveAgent(agentId, archivedAt);
+          return archiveLiveAgent(dependencies.agentManager, agentId, archivedAt, archiveOptions);
         }
         return archiveOptions
           ? dependencies.agentManager.archiveSnapshot(agentId, archivedAt, archiveOptions)
