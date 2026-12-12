@@ -571,6 +571,7 @@ describe("sidebar data SDK boundary", () => {
         void paseo.workspaces.ref(workspace).setLabel("Later", { assigned: true });
         void paseo.workspaces.ref("old-id").setTitle("Title");
         if (projects[0]) { paseo.projects.ref(projects[0]).open(); void paseo.projects.ref(projects[0]).createWorkspace(); }
+        if (projects[0]) paseo.projects.ref(projects[0]).open({ prompt: "Fix the build", provider: "claude", model: "opus", mode: "default" });
         if (terminals[0]) { paseo.terminals.ref(terminals[0]).focus(); void paseo.terminals.ref(terminals[0]).kill(); }
         void paseo.agents.ref(agent);
         if (projects[0]) useProject(projects[0], item => item.displayName);
@@ -578,6 +579,7 @@ describe("sidebar data SDK boundary", () => {
         function View(props: PluginSidebarViewProps) {
           props.navigation.openWorkspace(workspace);
           props.navigation.openAgent(agent);
+          if (projects[0]) props.navigation.openProject(projects[0], { prompt: "Fix the build" });
           props.dismiss();
           return null;
         }

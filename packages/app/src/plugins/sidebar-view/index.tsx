@@ -14,7 +14,7 @@ import {
   useActiveWorkspaceSelection,
 } from "@/stores/navigation-active-workspace-store";
 import { useSessionStore } from "@/stores/session-store";
-import { buildNewWorkspaceRoute } from "@/utils/host-routes";
+import { buildPluginProjectRoute } from "../open-project";
 import type { Theme } from "@/styles/theme";
 import { createPluginClientStateSource } from "../client-state/source";
 import { entityRefs } from "../client-state/refs";
@@ -125,20 +125,13 @@ function SidebarView({
         });
         dismiss();
       },
-      openProject(ref) {
+      openProject(ref, options) {
         const project = source.getProject(ref);
         if (!project) {
           toast.error(t("sidebar.view.projectUnavailable"));
           return;
         }
-        router.push(
-          buildNewWorkspaceRoute({
-            serverId: ref.hostId,
-            projectId: ref.id,
-            sourceDirectory: project.rootPath,
-            displayName: project.displayName,
-          }),
-        );
+        router.push(buildPluginProjectRoute({ ref, project, options }));
         dismiss();
       },
     }),

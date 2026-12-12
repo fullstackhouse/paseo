@@ -52,13 +52,17 @@ function Workspaces({ navigation, theme }: PluginSidebarViewProps) {
   );
 }
 export default function contribute(client: PluginClientContext) {
-  return client.addSidebarView({ id: "workspaces", title: "My workspaces", Component: Workspaces });
+  return client.addSidebarView({
+    id: "workspaces",
+    title: "My workspaces",
+    Component: Workspaces,
+  });
 }
 ```
 
 注册后，用户可以在**设置 → 侧边栏 → 侧边栏视图**中选择该视图。安装插件不会切换当前视图。页眉导航、插件页眉项、提示区域和页脚保持可见。所选视图缺失或被禁用时，显示默认视图。视图抛出异常时，显示带有**使用默认视图**按钮的占位界面。
 
-视图同时展示所有已连接主机的数据。`active.workspace` 和 `active.agent` 是引用或 `null`。将引用传给 `navigation.openWorkspace`、`openAgent`、`openTerminal` 或 `openProject`；`openProject` 打开新建工作区流程。导航会关闭紧凑布局的侧边栏。如果插件自行执行导航，完成后调用 `dismiss()`。
+视图同时展示所有已连接主机的数据。`active.workspace` 和 `active.agent` 是引用或 `null`。将引用传给 `navigation.openWorkspace`、`openAgent`、`openTerminal` 或 `openProject`；`openProject` 打开新建工作区流程，可选的第二个参数用于预填（见下文“对引用执行操作”）。导航会关闭紧凑布局的侧边栏。如果插件自行执行导航，完成后调用 `dismiss()`。
 
 ## 查询引用，逐行读取 {#query-refs-read-each-row}
 
@@ -113,6 +117,12 @@ paseo.projects.ref(projectRef).open();
 await paseo.projects.ref(projectRef).createWorkspace();
 paseo.terminals.ref(terminalRef).focus();
 await paseo.terminals.ref(terminalRef).kill();
+```
+
+`open()` 接受可选的 `{ prompt, provider, model, mode }`，用于预填该项目的新建工作区：提示词填入输入框，并选中对应的提供方、模型和模式。提供方未列出的模型会被忽略，改用该提供方的默认模型。不会自动发送，由用户确认后提交。每次带预填的调用都会打开一个新草稿。带提示词的草稿在发送或丢弃之前显示在侧边栏的草稿中；只指定提供方的草稿在用户输入内容后才会显示在那里。
+
+```tsx
+paseo.projects.ref(projectRef).open({ prompt: "Fix the flaky login test", provider: "claude" });
 ```
 
 工作区和 Agent 句柄保留现有方法。分配新标签会创建该标签；分配已有标签会保留其颜色。标签文件夹示例先添加目标标签，再移除源标签，因此分配失败时仍保留原文件夹。插件负责移动手势和错误显示。
