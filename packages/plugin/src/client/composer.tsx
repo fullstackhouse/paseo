@@ -69,6 +69,8 @@ export interface PluginComposer {
 export interface PluginComposerItemProps extends PluginHostProps {}
 
 export interface PluginAttachmentActionProps extends PluginHostProps {
+  /** The running agent this composer talks to; undefined in a draft or New workspace composer. */
+  agentId?: string;
   /** Inserts at the cursor of the composer whose menu opened the action. */
   insertText(text: string): void;
   /** Unmounts the action. Call it when the user finishes or cancels. */

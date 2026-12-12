@@ -1066,7 +1066,7 @@ drops the optional presentation fields.
 An attachment action (`addAttachmentAction`) is a menu entry that mounts the plugin's own component
 instead of the search picker, for input the host must not handle in a plain field (paseo-secrets
 uses it for passwords). The menu lives in the composer, outside the `ComposerModel` provider that
-composer items read, so the action gets `insertText` and `close` as props rather than
+composer items read, so the action gets `insertText`, `close` and `agentId` as props rather than
 `useComposer()`. The method is optional on `PluginClientContext`: older apps lack it.
 
 ## Contribute settings

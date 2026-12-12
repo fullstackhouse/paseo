@@ -1,4 +1,11 @@
-import { useCallback, useMemo, useState, type ReactElement, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactElement,
+  type RefObject,
+} from "react";
 import { View } from "react-native";
 import { withUnistyles } from "react-native-unistyles";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
@@ -15,7 +22,7 @@ import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { useFetchQuery } from "@/data/query";
 import { ICON_SIZE, type Theme } from "@/styles/theme";
 import { PluginIconView } from "../icons";
-import { pluginThemeMapping, renderNothing, usePluginItemHost } from "../item-host";
+import { pluginThemeMapping, usePluginItemHost } from "../item-host";
 import { PluginEnvironmentProvider } from "../popover";
 import { SurfaceErrorBoundary } from "../surface-error-boundary";
 import { useInstalledPlugins } from "../registry";
@@ -53,6 +60,8 @@ interface PluginAttachmentPickerInput {
   anchorRef: RefObject<View | null>;
   /** Where an attachment action's text goes: the composer's cursor. */
   insertText: (text: string) => void;
+  /** The running agent behind this composer; undefined in a draft or New workspace composer. */
+  agentId: string | undefined;
 }
 
 interface PluginAttachmentPickerBinding {
@@ -96,28 +105,37 @@ function installedAttachmentActions(
     );
 }
 
+/** A crashed action closes, so picking its menu entry again mounts it fresh. */
+function CloseOnError({ close }: { close: () => void }) {
+  useEffect(close, [close]);
+  return null;
+}
+
 /** Mounts an attachment action's own UI, behind the plugin's environment and error boundary. */
 function AttachmentActionHost({
   entry,
+  agentId,
   insertText,
   close,
   theme,
 }: {
   entry: InstalledAttachmentAction;
+  agentId: string | undefined;
   insertText: (text: string) => void;
   close: () => void;
   theme: PluginHostProps["theme"];
 }) {
   const { environment, props } = usePluginItemHost(entry.plugin, theme);
   const { Component } = entry.action;
+  const renderError = useCallback(() => <CloseOnError close={close} />, [close]);
   return (
     <PluginEnvironmentProvider environment={environment}>
       <SurfaceErrorBoundary
         installation={entry.plugin}
         Surface={Component}
-        renderError={renderNothing}
+        renderError={renderError}
       >
-        <Component {...props} insertText={insertText} close={close} />
+        <Component {...props} agentId={agentId} insertText={insertText} close={close} />
       </SurfaceErrorBoundary>
     </PluginEnvironmentProvider>
   );
@@ -233,6 +251,7 @@ export function usePluginAttachmentPicker(
         <ThemedAttachmentActionHost
           key={activeAction.key}
           entry={activeAction}
+          agentId={input.agentId}
           insertText={input.insertText}
           close={closeAction}
           uniProps={pluginThemeMapping}

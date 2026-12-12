@@ -3702,7 +3702,7 @@ export default function contribute(client: PluginClientContext) {
 }
 ```
 
-`addAttachmentAction` is undefined on older apps. Check for it and fall back to a [composer item](#composer-items).
+`agentId` is the running agent behind the composer, and undefined in a draft or New workspace composer, where no agent exists yet. `addAttachmentAction` is undefined on older apps. Check for it and fall back to a [composer item](#composer-items).
 
 ## Hosts and lifecycle
 
