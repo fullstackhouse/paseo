@@ -1123,12 +1123,6 @@ function ComposerContentImpl({
   const [lightboxMetadata, setLightboxMetadata] = useState<AttachmentMetadata | null>(null);
   const attachButtonRef = useRef<View | null>(null);
   const messageInputRef = useRef<MessageInputRef>(null);
-  const pluginAttachments = usePluginAttachmentPicker({
-    serverId,
-    attachments,
-    onChangeAttachments: setSelectedAttachments,
-    anchorRef: attachButtonRef,
-  });
   const installedPluginClientSlashCommands = usePluginClientSlashCommands({
     serverId,
     workspaceId,
@@ -1164,6 +1158,15 @@ function ComposerContentImpl({
     },
     [onChangeText, textSource],
   );
+  const pluginAttachments = usePluginAttachmentPicker({
+    serverId,
+    attachments,
+    onChangeAttachments: setSelectedAttachments,
+    anchorRef: attachButtonRef,
+    insertText: insertUserInput,
+    // A draft composer's agentId is its draft key, not an agent.
+    agentId: agentState.status !== null ? agentId : undefined,
+  });
   const isInputLive = useIsInputLive(messageInputRef);
   const isPanelActive = useRetainedPanelActive();
   const { isActiveComposer, reportInputFocus } = useComposerKeyboardScope();

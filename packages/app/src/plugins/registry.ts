@@ -295,6 +295,7 @@ export class PluginRegistry {
         clientSlashCommands: [],
         linkHandlers: [],
         attachmentSources: [],
+        attachmentActions: [],
         themes: [],
         chatFooterItems: [],
         timelineTransformers: [],

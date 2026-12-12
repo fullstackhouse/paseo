@@ -8,6 +8,8 @@ import {
 } from "react";
 import type { JsonValue } from "@getpaseo/protocol/agent-types";
 import type { PluginAttachmentItem } from "../attachments.js";
+import type { PluginSerializableIcon } from "../icons.js";
+import type { PluginText } from "../text.js";
 import type { PluginHostProps } from "./contracts.js";
 
 /** One item the user attached from a source this plugin registered with `addAttachmentSource`. */
@@ -65,6 +67,28 @@ export interface PluginComposer {
 }
 
 export interface PluginComposerItemProps extends PluginHostProps {}
+
+export interface PluginAttachmentActionProps extends PluginHostProps {
+  /** The running agent this composer talks to; undefined in a draft or New workspace composer. */
+  agentId?: string;
+  /** Inserts at the cursor of the composer whose menu opened the action. */
+  insertText(text: string): void;
+  /** Unmounts the action. Call it when the user finishes or cancels. */
+  close(): void;
+}
+
+/**
+ * An entry in the composer's attachment menu that opens the plugin's own UI instead of the host's
+ * search picker, for input the host must not handle, such as a password. Paseo mounts `Component`
+ * when the user picks the entry and unmounts it on `close()`; the component draws its own `Modal`.
+ */
+export interface PluginAttachmentActionContribution<Text extends PluginText = string> {
+  id: string;
+  /** The menu label, e.g. "Attach secret". */
+  title: Text;
+  icon: PluginSerializableIcon;
+  Component: ComponentType<PluginAttachmentActionProps>;
+}
 
 export interface PluginComposerItemContribution {
   id: string;
