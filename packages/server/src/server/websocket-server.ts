@@ -32,7 +32,7 @@ import { join } from "path";
 import { getHostName } from "./host-name.js";
 import { randomUUID } from "node:crypto";
 import { monitorEventLoopDelay } from "node:perf_hooks";
-import type { AgentManager, AgentMetricsSnapshot } from "./agent/agent-manager.js";
+import type { AgentManager, AgentMetricsSnapshot, ManagedAgent } from "./agent/agent-manager.js";
 import type { AgentStorage } from "./agent/agent-storage.js";
 import type { DownloadTokenStore } from "./file-download/token-store.js";
 import type { TerminalManager } from "../terminal/terminal-manager.js";
@@ -3127,6 +3127,12 @@ export class VoiceAssistantWebSocketServer {
     return attention;
   }
 
+  /** The stored title wins: renames and generated titles land there, not in the live config. */
+  private async resolveAgentTitle(agent: ManagedAgent): Promise<string | null> {
+    const record = await this.agentStorage.get(agent.id);
+    return record?.title ?? agent.config.title ?? null;
+  }
+
   private async broadcastAgentAttention(params: {
     agentId: string;
     provider: AgentProvider;
@@ -3169,6 +3175,7 @@ export class VoiceAssistantWebSocketServer {
       serverId: this.serverId,
       workspaceId: agent.workspaceId,
       agentId: params.agentId,
+      agentTitle: await this.resolveAgentTitle(agent),
       assistantMessage,
       permissionRequest: findLatestPermissionRequest(agent.pendingPermissions),
     });

@@ -1,4 +1,5 @@
 const NOTIFICATION_PREVIEW_LIMIT = 220;
+const NOTIFICATION_TITLE_LIMIT = 80;
 
 export type AgentAttentionReason = "finished" | "error" | "permission";
 
@@ -21,6 +22,8 @@ interface BuildAgentAttentionNotificationPayloadInput {
   serverId: string;
   workspaceId: string;
   agentId: string;
+  /** The conversation title; when set it heads the notification instead of the generic reason. */
+  agentTitle?: string | null;
   assistantMessage?: string | null;
   permissionRequest?: NotificationPermissionRequest | null;
 }
@@ -201,9 +204,15 @@ function resolveAgentAttentionFallbackBody(reason: AgentAttentionReason): string
 export function buildAgentAttentionNotificationPayload(
   input: BuildAgentAttentionNotificationPayloadInput,
 ): AgentAttentionNotificationPayload {
-  const title = resolveAgentAttentionTitle(input.reason);
+  const agentTitle = input.agentTitle ? normalizeNotificationText(input.agentTitle) : "";
   const preview = resolveAgentAttentionPreview(input);
-  const body = preview ?? resolveAgentAttentionFallbackBody(input.reason);
+  let title = resolveAgentAttentionTitle(input.reason);
+  let body = preview ?? resolveAgentAttentionFallbackBody(input.reason);
+  if (agentTitle) {
+    title = truncateNotificationText(agentTitle, NOTIFICATION_TITLE_LIMIT);
+    // The reason no longer shows in the title, so a permission request says so in the body.
+    if (input.reason === "permission" && preview) body = `Needs permission: ${preview}`;
+  }
 
   return {
     title,

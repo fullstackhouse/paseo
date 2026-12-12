@@ -90,6 +90,36 @@ describe("buildAgentAttentionNotificationPayload", () => {
     expect(payload.body).toBe('{"command":"echo hello"} - Hook requires approval');
   });
 
+  it("heads the notification with the conversation title when the agent has one", () => {
+    const finished = buildAgentAttentionNotificationPayload({
+      reason: "finished",
+      serverId: "srv-1",
+      workspaceId: "workspace-1",
+      agentId: "agent-1",
+      agentTitle: "  Fix   tablet dashboard ",
+      assistantMessage: "Changes are ready.",
+    });
+    expect(finished.title).toBe("Fix tablet dashboard");
+    expect(finished.body).toBe("Changes are ready.");
+
+    const permission = buildAgentAttentionNotificationPayload({
+      reason: "permission",
+      serverId: "srv-1",
+      workspaceId: "workspace-1",
+      agentId: "agent-1",
+      agentTitle: "Fix tablet dashboard",
+      permissionRequest: {
+        id: "p",
+        provider: "claude",
+        name: "Bash",
+        kind: "tool",
+        title: "Run tests",
+      },
+    });
+    expect(permission.title).toBe("Fix tablet dashboard");
+    expect(permission.body).toBe("Needs permission: Run tests");
+  });
+
   it("uses error-specific defaults when reason is error", () => {
     const payload = buildAgentAttentionNotificationPayload({
       reason: "error",
