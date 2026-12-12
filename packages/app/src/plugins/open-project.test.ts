@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { providersSnapshotQueryKey } from "@/data/providers-snapshot";
+import { queryClient } from "@/data/query-client";
 import { buildNewWorkspaceDraftKey } from "@/stores/draft-keys";
 import { useDraftStore } from "@/stores/draft-store";
 import { useWorkspaceDraftSubmissionStore } from "@/stores/workspace-draft-submission-store";
@@ -19,6 +21,10 @@ function draftIdOf(route: string): string | null {
 describe("buildPluginProjectRoute", () => {
   beforeEach(() => {
     useWorkspaceDraftSubmissionStore.setState({ setupByDraftId: {} });
+  });
+
+  afterEach(() => {
+    queryClient.clear();
   });
 
   it("opens the screen's own draft when nothing is prefilled", () => {
@@ -107,5 +113,51 @@ describe("buildPluginProjectRoute", () => {
     expect(setups[first]).toBeUndefined();
     expect(setups[typed]?.setup.provider).toBe("codex");
     expect(setups[third]?.setup.provider).toBe("claude");
+  });
+
+  describe("with the provider's models cached", () => {
+    beforeEach(() => {
+      queryClient.setQueryData(providersSnapshotQueryKey("host-1", "/code/widgets"), {
+        entries: [
+          {
+            provider: "codex",
+            status: "ready",
+            enabled: true,
+            models: [{ provider: "codex", id: "gpt-5", label: "GPT-5", aliases: ["latest"] }],
+          },
+        ],
+      });
+    });
+
+    function modelOf(model: string): string | null | undefined {
+      const route = buildPluginProjectRoute({
+        ref,
+        project,
+        options: { provider: "codex", model },
+      });
+      return useWorkspaceDraftSubmissionStore.getState().setupByDraftId[draftIdOf(route) ?? ""]
+        ?.setup.model;
+    }
+
+    it("keeps a model the provider lists, by id or alias", () => {
+      expect(modelOf("gpt-5")).toBe("gpt-5");
+      expect(modelOf("latest")).toBe("latest");
+    });
+
+    it("drops a model the provider doesn't list, so the composer uses its default", () => {
+      expect(modelOf("no-such-model")).toBeNull();
+    });
+  });
+
+  it("keeps the model when the provider's models aren't cached", () => {
+    const route = buildPluginProjectRoute({
+      ref,
+      project,
+      options: { provider: "codex", model: "no-such-model" },
+    });
+    expect(
+      useWorkspaceDraftSubmissionStore.getState().setupByDraftId[draftIdOf(route) ?? ""]?.setup
+        .model,
+    ).toBe("no-such-model");
   });
 });

@@ -1,5 +1,9 @@
 import type { PluginProjectOpenOptions } from "@getpaseo/plugin/client";
 import type { ProjectRef } from "@getpaseo/plugin/client";
+import type { ProviderSnapshotEntry } from "@getpaseo/protocol/agent-types";
+import { providersSnapshotQueryKey } from "@/data/providers-snapshot";
+import { queryClient } from "@/data/query-client";
+import { findModelByReference } from "@/provider-selection/model-catalog";
 import { buildNewWorkspaceDraftKey, generateDraftId } from "@/stores/draft-keys";
 import { useDraftStore } from "@/stores/draft-store";
 import { isListedDraftRecord } from "@/stores/new-workspace-drafts-store";
@@ -22,6 +26,30 @@ function clearAbandonedSetups(): void {
 }
 
 /**
+ * The model a plugin asked for, or null when the provider's cached catalogue doesn't list it, so
+ * the composer falls back to the provider's default. The composer keeps an unknown model it was
+ * given on purpose (a remembered pick may simply not be loaded yet), but a plugin can't know what a
+ * host offers. Without a cached catalogue the model is kept and the composer decides.
+ */
+function knownModel(input: {
+  serverId: string;
+  cwd: string;
+  provider: string;
+  model: string | null;
+}): string | null {
+  if (!input.model) return null;
+  const catalogue = [
+    providersSnapshotQueryKey(input.serverId, input.cwd),
+    providersSnapshotQueryKey(input.serverId),
+  ]
+    .map((key) => queryClient.getQueryData<{ entries?: ProviderSnapshotEntry[] }>(key))
+    .map((snapshot) => snapshot?.entries?.find((entry) => entry.provider === input.provider))
+    .find((entry) => entry?.status === "ready" && entry.models && entry.models.length > 0);
+  if (!catalogue?.models) return input.model;
+  return findModelByReference(catalogue.models, input.model) ? input.model : null;
+}
+
+/**
  * The New workspace route for a plugin's `openProject`. With a prompt or a provider it opens a
  * fresh draft holding them, the way forking into a new workspace does; without, the screen's own.
  */
@@ -29,7 +57,7 @@ export function buildPluginProjectRoute(input: {
   ref: ProjectRef;
   project: { rootPath: string; displayName: string };
   options?: PluginProjectOpenOptions;
-}): string {
+}): ReturnType<typeof buildNewWorkspaceRoute> {
   const { ref, project, options } = input;
   const prompt = options?.prompt ?? "";
   const provider = options?.provider?.trim() || null;
@@ -54,7 +82,12 @@ export function buildPluginProjectRoute(input: {
         setup: {
           provider,
           cwd: project.rootPath,
-          model: options?.model?.trim() || null,
+          model: knownModel({
+            serverId: ref.hostId,
+            cwd: project.rootPath,
+            provider,
+            model: options?.model?.trim() || null,
+          }),
           modeId: options?.mode?.trim() || null,
           thinkingOptionId: null,
           providerOptions: {},
