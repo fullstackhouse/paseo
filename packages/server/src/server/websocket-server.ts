@@ -3266,9 +3266,9 @@ export class VoiceAssistantWebSocketServer {
     notification: AgentAttentionNotificationPayload,
   ): void {
     const agent = this.agentManager.getAgent(params.agentId);
-    // The user dealt with the agent while the push was being prepared.
+    // The agent was closed or archived, or the user dealt with it, while the push was prepared.
     if (
-      agent &&
+      !agent ||
       isAgentAttentionSettled(
         {
           lifecycle: agent.lifecycle,
