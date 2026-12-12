@@ -29,6 +29,7 @@ import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { HostLoadCompact } from "@/host-load/compact-load";
+import { HostUsageCompact } from "@/usage/host-compact";
 import { useLocalDaemonServerId } from "@/hooks/use-is-local-daemon";
 import { defaultHostAppearance, resolveHostIcon, type HostAppearance } from "@/hosts/appearance";
 import { HostConnectionLine, HostIconGlyph, HostLatencyLabel } from "@/hosts/host-icon";
@@ -78,7 +79,7 @@ export interface HostPickerOptionProps {
   serverId: string;
   label: string;
   appearance: HostAppearance;
-  /** FSH: the host's CPU and RAM in the row, for the sidebar's Hosts menu. */
+  /** FSH: the host's usage limits, CPU and RAM in the row, for the sidebar's Hosts menu. */
   showLoad?: boolean;
   selected?: boolean;
   active: boolean;
@@ -140,6 +141,7 @@ export function HostPickerOption({
           <HostConnectionLine serverId={serverId} />
         </View>
         <View style={styles.hostTrailing}>
+          {showLoad ? <HostUsageCompact serverId={serverId} /> : null}
           {showLoad ? <HostLoadCompact serverId={serverId} /> : null}
           <HostLatencyLabel serverId={serverId} />
           {selected ? <ThemedCheck size={ICON_SIZE.sm} uniProps={mutedIconMapping} /> : null}
@@ -298,6 +300,7 @@ export interface HostPickerProps {
   title?: string;
   desktopPlacement?: ComboboxProps["desktopPlacement"];
   desktopMinWidth?: number;
+  desktopMaxWidth?: number;
   addHostTestID?: string;
   hostOptionTestID?: (serverId: string) => string;
   children: ReactNode;
@@ -480,6 +483,7 @@ export function HostPicker({
         restoreFocusRef={restoreFocusRef}
         desktopPlacement={desktopPlacement}
         desktopMinWidth={desktopMinWidth}
+        desktopMaxWidth={desktopMaxWidth}
       />
     </>
   );
