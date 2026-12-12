@@ -28,6 +28,7 @@ import {
   expectDaemonStatusPid,
   expectDaemonStatusLogPath,
   expectDaemonStatusVersion,
+  turnOffAutoInstallUpdates,
 } from "./support/runtime";
 
 // These renderer cases use the Desktop bridge fixture. Actual Electron ownership
@@ -48,6 +49,7 @@ test.describe("Desktop updates", () => {
       initialPrompt: "Keep working until cancelled",
     });
     try {
+      await turnOffAutoInstallUpdates(page);
       await installDesktopRuntime(page, {
         serverId: getServerId(),
         daemonListen: `127.0.0.1:${getE2EDaemonPort()}`,
@@ -103,6 +105,7 @@ test.describe("Desktop updates", () => {
   });
 
   test("clicking install shows the installing state on the callout", async ({ page }) => {
+    await turnOffAutoInstallUpdates(page);
     await installDesktopRuntime(page, {
       serverId: getServerId(),
       updateAvailable: true,
