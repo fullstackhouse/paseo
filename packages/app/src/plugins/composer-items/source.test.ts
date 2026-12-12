@@ -56,6 +56,7 @@ function plugin(): InstalledPlugin {
     commandCenterItems: [],
     clientSlashCommands: [],
     linkHandlers: [],
+    attachmentActions: [],
     attachmentSources: [
       {
         id: "issues",

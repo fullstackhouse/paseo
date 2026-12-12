@@ -51,6 +51,7 @@ function createTestPlugin(screenIds: readonly string[]): InstalledPlugin {
     commandCenterItems: [],
     clientSlashCommands: [],
     attachmentSources: [],
+    attachmentActions: [],
     themes: [],
     chatFooterItems: [],
     timelineTransformers: [],

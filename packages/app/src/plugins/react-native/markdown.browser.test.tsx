@@ -210,6 +210,7 @@ function createInstalledPlugin(serverId: string): InstalledPlugin {
     commandCenterItems: [],
     clientSlashCommands: [],
     attachmentSources: [],
+    attachmentActions: [],
     themes: [],
     chatFooterItems: [],
     timelineTransformers: [],
