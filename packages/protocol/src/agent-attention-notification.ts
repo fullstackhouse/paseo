@@ -216,3 +216,27 @@ export function buildAgentAttentionNotificationPayload(
     },
   };
 }
+
+/**
+ * Data of the silent push a daemon sends once an agent it pushed about no longer needs the user,
+ * so the phone can remove that agent's notifications. It carries no title or body.
+ */
+export const AGENT_ATTENTION_CLEARED_PUSH_KIND = "agent_attention_cleared";
+
+export interface AgentAttentionClearedPushData {
+  [key: string]: unknown;
+  kind: typeof AGENT_ATTENTION_CLEARED_PUSH_KIND;
+  serverId: string;
+  agentId: string;
+}
+
+export function buildAgentAttentionClearedPushData(input: {
+  serverId: string;
+  agentId: string;
+}): AgentAttentionClearedPushData {
+  return {
+    kind: AGENT_ATTENTION_CLEARED_PUSH_KIND,
+    serverId: input.serverId,
+    agentId: input.agentId,
+  };
+}

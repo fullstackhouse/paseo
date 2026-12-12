@@ -1,17 +1,36 @@
 import type pino from "pino";
 
-export interface PushPayload {
-  title: string;
-  body: string;
-  data?: Record<string, unknown>;
-}
+/**
+ * An alert the device shows, or a silent push (no title, body or sound) that wakes the app's
+ * background notification task with `data` and shows nothing.
+ */
+export type PushPayload =
+  | { title: string; body: string; data?: Record<string, unknown> }
+  | { silent: true; data: Record<string, unknown> };
 
 interface ExpoPushMessage {
   to: string;
-  title: string;
-  body: string;
+  title?: string;
+  body?: string;
   data?: Record<string, unknown>;
   sound?: "default";
+  priority?: "high";
+  _contentAvailable?: boolean;
+}
+
+// Android delivers a message without title and body as an FCM data message; high priority wakes
+// the app in Doze. iOS needs content-available to run the background task, and throttles it.
+export function toExpoPushMessage(token: string, payload: PushPayload): ExpoPushMessage {
+  if ("silent" in payload) {
+    return { to: token, data: payload.data, priority: "high", _contentAvailable: true };
+  }
+  return {
+    to: token,
+    title: payload.title,
+    body: payload.body,
+    data: payload.data,
+    sound: "default",
+  };
 }
 
 interface ExpoPushTicket {
@@ -42,13 +61,7 @@ export class PushService {
       return;
     }
 
-    const messages: ExpoPushMessage[] = tokens.map((token) => ({
-      to: token,
-      title: payload.title,
-      body: payload.body,
-      data: payload.data,
-      sound: "default",
-    }));
+    const messages = tokens.map((token) => toExpoPushMessage(token, payload));
 
     // Batch tokens (max 100 per request per Expo limits)
     const batches: ExpoPushMessage[][] = [];
