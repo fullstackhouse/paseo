@@ -1,3 +1,5 @@
+import type { AgentLifecycleStatus } from "./agent-lifecycle.js";
+
 const NOTIFICATION_PREVIEW_LIMIT = 220;
 const NOTIFICATION_TITLE_LIMIT = 80;
 
@@ -223,5 +225,60 @@ export function buildAgentAttentionNotificationPayload(
       agentId: input.agentId,
       reason: input.reason,
     },
+  };
+}
+
+/**
+ * Data of the silent push a daemon sends once an agent it pushed about no longer needs the user,
+ * so the phone can remove that agent's notifications. It carries no title or body.
+ */
+export const AGENT_ATTENTION_CLEARED_PUSH_KIND = "agent_attention_cleared";
+
+export interface AgentAttentionClearedPushData {
+  [key: string]: unknown;
+  kind: typeof AGENT_ATTENTION_CLEARED_PUSH_KIND;
+  serverId: string;
+  agentId: string;
+}
+
+/**
+ * Android tag of an agent's attention push. Firebase draws a push that arrives in the background
+ * without its data, so the tag is how the app finds that agent's notifications to remove them. A
+ * newer push for the agent replaces the shown one.
+ */
+export function agentAttentionNotificationTag(input: {
+  serverId: string;
+  agentId: string;
+}): string {
+  return `paseo-agent:${input.serverId}:${input.agentId}`;
+}
+
+export interface AgentAttentionState {
+  lifecycle: AgentLifecycleStatus;
+  requiresAttention: boolean;
+  pendingPermissionCount: number;
+}
+
+/**
+ * Whether the user dealt with an agent they were notified about: read it, answered its prompt,
+ * replied, or it was removed. A turn's start clears unread state and a quiet turn puts it back,
+ * so an unread notification waits for the turn to end; an answered prompt does not.
+ */
+export function isAgentAttentionSettled(
+  agent: AgentAttentionState,
+  notifiedFor: AgentAttentionReason,
+): boolean {
+  if (agent.requiresAttention || agent.pendingPermissionCount > 0) return false;
+  return notifiedFor === "permission" || agent.lifecycle !== "running";
+}
+
+export function buildAgentAttentionClearedPushData(input: {
+  serverId: string;
+  agentId: string;
+}): AgentAttentionClearedPushData {
+  return {
+    kind: AGENT_ATTENTION_CLEARED_PUSH_KIND,
+    serverId: input.serverId,
+    agentId: input.agentId,
   };
 }

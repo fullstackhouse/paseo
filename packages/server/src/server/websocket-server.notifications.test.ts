@@ -103,6 +103,7 @@ function createServer(
     getAgent: vi.fn(() => ({
       config: { title: null },
       workspaceId: WORKSPACE_ID,
+      attention: { requiresAttention: true },
       pendingPermissions: new Map(),
     })),
     getLastAssistantMessage: vi.fn(async () => null),
@@ -281,6 +282,7 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
         config: { title: null },
         cwd: "/tmp/worktree",
         workspaceId: WORKSPACE_ID,
+        attention: { requiresAttention: true },
         pendingPermissions: new Map(),
       })),
       getLastAssistantMessage,
@@ -303,9 +305,74 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
           agentId: "agent-1",
           reason: "finished",
         },
+        tag: "paseo-agent:srv-test:agent-1",
       },
     ]);
     expect(getLastAssistantMessage).toHaveBeenCalledWith("agent-1");
+  });
+
+  it("takes the push back once the agent is read on another client", async () => {
+    let onAgentEvent = null as ((event: unknown) => void) | null;
+    const agent = {
+      config: { title: null },
+      cwd: "/tmp/worktree",
+      workspaceId: WORKSPACE_ID,
+      attention: { requiresAttention: true },
+      pendingPermissions: new Map(),
+    };
+    const { server, pushNotifications } = createServer({
+      subscribe: vi.fn((callback: (event: unknown) => void) => {
+        onAgentEvent = callback;
+        return () => {};
+      }),
+      getAgent: vi.fn(() => agent),
+      getLastAssistantMessage: vi.fn(async () => "Done."),
+    });
+
+    await asInternals<WebSocketServerInternals>(server).broadcastAgentAttention({
+      agentId: "agent-1",
+      provider: "claude",
+      reason: "finished",
+      attentionTimestamp: new Date(),
+    });
+    if (!onAgentEvent) throw new Error("the server did not subscribe to agent events");
+    onAgentEvent({
+      type: "agent_state",
+      agent: {
+        ...agent,
+        id: "agent-1",
+        lifecycle: "idle",
+        attention: { requiresAttention: false },
+      },
+    });
+
+    expect(pushNotifications.sent).toHaveLength(2);
+    expect(pushNotifications.sent[1]).toEqual({
+      silent: true,
+      data: { kind: "agent_attention_cleared", serverId: "srv-test", agentId: "agent-1" },
+    });
+  });
+
+  it("does not push an agent the user read while the push was prepared", async () => {
+    const { server, pushNotifications } = createServer({
+      getAgent: vi.fn(() => ({
+        config: { title: null },
+        cwd: "/tmp/worktree",
+        workspaceId: WORKSPACE_ID,
+        lifecycle: "idle",
+        attention: { requiresAttention: false },
+        pendingPermissions: new Map(),
+      })),
+    });
+
+    await asInternals<WebSocketServerInternals>(server).broadcastAgentAttention({
+      agentId: "agent-1",
+      provider: "claude",
+      reason: "finished",
+      attentionTimestamp: new Date(),
+    });
+
+    expect(pushNotifications.sent).toEqual([]);
   });
 
   it("titles push notifications with the agent's stored title", async () => {
@@ -334,6 +401,7 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
         cwd: "/tmp/worktree",
         workspaceId: WORKSPACE_ID,
         labels: {},
+        attention: { requiresAttention: true },
         pendingPermissions: new Map(),
       })),
       getLastAssistantMessage,
@@ -505,6 +573,7 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
       getAgent: vi.fn(() => ({
         config: { title: null },
         workspaceId: WORKSPACE_ID,
+        attention: { requiresAttention: false },
         pendingPermissions: new Map([["perm-1", { id: "perm-1" }]]),
       })),
     });

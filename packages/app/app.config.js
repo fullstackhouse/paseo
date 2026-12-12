@@ -53,6 +53,8 @@ const buildProfile = isFdroidBuild
           {
             icon: "./assets/images/notification-icon.png",
             color: "#20744A",
+            // Lets the daemon's silent push remove read agents' notifications (best-effort on iOS).
+            enableBackgroundRemoteNotifications: true,
           },
         ],
       ],

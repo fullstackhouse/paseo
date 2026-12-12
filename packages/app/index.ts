@@ -10,6 +10,9 @@ import "@expo/metro-runtime";
 import "expo-router/build/fast-refresh";
 import { renderRootComponent } from "expo-router/build/renderRootComponent";
 import { startWatchdog } from "./src/watchdog";
+// Registers the notification removal task at module scope, as expo-task-manager requires.
+// oxlint-disable-next-line import/no-unassigned-import -- Defines the background task on import.
+import "./src/push-notifications/background-task";
 import { RootApp } from "./src/root-app";
 
 startWatchdog();

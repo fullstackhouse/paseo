@@ -2631,10 +2631,12 @@ export class DaemonClient {
     });
   }
 
-  registerPushToken(token: string): void {
+  /** `acceptsSilentPush`: this app build handles the daemon's silent (data-only) push. */
+  registerPushToken(token: string, options: { acceptsSilentPush?: boolean } = {}): void {
     this.sendSessionMessage({
       type: "register_push_token",
       token,
+      ...(options.acceptsSilentPush ? { acceptsSilentPush: true } : {}),
     });
   }
 

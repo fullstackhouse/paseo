@@ -3790,6 +3790,10 @@ export const ListCommandsRequestSchema = z.object({
 export const RegisterPushTokenMessageSchema = z.object({
   type: z.literal("register_push_token"),
   token: z.string(),
+  // COMPAT(silentPush): added in v0.17.2. App builds without it show a data-only push as an empty
+  // notification, so the daemon sends silent pushes only to tokens registered with it. Keep the
+  // gate until those builds are gone; revisit after 2027-06-12.
+  acceptsSilentPush: z.boolean().optional(),
 });
 
 export const PushUnregisterRequestSchema = z.object({

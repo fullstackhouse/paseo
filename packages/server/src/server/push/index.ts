@@ -8,7 +8,8 @@ export type { PushPayload };
 const PUSH_TOKEN_LEASE_MS = 48 * 60 * 60 * 1000;
 
 export interface PushNotifications {
-  renew(token: string): void;
+  /** `acceptsSilentPush` is set by a registration and kept by a renewal that omits it. */
+  renew(token: string, acceptsSilentPush?: boolean): void;
   revoke(token: string): void;
   send(payload: PushPayload): Promise<void>;
 }
@@ -29,14 +30,14 @@ export function createPushNotifications(options: {
     ((tokens: string[], payload: PushPayload) => service.sendPush(tokens, payload));
 
   return {
-    renew(token) {
-      store.renewToken(token);
+    renew(token, acceptsSilentPush) {
+      store.renewToken(token, acceptsSilentPush);
     },
     revoke(token) {
       store.revokeToken(token);
     },
     async send(payload) {
-      const tokens = store.getActiveTokens();
+      const tokens = store.getActiveTokens({ silentPush: "silent" in payload });
       options.logger.info({ tokenCount: tokens.length }, "Sending push notification");
       if (tokens.length === 0) return;
       await deliver(tokens, payload);

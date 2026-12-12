@@ -106,6 +106,10 @@ import {
   type PushNotifications,
   type PushNotificationSender,
 } from "./push/index.js";
+import {
+  createAttentionPushDismissal,
+  type AttentionPushDismissal,
+} from "./push/attention-push-dismissal.js";
 import type { ScriptHealthState } from "./script-health-monitor.js";
 import type { ServiceProxySubsystem } from "./service-proxy.js";
 import type { WorkspaceScriptRuntimeStore } from "./workspace-script-runtime-store.js";
@@ -131,8 +135,12 @@ import {
   type NotificationPlan,
 } from "./agent-attention-policy.js";
 import {
+  type AgentAttentionNotificationPayload,
+  type AgentAttentionReason,
+  agentAttentionNotificationTag,
   buildAgentAttentionNotificationPayload,
   findLatestPermissionRequest,
+  isAgentAttentionSettled,
 } from "@getpaseo/protocol/agent-attention-notification";
 import {
   buildPluginNotificationPayload,
@@ -646,6 +654,8 @@ export class VoiceAssistantWebSocketServer {
   private readonly pushNotifications: PushNotifications;
   private readonly pluginNotificationThrottle = new PluginNotificationThrottle();
   private readonly pushNotificationSender: PushNotificationSender;
+  private readonly attentionPushDismissal: AttentionPushDismissal;
+  private unsubscribeAttentionPushDismissal: (() => void) | null = null;
   // Per agent, the unread finish (by its attention timestamp) that a notification was delivered for.
   private readonly notifiedUnreadFinishAt = new Map<string, number>();
   private readonly mcpBaseUrl: string | null;
@@ -900,6 +910,15 @@ export class VoiceAssistantWebSocketServer {
       filePath: join(paseoHome, "push-tokens.json"),
     });
     this.pushNotificationSender = pushNotificationSender ?? this.pushNotifications;
+    this.attentionPushDismissal = createAttentionPushDismissal({
+      serverId: this.serverId,
+      sender: this.pushNotificationSender,
+      logger: pushLogger,
+    });
+    this.unsubscribeAttentionPushDismissal = this.agentManager.subscribe(
+      (event) => this.attentionPushDismissal.observe(event),
+      { replayState: false },
+    );
 
     this.agentManager.setAgentAttentionCallback((params) => {
       void this.broadcastAgentAttention(params).catch((err) => {
@@ -1254,6 +1273,8 @@ export class VoiceAssistantWebSocketServer {
     this.unsubscribeDaemonConfigChange = null;
     this.unsubscribeTerminalActivity?.();
     this.unsubscribeTerminalActivity = null;
+    this.unsubscribeAttentionPushDismissal?.();
+    this.unsubscribeAttentionPushDismissal = null;
     if (this.runtimeMetricsInterval) {
       clearInterval(this.runtimeMetricsInterval);
       this.runtimeMetricsInterval = null;
@@ -3195,11 +3216,7 @@ export class VoiceAssistantWebSocketServer {
             }),
           );
 
-    if (plan.shouldPush) {
-      void this.pushNotificationSender.send(notification).catch((err) => {
-        this.logger.warn({ err, agentId: params.agentId }, "Failed to send push notification");
-      });
-    }
+    if (plan.shouldPush) this.pushAgentAttention(params, notification);
 
     for (const { ws } of clientEntries) {
       const shouldNotify =
@@ -3242,6 +3259,31 @@ export class VoiceAssistantWebSocketServer {
         this.sessions.get(ws)!.session.publishToSource(ws, message.message);
       else this.sendToClient(ws, message);
     }
+  }
+
+  private pushAgentAttention(
+    params: { agentId: string; reason: AgentAttentionReason },
+    notification: AgentAttentionNotificationPayload,
+  ): void {
+    const agent = this.agentManager.getAgent(params.agentId);
+    // The user dealt with the agent while the push was being prepared.
+    if (
+      agent &&
+      isAgentAttentionSettled(
+        {
+          lifecycle: agent.lifecycle,
+          requiresAttention: agent.attention.requiresAttention,
+          pendingPermissionCount: agent.pendingPermissions.size,
+        },
+        params.reason,
+      )
+    )
+      return;
+    const tag = agentAttentionNotificationTag({ serverId: this.serverId, agentId: params.agentId });
+    void this.pushNotificationSender.send({ ...notification, tag }).catch((err) => {
+      this.logger.warn({ err, agentId: params.agentId }, "Failed to send push notification");
+    });
+    this.attentionPushDismissal.recordPushed(params.agentId, params.reason);
   }
 
   // An agent can finish many times while its first finish is unread, for example when it
