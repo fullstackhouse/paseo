@@ -5461,7 +5461,7 @@ class ClaudeAgentSession implements AgentSession {
       this.taskProtocolSource.isDeclaredTask(message.task_id) ||
       isClaudeSubagentToolName(cachedTool?.name);
     const ownerSubagentId = this.taskProtocolSource.resolveTaskOwner(message.task_id, taskUseId);
-    if (isSubagentTask && ownerSubagentId) return;
+    if (isSubagentTask && !this.subagentReportWakesMainSession(ownerSubagentId)) return;
     const mapped = mapTaskNotificationSystemRecordToToolCall(message);
     const taskNotificationItem =
       mapped && isSubagentTask ? markSubagentTaskNotification(mapped) : mapped;
@@ -5529,6 +5529,14 @@ class ClaudeAgentSession implements AgentSession {
     }
   }
 
+  /**
+   * A subagent's report shows on its card. The parent chat keeps it only when it wakes an idle main
+   * session, as the hidden row a no-update reply to it folds under; mid-turn it wakes nothing.
+   */
+  private subagentReportWakesMainSession(ownerSubagentId: string | undefined): boolean {
+    return !ownerSubagentId && !this.activeForegroundTurnId && !this.autonomousTurn;
+  }
+
   private appendUserTaskNotificationEvent(
     item: Extract<AgentTimelineItem, { type: "tool_call" }>,
     events: AgentStreamEvent[],
@@ -5540,7 +5548,7 @@ class ClaudeAgentSession implements AgentSession {
     const ownerSubagentId = taskId
       ? this.taskProtocolSource.resolveTaskOwner(taskId, toolUseId)
       : undefined;
-    if (isSubagentTask && ownerSubagentId) return;
+    if (isSubagentTask && !this.subagentReportWakesMainSession(ownerSubagentId)) return;
     if (ownerSubagentId) {
       events.push({
         type: "provider_subagent",

@@ -1521,6 +1521,62 @@ test("a subagent's report that wakes Claude opens the turn its reply belongs to,
   await session.close();
 });
 
+function taskNotificationRows(events: AgentStreamEvent[]): AgentTimelineItem[] {
+  return events.flatMap((event) =>
+    event.type === "timeline" &&
+    event.item.type === "tool_call" &&
+    event.item.name === "task_notification"
+      ? [event.item]
+      : [],
+  );
+}
+
+test("a subagent's report queued as a user message also opens its wake turn as a hidden row", async () => {
+  const session = await createSession();
+  const internal: SessionStateInternals = asInternals(session);
+  const queryMock = createPendingQueryMock();
+  const events: AgentStreamEvent[] = [];
+  session.subscribe((event) => events.push(event));
+
+  await internal.routeSdkMessageFromPump(helperTaskStarted, queryMock);
+  await internal.routeSdkMessageFromPump(
+    {
+      type: "user",
+      parent_tool_use_id: null,
+      uuid: "uuid-helper-report",
+      session_id: "sess-1",
+      message: {
+        role: "user",
+        content:
+          "<task-notification>\n<task-id>helper-task</task-id>\n<tool-use-id>toolu_helper</tool-use-id>\n<status>completed</status>\n<summary>Background helper finished</summary>\n</task-notification>",
+      },
+    },
+    queryMock,
+  );
+
+  expect(taskNotificationRows(events).map(isSubagentTaskNotification)).toEqual([true]);
+  await session.close();
+});
+
+test("a subagent's report that arrives mid-turn leaves no row in the parent chat", async () => {
+  sdkQueryFactory.mockImplementation(() => createPendingQueryMock());
+  const session = await createSession();
+  const internal: SessionStateInternals = asInternals(session);
+  const queryMock = createPendingQueryMock();
+  const events: AgentStreamEvent[] = [];
+  session.subscribe((event) => events.push(event));
+
+  await session.startTurn("hello");
+  await internal.routeSdkMessageFromPump(claudeTurnInit(), queryMock);
+  // A foreground subagent finishing inside the turn that started it wakes nothing.
+  await internal.routeSdkMessageFromPump(helperTaskStarted, queryMock);
+  await internal.routeSdkMessageFromPump(helperCompleted, queryMock);
+  await internal.routeSdkMessageFromPump(successResult(), queryMock);
+
+  expect(taskNotificationRows(events)).toEqual([]);
+  await session.close();
+});
+
 test("a steer folded into a turn keeps one turn, and a turn Claude starts after it gets its own", async () => {
   sdkQueryFactory.mockImplementation(() => createPendingQueryMock());
   const session = await createSession();

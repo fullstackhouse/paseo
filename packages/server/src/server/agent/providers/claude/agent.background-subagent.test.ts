@@ -1,4 +1,3 @@
-import { isSubagentTaskNotification } from "@getpaseo/protocol/quiet-turn";
 import { ClaudeRuntimeSafety } from "./runtime-safety.js";
 import type {
   HookCallback,
@@ -334,9 +333,8 @@ describe("background Claude subagents", () => {
       events
         .filter((event) => event.type === "timeline")
         .map((event) => event.item)
-        .filter((item) => item.type === "tool_call" && item.name === "task_notification")
-        .map((item) => isSubagentTaskNotification(item)),
-    ).toEqual([true]);
+        .find((item) => item.type === "tool_call" && item.name === "task_notification"),
+    ).toBeUndefined();
   });
 
   test("labels the parent's Task card with the type and task", async () => {
