@@ -5,7 +5,7 @@ import type pino from "pino";
  * background notification task with `data` and shows nothing.
  */
 export type PushPayload =
-  | { title: string; body: string; data?: Record<string, unknown> }
+  | { title: string; body: string; data?: Record<string, unknown>; tag?: string }
   | { silent: true; data: Record<string, unknown> };
 
 interface ExpoPushMessage {
@@ -14,15 +14,17 @@ interface ExpoPushMessage {
   body?: string;
   data?: Record<string, unknown>;
   sound?: "default";
-  priority?: "high";
-  _contentAvailable?: boolean;
+  tag?: string;
+  priority?: "normal";
+  contentAvailable?: boolean;
 }
 
-// Android delivers a message without title and body as an FCM data message; high priority wakes
-// the app in Doze. iOS needs content-available to run the background task, and throttles it.
+// Android delivers a message without title and body as an FCM data message. iOS needs
+// content-available to run the background task, and Apple requires normal priority (APNs 5) for
+// it; on Android, normal priority waits for the phone to leave Doze, which is soon enough.
 export function toExpoPushMessage(token: string, payload: PushPayload): ExpoPushMessage {
   if ("silent" in payload) {
-    return { to: token, data: payload.data, priority: "high", _contentAvailable: true };
+    return { to: token, data: payload.data, priority: "normal", contentAvailable: true };
   }
   return {
     to: token,
@@ -30,6 +32,7 @@ export function toExpoPushMessage(token: string, payload: PushPayload): ExpoPush
     body: payload.body,
     data: payload.data,
     sound: "default",
+    ...(payload.tag ? { tag: payload.tag } : {}),
   };
 }
 

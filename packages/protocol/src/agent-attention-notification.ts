@@ -1,3 +1,5 @@
+import type { AgentLifecycleStatus } from "./agent-lifecycle.js";
+
 const NOTIFICATION_PREVIEW_LIMIT = 220;
 
 export type AgentAttentionReason = "finished" | "error" | "permission";
@@ -228,6 +230,37 @@ export interface AgentAttentionClearedPushData {
   kind: typeof AGENT_ATTENTION_CLEARED_PUSH_KIND;
   serverId: string;
   agentId: string;
+}
+
+/**
+ * Android tag of an agent's attention push. Firebase draws a push that arrives in the background
+ * without its data, so the tag is how the app finds that agent's notifications to remove them. A
+ * newer push for the agent replaces the shown one.
+ */
+export function agentAttentionNotificationTag(input: {
+  serverId: string;
+  agentId: string;
+}): string {
+  return `paseo-agent:${input.serverId}:${input.agentId}`;
+}
+
+export interface AgentAttentionState {
+  lifecycle: AgentLifecycleStatus;
+  requiresAttention: boolean;
+  pendingPermissionCount: number;
+}
+
+/**
+ * Whether the user dealt with an agent they were notified about: read it, answered its prompt,
+ * replied, or it was removed. A turn's start clears unread state and a quiet turn puts it back,
+ * so an unread notification waits for the turn to end; an answered prompt does not.
+ */
+export function isAgentAttentionSettled(
+  agent: AgentAttentionState,
+  notifiedFor: AgentAttentionReason,
+): boolean {
+  if (agent.requiresAttention || agent.pendingPermissionCount > 0) return false;
+  return notifiedFor === "permission" || agent.lifecycle !== "running";
 }
 
 export function buildAgentAttentionClearedPushData(input: {

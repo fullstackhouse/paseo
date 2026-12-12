@@ -58,20 +58,32 @@ This preserves notifications sent with stale presence information.
 
 ## Removing read notifications
 
-Once an agent the daemon pushed about is read, answered, sent a new turn or
-removed on any client, the daemon sends a silent push
+Once the user deals with an agent the daemon pushed about (reads it, answers its
+prompt, replies, or removes it) on any client, the daemon sends a silent push
 (`buildAgentAttentionClearedPushData`: no title, body or sound). The app's
 `expo-task-manager` task, defined at module scope from `index.ts`, removes that
 agent's attention notifications. Plugin notifications naming the agent stay.
+`isAgentAttentionSettled` decides "dealt with" for the daemon and the app alike.
 
-- Android delivers the data message unless the app was force-stopped.
-- iOS treats it as a hint: throttled to a few per hour, never delivered to an
-  app swiped away. A reliable iOS path needs a Notification Service Extension
-  with Apple's filtering entitlement.
+- A turn's start clears unread state and a quiet turn puts it back, so an unread
+  notification waits for the turn to end. An answered prompt removes its
+  notification at once.
+- When the app is in the background, Firebase draws an Android push itself, and
+  Expo reports that notification without its data, as
+  `expo-notifications://foreign_notifications?tag=…`. Attention pushes carry a
+  per-agent Android `tag` (`agentAttentionNotificationTag`) so the app can still
+  find them. It also makes a newer push replace the older one for that agent.
+- App builds before the handler show a data-only push as an empty notification.
+  Only tokens registered with `acceptsSilentPush` get silent pushes.
+- Silent pushes use normal priority. Apple requires it for content-available
+  pushes, and still treats them as a hint: throttled to a few per hour, never
+  delivered to an app you swiped away. Android holds them until the phone
+  leaves Doze. A reliable iOS path needs a Notification Service Extension with
+  Apple's filtering entitlement.
 - The daemon tracks pushed agents in memory, so a daemon restart forgets them.
-- A running app also removes them when it sees an agent go from needing you to
-  not. It skips agents first loaded after a cold start, because that snapshot
-  can't tell an old read from a newer push.
+- A running app also removes them when it sees an agent it saw needing you
+  settle. An agent it first sees already settled, such as after a cold start,
+  stays: that snapshot can't tell an old read from a newer push.
 - F-Droid builds have no push: `expo-task-manager` is stubbed and unlinked
   there, like `expo-notifications`.
 

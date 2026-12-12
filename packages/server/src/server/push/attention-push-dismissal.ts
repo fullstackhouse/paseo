@@ -1,28 +1,41 @@
 import type pino from "pino";
-import { buildAgentAttentionClearedPushData } from "@getpaseo/protocol/agent-attention-notification";
+import {
+  type AgentAttentionReason,
+  buildAgentAttentionClearedPushData,
+  isAgentAttentionSettled,
+} from "@getpaseo/protocol/agent-attention-notification";
 
 import type { AgentManagerEvent, ManagedAgent } from "../agent/agent-manager.js";
 import type { PushNotificationSender } from "./index.js";
 
-type AgentNeed = Pick<ManagedAgent, "attention" | "pendingPermissions">;
+type AgentNeed = Pick<ManagedAgent, "attention" | "pendingPermissions" | "lifecycle">;
 
-// A finish or error leaves the agent unread; a permission prompt leaves it waiting on an answer.
-function needsUser(agent: AgentNeed): boolean {
-  return agent.attention.requiresAttention || agent.pendingPermissions.size > 0;
+interface AttentionPushDismissalOptions {
+  serverId: string;
+  sender: PushNotificationSender;
+  logger: pino.Logger;
+}
+
+function isSettled(agent: AgentNeed, notifiedFor: AgentAttentionReason): boolean {
+  return isAgentAttentionSettled(
+    {
+      lifecycle: agent.lifecycle,
+      requiresAttention: agent.attention.requiresAttention,
+      pendingPermissionCount: agent.pendingPermissions.size,
+    },
+    notifiedFor,
+  );
 }
 
 /**
  * Takes back attention pushes once the user dealt with the agent on any client: when the agent is
- * read, answered, given a new turn or removed, every device gets a silent push that removes that
- * agent's notifications. Only agents this daemon pushed about since it started are tracked; the
- * app also clears stale notifications when it opens.
+ * read, answered, replied to or removed, phones get a silent push that removes that agent's
+ * notifications. Only agents this daemon pushed about since it started are tracked; a running app
+ * also removes them when it sees the agent read.
  */
-export function createAttentionPushDismissal(options: {
-  serverId: string;
-  sender: PushNotificationSender;
-  logger: pino.Logger;
-}) {
-  const pushed = new Set<string>();
+export function createAttentionPushDismissal(options: AttentionPushDismissalOptions) {
+  // Per agent, why it was last pushed about.
+  const pushed = new Map<string, AgentAttentionReason>();
 
   function dismiss(agentId: string): void {
     pushed.delete(agentId);
@@ -33,15 +46,13 @@ export function createAttentionPushDismissal(options: {
   }
 
   return {
-    /** Call after sending an attention push. `agent` is its current state, if still loaded. */
-    recordPushed(agentId: string, agent: AgentNeed | null | undefined): void {
-      pushed.add(agentId);
-      // The user can deal with the agent while the push is being prepared.
-      if (agent && !needsUser(agent)) dismiss(agentId);
+    recordPushed(agentId: string, reason: AgentAttentionReason): void {
+      pushed.set(agentId, reason);
     },
     observe(event: AgentManagerEvent): void {
       if (event.type === "agent_state") {
-        if (pushed.has(event.agent.id) && !needsUser(event.agent)) dismiss(event.agent.id);
+        const reason = pushed.get(event.agent.id);
+        if (reason && isSettled(event.agent, reason)) dismiss(event.agent.id);
       } else if (event.type === "agent_removed") {
         if (pushed.has(event.agentId)) dismiss(event.agentId);
       }

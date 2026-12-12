@@ -61,7 +61,8 @@ export function startSubscription(input: StartPushNotificationsInput): () => voi
   let token: string | null = null;
   const register = () => {
     if (!stopped && token && input.client.isConnected) {
-      input.client.registerPushToken(token);
+      // This build removes notifications on the daemon's silent push (background-task.native.ts).
+      input.client.registerPushToken(token, { acceptsSilentPush: true });
     }
   };
 

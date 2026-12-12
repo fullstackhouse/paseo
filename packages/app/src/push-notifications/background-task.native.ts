@@ -13,7 +13,10 @@ export async function dismissAgentNotifications(target: AgentNotificationTarget)
   await Promise.all(
     presented
       .filter((notification) =>
-        isAgentAttentionNotification(notification.request.content.data, target),
+        isAgentAttentionNotification(
+          { identifier: notification.request.identifier, data: notification.request.content.data },
+          target,
+        ),
       )
       .map((notification) =>
         Notifications.dismissNotificationAsync(notification.request.identifier),

@@ -2323,6 +2323,36 @@ test("push token registration can be revoked by the connected client", async () 
   ]);
 });
 
+test("a push token registration records whether the app takes silent pushes", async () => {
+  const renewed: Array<[string, boolean | undefined]> = [];
+  const session = createSessionForTest({
+    pushNotifications: asPushNotifications({
+      renew: (token: string, acceptsSilentPush?: boolean) =>
+        renewed.push([token, acceptsSilentPush]),
+    }),
+  });
+
+  await session.handleMessage({
+    type: "register_push_token",
+    token: "ExponentPushToken[new-app]",
+    acceptsSilentPush: true,
+  });
+  await session.handleMessage({ type: "register_push_token", token: "ExponentPushToken[old-app]" });
+  await session.handleMessage({
+    type: "client_heartbeat",
+    deviceType: "mobile",
+    focusedAgentId: null,
+    lastActivityAt: "2026-08-10T00:00:00.000Z",
+    appVisible: false,
+  });
+
+  expect(renewed).toEqual([
+    ["ExponentPushToken[new-app]", true],
+    ["ExponentPushToken[old-app]", false],
+    ["ExponentPushToken[old-app]", undefined],
+  ]);
+});
+
 test("push token revocation only acknowledges durable removal", async () => {
   const renewed: string[] = [];
   const messages: SessionOutboundMessage[] = [];

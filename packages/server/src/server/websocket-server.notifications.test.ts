@@ -302,13 +302,14 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
           agentId: "agent-1",
           reason: "finished",
         },
+        tag: "paseo-agent:srv-test:agent-1",
       },
     ]);
     expect(getLastAssistantMessage).toHaveBeenCalledWith("agent-1");
   });
 
   it("takes the push back once the agent is read on another client", async () => {
-    let onAgentEvent: ((event: unknown) => void) | null = null;
+    let onAgentEvent = null as ((event: unknown) => void) | null;
     const agent = {
       config: { title: null },
       cwd: "/tmp/worktree",
@@ -331,9 +332,15 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
       reason: "finished",
       attentionTimestamp: new Date(),
     });
-    onAgentEvent!({
+    if (!onAgentEvent) throw new Error("the server did not subscribe to agent events");
+    onAgentEvent({
       type: "agent_state",
-      agent: { ...agent, id: "agent-1", attention: { requiresAttention: false } },
+      agent: {
+        ...agent,
+        id: "agent-1",
+        lifecycle: "idle",
+        attention: { requiresAttention: false },
+      },
     });
 
     expect(pushNotifications.sent).toHaveLength(2);
@@ -341,6 +348,28 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
       silent: true,
       data: { kind: "agent_attention_cleared", serverId: "srv-test", agentId: "agent-1" },
     });
+  });
+
+  it("does not push an agent the user read while the push was prepared", async () => {
+    const { server, pushNotifications } = createServer({
+      getAgent: vi.fn(() => ({
+        config: { title: null },
+        cwd: "/tmp/worktree",
+        workspaceId: WORKSPACE_ID,
+        lifecycle: "idle",
+        attention: { requiresAttention: false },
+        pendingPermissions: new Map(),
+      })),
+    });
+
+    await asInternals<WebSocketServerInternals>(server).broadcastAgentAttention({
+      agentId: "agent-1",
+      provider: "claude",
+      reason: "finished",
+      attentionTimestamp: new Date(),
+    });
+
+    expect(pushNotifications.sent).toEqual([]);
   });
 
   it("sends push notifications regardless of UI label presence", async () => {

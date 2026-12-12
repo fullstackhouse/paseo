@@ -15,9 +15,14 @@ function createLogger(): pino.Logger {
   return logger as unknown as pino.Logger;
 }
 
-function agentState(input: { unread: boolean; pendingPermissions?: number }): AgentManagerEvent {
+function agentState(input: {
+  unread: boolean;
+  running?: boolean;
+  pendingPermissions?: number;
+}): AgentManagerEvent {
   const agent = {
     id: "agent-1",
+    lifecycle: input.running ? "running" : "idle",
     attention: input.unread
       ? { requiresAttention: true, attentionReason: "finished", attentionTimestamp: new Date() }
       : { requiresAttention: false },
@@ -41,7 +46,7 @@ function setup() {
 describe("attention push dismissal", () => {
   test("reading a pushed agent on any client sends one silent removal push", () => {
     const { sent, dismissal } = setup();
-    dismissal.recordPushed("agent-1", null);
+    dismissal.recordPushed("agent-1", "finished");
 
     dismissal.observe(agentState({ unread: true }));
     expect(sent).toEqual([]);
@@ -51,14 +56,33 @@ describe("attention push dismissal", () => {
     expect(sent).toEqual([REMOVAL]);
   });
 
+  test("a quiet turn keeps the push of an agent that stays unread", () => {
+    const { sent, dismissal } = setup();
+    dismissal.recordPushed("agent-1", "finished");
+
+    dismissal.observe(agentState({ unread: false, running: true }));
+    dismissal.observe(agentState({ unread: true }));
+    expect(sent).toEqual([]);
+  });
+
+  test("a reply removes the push once its turn ends", () => {
+    const { sent, dismissal } = setup();
+    dismissal.recordPushed("agent-1", "finished");
+
+    dismissal.observe(agentState({ unread: false, running: true }));
+    expect(sent).toEqual([]);
+    dismissal.observe(agentState({ unread: false }));
+    expect(sent).toEqual([REMOVAL]);
+  });
+
   test("a permission push is removed once the prompt is answered", () => {
     const { sent, dismissal } = setup();
-    dismissal.recordPushed("agent-1", null);
+    dismissal.recordPushed("agent-1", "permission");
 
-    dismissal.observe(agentState({ unread: false, pendingPermissions: 1 }));
+    dismissal.observe(agentState({ unread: false, running: true, pendingPermissions: 1 }));
     expect(sent).toEqual([]);
 
-    dismissal.observe(agentState({ unread: false }));
+    dismissal.observe(agentState({ unread: false, running: true }));
     expect(sent).toEqual([REMOVAL]);
   });
 
@@ -71,16 +95,8 @@ describe("attention push dismissal", () => {
 
   test("removing a pushed agent removes its notifications", () => {
     const { sent, dismissal } = setup();
-    dismissal.recordPushed("agent-1", null);
+    dismissal.recordPushed("agent-1", "finished");
     dismissal.observe({ type: "agent_removed", agentId: "agent-1", internal: false });
-    expect(sent).toEqual([REMOVAL]);
-  });
-
-  test("an agent read while its push was prepared is taken back at once", () => {
-    const { sent, dismissal } = setup();
-    const read = agentState({ unread: false });
-    if (read.type !== "agent_state") throw new Error("expected agent_state");
-    dismissal.recordPushed("agent-1", read.agent);
     expect(sent).toEqual([REMOVAL]);
   });
 });

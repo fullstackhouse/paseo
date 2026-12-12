@@ -3808,7 +3808,7 @@ export class Session {
         await this.handleListCommandsRequest(msg);
         return;
       case "register_push_token":
-        this.handleRegisterPushToken(msg.token);
+        this.handleRegisterPushToken(msg.token, msg.acceptsSilentPush === true);
         return;
       case "push.unregister.request":
         this.pushNotifications.revoke(msg.token);
@@ -6186,9 +6186,9 @@ export class Session {
   /**
    * Handle push token registration
    */
-  private handleRegisterPushToken(token: string): void {
+  private handleRegisterPushToken(token: string, acceptsSilentPush: boolean): void {
     this.currentClientMetadata().pushToken = token;
-    this.pushNotifications.renew(token);
+    this.pushNotifications.renew(token, acceptsSilentPush);
     this.sessionLogger.info("Registered push token");
   }
 
