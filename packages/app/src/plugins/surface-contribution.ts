@@ -72,7 +72,7 @@ export function currentPluginScreen(
 
 /** Checks an `openScreen` input against the installation's screens. Throws when it is invalid. */
 export function parsePluginOpenScreenInput(
-  plugin: InstalledPlugin,
+  plugin: Pick<InstalledPlugin, "surfaces">,
   input: unknown,
 ): PluginScreenLocation {
   if (typeof input !== "object" || input === null || !("screenId" in input)) {

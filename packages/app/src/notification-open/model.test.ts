@@ -52,6 +52,21 @@ describe("notification open", () => {
       { serverId: "h", workspaceId: "w", terminalId: "t", agentId: "a" },
       { kind: "terminal", serverId: "h", workspaceId: "w", terminalId: "t" },
     ],
+    [
+      { serverId: "h", pluginId: "p", pluginScreenId: "s", pluginScreenParams: { id: "7", n: 1 } },
+      { kind: "plugin-screen", serverId: "h", pluginId: "p", screenId: "s", params: { id: "7" } },
+    ],
+    [
+      { serverId: "h", pluginId: "p", pluginScreenId: "s" },
+      { kind: "plugin-screen", serverId: "h", pluginId: "p", screenId: "s", params: {} },
+    ],
+    [{ pluginId: "p", pluginScreenId: "s" }, null],
+    [{ openUrl: "https://example.com/a" }, { kind: "url", url: "https://example.com/a" }],
+    [{ openUrl: "javascript:alert(1)" }, null],
+    [
+      { openUrl: "file:///etc/passwd", serverId: "h" },
+      { kind: "host", serverId: "h" },
+    ],
   ])("parses %j", (data, expected) => {
     expect(parseNotificationOpenTarget(data)).toEqual(expected);
   });
@@ -61,6 +76,8 @@ describe("notification open", () => {
     const agents: unknown[] = [];
     const routes: string[] = [];
     const terminals: unknown[] = [];
+    const pluginScreens: unknown[] = [];
+    const urls: string[] = [];
     const router = createNotificationOpenRouter({
       source,
       openAgent: (target) => {
@@ -69,12 +86,18 @@ describe("notification open", () => {
       openTerminal: (target) => {
         terminals.push(target);
       },
+      openPluginScreen: (target) => {
+        pluginScreens.push(target);
+      },
+      openUrl: (url) => {
+        urls.push(url);
+      },
       openRoute: (route) => {
         routes.push(route);
       },
       whenReadyToNavigate,
     });
-    return { source, agents, routes, terminals, router };
+    return { source, agents, routes, terminals, pluginScreens, urls, router };
   }
 
   it("takes the launch tap once across remounts", async () => {
@@ -145,6 +168,34 @@ describe("notification open", () => {
     expect(terminals).toEqual([
       { kind: "terminal", serverId: "host", workspaceId: "ws", terminalId: "term" },
     ]);
+    stop();
+  });
+
+  it("dispatches plugin screens and URLs through their navigation capabilities", async () => {
+    const { source, pluginScreens, urls, router } = setup();
+    const stop = router.start();
+    source.tap({
+      id: "plugin",
+      data: {
+        serverId: "host",
+        pluginId: "review",
+        pluginScreenId: "pr",
+        pluginScreenParams: { n: "4" },
+      },
+    });
+    source.tap({ id: "url", data: { openUrl: "https://example.com/pr/4" } });
+    await flush();
+    expect(pluginScreens).toEqual([
+      {
+        kind: "plugin-screen",
+        serverId: "host",
+        pluginId: "review",
+        screenId: "pr",
+        params: { n: "4" },
+      },
+    ]);
+    expect(urls).toEqual(["https://example.com/pr/4"]);
+    expect(source.acknowledged).toEqual(expect.arrayContaining(["plugin", "url"]));
     stop();
   });
 });

@@ -203,6 +203,23 @@ export interface PluginClientContext extends PluginCommandCapabilities, PluginCl
     contribution: PluginTimelineRendererContribution<Schema>,
   ): PluginCleanup;
   openPanel(id: string, options: PluginClientOpenPanelOptions): void;
+  /**
+   * Raise an OS notification the way Paseo raises its own. Resolves `false` when nothing was
+   * shown, for example because the user denied permission. Undefined where this client cannot
+   * raise OS notifications (the mobile apps, browsers without notifications) and on older hosts;
+   * check it before calling.
+   */
+  readonly notify?: (input: PluginNotificationInput) => Promise<boolean>;
+}
+
+/** What a click on a plugin notification opens, after Paseo comes to the front. */
+export type PluginNotificationOpenTarget = PluginOpenScreenInput | { url: string };
+
+export interface PluginNotificationInput {
+  title: string;
+  body?: string;
+  /** A screen of this plugin, or an absolute HTTP(S) URL in the browser. Omit to only focus Paseo. */
+  open?: PluginNotificationOpenTarget;
 }
 
 export type PluginClientContribution = (client: PluginClientContext) => PluginCleanup;

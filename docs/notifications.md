@@ -11,6 +11,10 @@ the agent can move after a notification is sent. Use `navigateToAgent`, which
 uses the current store record or the agent route to resolve the workspace from
 the host. Terminal payloads name their workspace and use `navigateToWorkspace`.
 
+Plugin notifications (`client.notify`, built in `plugins/notifications.ts`) name
+a host, plugin and screen, or carry only an `openUrl`. The URL target needs no
+host, and only HTTP(S) URLs open: a tap payload is untrusted input.
+
 See [agent targets and deferred opens](expo-router.md#agent-targets) for route
 ownership and workspace recovery. Notification generation, presence, and push
 eligibility remain daemon concerns.

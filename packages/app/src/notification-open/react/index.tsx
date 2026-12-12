@@ -6,6 +6,8 @@ import {
   useIsLastWorkspaceSelectionHydrated,
 } from "@/stores/navigation-active-workspace-store";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
+import { openExternalUrl } from "@/utils/open-external-url";
+import { buildPluginSurfaceRoute } from "@/plugins/routes";
 import { createNotificationOpenRouter } from "../model";
 import { createNotificationOpenSource } from "../source";
 
@@ -20,6 +22,13 @@ const notificationRouter = createNotificationOpenRouter({
       workspaceId,
       target: { kind: "terminal", terminalId },
     }),
+  openPluginScreen: ({ serverId, pluginId, screenId, params }) =>
+    router.navigate(
+      buildPluginSurfaceRoute(serverId, pluginId, { kind: "surface", id: screenId }, params),
+    ),
+  openUrl: (url) => {
+    void openExternalUrl(url);
+  },
   openRoute: (route) => router.navigate(route as Href),
   whenReadyToNavigate: () =>
     ready

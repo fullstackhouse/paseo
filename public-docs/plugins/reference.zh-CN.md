@@ -253,6 +253,32 @@ promise 在播放结束时 resolve，在文件无效、播放失败或插件卸�
 
 为了可移植性，请使用 PCM WAV 或 MP3 文件。其他编解码格式取决于客户端的解码器。接受 MIME 参数。请传入完整的音频文件；不支持原始 PCM 采样。浏览器要求用户交互后才允许播放声音；请处理 reject 并提供一个播放按钮。该函数在运行插件客户端的设备上播放，而不是在 daemon 上，并且不保证应用被挂起或关闭时仍能播放。
 
+### 系统通知 {#os-notifications}
+
+调用 `client.notify({ title, body?, open? }): Promise<boolean>` 发送系统通知，方式与 Paseo 在 agent 需要关注时发送自己的通知相同。它使用相同的权限、图标和桌面声音设置。
+
+```ts
+if (client.notify) {
+  await client.notify({
+    title: "Review requested",
+    body: "Pull request 4 is waiting for you",
+    open: { screenId: "review", params: { number: "4" } },
+  });
+}
+```
+
+在无法发送系统通知的客户端上，`client.notify` 为 undefined：iOS 和 Android 应用、不支持 Notification API 的浏览器，以及早于此 API 的主机。调用前先检查它，否则回退到 toast 或侧边栏标记。
+
+点击通知会先把 Paseo 切到前台，然后按 `open` 处理：
+
+| `open`                  | 点击                                                       |
+| ----------------------- | ---------------------------------------------------------- |
+| 省略                    | 仅在桌面端聚焦 Paseo                                       |
+| `{ screenId, params? }` | 在插件所在主机上打开该插件的这个屏幕，与 `openScreen` 相同 |
+| `{ url }`               | 在系统浏览器中打开绝对 HTTP(S) URL                         |
+
+当 `title` 为空、`screenId` 不是已注册的屏幕、参数不是字符串或 `url` 不是 HTTP(S) 时，调用会抛出错误。没有显示任何通知时（例如用户拒绝了权限或插件已卸载），它 resolve 为 `false`。浏览器会在第一次调用时请求权限。通知在运行插件客户端的设备上触发，而不是在 daemon 上，因此每个已连接的桌面窗口都会显示一份；请从一个地方发送（例如侧边栏项），而不是从每个已挂载的界面发送。
+
 ### 外部链接和工作区浏览器 {#external-links-and-workspace-browsers}
 
 使用 `ExternalLink` 在 Paseo 之外打开文档：

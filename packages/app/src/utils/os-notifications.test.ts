@@ -287,3 +287,39 @@ describe("sendOsNotification", () => {
     });
   });
 });
+
+describe("isOsNotificationSupported", () => {
+  const BrowserNotification = function BrowserNotification() {};
+
+  afterEach(() => {
+    vi.doUnmock("react-native");
+    vi.resetModules();
+    restoreGlobals();
+  });
+
+  it("is supported through the desktop bridge", async () => {
+    (globalThis as { Notification?: unknown }).Notification = undefined;
+    const { isOsNotificationSupported } = await loadModuleForPlatform("web", {
+      desktopHost: { notification: { sendNotification: async () => true } },
+    });
+    expect(isOsNotificationSupported()).toBe(true);
+  });
+
+  it("is supported in browsers with the Notification API", async () => {
+    (globalThis as { Notification?: unknown }).Notification = BrowserNotification;
+    const { isOsNotificationSupported } = await loadModuleForPlatform("web");
+    expect(isOsNotificationSupported()).toBe(true);
+  });
+
+  it("is unsupported in browsers without the Notification API", async () => {
+    (globalThis as { Notification?: unknown }).Notification = undefined;
+    const { isOsNotificationSupported } = await loadModuleForPlatform("web");
+    expect(isOsNotificationSupported()).toBe(false);
+  });
+
+  it("is unsupported on native, where notifications are remote push only", async () => {
+    (globalThis as { Notification?: unknown }).Notification = BrowserNotification;
+    const { isOsNotificationSupported } = await loadModuleForPlatform("ios");
+    expect(isOsNotificationSupported()).toBe(false);
+  });
+});

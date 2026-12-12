@@ -3,7 +3,7 @@ import { getDesktopHost } from "@/desktop/host";
 import { parseNotificationOpenTarget, WEB_NOTIFICATION_CLICK_EVENT } from "@/notification-open";
 import { isNative } from "@/constants/platform";
 
-interface OsNotificationPayload {
+export interface OsNotificationPayload {
   title: string;
   body?: string;
   data?: Record<string, unknown>;
@@ -139,6 +139,12 @@ function attachWebClickHandler(
   notification.addEventListener("click", () => {
     dispatchWebNotificationClick({ data });
   });
+}
+
+/** Whether `sendOsNotification` can show anything here; permission is asked on first send. */
+export function isOsNotificationSupported(): boolean {
+  if (isNative) return false;
+  return getDesktopNotificationSender() !== null || getWebNotificationConstructor() !== null;
 }
 
 export async function sendOsNotification(payload: OsNotificationPayload): Promise<boolean> {

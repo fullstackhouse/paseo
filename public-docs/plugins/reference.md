@@ -299,6 +299,41 @@ Browsers require user interaction before allowing sound; handle rejection and of
 play button. The function plays on the device running the plugin client, not on the daemon,
 and does not promise delivery while the app is suspended or closed.
 
+### OS notifications
+
+Call `client.notify({ title, body?, open? }): Promise<boolean>` to raise an OS notification the
+way Paseo raises its own when an agent needs attention. It uses the same permission, icon, and
+desktop sound setting.
+
+```ts
+if (client.notify) {
+  await client.notify({
+    title: "Review requested",
+    body: "Pull request 4 is waiting for you",
+    open: { screenId: "review", params: { number: "4" } },
+  });
+}
+```
+
+`client.notify` is undefined where the client cannot raise OS notifications: the iOS and Android
+apps, browsers without the Notification API, and hosts older than this API. Check it before
+calling and fall back to a toast or a sidebar badge.
+
+A click brings Paseo to the front, then follows `open`:
+
+| `open`                  | Click                                                                    |
+| ----------------------- | ------------------------------------------------------------------------ |
+| omitted                 | Only focuses Paseo on desktop                                            |
+| `{ screenId, params? }` | Opens that screen of this plugin on the plugin's host, like `openScreen` |
+| `{ url }`               | Opens an absolute HTTP(S) URL in the system browser                      |
+
+The call throws when `title` is empty, `screenId` names no registered screen, a param is not a
+string, or `url` is not HTTP(S). It resolves `false` when nothing was shown, for example because
+the user denied permission or the plugin has unloaded. A browser asks for permission on the first
+call. Notifications fire on the device running the plugin client, not on the daemon, so every
+connected desktop window shows its own copy; send from one place, such as a sidebar item, rather
+than from every mounted surface.
+
 ### External links and workspace browsers
 
 Use `ExternalLink` to open documentation outside Paseo:

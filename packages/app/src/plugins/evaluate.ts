@@ -104,6 +104,7 @@ export type PluginClientRuntime = Pick<
   PluginClientContext,
   | "i18n"
   | "playAudio"
+  | "notify"
   | "paseo"
   | "rpc"
   | "openSettings"
