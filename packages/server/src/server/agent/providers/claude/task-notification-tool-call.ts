@@ -406,10 +406,6 @@ export function mapTaskNotificationSystemRecordToToolCall(
   return toTaskNotificationToolCall(parsed);
 }
 
-export function readTaskNotificationToolUseIdFromHistoryRecord(record: unknown): string | null {
-  return readTaskNotificationFromHistoryRecord(record)?.toolUseId ?? null;
-}
-
 export function readTaskNotificationFromHistoryRecord(
   record: unknown,
 ): TaskNotificationEnvelope | null {

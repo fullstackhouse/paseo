@@ -964,6 +964,38 @@ describe("quiet turns", () => {
     },
   );
 
+  describe("woken by a subagent's report", () => {
+    const report = toolCall("report", "task_notification");
+    if (report.payload.source !== "agent") throw new Error("expected an agent tool call");
+    const wake: StreamItem = {
+      ...report,
+      turnId: "t2",
+      payload: {
+        source: "agent",
+        data: { ...report.payload.data, metadata: { subagentTask: true } },
+      },
+    };
+    const woken = [prompt("question", "t1"), answer("answer", "t1"), wake];
+
+    it("folds a no-update reply", () => {
+      const result = createStreamPresentation()({
+        ...settled,
+        tail: [...woken, answer("marker", "t2", "[no update]")],
+        display: "collapseToolCalls",
+      });
+      expect(ids(result.tail)).toEqual(["question", "answer", "quiet-turn:tool-report"]);
+    });
+
+    it("draws no row for the report", () => {
+      const result = createStreamPresentation()({
+        ...settled,
+        tail: [...woken, answer("news", "t2", "The helper found the bug.")],
+        display: "full",
+      });
+      expect(ids(result.tail)).toEqual(["question", "answer", "news"]);
+    });
+  });
+
   it("folds a reminder that a plugin redraws, such as Asks does", () => {
     const result = createStreamPresentation()({
       ...settled,

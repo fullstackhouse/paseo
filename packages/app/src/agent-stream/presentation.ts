@@ -10,6 +10,7 @@ import {
   type ToolCallDetailProjection,
 } from "@/tool-calls/detail-level/projection";
 import type { StreamItem, UserMessageItem } from "@/types/stream";
+import { isSubagentTaskNotification } from "@getpaseo/protocol/quiet-turn";
 import { createQuietTurnFold } from "./quiet-turns/model";
 import { collapseTurns, type TurnCollapse } from "./turn-collapse/model";
 import type { ReadingRowReplacements } from "./reading-anchor";
@@ -107,6 +108,7 @@ export function createStreamPresentation() {
 
   function presentRows(item: StreamItem): StreamItem[] {
     if (item.kind === "tool_call" && item.payload.source === "agent") {
+      if (isSubagentTaskNotification(item.payload.data)) return [];
       const message = item.payload.data.agentMessage;
       if (message?.event === "message") {
         return [

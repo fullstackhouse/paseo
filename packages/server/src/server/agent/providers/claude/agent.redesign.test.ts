@@ -1,3 +1,4 @@
+import { isSubagentTaskNotification } from "@getpaseo/protocol/quiet-turn";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Logger } from "pino";
 
@@ -1488,6 +1489,34 @@ test("Claude waking up after a helper finishes gets an autonomous turn that its 
   expect(internal.turnState).toBe("idle");
   expect(events.filter((event) => event.type === "turn_started")).toHaveLength(1);
   expect(events.filter((event) => event.type === "turn_completed")).toHaveLength(1);
+
+  await session.close();
+});
+
+test("a subagent's report that wakes Claude opens the turn its reply belongs to, as a hidden row", async () => {
+  const session = await createSession();
+  const internal: SessionStateInternals = asInternals(session);
+  const queryMock = createPendingQueryMock();
+  const events: AgentStreamEvent[] = [];
+  session.subscribe((event) => events.push(event));
+
+  await internal.routeSdkMessageFromPump(helperTaskStarted, queryMock);
+  await internal.routeSdkMessageFromPump(helperCompleted, queryMock);
+  await internal.routeSdkMessageFromPump(claudeTurnInit(), queryMock);
+  await internal.routeSdkMessageFromPump(unboundTextDelta("[no update]"), queryMock);
+  await internal.routeSdkMessageFromPump(successResult(), queryMock);
+
+  // Without the row the reply opens its turn, and a no-update reply can't fold.
+  const rows = events.flatMap((event) => (event.type === "timeline" ? [event] : []));
+  const wake = rows.find(
+    (event) => event.item.type === "tool_call" && event.item.name === "task_notification",
+  );
+  const reply = rows.find((event) => event.item.type === "assistant_message");
+  expect(wake && wake.item.type === "tool_call" && isSubagentTaskNotification(wake.item)).toBe(
+    true,
+  );
+  expect(wake?.turnId).toEqual(expect.stringMatching(/^autonomous-turn-/));
+  expect(reply?.turnId).toBe(wake?.turnId);
 
   await session.close();
 });
