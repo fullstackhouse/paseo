@@ -2404,7 +2404,9 @@ export class AgentManager {
           this.collectingRuntimes.add(agent.id);
           try {
             return await this.runLifecycleMutation(agent.id, () =>
-              this.closeAgentRuntime(agent.id, () => isEligible() && revalidate()),
+              this.closeAgentRuntime(agent.id, {
+                canClose: () => isEligible() && revalidate(),
+              }),
             );
           } finally {
             this.collectingRuntimes.delete(agent.id);
@@ -2452,7 +2454,14 @@ export class AgentManager {
     return close;
   }
 
-  private async closeAgentRuntime(agentId: string, canClose?: () => boolean): Promise<boolean> {
+  /**
+   * `archived`: the agent is being archived, so it closes read. Events drained while closing (a
+   * canceled turn) can raise attention again after the caller cleared it.
+   */
+  private async closeAgentRuntime(
+    agentId: string,
+    options: { canClose?: () => boolean; archived?: boolean } = {},
+  ): Promise<boolean> {
     const agent = this.requireAgent(agentId);
     this.logger.trace(
       {
@@ -2467,7 +2476,7 @@ export class AgentManager {
       "agent.manager.close.start",
     );
     await this.drainSessionEvents(agentId);
-    if (canClose && !canClose()) return false;
+    if (options.canClose && !options.canClose()) return false;
     // Retain ownership until shutdown succeeds. A failed close may still own a
     // native writer, so publishing a resumable closed snapshot would orphan it.
     await agent.session.close();
@@ -2476,6 +2485,7 @@ export class AgentManager {
     // close() drops the session's subscribers before the provider could report an empty list.
     this.clearProviderBackgroundWork(agentId);
     const closedAgent = this.prepareAgentForClosure(agent, "agent closed");
+    if (options.archived) closedAgent.attention = { requiresAttention: false };
 
     let persistError: unknown;
     try {
@@ -2534,7 +2544,7 @@ export class AgentManager {
         toStoredAgentRecord(agent, { title: agent.config.title ?? null, internal: true }),
         { archivedAt, updatedAt: archivedAt },
       );
-      await this.closeAgentRuntime(agentId);
+      await this.closeAgentRuntime(agentId, { archived: true });
       await this.deleteAgentState(agentId);
       this.retireInternalAgent({ record, lastMessage });
       await this.cascadeArchiveChildren(record);
@@ -2555,7 +2565,7 @@ export class AgentManager {
     const archivedRecord = await this.markRecordArchived(stored, requestedArchivedAt);
     const { archivedAt } = archivedRecord;
     agent.updatedAt = new Date(archivedRecord.updatedAt);
-    await this.closeAgentRuntime(agentId);
+    await this.closeAgentRuntime(agentId, { archived: true });
     await this.syncNativeArchiveState(stored.provider, stored.persistence, "archive");
     this.discardRetainedAgentState(agentId);
 

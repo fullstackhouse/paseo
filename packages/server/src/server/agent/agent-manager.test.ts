@@ -20,6 +20,8 @@ import {
   type ManagedAgent,
 } from "./agent-manager.js";
 import { AgentStorage, parseStoredAgentRecord } from "./agent-storage.js";
+import { createAttentionPushDismissal } from "../push/attention-push-dismissal.js";
+import type { PushPayload } from "../push/index.js";
 import { AgentTurnStartCanceledError } from "./agent-sdk-types.js";
 import { ForegroundPromptStart } from "./agent-run-state.js";
 import { CodexAppServerAgentSession } from "./providers/codex-app-server-agent.js";
@@ -11783,6 +11785,78 @@ test("archiveAgent persists archivedAt and updatedAt before emitting closed stat
     Math.abs(new Date(stored!.updatedAt).getTime() - new Date(archivedAt).getTime()),
   ).toBeLessThanOrEqual(5);
   expect(lifecycles.slice(-2)).toEqual(["idle", "closed"]);
+});
+
+describe("archiving takes a pushed agent's notification back", () => {
+  class TurnOnCloseSession extends TestAgentSession {
+    // A turn still running when the agent closes ends as the runtime shuts down.
+    override async close(): Promise<void> {
+      this.pushEvent({ type: "turn_completed", provider: this.provider, turnId: "turn-on-close" });
+    }
+  }
+
+  async function setup(options: { finishTurnOnClose?: boolean } = {}) {
+    const workdir = mkdtempSync(join(tmpdir(), "agent-manager-archive-push-"));
+    const storage = new AgentStorage(join(workdir, "agents"), logger);
+    let session: TestAgentSession | null = null;
+    class Client extends TestAgentClient {
+      override async createSession(config: AgentSessionConfig): Promise<AgentSession> {
+        session = options.finishTurnOnClose
+          ? new TurnOnCloseSession(config)
+          : new TestAgentSession(config);
+        return session;
+      }
+    }
+    const manager = new AgentManager({
+      clients: { codex: new Client() },
+      registry: storage,
+      logger,
+    });
+    const sent: PushPayload[] = [];
+    const dismissal = createAttentionPushDismissal({
+      serverId: "srv",
+      sender: { send: async (payload) => void sent.push(payload) },
+      logger,
+    });
+    manager.subscribe((event) => dismissal.observe(event), { replayState: false });
+    const agent = await manager.createAgent({ provider: "codex", cwd: workdir }, undefined, {
+      workspaceId: undefined,
+    });
+    await manager.runAgent(agent.id, "say hello");
+    await manager.flush();
+    expect(manager.getAgent(agent.id)?.attention.requiresAttention).toBe(true);
+    dismissal.recordPushed(agent.id, "finished");
+    const removals = () => sent.filter((payload) => "silent" in payload);
+    return { manager, storage, agentId: agent.id, session: () => session, removals };
+  }
+
+  test("a live unread agent", async () => {
+    const { manager, storage, agentId, removals } = await setup();
+    await manager.archiveAgent(agentId);
+    expect(removals()).toHaveLength(1);
+    expect((await storage.get(agentId))?.requiresAttention).toBe(false);
+  });
+
+  test("an unread agent closed before it was archived", async () => {
+    const { manager, storage, agentId, removals } = await setup();
+    await manager.closeAgent(agentId);
+    expect(removals()).toEqual([]);
+    await manager.archiveSnapshot(agentId, new Date().toISOString());
+    expect(removals()).toHaveLength(1);
+    expect((await storage.get(agentId))?.requiresAttention).toBe(false);
+  });
+
+  test("an unread agent archived mid-turn", async () => {
+    const { manager, storage, agentId, session, removals } = await setup({
+      finishTurnOnClose: true,
+    });
+    session()?.pushEvent({ type: "turn_started", provider: "codex", turnId: "turn-on-close" });
+    await manager.flush();
+    expect(manager.getAgent(agentId)?.lifecycle).toBe("running");
+    await manager.archiveAgent(agentId);
+    expect(removals()).toHaveLength(1);
+    expect((await storage.get(agentId))?.requiresAttention).toBe(false);
+  });
 });
 
 test("fires onAgentArchived for archived parent and cascaded children", async () => {
