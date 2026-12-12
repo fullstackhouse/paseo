@@ -4,10 +4,10 @@
 # at the node shape characters [ ] ( ) { } |. Only the core build is patched: the Mermaid runtime
 # bundle (packages/app/src/components/markdown/fence/mermaid) imports the "mermaid" specifier,
 # which resolves to dist/mermaid.core.mjs. Remove this patch when the app moves to mermaid 12.
-diff --git a/node_modules/mermaid/dist/chunks/mermaid.core/chunk-PUDLZKDR.mjs b/node_modules/mermaid/dist/chunks/mermaid.core/chunk-PUDLZKDR.mjs
-index 09813bf..60e9ae5 100644
---- a/node_modules/mermaid/dist/chunks/mermaid.core/chunk-PUDLZKDR.mjs
-+++ b/node_modules/mermaid/dist/chunks/mermaid.core/chunk-PUDLZKDR.mjs
+diff --git a/node_modules/mermaid/dist/chunks/mermaid.core/chunk-JQJVKLGR.mjs b/node_modules/mermaid/dist/chunks/mermaid.core/chunk-JQJVKLGR.mjs
+index 72dab84..57966e3 100644
+--- a/node_modules/mermaid/dist/chunks/mermaid.core/chunk-JQJVKLGR.mjs
++++ b/node_modules/mermaid/dist/chunks/mermaid.core/chunk-JQJVKLGR.mjs
 @@ -2308,7 +2308,7 @@ var parser = (function() {
              break;
          }

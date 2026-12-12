@@ -171,6 +171,10 @@
     "builder-util-runtime": "^9.7.0",
     "cross-spawn": "7.1.2",
     "dompurify": "^3.4.17",
+    "eas-cli": {
+      "minimatch": "^5.1.8",
+      "nanoid": "^3.3.12"
+    },
     "expo": "57.0.30",
     "expo-router": "57.0.28",
     "fast-uri": "^3.1.7",
