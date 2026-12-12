@@ -148,6 +148,7 @@ export class PluginRegistry {
           clientSlashCommands: [],
           linkHandlers: [],
           attachmentSources: [],
+          attachmentActions: [],
           themes: [],
           timelineTransformers: [],
           timelineRenderers: [],

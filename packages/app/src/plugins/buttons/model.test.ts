@@ -36,6 +36,7 @@ function installation(): InstalledPlugin {
     clientSlashCommands: [],
     linkHandlers: [],
     attachmentSources: [],
+    attachmentActions: [],
     themes: [],
     timelineTransformers: [],
     timelineRenderers: [],

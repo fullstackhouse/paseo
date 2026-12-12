@@ -148,6 +148,7 @@ function plugin(onAgentSelect: AgentCommandItem["onSelect"]): InstalledPlugin {
     clientSlashCommands: [],
     linkHandlers: [],
     attachmentSources: [],
+    attachmentActions: [],
     themes: [],
     timelineTransformers: [],
     timelineRenderers: [],

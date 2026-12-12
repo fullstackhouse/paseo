@@ -3674,6 +3674,36 @@ export default function contribute(server: PluginServerContext) {
 
 Paseo owns the composer menu, search picker, selected pill, draft state, and submission. The `text` value is the complete snapshot sent to the agent. `icon` is a Lucide name or `{ svg }`; see [Icons](#icons).
 
+### Attachment actions {#attachment-actions}
+
+Use an attachment action when the menu entry needs your own UI instead of the search picker, for input Paseo must not see in a plain field, such as a password. Paseo mounts `Component` when the user picks the entry and unmounts it when you call `close()`. Draw your own `Modal`, and put what the agent should read into the message with `insertText`:
+
+```tsx
+import type { PluginAttachmentActionProps, PluginClientContext } from "@getpaseo/plugin/client";
+import { Modal } from "@getpaseo/plugin/client/ui";
+
+function AttachNote({ insertText, close }: PluginAttachmentActionProps) {
+  return (
+    <Modal title="Attach a note" open onOpenChange={(open) => !open && close()}>
+      {/* your form; on submit: */}
+      {/* insertText("[Note attached]\n"); close(); */}
+    </Modal>
+  );
+}
+
+export default function contribute(client: PluginClientContext) {
+  client.addAttachmentAction?.({
+    id: "note",
+    title: "Attach note",
+    icon: "StickyNote",
+    Component: AttachNote,
+  });
+  return () => {};
+}
+```
+
+`addAttachmentAction` is undefined on older apps. Check for it and fall back to a [composer item](#composer-items).
+
 ## Hosts and lifecycle
 
 Plugins are installed per daemon. When the same contribution exists on several connected hosts, Paseo shows one sidebar item and adds a host picker. The selected host supplies the bundle, Paseo API, RPC transport, and query cache. Calls never fall through to another host when the selected host is offline. A screen that shows every host itself leaves out the picker with [`hostPicker: false`](#screens-and-sidebar-items) and reaches the others with [`getPluginRpc`](#call-your-plugin-on-another-host).
