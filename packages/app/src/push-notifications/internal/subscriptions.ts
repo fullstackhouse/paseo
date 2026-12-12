@@ -60,10 +60,12 @@ export function startSubscription(input: StartPushNotificationsInput): () => voi
       return;
     }
     lastRegisteredSignature = signature;
+    // FSH: this build removes notifications on the daemon's silent push (background-task.native.ts).
+    const silentPush = { acceptsSilentPush: true };
     if (supportsPreferences) {
-      input.client.registerPushToken(token, preferences);
+      input.client.registerPushToken(token, preferences, silentPush);
     } else {
-      input.client.registerPushToken(token);
+      input.client.registerPushToken(token, undefined, silentPush);
     }
   };
 

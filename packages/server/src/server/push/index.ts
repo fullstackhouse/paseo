@@ -35,7 +35,12 @@ const LEGACY_PUSH_NOTIFICATION_PREFERENCES: NotificationPreferences = {
 };
 
 export interface PushNotifications {
-  renew(token: string, preferences?: NotificationPreferencesInput): void;
+  /** FSH: `acceptsSilentPush` is set by a registration and kept by a renewal that omits it. */
+  renew(
+    token: string,
+    preferences?: NotificationPreferencesInput,
+    acceptsSilentPush?: boolean,
+  ): void;
   revoke(token: string): void;
   send(payload: PushPayload, kind?: NotificationKind): Promise<void>;
 }
@@ -59,8 +64,8 @@ export function createPushNotifications(options: {
     ((tokens: string[], payload: PushPayload) => service.sendPush(tokens, payload));
 
   return {
-    renew(token, preferences) {
-      store.renewToken(token, preferences);
+    renew(token, preferences, acceptsSilentPush) {
+      store.renewToken(token, preferences, acceptsSilentPush);
     },
     revoke(token) {
       store.revokeToken(token);
@@ -70,6 +75,12 @@ export function createPushNotifications(options: {
       const fullTokens: string[] = [];
       const redactedTokens: string[] = [];
       for (const entry of subscriptions) {
+        // FSH: a silent push only removes notifications and carries no preview, so it goes to
+        // every token whose app build handles it, whatever the token's preferences.
+        if ("silent" in payload) {
+          if (entry.acceptsSilentPush === true) fullTokens.push(entry.token);
+          continue;
+        }
         const preferences =
           entry.preferences !== undefined
             ? normalizeNotificationPreferences(entry.preferences)

@@ -12,11 +12,15 @@ export interface PushTokenSubscription {
   token: string;
   expiresAt: number;
   preferences?: NotificationPreferences;
+  /** FSH: the app build that registered the token handles the daemon's silent push. */
+  acceptsSilentPush?: boolean;
 }
 
 interface StoredSubscriptionEntry {
   expiresAt: number;
   preferences?: NotificationPreferences;
+  // Older builds show a data-only push as an empty notification, so they never get one.
+  acceptsSilentPush?: boolean;
 }
 
 function areNotificationPreferencesEqual(
@@ -47,6 +51,7 @@ function parsePersistedSubscription(value: unknown): [string, StoredSubscription
     token?: unknown;
     expiresAt?: unknown;
     preferences?: unknown;
+    acceptsSilentPush?: unknown;
   };
   if (typeof candidate.token !== "string" || typeof candidate.expiresAt !== "string") {
     return null;
@@ -65,6 +70,7 @@ function parsePersistedSubscription(value: unknown): [string, StoredSubscription
     {
       expiresAt,
       ...(preferences !== undefined ? { preferences } : {}),
+      ...(candidate.acceptsSilentPush === true ? { acceptsSilentPush: true } : {}),
     },
   ];
 }
@@ -97,7 +103,12 @@ export class PushTokenStore {
     this.loadFromDisk();
   }
 
-  renewToken(token: string, preferences?: NotificationPreferencesInput): void {
+  /** `acceptsSilentPush` comes with a registration; a renewal without it keeps the stored value. */
+  renewToken(
+    token: string,
+    preferences?: NotificationPreferencesInput,
+    acceptsSilentPush?: boolean,
+  ): void {
     const normalized = token.trim();
     if (!normalized) return;
     const now = this.now();
@@ -118,10 +129,13 @@ export class PushTokenStore {
       normalizedPreferences !== undefined &&
       !areNotificationPreferencesEqual(current?.preferences, normalizedPreferences);
 
+    const accepts = acceptsSilentPush ?? current?.acceptsSilentPush ?? false;
+
     if (
       current !== undefined &&
       current.expiresAt - now > this.leaseMs / 2 &&
-      !preferencesChanged
+      !preferencesChanged &&
+      (current.acceptsSilentPush ?? false) === accepts
     ) {
       return;
     }
@@ -129,6 +143,7 @@ export class PushTokenStore {
     next.set(normalized, {
       expiresAt: now + this.leaseMs,
       ...(nextPreferences !== undefined ? { preferences: nextPreferences } : {}),
+      ...(accepts ? { acceptsSilentPush: true } : {}),
     });
     this.persist(next);
     this.subscriptions = next;
@@ -167,11 +182,14 @@ export class PushTokenStore {
       token,
       expiresAt: entry.expiresAt,
       ...(entry.preferences !== undefined ? { preferences: entry.preferences } : {}),
+      ...(entry.acceptsSilentPush ? { acceptsSilentPush: true } : {}),
     }));
   }
 
-  getActiveTokens(): string[] {
-    return this.getActiveSubscriptions().map((entry) => entry.token);
+  getActiveTokens(options: { silentPush?: boolean } = {}): string[] {
+    return this.getActiveSubscriptions()
+      .filter((entry) => !options.silentPush || entry.acceptsSilentPush === true)
+      .map((entry) => entry.token);
   }
 
   private loadFromDisk(): void {
@@ -227,6 +245,7 @@ export class PushTokenStore {
               token,
               expiresAt: new Date(entry.expiresAt).toISOString(),
               ...(entry.preferences !== undefined ? { preferences: entry.preferences } : {}),
+              ...(entry.acceptsSilentPush ? { acceptsSilentPush: true } : {}),
             })),
           },
           null,
