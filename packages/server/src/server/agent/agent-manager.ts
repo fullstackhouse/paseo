@@ -3955,10 +3955,14 @@ export class AgentManager {
     return close;
   }
 
+  /**
+   * `archived`: the agent is being archived, so it closes read. Events drained while closing (a
+   * canceled turn) can raise attention again after the caller cleared it.
+   */
   private async closeAgentRuntime(
     agentId: string,
     canClose?: () => boolean,
-    options?: { emitState?: boolean },
+    options?: { emitState?: boolean; archived?: boolean },
   ): Promise<ManagedAgentClosed | null> {
     const agent = this.requireAgent(agentId);
     this.logger.trace(
@@ -3983,6 +3987,7 @@ export class AgentManager {
     // close() drops the session's subscribers before the provider could report an empty list.
     this.clearProviderBackgroundWork(agentId);
     const closedAgent = await this.prepareAgentForClosure(agent, "agent closed");
+    if (options?.archived) closedAgent.attention = { requiresAttention: false };
 
     let persistError: unknown;
     try {
@@ -4091,6 +4096,10 @@ export class AgentManager {
       validateAgentId(agentId, "archiveAgent");
       throw new Error(`Unknown agent '${agentId}'`);
     }
+    // An archived agent no longer needs the user: announce and store it read from the start, so a
+    // close that fails later still leaves it read.
+    agent.attention = { requiresAttention: false };
+    this.clearedAttention.delete(agentId);
     if (agent.internal) {
       // Nothing about an internal agent is on disk, and archiving must not put
       // it there. Its final snapshot is kept in memory for a while (see
@@ -4102,7 +4111,7 @@ export class AgentManager {
         toStoredAgentRecord(agent, { title: agent.config.title ?? null, internal: true }),
         { archivedAt, updatedAt: archivedAt },
       );
-      await this.closeAgentRuntime(agentId);
+      await this.closeAgentRuntime(agentId, undefined, { archived: true });
       await this.deleteAgentState(agentId);
       this.retireInternalAgent({ record, lastMessage });
       await this.cascadeArchiveChildren(record);
@@ -4123,7 +4132,7 @@ export class AgentManager {
     const archivedRecord = await this.markRecordArchived(stored, requestedArchivedAt);
     const { archivedAt } = archivedRecord;
     agent.updatedAt = new Date(archivedRecord.updatedAt);
-    await this.closeAgentRuntime(agentId);
+    await this.closeAgentRuntime(agentId, undefined, { archived: true });
     await this.syncNativeArchiveState(stored.provider, stored.persistence, "archive");
     // The history and provider children stay: an archived chat reads them without its provider.
     this.paseoToolPolicies.delete(agentId);
