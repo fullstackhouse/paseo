@@ -20,6 +20,7 @@ import {
   type UserMessageItem,
 } from "@/types/stream";
 import { collapseTurns, doesHeadSupersedeReply, type TurnCollapse } from "./turn-collapse/model";
+import { isSubagentTaskNotification } from "@getpaseo/protocol/quiet-turn";
 import { createQuietTurnFold } from "./quiet-turns/model";
 import type { ReadingRowReplacements } from "./reading-anchor";
 
@@ -142,6 +143,7 @@ export function createStreamPresentation() {
 
   function presentRows(item: StreamItem): StreamItem[] {
     if (isAgentToolCallItem(item)) {
+      if (isSubagentTaskNotification(item.payload.data)) return [];
       const message = item.payload.data.agentMessage;
       if (message?.event === "message") {
         return [

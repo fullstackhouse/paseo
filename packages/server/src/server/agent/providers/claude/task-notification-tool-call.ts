@@ -428,6 +428,16 @@ export function readTaskNotificationToolUseIdFromHistoryRecord(record: unknown):
     : null;
 }
 
+/** FSH: the ids a persisted notification names, read like the tool-use id above (any form). */
+export function readTaskNotificationIdsFromHistoryRecord(
+  record: unknown,
+): { toolUseId: string | null; taskIds: string[] } | null {
+  const parsedRecord = TaskNotificationHistoryRecordSchema.safeParse(record);
+  if (!parsedRecord.success) return null;
+  const notification = parseTaskNotificationHistoryRecord(parsedRecord.data);
+  return notification ? { toolUseId: notification.toolUseId, taskIds: notification.taskIds } : null;
+}
+
 export function readTaskNotificationOutcomeFromHistoryRecord(
   record: unknown,
 ): TaskNotificationEnvelope | null {
