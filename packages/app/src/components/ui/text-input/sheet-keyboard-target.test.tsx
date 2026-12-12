@@ -33,7 +33,12 @@ vi.mock("@gorhom/bottom-sheet", () => ({ useBottomSheetInternal: () => sheet.con
 
 vi.mock("react-native", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react-native")>()),
-  findNodeHandle: (input: { node?: number } | null) => input?.node ?? null,
+  // Like React Native, it throws on anything that is not a native view.
+  findNodeHandle: (input: { node?: number } | null) => {
+    if (input && input.node === undefined)
+      throw new Error("Argument appears to not be a ReactComponent");
+    return input?.node ?? null;
+  },
   TextInput: { State: { currentlyFocusedInput: () => sheet.focused.current } },
 }));
 
@@ -46,7 +51,8 @@ function PasteField({ onFocus }: { onFocus: () => void }) {
 
 function RegisteredField({ register }: { register: (input: unknown) => void }) {
   React.useLayoutEffect(() => {
-    register({ node: PASTE_NODE });
+    // The paste input hands its ref over as an imperative handle around the native view.
+    register({ focus() {}, getNativeRef: () => ({ node: PASTE_NODE }) });
     return () => register(null);
   }, [register]);
   return null;

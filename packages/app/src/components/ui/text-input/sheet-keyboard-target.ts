@@ -19,7 +19,10 @@ export function useSheetKeyboardTarget(
   const register = useCallback(
     (input: unknown) => {
       if (!sheet) return;
-      const node = input ? findNodeHandle(input as TextInput) : null;
+      // The paste input's ref is an imperative handle; findNodeHandle throws on it, so use its view.
+      const handle = input as { getNativeRef?: () => unknown } | null;
+      const host = handle?.getNativeRef ? handle.getNativeRef() : handle;
+      const node = host ? findNodeHandle(host as TextInput) : null;
       const previous = nodeRef.current;
       if (previous !== null && previous !== node) {
         sheet.textInputNodesRef.current.delete(previous);
