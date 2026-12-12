@@ -100,6 +100,7 @@ function makePlugin(
     commandCenterItems: [],
     clientSlashCommands: [],
     attachmentSources: [],
+    attachmentActions: [],
     themes: [],
     chatFooterItems,
     timelineTransformers: [],

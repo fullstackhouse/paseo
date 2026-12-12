@@ -73,6 +73,7 @@ function installation(invoked: string[]): InstalledPlugin {
     clientSlashCommands: [],
     linkHandlers: [],
     attachmentSources: [],
+    attachmentActions: [],
     themes: [],
     timelineTransformers: [],
     timelineRenderers: [],

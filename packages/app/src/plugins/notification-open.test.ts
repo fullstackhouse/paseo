@@ -97,6 +97,7 @@ function makeInstalledPlugin(input: {
     commandCenterItems: [],
     clientSlashCommands: [],
     attachmentSources: [],
+    attachmentActions: [],
     themes: [],
     timelineTransformers: [],
     timelineRenderers: [],

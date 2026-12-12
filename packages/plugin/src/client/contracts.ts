@@ -8,6 +8,7 @@ import type { ZodType, input as ZodInput, output as ZodOutput } from "zod";
 import type { PluginFile } from "./file.js";
 import type { PluginPanelTargetParams, PluginWorkspaceLayout } from "./workspace-layout.js";
 import type {
+  PluginAttachmentActionContribution,
   PluginComposer,
   PluginComposerItemContribution,
   PluginComposerSelector,
@@ -660,6 +661,8 @@ export interface PluginClientContext extends PluginCommandCapabilities, PluginCl
   ): PluginButtonRegistration<PluginText>;
   addComposerPillItem(contribution: PluginComposerPillItemContribution<PluginText>): PluginCleanup;
   addAttachmentSource(contribution: PluginAttachmentSourceContribution<PluginText>): PluginCleanup;
+  /** Undefined on apps older than the export; check before calling and fall back to a composer item. */
+  addAttachmentAction?(contribution: PluginAttachmentActionContribution<PluginText>): PluginCleanup;
   addComposerItem(contribution: PluginComposerItemContribution): PluginCleanup;
   addNewWorkspaceItem(contribution: PluginNewWorkspaceItemContribution): PluginCleanup;
   addTheme(contribution: PluginThemeContribution<PluginText>): PluginCleanup;

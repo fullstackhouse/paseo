@@ -15,6 +15,7 @@ import type {
   PluginCommandCenterItemContribution as SDKPluginCommandCenterItemContribution,
   PluginClientSlashCommandContribution as SDKPluginClientSlashCommandContribution,
   PluginLinkHandlerContribution as SDKPluginLinkHandlerContribution,
+  PluginAttachmentActionContribution as SDKPluginAttachmentActionContribution,
   PluginComposerItemContribution,
   PluginNewWorkspaceItemContribution,
   PluginComposerPillContribution as SDKPluginComposerPillContribution,
@@ -40,6 +41,7 @@ import type { ComponentType } from "react";
 
 type PluginFilePanelContribution = SDKPluginFilePanelContribution<PluginText>;
 type PluginAttachmentSourceContribution = SDKPluginAttachmentSourceContribution<PluginText>;
+type PluginAttachmentActionContribution = SDKPluginAttachmentActionContribution<PluginText>;
 type PluginThemeContribution = SDKPluginThemeContribution<PluginText>;
 type PluginCommandCenterItemContribution =
   | SDKPluginCommandCenterItemContribution<PluginText>
@@ -118,6 +120,7 @@ export interface EvaluatedPlugin {
   clientSlashCommands: PluginClientSlashCommandContribution[];
   linkHandlers: PluginLinkHandlerContribution[];
   attachmentSources: PluginAttachmentSourceContribution[];
+  attachmentActions: PluginAttachmentActionContribution[];
   themes: PluginThemeContribution[];
   chatFooterItems: PluginChatFooterItemContribution[];
   timelineTransformers: PluginTimelineTransformerContribution[];
@@ -147,6 +150,7 @@ export interface InstalledPlugin extends EvaluatedPlugin {
 export type {
   PluginFilePanelContribution,
   PluginAttachmentSourceContribution,
+  PluginAttachmentActionContribution,
   PluginCommandCenterItemContribution,
   PluginClientSlashCommandContribution,
   PluginLinkHandlerContribution,

@@ -40,6 +40,7 @@ function plugin(input: {
     clientSlashCommands: [],
     linkHandlers: [],
     attachmentSources: [],
+    attachmentActions: [],
     themes: [],
     timelineTransformers: [
       {
