@@ -537,14 +537,7 @@
                 "type": "number"
               },
               "planApprovalModeId": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "type": ["string", "null"]
               }
             }
           }

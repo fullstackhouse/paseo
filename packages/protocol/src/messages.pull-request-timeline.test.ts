@@ -97,6 +97,22 @@ describe("pull request timeline message schemas", () => {
     });
   });
 
+  test("defaults a missing response payload", () => {
+    const parsed = PullRequestTimelineResponseSchema.parse({
+      type: "pull_request_timeline_response",
+    });
+
+    expect(parsed.payload).toEqual({
+      cwd: "",
+      prNumber: null,
+      items: [],
+      truncated: false,
+      error: null,
+      requestId: "",
+      githubFeaturesEnabled: true,
+    });
+  });
+
   test("normalizes unknown timeline item kinds to comments", () => {
     const parsed = PullRequestTimelineResponseSchema.parse({
       type: "pull_request_timeline_response",
