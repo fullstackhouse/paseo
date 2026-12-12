@@ -3094,11 +3094,17 @@ export class DaemonClientCore {
     });
   }
 
-  registerPushToken(token: string, preferences?: NotificationPreferences): void {
+  /** FSH `acceptsSilentPush`: this app build handles the daemon's silent (data-only) push. */
+  registerPushToken(
+    token: string,
+    preferences?: NotificationPreferences,
+    options: { acceptsSilentPush?: boolean } = {},
+  ): void {
     this.sendSessionMessage({
       type: "register_push_token",
       token,
       ...(preferences !== undefined ? { preferences } : {}),
+      ...(options.acceptsSilentPush ? { acceptsSilentPush: true } : {}),
     });
   }
 

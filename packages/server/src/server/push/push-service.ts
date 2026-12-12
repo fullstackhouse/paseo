@@ -1,18 +1,42 @@
 import type pino from "pino";
 
-export interface PushPayload {
-  title: string;
-  body: string;
-  data?: Record<string, unknown>;
-}
+/**
+ * An alert the device shows, or a silent push (no title, body or sound) that wakes the app's
+ * background notification task with `data` and shows nothing.
+ */
+export type PushPayload =
+  | { title: string; body: string; data?: Record<string, unknown>; tag?: string }
+  | { silent: true; data: Record<string, unknown> };
 
 interface ExpoPushMessage {
   to: string;
-  title: string;
-  body: string;
+  title?: string;
+  body?: string;
   data?: Record<string, unknown>;
   sound?: "default";
+  tag?: string;
   priority?: "default" | "normal" | "high";
+  contentAvailable?: boolean;
+}
+
+// Android delivers a message without title and body as an FCM data message. iOS needs
+// content-available to run the background task, and Apple requires normal priority (APNs 5) for
+// it; on Android, normal priority waits for the phone to leave Doze, which is soon enough.
+export function toExpoPushMessage(token: string, payload: PushPayload): ExpoPushMessage {
+  if ("silent" in payload) {
+    return { to: token, data: payload.data, priority: "normal", contentAvailable: true };
+  }
+  return {
+    to: token,
+    title: payload.title,
+    body: payload.body,
+    data: payload.data,
+    sound: "default",
+    // Expo defaults to "normal" priority on Android, which FCM holds back while the device
+    // dozes, so notifications arrive minutes late. iOS already defaults to "high".
+    priority: "high",
+    ...(payload.tag ? { tag: payload.tag } : {}),
+  };
 }
 
 interface ExpoPushTicket {
@@ -49,17 +73,7 @@ export class PushService {
       return;
     }
 
-    // Expo defaults to "normal" priority on Android, which FCM holds back while
-    // the device dozes, so notifications arrive minutes late. iOS already
-    // defaults to "high".
-    const messages: ExpoPushMessage[] = tokens.map((token) => ({
-      to: token,
-      title: payload.title,
-      body: payload.body,
-      data: payload.data,
-      sound: "default",
-      priority: "high",
-    }));
+    const messages = tokens.map((token) => toExpoPushMessage(token, payload));
 
     // Batch tokens (max 100 per request per Expo limits)
     const batches: ExpoPushMessage[][] = [];

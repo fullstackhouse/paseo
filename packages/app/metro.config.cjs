@@ -11,6 +11,7 @@ const isWebProfilingBuild = process.env.PASEO_WEB_PROFILING === "1";
 const fdroidModuleOverrides = {
   "expo-camera": path.resolve(appSrcRoot, "fdroid/expo-camera.tsx"),
   "expo-notifications": path.resolve(appSrcRoot, "fdroid/expo-notifications.ts"),
+  "expo-task-manager": path.resolve(appSrcRoot, "fdroid/expo-task-manager.ts"),
 };
 const customWebPlatform = (process.env.PASEO_WEB_PLATFORM ?? "")
   .trim()

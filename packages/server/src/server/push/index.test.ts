@@ -9,6 +9,7 @@ import {
 } from "@getpaseo/protocol/notification-preferences";
 
 import { createPushNotifications } from "./index.js";
+import { toExpoPushMessage } from "./push-service.js";
 
 function createLogger(): pino.Logger {
   const logger = {
@@ -160,5 +161,63 @@ describe("push notifications", () => {
       { kind: "plugin", pluginId: "muted-on-a" },
     );
     expect(deliveries).toEqual([["ExponentPushToken[phone-a]"], ["ExponentPushToken[phone-b]"]]);
+  });
+
+  test("silent pushes reach only app builds that registered for them", async () => {
+    const home = mkdtempSync(path.join(tmpdir(), "paseo-push-notifications-"));
+    homes.push(home);
+    const filePath = path.join(home, "push-tokens.json");
+    const deliveries: string[][] = [];
+    const options = {
+      logger: createLogger(),
+      filePath,
+      now: () => Date.parse("2026-08-10T00:00:00.000Z"),
+      deliver: async (tokens: string[]) => void deliveries.push(tokens),
+    };
+    const pushNotifications = createPushNotifications(options);
+
+    pushNotifications.renew("ExponentPushToken[old-app]");
+    pushNotifications.renew("ExponentPushToken[new-app]", undefined, true);
+    // An activity heartbeat renews without the flag and keeps it.
+    pushNotifications.renew("ExponentPushToken[new-app]");
+    await pushNotifications.send({ silent: true, data: { kind: "x" } });
+    await pushNotifications.send({ title: "Agent finished", body: "Done" });
+
+    expect(deliveries).toEqual([
+      ["ExponentPushToken[new-app]"],
+      ["ExponentPushToken[old-app]", "ExponentPushToken[new-app]"],
+    ]);
+
+    const reloaded: string[][] = [];
+    await createPushNotifications({
+      ...options,
+      deliver: async (tokens) => void reloaded.push(tokens),
+    }).send({ silent: true, data: { kind: "x" } });
+    expect(reloaded).toEqual([["ExponentPushToken[new-app]"]]);
+  });
+});
+
+describe("Expo push messages", () => {
+  test("an alert plays a sound and carries its tag", () => {
+    expect(
+      toExpoPushMessage("t", { title: "Agent finished", body: "Done", data: { a: 1 }, tag: "x" }),
+    ).toEqual({
+      to: "t",
+      title: "Agent finished",
+      body: "Done",
+      data: { a: 1 },
+      sound: "default",
+      priority: "high",
+      tag: "x",
+    });
+  });
+
+  test("a silent push has no text or sound and normal priority", () => {
+    expect(toExpoPushMessage("t", { silent: true, data: { a: 1 } })).toEqual({
+      to: "t",
+      data: { a: 1 },
+      priority: "normal",
+      contentAvailable: true,
+    });
   });
 });
