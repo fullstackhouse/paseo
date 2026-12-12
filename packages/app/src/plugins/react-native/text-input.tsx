@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { PastedFile } from "@mattermost/react-native-paste-input";
 
 import type { SheetAwareTextInput } from "@/components/ui/text-input/sheet-aware";
+import type * as SheetKeyboardTarget from "@/components/ui/text-input/sheet-keyboard-target";
 import { useOptionalToast } from "@/contexts/toast-api-context";
 import { normalizeNativePastedImages } from "@/composer/native-pasted-image";
 import { encodePluginImages, type PluginImage } from "./images";
@@ -43,11 +44,33 @@ export const TextInput = forwardRef<ElementRef<typeof SheetAwareTextInput>, Plug
       [fail, receive],
     );
 
+    // The paste input is not BottomSheetTextInput, so in a sheet it names itself the keyboard target.
+    const { useSheetKeyboardTarget } =
+      require("../../components/ui/text-input/sheet-keyboard-target") as typeof SheetKeyboardTarget;
+    const sheetTarget = useSheetKeyboardTarget(props.onFocus, props.onBlur);
+    const { register } = sheetTarget;
+    const setPasteRef = useCallback(
+      (input: ElementRef<typeof SheetAwareTextInput> | null) => {
+        register(input);
+        if (typeof ref === "function") ref(input);
+        else if (ref) ref.current = input;
+      },
+      [ref, register],
+    );
+
     if (onPasteImages) {
       const PasteInput = (
         require("@mattermost/react-native-paste-input") as typeof import("@mattermost/react-native-paste-input")
       ).default;
-      return <PasteInput {...props} ref={ref as never} onPaste={handlePaste} />;
+      return (
+        <PasteInput
+          {...props}
+          ref={setPasteRef as never}
+          onFocus={sheetTarget.onFocus}
+          onBlur={sheetTarget.onBlur}
+          onPaste={handlePaste}
+        />
+      );
     }
     const { SheetAwareTextInput } =
       require("../../components/ui/text-input/sheet-aware") as typeof import("../../components/ui/text-input/sheet-aware");

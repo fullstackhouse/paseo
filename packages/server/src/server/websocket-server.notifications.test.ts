@@ -93,7 +93,7 @@ class RecordingPushNotificationSender implements PushNotificationSender {
 
 function createServer(
   agentManagerOverrides?: Record<string, unknown>,
-  config: { snoozedPermission?: SnoozedPermissionBehavior } = {},
+  config: { snoozedPermission?: SnoozedPermissionBehavior; storedTitle?: string } = {},
 ) {
   const pushNotifications = new RecordingPushNotificationSender();
   const agentManager = {
@@ -101,6 +101,7 @@ function createServer(
     onStop: () => () => {},
     setAgentAttentionCallback: vi.fn(),
     getAgent: vi.fn(() => ({
+      config: { title: null },
       workspaceId: WORKSPACE_ID,
       attention: { requiresAttention: true },
       pendingPermissions: new Map(),
@@ -128,7 +129,9 @@ function createServer(
     createStub<pino.Logger>(createLogger()),
     "srv-test",
     createStub<AgentManager>(agentManager),
-    createStub<AgentStorage>({}),
+    createStub<AgentStorage>({
+      get: vi.fn(async () => (config.storedTitle ? { title: config.storedTitle } : null)),
+    }),
     createStub<DownloadTokenStore>({}),
     "/tmp/paseo-test",
     createStub<DaemonConfigStore>(daemonConfigStore),
@@ -372,6 +375,24 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
     expect(pushNotifications.sent).toEqual([]);
   });
 
+  it("titles push notifications with the agent's stored title", async () => {
+    const { server, pushNotifications } = createServer(
+      { getLastAssistantMessage: vi.fn(async () => "Changes are ready.") },
+      { storedTitle: "Fix tablet dashboard" },
+    );
+
+    await asInternals<WebSocketServerInternals>(server).broadcastAgentAttention({
+      agentId: "agent-1",
+      provider: "claude",
+      reason: "finished",
+      attentionTimestamp: new Date(),
+    });
+
+    expect(pushNotifications.sent).toMatchObject([
+      { title: "Fix tablet dashboard", body: "Changes are ready." },
+    ]);
+  });
+
   it("sends push notifications regardless of UI label presence", async () => {
     const getLastAssistantMessage = vi.fn(async () => "Done.");
     const { server, pushNotifications } = createServer({
@@ -550,6 +571,7 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
 
     const pendingPermission = () => ({
       getAgent: vi.fn(() => ({
+        config: { title: null },
         workspaceId: WORKSPACE_ID,
         attention: { requiresAttention: false },
         pendingPermissions: new Map([["perm-1", { id: "perm-1" }]]),
