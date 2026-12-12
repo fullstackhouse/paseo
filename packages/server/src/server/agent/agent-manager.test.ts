@@ -11795,15 +11795,21 @@ describe("archiving takes a pushed agent's notification back", () => {
     }
   }
 
-  async function setup(options: { finishTurnOnClose?: boolean } = {}) {
+  class FailingCloseSession extends TestAgentSession {
+    override async close(): Promise<void> {
+      throw new Error("provider would not shut down");
+    }
+  }
+
+  async function setup(options: { finishTurnOnClose?: boolean; failClose?: boolean } = {}) {
     const workdir = mkdtempSync(join(tmpdir(), "agent-manager-archive-push-"));
     const storage = new AgentStorage(join(workdir, "agents"), logger);
     let session: TestAgentSession | null = null;
     class Client extends TestAgentClient {
       override async createSession(config: AgentSessionConfig): Promise<AgentSession> {
-        session = options.finishTurnOnClose
-          ? new TurnOnCloseSession(config)
-          : new TestAgentSession(config);
+        if (options.finishTurnOnClose) session = new TurnOnCloseSession(config);
+        else if (options.failClose) session = new FailingCloseSession(config);
+        else session = new TestAgentSession(config);
         return session;
       }
     }
@@ -11842,6 +11848,13 @@ describe("archiving takes a pushed agent's notification back", () => {
     await manager.closeAgent(agentId);
     expect(removals()).toEqual([]);
     await manager.archiveSnapshot(agentId, new Date().toISOString());
+    expect(removals()).toHaveLength(1);
+    expect((await storage.get(agentId))?.requiresAttention).toBe(false);
+  });
+
+  test("an unread agent whose provider fails to close", async () => {
+    const { manager, storage, agentId, removals } = await setup({ failClose: true });
+    await expect(manager.archiveAgent(agentId)).rejects.toThrow("provider would not shut down");
     expect(removals()).toHaveLength(1);
     expect((await storage.get(agentId))?.requiresAttention).toBe(false);
   });

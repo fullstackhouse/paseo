@@ -2533,6 +2533,10 @@ export class AgentManager {
     requestedArchivedAt?: string,
   ): Promise<{ archivedAt: string }> {
     const agent = this.requireAgent(agentId);
+    // An archived agent no longer needs the user: announce and store it read from the start, so a
+    // close that fails later still leaves it read.
+    agent.attention = { requiresAttention: false };
+    this.clearedAttention.delete(agentId);
     if (agent.internal) {
       // Nothing about an internal agent is on disk, and archiving must not put
       // it there. Its final snapshot is kept in memory for a while (see

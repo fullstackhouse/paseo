@@ -393,6 +393,29 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
     ]);
   });
 
+  it("does not push an agent closed or archived while the push was prepared", async () => {
+    const agent = {
+      config: { title: null },
+      cwd: "/tmp/worktree",
+      workspaceId: WORKSPACE_ID,
+      lifecycle: "idle",
+      attention: { requiresAttention: true },
+      pendingPermissions: new Map(),
+    };
+    const { server, pushNotifications } = createServer({
+      getAgent: vi.fn().mockReturnValueOnce(agent).mockReturnValue(undefined),
+    });
+
+    await asInternals<WebSocketServerInternals>(server).broadcastAgentAttention({
+      agentId: "agent-1",
+      provider: "claude",
+      reason: "finished",
+      attentionTimestamp: new Date(),
+    });
+
+    expect(pushNotifications.sent).toEqual([]);
+  });
+
   it("sends push notifications regardless of UI label presence", async () => {
     const getLastAssistantMessage = vi.fn(async () => "Done.");
     const { server, pushNotifications } = createServer({
