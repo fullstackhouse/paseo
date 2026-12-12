@@ -23,7 +23,10 @@ export interface PinnedUsageWindow {
   /** The share shown, under the user's used/remaining preference. */
   percent: number;
   percentText: string;
-  /** When the window runs out at its current pace, or that it already has: "runs out Thu 14:20". */
+  /**
+   * When the window runs out at its current pace, or that it already has: "runs out Thu 14:20".
+   * Empty for a window not at risk, which only the Hosts menu shows.
+   */
   forecast: string;
   tone: UsageTone;
 }
@@ -104,15 +107,17 @@ function describe(entry: UsageReportEntry, windowLabel: string): string {
 }
 
 /**
- * The sidebar Usage item's summary: one group per account in card order, each with its pinned
- * windows in its report's order, but only the windows that already ran out or will run out before
- * they reset at their current pace. Accounts turned off or with nothing at risk are left out.
+ * The pinned usage summary: one group per account in card order, each with its pinned windows in
+ * its report's order. The sidebar Usage item (`atRiskOnly`, the default) keeps only the windows
+ * that already ran out or will run out before they reset at their current pace; the Hosts menu
+ * shows every pinned window. Accounts turned off or left with no window are left out.
  */
 export function resolvePinnedUsage(
   reports: readonly UsageReportEntry[],
   preferences: UsagePreferences,
   now: number,
   t: TFunction = i18n.t,
+  { atRiskOnly = true }: { atRiskOnly?: boolean } = {},
 ): PinnedUsageSource[] {
   const pins = effectiveUsagePins(preferences, reports);
   return usageReportsOn(reports, preferences).flatMap((entry) => {
@@ -124,20 +129,22 @@ export function resolvePinnedUsage(
         return [];
       }
       const pace = usagePace(window, forecastAt, now);
-      if (pace.kind !== "reached" && pace.kind !== "runsOut") return [];
+      const atRisk = pace.kind === "reached" || pace.kind === "runsOut";
       const forecast = formatPace(pace, now, t);
-      if (!forecast?.label) return [];
+      if (atRiskOnly && (!atRisk || !forecast?.label)) return [];
       const shortLabel = window.shortLabel ?? formatProviderUsageLabel(window.id, window.label, t);
+      const description = `${describe(entry, formatProviderUsageLabel(window.id, window.label, t))} ${formatDisplayPct(percent, preferences.displayAs, undefined, t)}`;
+      const forecastLabel = forecast?.label ?? "";
       return [
         {
           key: `${entry.id}/${window.id}`,
-          label: `${describe(entry, formatProviderUsageLabel(window.id, window.label, t))} ${formatDisplayPct(percent, preferences.displayAs, undefined, t)}, ${forecast.label}`,
+          label: forecastLabel === "" ? description : `${description}, ${forecastLabel}`,
           shortLabel,
           compactLabel: compactShortLabel(shortLabel),
           percent,
           percentText: formatPct(percent),
-          forecast: forecast.label,
-          tone: forecast.tone,
+          forecast: forecastLabel,
+          tone: forecast?.tone ?? window.tone ?? "default",
         },
       ];
     });

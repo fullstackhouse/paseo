@@ -398,6 +398,8 @@ function SidebarHostPicker({
       searchable
       desktopPlacement="top-start"
       desktopMinWidth={240}
+      // Rows carry usage limits and load beside the host name.
+      desktopMaxWidth={640}
       addHostTestID="sidebar-host-add"
       hostOptionTestID={sidebarHostOptionTestID}
     >

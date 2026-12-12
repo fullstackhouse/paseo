@@ -125,6 +125,34 @@ describe("resolvePinnedUsage", () => {
     expect(items[1]?.forecast).toBe("Limit reached");
   });
 
+  it("keeps every pinned window, at risk or not, for the Hosts menu", () => {
+    const pace = report({
+      sourceId: "claude",
+      sourceLabel: "Claude",
+      windows: [
+        { id: "five-hour", label: "Session", shortLabel: "5h", usedPct: 31, runsOutAt: null },
+        { id: "weekly", label: "Weekly", shortLabel: "wk", usedPct: 100, runsOutAt: null },
+      ],
+    });
+    const items = resolvePinnedUsage(
+      [pace],
+      preferences([
+        { sourceId: "claude", windowId: "five-hour" },
+        { sourceId: "claude", windowId: "weekly" },
+      ]),
+      NOW,
+      undefined,
+      { atRiskOnly: false },
+    ).flatMap((source) => source.windows);
+
+    expect(
+      items.map((item) => [item.compactLabel, item.percentText, item.forecast, item.tone]),
+    ).toEqual([
+      ["5h", "31%", "", "default"],
+      ["wk", "100%", "Limit reached", "danger"],
+    ]);
+  });
+
   it("defaults to source-wide pins collected from each account", () => {
     const work = report({
       sourceId: "claude",
