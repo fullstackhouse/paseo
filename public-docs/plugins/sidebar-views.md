@@ -57,7 +57,11 @@ function Workspaces({ navigation, theme }: PluginSidebarViewProps) {
   );
 }
 export default function contribute(client: PluginClientContext) {
-  return client.addSidebarView({ id: "workspaces", title: "My workspaces", Component: Workspaces });
+  return client.addSidebarView({
+    id: "workspaces",
+    title: "My workspaces",
+    Component: Workspaces,
+  });
 }
 ```
 
@@ -154,8 +158,9 @@ await paseo.terminals.ref(terminalRef).kill();
 
 `open()` takes optional `{ prompt, provider, model, mode }` to prefill New workspace in that
 project: the prompt goes in the composer and the provider, model and mode are selected. Nothing is
-sent; the user reviews and submits. Each call opens a fresh draft, which shows under Drafts in the
-sidebar until it is sent or discarded.
+sent; the user reviews and submits. Each prefilled call opens a fresh draft. One with a prompt
+shows under Drafts in the sidebar until it is sent or discarded; one with only a provider shows
+there once the user types in it.
 
 ```tsx
 paseo.projects.ref(projectRef).open({ prompt: "Fix the flaky login test", provider: "claude" });

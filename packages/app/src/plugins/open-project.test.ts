@@ -28,7 +28,11 @@ describe("buildPluginProjectRoute", () => {
   });
 
   it("puts the prompt in a fresh draft of the project's New workspace", () => {
-    const route = buildPluginProjectRoute({ ref, project, options: { prompt: "Fix the build" } });
+    const route = buildPluginProjectRoute({
+      ref,
+      project,
+      options: { prompt: "Fix the build" },
+    });
     const draftId = draftIdOf(route);
     expect(draftId).not.toBeNull();
     const draft = useDraftStore.getState().drafts[buildNewWorkspaceDraftKey(draftId ?? "")];
@@ -64,5 +68,44 @@ describe("buildPluginProjectRoute", () => {
     const first = draftIdOf(buildPluginProjectRoute({ ref, project, options }));
     const second = draftIdOf(buildPluginProjectRoute({ ref, project, options }));
     expect(first).not.toBe(second);
+  });
+
+  it("clears the setup of an earlier open that was left empty", () => {
+    const first =
+      draftIdOf(
+        buildPluginProjectRoute({
+          ref,
+          project,
+          options: { provider: "claude" },
+        }),
+      ) ?? "";
+    const typed =
+      draftIdOf(
+        buildPluginProjectRoute({
+          ref,
+          project,
+          options: { provider: "codex" },
+        }),
+      ) ?? "";
+    // The user writes in the second draft, so it shows under Drafts and keeps its setup.
+    const typedKey = buildNewWorkspaceDraftKey(typed);
+    useDraftStore.getState().saveDraftInput({
+      draftKey: typedKey,
+      draft: { text: "Hi", attachments: [] },
+    });
+
+    const third =
+      draftIdOf(
+        buildPluginProjectRoute({
+          ref,
+          project,
+          options: { provider: "claude" },
+        }),
+      ) ?? "";
+
+    const setups = useWorkspaceDraftSubmissionStore.getState().setupByDraftId;
+    expect(setups[first]).toBeUndefined();
+    expect(setups[typed]?.setup.provider).toBe("codex");
+    expect(setups[third]?.setup.provider).toBe("claude");
   });
 });

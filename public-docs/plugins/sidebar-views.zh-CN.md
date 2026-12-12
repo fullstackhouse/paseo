@@ -52,7 +52,11 @@ function Workspaces({ navigation, theme }: PluginSidebarViewProps) {
   );
 }
 export default function contribute(client: PluginClientContext) {
-  return client.addSidebarView({ id: "workspaces", title: "My workspaces", Component: Workspaces });
+  return client.addSidebarView({
+    id: "workspaces",
+    title: "My workspaces",
+    Component: Workspaces,
+  });
 }
 ```
 
@@ -115,7 +119,7 @@ paseo.terminals.ref(terminalRef).focus();
 await paseo.terminals.ref(terminalRef).kill();
 ```
 
-`open()` 接受可选的 `{ prompt, provider, model, mode }`，用于预填该项目的新建工作区：提示词填入输入框，并选中对应的提供方、模型和模式。不会自动发送，由用户确认后提交。每次调用都会打开一个新草稿，在发送或丢弃之前显示在侧边栏的草稿中。
+`open()` 接受可选的 `{ prompt, provider, model, mode }`，用于预填该项目的新建工作区：提示词填入输入框，并选中对应的提供方、模型和模式。不会自动发送，由用户确认后提交。每次带预填的调用都会打开一个新草稿。带提示词的草稿在发送或丢弃之前显示在侧边栏的草稿中；只指定提供方的草稿在用户输入内容后才会显示在那里。
 
 ```tsx
 paseo.projects.ref(projectRef).open({ prompt: "Fix the flaky login test", provider: "claude" });
