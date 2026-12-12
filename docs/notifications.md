@@ -56,6 +56,25 @@ An arbitrary Activity launch with data extras does not exercise Expo's FCM path.
 Foreground pushes remain in Notification Center without a banner or sound.
 This preserves notifications sent with stale presence information.
 
+## Removing read notifications
+
+Once an agent the daemon pushed about is read, answered, sent a new turn or
+removed on any client, the daemon sends a silent push
+(`buildAgentAttentionClearedPushData`: no title, body or sound). The app's
+`expo-task-manager` task, defined at module scope from `index.ts`, removes that
+agent's attention notifications. Plugin notifications naming the agent stay.
+
+- Android delivers the data message unless the app was force-stopped.
+- iOS treats it as a hint: throttled to a few per hour, never delivered to an
+  app swiped away. A reliable iOS path needs a Notification Service Extension
+  with Apple's filtering entitlement.
+- The daemon tracks pushed agents in memory, so a daemon restart forgets them.
+- A running app also removes them when it sees an agent go from needing you to
+  not. It skips agents first loaded after a cold start, because that snapshot
+  can't tell an old read from a newer push.
+- F-Droid builds have no push: `expo-task-manager` is stubbed and unlinked
+  there, like `expo-notifications`.
+
 ## Startup and verification
 
 Wait for the root navigator, host registry, remembered selection, and startup

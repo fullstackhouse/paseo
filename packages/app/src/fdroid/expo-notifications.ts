@@ -40,3 +40,15 @@ export async function getLastNotificationResponseAsync() {
 }
 
 export function clearLastNotificationResponse(): void {}
+
+export const BackgroundNotificationTaskResult = { NewData: 0, NoData: 1, Failed: 2 } as const;
+
+export async function registerTaskAsync() {
+  return null;
+}
+
+export async function getPresentedNotificationsAsync() {
+  return [];
+}
+
+export async function dismissNotificationAsync(): Promise<void> {}
