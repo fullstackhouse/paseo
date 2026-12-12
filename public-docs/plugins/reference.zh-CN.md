@@ -2665,7 +2665,7 @@ export function watch(serverId: string, onAsks: (asks: unknown) => void) {
 `forkAgentInNewWorkspace` 为一个智能体打开 **Fork in a new workspace**，和它回合下方的 Fork 按钮一样：
 附上智能体的聊天记录，并把你的 `prompt` 放进输入框。用户在那里选择主机、项目和智能体，所以工作可以转到
 另一台主机；在用户提交之前不会启动任何东西。新智能体启动后，`onStarted` 会带着它的主机、工作区和智能体 ID
-运行：
+运行。智能体在你插件自己的主机上时，可以省略 `serverId`：
 
 ```ts
 import { forkAgentInNewWorkspace } from "@getpaseo/plugin/client";

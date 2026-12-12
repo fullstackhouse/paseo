@@ -3337,7 +3337,7 @@ source: plugin IDs are only unique within one daemon. Treat what it returns as d
 its turns does: the agent's chat history is attached and your `prompt` is in the composer. The user
 picks the host, project and agent there, so the work can move to another host, and nothing starts
 until they submit. `onStarted` runs once the new agent has started, with its host, workspace and
-agent IDs:
+agent IDs. Leave out `serverId` for an agent on your plugin's own host:
 
 ```ts
 import { forkAgentInNewWorkspace } from "@getpaseo/plugin/client";

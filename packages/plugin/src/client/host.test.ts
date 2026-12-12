@@ -150,7 +150,10 @@ describe("forking an agent from a plugin", () => {
     expectTypeOf<NonNullable<Fork>>().returns.toEqualTypeOf<Promise<void>>();
   });
 
-  it("names the agent by host and reports where the new agent started", () => {
+  it("names the agent by host, defaulting to the plugin's own, and reports where it started", () => {
+    expectTypeOf<pluginClient.PluginAgentForkInput["serverId"]>().toEqualTypeOf<
+      string | undefined
+    >();
     type Started = Parameters<NonNullable<pluginClient.PluginAgentForkInput["onStarted"]>>[0];
     expectTypeOf<Started>().toEqualTypeOf<{
       serverId: string;

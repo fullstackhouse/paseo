@@ -196,8 +196,8 @@ export declare const getPluginRpc: ((serverId: string) => PluginRpcClient) | und
 
 /** The agent to fork, and what Fork in a new workspace starts with. */
 export interface PluginAgentForkInput {
-  /** The host that runs the agent. */
-  serverId: string;
+  /** The host that runs the agent; your plugin's own host when left out. */
+  serverId?: string;
   agentId: string;
   /** Text put in the composer, under the agent's chat history. */
   prompt?: string;

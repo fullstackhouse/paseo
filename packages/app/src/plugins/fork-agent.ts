@@ -10,7 +10,9 @@ import { useSessionStore } from "@/stores/session-store";
  * A plugin's `forkAgentInNewWorkspace`: opens Fork in a new workspace for an agent on the host
  * that runs it, as the turn footer's Fork does. The user picks the host, project and agent there.
  */
-export async function forkPluginAgentInNewWorkspace(input: PluginAgentForkInput): Promise<void> {
+export async function forkPluginAgentInNewWorkspace(
+  input: PluginAgentForkInput & { serverId: string },
+): Promise<void> {
   const { serverId, agentId, onStarted } = input;
   const session = useSessionStore.getState().sessions[serverId];
   if (!session?.client) throw new Error(i18n.t("workspace.terminal.hostDisconnected"));
