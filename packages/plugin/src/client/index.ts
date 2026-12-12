@@ -22,6 +22,7 @@ export type {
   PluginSidebarItemProps,
   PluginSidebarViewController,
   PluginSidebarViewProps,
+  PluginProjectOpenOptions,
   PluginSidebarViewContribution,
   PluginSidebarItemContribution,
   PluginComposerPillItemProps,

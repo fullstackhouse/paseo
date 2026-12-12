@@ -4,8 +4,8 @@ import { i18n } from "@/i18n/i18next";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { usePanelStore } from "@/stores/panel-store";
-import { buildNewWorkspaceRoute } from "@/utils/host-routes";
 import { createPluginHosts } from "../hosts";
+import { buildPluginProjectRoute } from "../open-project";
 import type { InstalledPlugin } from "../types";
 import { createPluginClientStateSource } from "./source";
 
@@ -50,18 +50,11 @@ export function getPluginClientApi(plugin: InstalledPlugin): InstallationApi {
           target: { kind: "terminal", terminalId: ref.id },
         });
       },
-      openProject(ref) {
+      openProject(ref, options) {
         const project = state.getProject(ref);
         if (!project) throw new Error(i18n.t("sidebar.view.projectUnavailable"));
         usePanelStore.getState().showMobileAgent();
-        router.push(
-          buildNewWorkspaceRoute({
-            serverId: ref.hostId,
-            projectId: ref.id,
-            sourceDirectory: project.rootPath,
-            displayName: project.displayName,
-          }),
-        );
+        router.push(buildPluginProjectRoute({ ref, project, options }));
       },
     },
   });
