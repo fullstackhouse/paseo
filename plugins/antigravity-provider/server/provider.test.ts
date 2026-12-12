@@ -407,7 +407,9 @@ it("publishes Antigravity skills separately from built-in commands", async () =>
           (event) => event.type === "session.commands" || event.type === "request.failed",
         ),
       )
-      .toMatchObject({ type: "session.commands" });
+      .toBeDefined();
+    // A failed open shows its error in full; toMatchObject's diff would hide it.
+    expect(events.filter((event) => event.type === "request.failed")).toEqual([]);
     await expect
       .poll(() => events.find((event) => event.type === "session.commands")?.commands)
       .toEqual([
