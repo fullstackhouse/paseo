@@ -514,6 +514,10 @@ provider history, which has no turn IDs, origins or flags of ours.
   a person did.
 - **Ask changes** are matched by tool name (`ask_create`, `ask_update`, `ask_resolve`), the one part
   of the call every provider's history keeps. `ask_list` doesn't count.
+- **A Claude subagent's report** that wakes the agent is kept as a `task_notification` row with
+  `metadata.subagentTask`, live and on replay. The app draws no row for it, since the subagent
+  track shows the report, but the rule needs it: without it the reply opens its own turn and can't
+  fold.
 - **The instruction** travels inside the envelope, so it reaches every provider. Background task
   notifications come from Claude Code itself, so their rule is in Claude's system prompt.
 - **Unread state** is put back when the turn ends, because starting a prompted turn clears it. A

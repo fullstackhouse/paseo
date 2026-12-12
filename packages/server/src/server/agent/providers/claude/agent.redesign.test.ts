@@ -1,3 +1,4 @@
+import { isSubagentTaskNotification } from "@getpaseo/protocol/quiet-turn";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Logger } from "pino";
 
@@ -1489,6 +1490,90 @@ test("Claude waking up after a helper finishes gets an autonomous turn that its 
   expect(events.filter((event) => event.type === "turn_started")).toHaveLength(1);
   expect(events.filter((event) => event.type === "turn_completed")).toHaveLength(1);
 
+  await session.close();
+});
+
+test("a subagent's report that wakes Claude opens the turn its reply belongs to, as a hidden row", async () => {
+  const session = await createSession();
+  const internal: SessionStateInternals = asInternals(session);
+  const queryMock = createPendingQueryMock();
+  const events: AgentStreamEvent[] = [];
+  session.subscribe((event) => events.push(event));
+
+  await internal.routeSdkMessageFromPump(helperTaskStarted, queryMock);
+  await internal.routeSdkMessageFromPump(helperCompleted, queryMock);
+  await internal.routeSdkMessageFromPump(claudeTurnInit(), queryMock);
+  await internal.routeSdkMessageFromPump(unboundTextDelta("[no update]"), queryMock);
+  await internal.routeSdkMessageFromPump(successResult(), queryMock);
+
+  // Without the row the reply opens its turn, and a no-update reply can't fold.
+  const rows = events.flatMap((event) => (event.type === "timeline" ? [event] : []));
+  const wake = rows.find(
+    (event) => event.item.type === "tool_call" && event.item.name === "task_notification",
+  );
+  const reply = rows.find((event) => event.item.type === "assistant_message");
+  expect(wake && wake.item.type === "tool_call" && isSubagentTaskNotification(wake.item)).toBe(
+    true,
+  );
+  expect(wake?.turnId).toEqual(expect.stringMatching(/^autonomous-turn-/));
+  expect(reply?.turnId).toBe(wake?.turnId);
+
+  await session.close();
+});
+
+function taskNotificationRows(events: AgentStreamEvent[]): AgentTimelineItem[] {
+  return events.flatMap((event) =>
+    event.type === "timeline" &&
+    event.item.type === "tool_call" &&
+    event.item.name === "task_notification"
+      ? [event.item]
+      : [],
+  );
+}
+
+test("a subagent's report queued as a user message also opens its wake turn as a hidden row", async () => {
+  const session = await createSession();
+  const internal: SessionStateInternals = asInternals(session);
+  const queryMock = createPendingQueryMock();
+  const events: AgentStreamEvent[] = [];
+  session.subscribe((event) => events.push(event));
+
+  await internal.routeSdkMessageFromPump(helperTaskStarted, queryMock);
+  await internal.routeSdkMessageFromPump(
+    {
+      type: "user",
+      parent_tool_use_id: null,
+      uuid: "uuid-helper-report",
+      session_id: "sess-1",
+      message: {
+        role: "user",
+        content:
+          "<task-notification>\n<task-id>helper-task</task-id>\n<tool-use-id>toolu_helper</tool-use-id>\n<status>completed</status>\n<summary>Background helper finished</summary>\n</task-notification>",
+      },
+    },
+    queryMock,
+  );
+
+  expect(taskNotificationRows(events).map(isSubagentTaskNotification)).toEqual([true]);
+  await session.close();
+});
+
+test("a subagent's report that arrives mid-turn leaves no row in the parent chat", async () => {
+  sdkQueryFactory.mockImplementation(() => createPendingQueryMock());
+  const session = await createSession();
+  const internal: SessionStateInternals = asInternals(session);
+  const queryMock = createPendingQueryMock();
+  const events: AgentStreamEvent[] = [];
+  session.subscribe((event) => events.push(event));
+
+  await session.startTurn("hello");
+  await internal.routeSdkMessageFromPump(claudeTurnInit(), queryMock);
+  // A foreground subagent finishing inside the turn that started it wakes nothing.
+  await internal.routeSdkMessageFromPump(helperTaskStarted, queryMock);
+  await internal.routeSdkMessageFromPump(helperCompleted, queryMock);
+  await internal.routeSdkMessageFromPump(successResult(), queryMock);
+
+  expect(taskNotificationRows(events)).toEqual([]);
   await session.close();
 });
 

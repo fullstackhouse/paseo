@@ -41,7 +41,6 @@ import {
 import {
   mapTaskNotificationSystemRecordToToolCall,
   mapTaskNotificationUserContentToToolCall,
-  readTaskNotificationToolUseIdFromHistoryRecord,
   readTaskNotificationFromHistoryRecord,
 } from "./task-notification-tool-call.js";
 import { isClaudeInterruptPlaceholderText } from "./interrupt-placeholder.js";
@@ -180,7 +179,10 @@ import { withTimeout } from "../../../../utils/promise-timeout.js";
 import { terminateWithTreeKill } from "../../../../utils/tree-kill.js";
 import { execCommand } from "../../../../utils/spawn.js";
 import { composeSystemPromptParts } from "../../system-prompt.js";
-import { NO_UPDATE_TASK_INSTRUCTION } from "@getpaseo/protocol/quiet-turn";
+import {
+  markSubagentTaskNotification,
+  NO_UPDATE_TASK_INSTRUCTION,
+} from "@getpaseo/protocol/quiet-turn";
 
 const fsPromises = promises;
 const CLAUDE_SETTING_SOURCES: NonNullable<ClaudeOptions["settingSources"]> = [
@@ -377,6 +379,8 @@ interface ClaudeReplayOwnership {
   toolOwners: ReadonlyMap<string, string>;
   /** The parent's Task calls, keyed by tool-call id, so their cards replay labeled as they were live. */
   subagentToolCalls: ReadonlyMap<string, ClaudeSubagentCardFacts>;
+  /** Claude's task ids for restored subagents; a SendMessage reply reports under the same one. */
+  subagentTaskIds: ReadonlySet<string>;
 }
 
 interface ClaudeSubagentCardFacts {
@@ -5453,14 +5457,14 @@ class ClaudeAgentSession implements AgentSession {
     // The task protocol owns provider-subagent identity. Workflow launch results arrive before
     // their terminal notification and clear toolUseCache, so the cache is only a fallback for
     // older Claude streams which do not announce tasks.
-    if (
+    const isSubagentTask =
       this.taskProtocolSource.isDeclaredTask(message.task_id) ||
-      isClaudeSubagentToolName(cachedTool?.name)
-    ) {
-      return;
-    }
-    const taskNotificationItem = mapTaskNotificationSystemRecordToToolCall(message);
+      isClaudeSubagentToolName(cachedTool?.name);
     const ownerSubagentId = this.taskProtocolSource.resolveTaskOwner(message.task_id, taskUseId);
+    if (isSubagentTask && !this.subagentReportWakesMainSession(ownerSubagentId)) return;
+    const mapped = mapTaskNotificationSystemRecordToToolCall(message);
+    const taskNotificationItem =
+      mapped && isSubagentTask ? markSubagentTaskNotification(mapped) : mapped;
     if (taskNotificationItem && ownerSubagentId) {
       events.push({
         type: "provider_subagent",
@@ -5525,6 +5529,14 @@ class ClaudeAgentSession implements AgentSession {
     }
   }
 
+  /**
+   * A subagent's report shows on its card. The parent chat keeps it only when it wakes an idle main
+   * session, as the hidden row a no-update reply to it folds under; mid-turn it wakes nothing.
+   */
+  private subagentReportWakesMainSession(ownerSubagentId: string | undefined): boolean {
+    return !ownerSubagentId && !this.activeForegroundTurnId && !this.autonomousTurn;
+  }
+
   private appendUserTaskNotificationEvent(
     item: Extract<AgentTimelineItem, { type: "tool_call" }>,
     events: AgentStreamEvent[],
@@ -5532,10 +5544,11 @@ class ClaudeAgentSession implements AgentSession {
     const taskId = typeof item.metadata?.taskId === "string" ? item.metadata.taskId : undefined;
     const toolUseId =
       typeof item.metadata?.toolUseId === "string" ? item.metadata.toolUseId : undefined;
-    if (taskId && this.taskProtocolSource.isDeclaredTask(taskId)) return;
+    const isSubagentTask = taskId !== undefined && this.taskProtocolSource.isDeclaredTask(taskId);
     const ownerSubagentId = taskId
       ? this.taskProtocolSource.resolveTaskOwner(taskId, toolUseId)
       : undefined;
+    if (isSubagentTask && !this.subagentReportWakesMainSession(ownerSubagentId)) return;
     if (ownerSubagentId) {
       events.push({
         type: "provider_subagent",
@@ -5544,7 +5557,11 @@ class ClaudeAgentSession implements AgentSession {
       });
       return;
     }
-    events.push({ type: "timeline", item, provider: "claude" });
+    events.push({
+      type: "timeline",
+      item: isSubagentTask ? markSubagentTaskNotification(item) : item,
+      provider: "claude",
+    });
   }
 
   private async appendUserContentArrayEvents(
@@ -6146,6 +6163,7 @@ class ClaudeAgentSession implements AgentSession {
       restoredIds: restoredProviderSubagentIds,
       toolOwners: subagentReplay.toolOwners,
       subagentToolCalls: parentFacts.toolCalls,
+      subagentTaskIds: new Set(subagentReplay.restored.map(({ taskId }) => taskId)),
     };
     if (observations.length === 0) return replay;
 
@@ -6168,15 +6186,8 @@ class ClaudeAgentSession implements AgentSession {
     if (entry.isSidechain) {
       return;
     }
-    const notificationToolUseId = readTaskNotificationToolUseIdFromHistoryRecord(entry);
-    if (notificationToolUseId && replay.restoredIds.has(notificationToolUseId)) {
-      return;
-    }
-
+    const { isSubagentTask, notificationOwner } = routeReplayedNotification(entry, replay);
     const historyTimestamp = normalizeProviderReplayTimestamp(entry.timestamp);
-    const notificationOwner = notificationToolUseId
-      ? replay.toolOwners.get(notificationToolUseId)
-      : undefined;
     if (notificationOwner) {
       for (const item of await this.convertHistoryEntry(entry)) {
         this.persistedProviderSubagentEvents.push({
@@ -6196,7 +6207,9 @@ class ClaudeAgentSession implements AgentSession {
     const items = [
       ...(taskSnapshot ? [taskSnapshot] : []),
       ...(await this.convertHistoryEntry(entry)).map((item) =>
-        labelReplayedSubagentCard(item, replay.subagentToolCalls),
+        isSubagentTask && item.type === "tool_call"
+          ? markSubagentTaskNotification(item)
+          : labelReplayedSubagentCard(item, replay.subagentToolCalls),
       ),
     ];
     const isVisibleUserEntry =
@@ -6975,6 +6988,25 @@ function buildClaudeSubagentCardDetail(
     log: "",
     actions: [],
   };
+}
+
+/**
+ * A restored subagent's report stays in the parent chat, marked so the app hides it; a report from
+ * a job a subagent started belongs in that subagent's chat.
+ */
+function routeReplayedNotification(
+  entry: ClaudeHistoryEntry,
+  replay: ClaudeReplayOwnership,
+): { isSubagentTask: boolean; notificationOwner: string | undefined } {
+  const notification = readTaskNotificationFromHistoryRecord(entry);
+  if (!notification) return { isSubagentTask: false, notificationOwner: undefined };
+  const { toolUseId, taskId } = notification;
+  const isSubagentTask =
+    (toolUseId !== null && replay.restoredIds.has(toolUseId)) ||
+    (taskId !== null && replay.subagentTaskIds.has(taskId));
+  const notificationOwner =
+    toolUseId && !isSubagentTask ? replay.toolOwners.get(toolUseId) : undefined;
+  return { isSubagentTask, notificationOwner };
 }
 
 /**

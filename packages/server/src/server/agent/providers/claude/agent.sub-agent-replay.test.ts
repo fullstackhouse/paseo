@@ -1,3 +1,4 @@
+import { isSubagentTaskNotification } from "@getpaseo/protocol/quiet-turn";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -7,7 +8,7 @@ import { generateReplayCorpus, generateWorkflowReplayCorpus } from "./replay-mem
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { createTestLogger } from "../../../../test-utils/test-logger.js";
-import type { AgentStreamEvent } from "../../agent-sdk-types.js";
+import type { AgentStreamEvent, AgentTimelineItem } from "../../agent-sdk-types.js";
 import { streamSession } from "../test-utils/session-stream-adapter.js";
 import { ClaudeAgentClient } from "./agent.js";
 import { claudeProjectDirSync } from "./project-dir.js";
@@ -23,6 +24,16 @@ const TOOL_USE_ID = "toolu_01DgLoPMW9";
 const AGENT_ID = "a1730a6215e1f5cf6";
 const WORKFLOW_TOOL_USE_ID = "toolu_01XskpjeASyuFyXC5qsLHYps";
 const WORKFLOW_RUN_ID = "wf_4a0af4f7-f56";
+
+function taskNotificationRows(events: AgentStreamEvent[]): AgentTimelineItem[] {
+  return events.flatMap((event) =>
+    event.type === "timeline" &&
+    event.item.type === "tool_call" &&
+    event.item.name === "task_notification"
+      ? [event.item]
+      : [],
+  );
+}
 
 function parentEntry(content: unknown): string {
   return JSON.stringify({
@@ -648,6 +659,18 @@ describe("ClaudeAgentSession persisted subagent replay", () => {
       );
     }
 
+    test("keeps a continued subagent's report in the parent chat as a hidden row", async () => {
+      // SendMessage resumes a subagent under its own task id; the report names the SendMessage call.
+      const report = taskNotification("completed").replace(TOOL_USE_ID, "toolu_send_message");
+      writeSession({
+        parentLines: [...backgroundLaunch(), report],
+        meta: JSON.stringify({ toolUseId: TOOL_USE_ID }),
+        sidechainLines: [sidechainEntry({ stopReason: "end_turn" })],
+      });
+      const reports = taskNotificationRows(await replayEvents());
+      expect(reports.map(isSubagentTaskNotification)).toEqual([true]);
+    });
+
     test("prefers a stopped notification over the child's end_turn", async () => {
       writeSession({
         parentLines: [...backgroundLaunch(), taskNotification("stopped")],
@@ -1045,7 +1068,15 @@ describe("ClaudeAgentSession persisted subagent replay", () => {
       replayed
         .filter((event) => event.type === "timeline")
         .map((event) => event.item)
-        .filter((item) => item.type === "tool_call" && item.name === "task_notification"),
+        .filter((item) => item.type === "tool_call" && item.name === "task_notification")
+        .map((item) => isSubagentTaskNotification(item)),
+    ).toContainEqual(true);
+    expect(
+      replayed
+        .filter((event) => event.type === "timeline")
+        .map((event) => event.item)
+        .filter((item) => item.type === "tool_call" && item.name === "task_notification")
+        .filter((item) => !isSubagentTaskNotification(item)),
     ).toEqual([]);
   });
 
@@ -1128,7 +1159,15 @@ describe("ClaudeAgentSession persisted subagent replay", () => {
       replayed
         .filter((event) => event.type === "timeline")
         .map((event) => event.item)
-        .filter((item) => item.type === "tool_call" && item.name === "task_notification"),
+        .filter((item) => item.type === "tool_call" && item.name === "task_notification")
+        .map((item) => isSubagentTaskNotification(item)),
+    ).toContainEqual(true);
+    expect(
+      replayed
+        .filter((event) => event.type === "timeline")
+        .map((event) => event.item)
+        .filter((item) => item.type === "tool_call" && item.name === "task_notification")
+        .filter((item) => !isSubagentTaskNotification(item)),
     ).toEqual([]);
   });
 

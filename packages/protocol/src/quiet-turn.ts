@@ -12,6 +12,23 @@ export const NO_UPDATE_INSTRUCTION = `This is an automated message. If it change
 /** The same rule for background task notifications, which the provider writes itself. */
 export const NO_UPDATE_TASK_INSTRUCTION = `When only a background task notification woke you, and it changes nothing the user needs to know, make your whole reply exactly ${NO_UPDATE_REPLY}: Paseo folds that turn and keeps your previous answer visible, so don't repeat it. If something changed, reply with only what is new. Never use it when the user or another agent wrote to you in that turn, when you changed an ask, or when something failed.`;
 
+/**
+ * A provider subagent's report that woke the main session. Its card in the subagent track already
+ * shows it, so the app draws no row; the row exists so a no-update reply to it folds.
+ */
+export function markSubagentTaskNotification<Item extends { metadata?: Record<string, unknown> }>(
+  item: Item,
+): Item {
+  return { ...item, metadata: { ...item.metadata, subagentTask: true } };
+}
+
+export function isSubagentTaskNotification(item: {
+  name?: string;
+  metadata?: Record<string, unknown>;
+}): boolean {
+  return item.name === "task_notification" && item.metadata?.subagentTask === true;
+}
+
 /** The parts of a timeline item the rule reads. Stored items and the app's rows both fit. */
 export interface QuietTurnItem {
   type: string;
