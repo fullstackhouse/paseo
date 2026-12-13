@@ -4,6 +4,7 @@ import {
   askIdOf,
   callAgentTool,
   connectAttentionClient,
+  approveAttentionPluginsInUi,
   installAttentionPlugins,
   removeAttentionPlugins,
   type AttentionDaemonClient,
@@ -17,7 +18,6 @@ import {
 } from "../support/helpers/fake-github";
 import { startIsolatedHostDaemon } from "../support/helpers/isolated-host-daemon";
 import { gotoWorkspace } from "../support/helpers/launcher";
-import { approveClientPluginsInUi } from "../support/helpers/plugin-execution-approval";
 import { seedMockAgentWorkspace, type MockAgentWorkspace } from "../support/helpers/mock-agent";
 import { seedWorkspace } from "../support/helpers/seed-client";
 import { getServerId } from "../support/helpers/server-id";
@@ -34,8 +34,6 @@ test.describe.configure({ mode: "serial", timeout: 240_000 });
 
 let client: AttentionDaemonClient;
 let pluginsEnabledBefore: boolean | undefined;
-// The display menu sits under the client plugins' approval prompt until they are allowed.
-const ATTENTION_PLUGIN_IDS = ["paseo-status", "paseo-asks", "paseo-prs"];
 
 test.beforeAll(async () => {
   // The first run on a machine clones and prepares the pinned plugins; later runs reuse them.
@@ -98,7 +96,7 @@ test("an agent whose only ask waits on a requested review reads Blocked, not wai
     await callAgentTool("paseo-asks", agent, "ask_update", { id: askId, status: "in_progress" });
 
     await gotoAppShell(page);
-    await approveClientPluginsInUi(page, ATTENTION_PLUGIN_IDS);
+    await approveAttentionPluginsInUi(page);
     await waitForSidebarHydration(page);
     await expect(workspaceRow(page, agent.workspaceId)).toBeVisible({ timeout: 30_000 });
     await selectSidebarStatusGrouping(page);
@@ -146,7 +144,7 @@ test("each agent waiting without an ask gets its own named Sync asks row until i
     }
 
     await gotoAppShell(page);
-    await approveClientPluginsInUi(page, ATTENTION_PLUGIN_IDS);
+    await approveAttentionPluginsInUi(page);
     const overview = await openOverview(page, font.workspaceId);
     const yourMove = overview.getByTestId("overview-your-move");
     const syncButtons = yourMove.getByRole("button", { name: "Sync asks" });
@@ -189,7 +187,7 @@ test("a plugin nudge leaves a waiting card waiting; a person's reply answers it 
     });
 
     await gotoAppShell(page);
-    await approveClientPluginsInUi(page, ATTENTION_PLUGIN_IDS);
+    await approveAttentionPluginsInUi(page);
     await waitForSidebarHydration(page);
     await selectSidebarStatusGrouping(page);
     const needsYou = page
@@ -286,7 +284,7 @@ test("an idle agent whose child runs on a connected host stays Working past ten 
 
     await page.clock.install({ time: Date.now() });
     await gotoAppShell(page);
-    await approveClientPluginsInUi(page, ATTENTION_PLUGIN_IDS);
+    await approveAttentionPluginsInUi(page);
     await waitForSidebarHydration(page);
     await selectSidebarStatusGrouping(page);
     const rowIn = (group: string) =>
@@ -346,7 +344,7 @@ test("during a GitHub read pause linked PRs stay linked and stale, then read nor
     expect(linked.text).not.toContain("not found");
 
     await gotoAppShell(page);
-    await approveClientPluginsInUi(page, ATTENTION_PLUGIN_IDS);
+    await approveAttentionPluginsInUi(page);
     const overview = await openOverview(page, agent.workspaceId);
     // A finished turn makes paseo-prs refresh past its cache; the read is still paused.
     await agent.client.sendAgentMessage(agent.agentId, "status?");

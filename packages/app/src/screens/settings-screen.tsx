@@ -1194,6 +1194,12 @@ function SettingsSearchBar({
   const handleKeyPress = useCallback(
     (event: NativeSyntheticEvent<TextInputKeyPressEventData>) => {
       const { key } = event.nativeEvent;
+      // Escape clears a query, then leaves the empty field.
+      if (key === "Escape" && fieldRef.current?.getText() === "") {
+        event.preventDefault();
+        fieldRef.current.blur();
+        return;
+      }
       if (key !== "ArrowDown" && key !== "ArrowUp") return;
       event.preventDefault();
       onStep(key === "ArrowDown" ? 1 : -1);
