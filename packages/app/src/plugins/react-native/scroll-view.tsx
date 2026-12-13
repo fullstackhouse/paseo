@@ -1,5 +1,9 @@
-import { forwardRef, type Ref } from "react";
-import { ScrollRevealContent, useRevealScrollRef } from "@/components/ui/reveal-in-scroll";
+import { forwardRef, type ReactElement, type Ref } from "react";
+import {
+  ScrollRevealContent,
+  ScrollRevealProvider,
+  useRevealScrollRef,
+} from "@/components/ui/reveal-in-scroll";
 import {
   Platform,
   type ScrollView as NativeScrollView,
@@ -19,12 +23,22 @@ export const ScrollView = forwardRef<NativeScrollView, ScrollViewProps>(function
   forwardedRef,
 ) {
   // Vertical content can reveal a view with useRevealInScroll; horizontal tabs keep their children as is.
+  // Sticky headers are picked by child index, so their children stay direct children and the reveal
+  // context goes around the scroll view instead.
   const [scrollRef, ref] = useRevealScrollRef(forwardedRef);
-  const content = props.horizontal ? (
-    children
-  ) : (
-    <ScrollRevealContent scrollRef={scrollRef}>{children}</ScrollRevealContent>
-  );
+  const sticky = !props.horizontal && props.stickyHeaderIndices !== undefined;
+  const content =
+    props.horizontal || sticky ? (
+      children
+    ) : (
+      <ScrollRevealContent scrollRef={scrollRef}>{children}</ScrollRevealContent>
+    );
+  const around = (scrollView: ReactElement) =>
+    sticky ? (
+      <ScrollRevealProvider scrollRef={scrollRef}>{scrollView}</ScrollRevealProvider>
+    ) : (
+      scrollView
+    );
   const { ScrollView: HostScrollView } =
     require("../../components/ui/scroll-view") as typeof Shared;
   const { useIsInsideBottomSheet } =
@@ -38,16 +52,16 @@ export const ScrollView = forwardRef<NativeScrollView, ScrollViewProps>(function
     const { SPACING } = require("../../styles/theme") as typeof Theme;
     // Its instance is a ScrollView with one extra method, so the plugin's ScrollView ref fits.
     const keyboardRef = ref as Ref<KeyboardController.KeyboardAwareScrollViewRef>;
-    return (
+    return around(
       <KeyboardAwareScrollView bottomOffset={SPACING[4]} {...props} ref={keyboardRef}>
         {content}
-      </KeyboardAwareScrollView>
+      </KeyboardAwareScrollView>,
     );
   }
-  return (
+  return around(
     <HostScrollView {...props} ref={ref}>
       {content}
-    </HostScrollView>
+    </HostScrollView>,
   );
 });
 

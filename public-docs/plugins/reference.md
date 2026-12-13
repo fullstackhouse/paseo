@@ -1834,6 +1834,12 @@ among replies and provide `location.isResolved` / `location.isOutdated` for file
 threads (or `threadIsResolved` for discussions without a file). The host owns their
 collapse state, Markdown, avatars and status styling.
 
+To open the panel at one comment or review, pass its URL as `focusUrl`. The host opens
+the entry and its thread, highlights it, and scrolls it into view in your scroll view.
+GitHub's `#issuecomment-`, `#pullrequestreview-`, `#discussion_r` and `#r` links match
+the activity `url` with the same comment; other URLs must equal it. Older hosts ignore
+the prop.
+
 The export requires a host build with `PullRequestPanel`. On older hosts, show update
 guidance when the export is absent; do not substitute a separate renderer.
 

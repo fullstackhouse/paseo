@@ -1372,6 +1372,8 @@ export function IssueActions({ theme }: PluginSurfaceProps) {
 
 使用 `createdAt` 提供 ISO 格式的活动时间；主机会排序并格式化相对时间。活动 ID 必须唯一。评论的 `reviewId` 必须与所属审查的活动 ID 一致，才能将线程嵌套在该审查下。回复使用相同的 `threadId`；文件线程提供 `location.isResolved` / `location.isOutdated`，没有文件位置的讨论则使用 `threadIsResolved`。主机负责折叠状态、Markdown、头像和状态样式。
 
+要在某条评论或审查处打开面板，将其 URL 传给 `focusUrl`。主机会展开该条目及其线程、高亮显示，并在页面的滚动视图中滚动到该位置。GitHub 的 `#issuecomment-`、`#pullrequestreview-`、`#discussion_r` 和 `#r` 链接会匹配指向同一评论的活动 `url`；其他 URL 必须完全相同。旧版主机会忽略该属性。
+
 该导出需要包含 `PullRequestPanel` 的主机构建版本。在旧版主机上，如果导出不存在，显示更新提示，不要替换为独立的渲染器。
 
 ### Markdown {#markdown}

@@ -87,6 +87,35 @@ export function ScrollRevealContent({
   );
 }
 
+const NO_OFFSET = { current: 0 };
+
+type InnerViewScrollView = ScrollView & { getInnerViewRef?(): View | null };
+
+/**
+ * `ScrollRevealContent` without its wrapper view, for a scroll view whose direct children matter, such as one
+ * with `stickyHeaderIndices`. It measures against the scroll view's own content view.
+ */
+export function ScrollRevealProvider({
+  scrollRef,
+  children,
+}: {
+  scrollRef: RefObject<ScrollView | null>;
+  children: ReactNode;
+}) {
+  const reveal = useCallback<RevealInScroll>(
+    (target) => {
+      void nextFrame().then(() => {
+        // React Native and react-native-web both have it; React Native's types leave it out.
+        const scroll = scrollRef.current as InnerViewScrollView | null;
+        const content = scroll?.getInnerViewRef?.() ?? null;
+        return scrollToReveal({ target, scroll, content, wrapperY: NO_OFFSET });
+      });
+    },
+    [scrollRef],
+  );
+  return <RevealContext.Provider value={reveal}>{children}</RevealContext.Provider>;
+}
+
 async function scrollToReveal(input: {
   target: View | null;
   scroll: ScrollView | null;
