@@ -3,8 +3,9 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { connectDaemonClient } from "./daemon-client-loader";
+import { approveClientPluginsInUi } from "./plugin-execution-approval";
 
 /** The daemon calls this suite makes beyond seeding: plugins, PR reads and human prompts. */
 export interface AttentionDaemonClient {
@@ -44,6 +45,11 @@ export const ATTENTION_PLUGINS = {
 } as const;
 
 export type AttentionPluginId = keyof typeof ATTENTION_PLUGINS;
+
+/** A fresh page asks before it runs these plugins' client code; the panels they own wait on it. */
+export async function approveAttentionPluginsInUi(page: Page): Promise<void> {
+  await approveClientPluginsInUi(page, Object.keys(ATTENTION_PLUGINS));
+}
 
 /** Prepared checkouts live here between runs; CI restores the directory from its cache. */
 export const ATTENTION_PLUGIN_CACHE =
