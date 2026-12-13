@@ -17,6 +17,13 @@ export interface ForkSource {
   model: string | null;
 }
 
+/** The agent a fork started, in its new workspace. */
+export interface ForkStartedAgent {
+  serverId: string;
+  workspaceId: string;
+  agentId: string;
+}
+
 /** The fork's new workspace goes to a host other than the forked agent's. */
 export function isForkSourceOnOtherHost(
   source: ForkSource | null | undefined,

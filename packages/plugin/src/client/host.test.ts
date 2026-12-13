@@ -139,6 +139,30 @@ describe("plugin UI contracts", () => {
   });
 });
 
+describe("forking an agent from a plugin", () => {
+  type Fork = typeof pluginClient.forkAgentInNewWorkspace;
+
+  it("is undefined on apps without it, so callers check before calling", () => {
+    expectTypeOf<undefined>().toExtend<Fork>();
+    expectTypeOf<NonNullable<Fork>>().parameters.toEqualTypeOf<
+      [input: pluginClient.PluginAgentForkInput]
+    >();
+    expectTypeOf<NonNullable<Fork>>().returns.toEqualTypeOf<Promise<void>>();
+  });
+
+  it("names the agent by host, defaulting to the plugin's own, and reports where it started", () => {
+    expectTypeOf<pluginClient.PluginAgentForkInput["serverId"]>().toEqualTypeOf<
+      string | undefined
+    >();
+    type Started = Parameters<NonNullable<pluginClient.PluginAgentForkInput["onStarted"]>>[0];
+    expectTypeOf<Started>().toEqualTypeOf<{
+      serverId: string;
+      workspaceId: string;
+      agentId: string;
+    }>();
+  });
+});
+
 describe("host-targeted plugin RPC types", () => {
   type GetPluginRpc = typeof pluginClient.getPluginRpc;
   const watch = defineSubscription({
