@@ -733,7 +733,7 @@ jobs:
 
       # workspace-attention.spec.ts clones and prepares the pinned FSH plugins once; reuse them until a pin moves.
       - name: Cache workspace attention plugins
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .dev/e2e-attention-plugins
           key: e2e-attention-plugins-${{ runner.os }}-${{ hashFiles('packages/app/e2e/support/helpers/attention-plugins.ts') }}
