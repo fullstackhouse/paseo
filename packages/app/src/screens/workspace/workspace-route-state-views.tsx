@@ -222,10 +222,14 @@ function ArchivedWorkspaceScreen({
     return (
       <View style={styles.banner} testID="workspace-recovery-gate">
         <View style={styles.bannerTextStack}>
-          <Text style={[styles.title, styles.textStart]} numberOfLines={1}>
+          <Text
+            style={[styles.title, styles.textStart]}
+            numberOfLines={1}
+            testID="workspace-archived-name"
+          >
             {recovery.workspaceName}
           </Text>
-          <Text style={[styles.description, styles.textStart]}>
+          <Text style={[styles.description, styles.textStart]} testID="workspace-archived-time">
             {archivedAgo
               ? t("workspace.route.recovery.archivedAgo", { time: archivedAgo })
               : t("workspace.route.recovery.archived")}
