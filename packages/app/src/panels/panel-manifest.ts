@@ -243,16 +243,20 @@ const manifests = {
     supportedHosts: ["explorer"],
     showCloseButton: true,
     singleton: true,
+    oneTabPerInstance: true,
     compactSheet: null,
     resourceKey: () => "lineage",
+    public: null,
   },
   overview: {
     kind: "overview",
     supportedHosts: ["explorer"],
     showCloseButton: false,
     singleton: true,
+    oneTabPerInstance: true,
     compactSheet: null,
     resourceKey: () => "overview",
+    public: null,
   },
   file: {
     kind: "file",
@@ -293,8 +297,10 @@ const manifests = {
     supportedHosts: ["main", "explorer"],
     showCloseButton: true,
     singleton: false,
+    oneTabPerInstance: true,
     compactSheet: null,
     resourceKey: (target) => `${target.pluginId}:${target.buttonId}:${target.agentId}`,
+    public: null,
   },
   plugin_screen: {
     kind: "plugin_screen",
@@ -303,8 +309,10 @@ const manifests = {
     singleton: false,
     // A plugin screen opened from a chat (an Inbox review) covers it on compact; closing it returns there.
     compactSheet: { openAsTab: true },
+    oneTabPerInstance: true,
     resourceKey: (target) =>
       `${target.pluginId}:${target.screenId}:${JSON.stringify(Object.entries(target.params).sort())}`,
+    public: null,
   },
   plugin: {
     kind: "plugin",

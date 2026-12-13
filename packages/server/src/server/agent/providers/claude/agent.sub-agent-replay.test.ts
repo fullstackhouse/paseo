@@ -1084,7 +1084,10 @@ describe("ClaudeAgentSession persisted subagent replay", () => {
 
     test("keeps a continued subagent's report in the parent chat as a hidden row", async () => {
       // SendMessage resumes a subagent under its own task id; the report names the SendMessage call.
-      const report = taskNotification({ status: "completed" }).replace(TOOL_USE_ID, "toolu_send_message");
+      const report = taskNotification({ status: "completed" }).replace(
+        TOOL_USE_ID,
+        "toolu_send_message",
+      );
       writeSession({
         parentLines: [...backgroundLaunch(), report],
         meta: JSON.stringify({ toolUseId: TOOL_USE_ID }),

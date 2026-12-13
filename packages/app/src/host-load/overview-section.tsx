@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
-import { settingsStyles } from "@/styles/settings";
 import { InlineLoadMeter } from "./meters";
 import { fullestDiskPercent, memoryUsedPercent } from "./model";
 import { useHostLoad } from "./queries";
+import { fshRowStyles } from "@/styles/fsh-rows";
 
 /**
  * A host's CPU, memory and fullest disk on one line, for its Connected hosts row in About, so an
@@ -17,8 +17,7 @@ export function HostLoadInlineMeters({ serverId }: { serverId: string }) {
   const locale = i18n.resolvedLanguage;
 
   if (!isConnected) return null;
-  if (!supported)
-    return <Text style={settingsStyles.rowHint}>{t("hostLoad.updateHostShort")}</Text>;
+  if (!supported) return <Text style={fshRowStyles.rowHint}>{t("hostLoad.updateHostShort")}</Text>;
 
   return (
     <View style={styles.meters} testID={`host-load-meters-${serverId}`}>

@@ -77,9 +77,9 @@ it("sizes dock allocation synchronously on Frame 1 from ShellLayout without onLa
         </ViewportProvider>,
       );
     });
-    // Settled immediately on Frame 1 without waiting for an onLayout pass.
-    // FSH: the Explorer sidebar opens at 420px (#190).
-    expect(dockWidth()).toBe(420);
+    // Settled immediately on Frame 1 without waiting for an onLayout pass. The intent sets 320, so
+    // FSH's 420px default (#190) does not apply here.
+    expect(dockWidth()).toBe(320);
     const initialRenderCount = workspaceRenders;
     const dock = host.querySelector('[role="complementary"]');
 
@@ -153,9 +153,7 @@ it("applies minWidth non-destructively across tab switches and clamps live resiz
   const root = createRoot(host);
 
   function ExplorerWithStoreIntent({ minWidth }: { minWidth?: number }) {
-    const storedWidth = useWorkspaceLayoutStore(
-      (state) => state.explorerSidebarWidth,
-    );
+    const storedWidth = useWorkspaceLayoutStore((state) => state.explorerSidebarWidth);
     return (
       <ShellLayoutProvider
         intent={makeIntent({
@@ -228,27 +226,21 @@ it("applies minWidth non-destructively across tab switches and clamps live resiz
       root.render(renderFrame(undefined));
     });
     expect(dockWidth()).toBe(320);
-    expect(
-      useWorkspaceLayoutStore.getState().explorerSidebarWidth,
-    ).toBeNull();
+    expect(useWorkspaceLayoutStore.getState().explorerSidebarWidth).toBeNull();
 
     // 2. Large minWidth caps at containerWidth - 360 (1200 - 360 = 840) synchronously
     await act(async () => {
       root.render(renderFrame(1000));
     });
     expect(dockWidth()).toBe(840);
-    expect(
-      useWorkspaceLayoutStore.getState().explorerSidebarWidth,
-    ).toBeNull();
+    expect(useWorkspaceLayoutStore.getState().explorerSidebarWidth).toBeNull();
 
     // 3. Switching to a panel with minWidth: 480 widens Explorer without persisting 480
     await act(async () => {
       root.render(renderFrame(480));
     });
     expect(dockWidth()).toBe(480);
-    expect(
-      useWorkspaceLayoutStore.getState().explorerSidebarWidth,
-    ).toBeNull();
+    expect(useWorkspaceLayoutStore.getState().explorerSidebarWidth).toBeNull();
 
     // 4. Switching back to a panel without minWidth restores 320px
     await act(async () => {
@@ -272,18 +264,14 @@ it("applies minWidth non-destructively across tab switches and clamps live resiz
 
     await dragHandle(startX, startX + 120, startY);
     await expect.poll(dockWidth).toBe(480);
-    expect(
-      useWorkspaceLayoutStore.getState().explorerSidebarWidth,
-    ).toBeNull();
+    expect(useWorkspaceLayoutStore.getState().explorerSidebarWidth).toBeNull();
 
     // 6. Drag wider (-80px) -> persists 560px and preserves across switching back to Files
     const secondRect = separator!.getBoundingClientRect();
     const secondX = secondRect.left + secondRect.width / 2;
     await dragHandle(secondX, secondX - 80, startY);
     await expect.poll(dockWidth).toBe(560);
-    await expect
-      .poll(() => useWorkspaceLayoutStore.getState().explorerSidebarWidth)
-      .toBe(560);
+    await expect.poll(() => useWorkspaceLayoutStore.getState().explorerSidebarWidth).toBe(560);
 
     await act(async () => {
       root.render(renderFrame(undefined));
@@ -299,9 +287,7 @@ it("applies minWidth non-destructively across tab switches and clamps live resiz
     const thirdX = thirdRect.left + thirdRect.width / 2;
     await dragHandle(thirdX, thirdX + 150, startY);
     await expect.poll(dockWidth).toBe(480);
-    await expect
-      .poll(() => useWorkspaceLayoutStore.getState().explorerSidebarWidth)
-      .toBe(480);
+    await expect.poll(() => useWorkspaceLayoutStore.getState().explorerSidebarWidth).toBe(480);
   } finally {
     await act(async () => root.unmount());
     host.remove();

@@ -18,10 +18,7 @@ export type AppOverlays = "follow" | "keep";
 export function revealWorkspaceTab(
   workspaceKey: string,
   tabId: string | null,
-  {
-    overlays = "follow",
-    entering = false,
-  }: { overlays?: AppOverlays; entering?: boolean } = {},
+  { overlays = "follow", entering = false }: { overlays?: AppOverlays; entering?: boolean } = {},
 ): string | null {
   if (!tabId) return null;
   const store = useWorkspaceLayoutStore.getState();

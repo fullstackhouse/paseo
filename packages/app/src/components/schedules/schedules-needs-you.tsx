@@ -8,6 +8,7 @@ import { useResolveScheduleRun } from "@/hooks/use-schedule-mutations";
 import type { ScheduleAttentionItem } from "@/schedules/schedule-attention";
 import { settingsStyles } from "@/styles/settings";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
+import { fshRowStyles } from "@/styles/fsh-rows";
 
 /**
  * Scheduled runs waiting on you. Open goes to the run's agent, which a run that needs you keeps
@@ -63,20 +64,20 @@ function NeedsYouRow({
   const meta = showHost ? `${item.startedLabel} · ${item.serverName}` : item.startedLabel;
 
   return (
-    <View style={[settingsStyles.row, styles.row]} testID={`schedules-needs-you-${item.runId}`}>
+    <View style={[fshRowStyles.row, styles.row]} testID={`schedules-needs-you-${item.runId}`}>
       <View style={styles.text}>
         <View style={styles.titleLine}>
-          <Text style={[settingsStyles.rowTitle, styles.title]} numberOfLines={1}>
+          <Text style={[fshRowStyles.rowTitle, styles.title]} numberOfLines={1}>
             {item.scheduleTitle}
           </Text>
           <StatusBadge label={item.reasonLabel} variant="warning" size="xs" />
         </View>
         {item.message ? (
-          <Text style={settingsStyles.rowHint} numberOfLines={2}>
+          <Text style={fshRowStyles.rowHint} numberOfLines={2}>
             {item.message}
           </Text>
         ) : null}
-        <Text style={settingsStyles.rowHint} numberOfLines={1}>
+        <Text style={fshRowStyles.rowHint} numberOfLines={1}>
           {meta}
         </Text>
       </View>

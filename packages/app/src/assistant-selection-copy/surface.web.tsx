@@ -9,7 +9,7 @@ import {
 import { createPortal } from "react-dom";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
-import { Quote } from "lucide-react-native";
+import Quote from "lucide-react-native/icons/quote";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { useRetainedPanelActive } from "@/components/retained-panel";

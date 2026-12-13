@@ -60,6 +60,7 @@ describe("openInternalLink", () => {
         navigateToWorkspace: (workspaceInput) =>
           navigateToWorkspace(workspaceInput, {
             getSessionWorkspaces: () => new Map([["ws-1", {} as never]]),
+            getSessionAgents: () => [],
             isWorkspaceLayoutHydrated: () => true,
             deferOpenTab: () => null,
             openTab: (request) => layoutStore.getState().openTab(request),

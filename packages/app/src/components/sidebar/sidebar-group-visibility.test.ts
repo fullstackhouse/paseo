@@ -72,6 +72,7 @@ describe("partitionSidebarGroupRows & resolveSidebarGroupVisibility", () => {
     const result = selectSidebarGroupVisibility({
       items,
       expanded: false,
+      collapsed: false,
       policy: workspacePolicy,
       selection: null,
     });

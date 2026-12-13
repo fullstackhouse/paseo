@@ -51,6 +51,8 @@ function createTestPlugin(screenIds: readonly string[]): InstalledPlugin {
     commandCenterItems: [],
     clientSlashCommands: [],
     attachmentSources: [],
+    linkHandlers: [],
+    isRunningOnHost: () => true,
     attachmentActions: [],
     themes: [],
     chatFooterItems: [],
@@ -111,7 +113,9 @@ describe("openPluginScreen", () => {
     expect(() => call({ screenId: "main", params: { count: 1 } })).toThrow(
       "Plugin screen param count must be a string",
     );
-    expect(() => call("main")).toThrow("openScreen takes { screenId, params? }");
+    expect(() => call("main")).toThrow(
+      "openScreen takes { screenId, params?, workspaceId?, location? }",
+    );
     expect(sideEffects).toEqual([]);
   });
 

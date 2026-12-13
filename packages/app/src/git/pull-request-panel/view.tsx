@@ -1,20 +1,18 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { Image, Pressable, ScrollView, Text, View, type ViewStyle } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
-import {
-  CircleCheck,
-  CircleX,
-  Copy,
-  ExternalLink,
-  GitMerge,
-  GitPullRequest,
-  GitPullRequestClosed,
-  GitPullRequestDraft,
-  MessageSquare,
-  MessageSquarePlus,
-  MoreHorizontal,
-  RotateCw,
-} from "lucide-react-native";
+import CircleCheck from "lucide-react-native/icons/circle-check";
+import CircleX from "lucide-react-native/icons/circle-x";
+import Copy from "lucide-react-native/icons/copy";
+import ExternalLink from "lucide-react-native/icons/external-link";
+import GitMerge from "lucide-react-native/icons/git-merge";
+import GitPullRequest from "lucide-react-native/icons/git-pull-request";
+import GitPullRequestClosed from "lucide-react-native/icons/git-pull-request-closed";
+import GitPullRequestDraft from "lucide-react-native/icons/git-pull-request-draft";
+import MessageSquare from "lucide-react-native/icons/message-square";
+import MessageSquarePlus from "lucide-react-native/icons/message-square-plus";
+import MoreHorizontal from "lucide-react-native/icons/ellipsis";
+import RotateCw from "lucide-react-native/icons/rotate-cw";
 import type { PressableStateCallbackType } from "react-native";
 import { useTranslation } from "react-i18next";
 import { openExternalUrl } from "@/utils/open-external-url";
@@ -109,11 +107,6 @@ const ADD_TO_CHAT_MENU_ICON = (
 );
 const COPY_MENU_ICON = <ThemedCopy size={14} uniProps={foregroundMutedColorMapping} />;
 const OPEN_MENU_ICON = <ThemedExternalLink size={14} uniProps={foregroundMutedColorMapping} />;
-
-function handleMarkdownLinkPress(url: string): boolean {
-  void openExternalUrl(url);
-  return false;
-}
 
 function entryHeaderPressableStyle({ hovered }: { hovered?: boolean }) {
   return [styles.entryHeaderPressable, Boolean(hovered) && styles.hoverable];
@@ -730,7 +723,7 @@ function SingleActivityCard({
       {collapsed ? null : (
         <>
           <View style={styles.cardBody}>
-            <MarkdownRenderer text={activity.body} compact onLinkPress={handleMarkdownLinkPress} />
+            <MarkdownRenderer text={activity.body} compact />
           </View>
           {attachEnabled && canAddPullRequestActivityToChat(activity) ? (
             <View style={styles.cardFooter}>
@@ -841,7 +834,7 @@ function ReviewCard({
         <>
           {hasBody ? (
             <View style={styles.cardBody}>
-              <MarkdownRenderer text={review.body} compact onLinkPress={handleMarkdownLinkPress} />
+              <MarkdownRenderer text={review.body} compact />
             </View>
           ) : null}
           {attachEnabled && canAddPullRequestActivityToChat(review) ? (
@@ -1038,7 +1031,7 @@ function ThreadComment({
       </View>
       {comment.body.trim() !== "" ? (
         <View style={styles.threadCommentBody}>
-          <MarkdownRenderer text={comment.body} compact onLinkPress={handleMarkdownLinkPress} />
+          <MarkdownRenderer text={comment.body} compact />
         </View>
       ) : null}
     </View>

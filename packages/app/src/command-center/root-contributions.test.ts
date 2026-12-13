@@ -274,7 +274,7 @@ describe("update command center contribution", () => {
       title: "Update Paseo",
       subtitle: "v1.2.3",
     });
-    contribution?.run();
+    contribution?.run?.();
     expect(fixture.installs()).toBe(1);
   });
 
@@ -309,7 +309,7 @@ describe("app update check command center contribution", () => {
       visibility: "query",
       presentation: { title: "Check for Paseo updates" },
     });
-    contribution?.run();
+    contribution?.run?.();
     expect(fixture.checks()).toBe(1);
   });
 
@@ -353,7 +353,7 @@ describe("plugin update check command center contribution", () => {
       presentation: { title: "Check for plugin updates" },
     });
     expect(contribution?.keywords).toContain("plugin");
-    contribution?.run();
+    contribution?.run?.();
     expect(fixture.checks()).toBe(1);
   });
 
@@ -397,7 +397,7 @@ describe("test build command center contributions", () => {
       { kind: "choice", path: ["Install test build", "PR #12 · feat/thing · def5678"] },
       { kind: "choice", path: ["Install test build", "fsh-rebase-v0.17.1 · 4d2a5d0"] },
     ]);
-    void contributions[1]?.run();
+    void contributions[1]?.run?.();
     expect(fixture.installed).toEqual(["fsh-test-4d2a5d0"]);
   });
 
@@ -406,12 +406,12 @@ describe("test build command center contributions", () => {
     const contributions = buildTestBuildContributions(fixture.value);
 
     expect(contributions[0]?.presentation).toMatchObject({ selected: true });
-    void contributions[0]?.run();
+    void contributions[0]?.run?.();
     expect(fixture.installed).toEqual([]);
 
     const back = contributions.find((entry) => entry.id === "back-to-stable-build");
     expect(back?.presentation).toMatchObject({ kind: "action", title: "Back to stable build" });
-    void back?.run();
+    void back?.run?.();
     expect(fixture.wentBack()).toBe(1);
   });
 

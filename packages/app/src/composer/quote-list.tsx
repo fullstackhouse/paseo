@@ -17,7 +17,7 @@ import {
   type TextInputKeyPressEventData,
 } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
-import { X } from "lucide-react-native";
+import X from "lucide-react-native/icons/x";
 import { useTranslation } from "react-i18next";
 import type { QuoteComposerAttachment } from "@/attachments/types";
 import { Button } from "@/components/ui/button";

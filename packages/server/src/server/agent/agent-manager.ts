@@ -1496,6 +1496,11 @@ export class AgentManager {
    */
   private readonly pendingProviderStarts = new Set<Promise<unknown>>();
   private readonly runningProviderSubagents = new Map<string, Set<string>>();
+  /** FSH: the latest descriptor of each running provider subagent, for restart recovery's labels. */
+  private readonly liveProviderSubagents = new Map<
+    string,
+    Map<string, ProviderSubagentDescriptor>
+  >();
   private readonly backgroundWork = new AgentBackgroundWorkStore();
   private awaitedAgents?: AwaitedAgents;
   private readonly agentsAwaitingInitialSnapshotPersist = new Set<string>();
@@ -1854,7 +1859,7 @@ export class AgentManager {
     const agent = this.requireAgent(agentId);
     return {
       workspaceId: agent.workspaceId ?? null,
-      title: await this.resolveInitialPersistedTitle(agentId, agent.config, null),
+      title: (await this.resolveInitialPersistedTitle(agentId, agent.config, null)).title,
       background: agent.background === true,
       ...agentEntityData(agent),
     };
@@ -2055,7 +2060,7 @@ export class AgentManager {
       agent !== undefined &&
       agent.pendingPermissions.size > 0 &&
       agent.inFlightPermissionResponses.size === 0 &&
-      !agent.pendingReplacement
+      agent.pendingTurnClaim !== "replacement"
     );
   }
 
@@ -3356,7 +3361,7 @@ export class AgentManager {
     );
     return {
       ...raw,
-      persistedTitle,
+      persistedTitle: persistedTitle.title,
     };
   }
 
@@ -4228,6 +4233,7 @@ export class AgentManager {
   private async cancelRunningProviderSubagents(parentAgentId: string): Promise<void> {
     const running = this.runningProviderSubagents.get(parentAgentId);
     this.runningProviderSubagents.delete(parentAgentId);
+    this.liveProviderSubagents.delete(parentAgentId);
     if (!running?.size) return;
     for (const subagent of await this.providerSubagents.list(parentAgentId, {
       ids: running,
@@ -4929,7 +4935,7 @@ export class AgentManager {
    */
   async clearWorkspaceAgentsBackground(workspaceId: string): Promise<void> {
     const agentIds = new Set<string>();
-    for (const record of (await this.registry?.list()) ?? []) {
+    for (const record of (await this.registry?.listAll()) ?? []) {
       if (record.workspaceId === workspaceId && record.background) agentIds.add(record.id);
     }
     for (const agent of this.agents.values()) {
@@ -4950,7 +4956,7 @@ export class AgentManager {
       liveIds.add(agent.id);
       this.emitState(agent, { persist: false });
     }
-    for (const record of (await this.registry?.list()) ?? []) {
+    for (const record of (await this.registry?.listAll()) ?? []) {
       if (record.workspaceId !== workspaceId || record.internal || liveIds.has(record.id)) continue;
       this.dispatchStoredAgentState(record);
     }
@@ -5667,7 +5673,7 @@ export class AgentManager {
     if (promptStart?.admit?.() === false) {
       // The turn this prompt replaced left the agent running for it, so without a turn the
       // agent would look busy for good. A turn the provider started itself stays running.
-      agent.pendingReplacement = false;
+      if (agent.pendingTurnClaim === "replacement") agent.pendingTurnClaim = null;
       if (agent.lifecycle === "running" && !agent.activeForegroundTurnId && !agent.activeTurnId) {
         this.finalizeForegroundTurn(agent);
       }
@@ -8812,7 +8818,7 @@ export class AgentManager {
     );
     if (terminalDisposition === "stale") return;
     const keptFailure =
-      isForegroundEvent || agent.activeForegroundTurnId || agent.pendingReplacement
+      isForegroundEvent || agent.activeForegroundTurnId || agent.pendingTurnClaim === "replacement"
         ? undefined
         : agent.failureBeforeTurn;
     agent.failureBeforeTurn = undefined;
@@ -9261,12 +9267,33 @@ export class AgentManager {
 
   /** Only the live session marks a child running; any report that ends or removes it unmarks it. */
   private publishProviderSubagent(event: ProviderSubagentStoreEvent): void {
+    this.trackLiveProviderSubagent(event);
     if (event.type === "remove") {
       this.unmarkProviderSubagentRunning(event.parentAgentId, event.subagentId);
     } else if (event.type === "upsert" && event.subagent.status !== "running") {
       this.unmarkProviderSubagentRunning(event.subagent.parentAgentId, event.subagent.id);
     }
     this.dispatch({ type: "provider_subagent", event });
+  }
+
+  private trackLiveProviderSubagent(event: ProviderSubagentStoreEvent): void {
+    if (event.type !== "remove" && event.type !== "upsert") return;
+    const parentAgentId =
+      event.type === "remove" ? event.parentAgentId : event.subagent.parentAgentId;
+    const subagentId = event.type === "remove" ? event.subagentId : event.subagent.id;
+    const live = this.liveProviderSubagents.get(parentAgentId) ?? new Map();
+    if (event.type === "upsert" && event.subagent.status === "running") {
+      live.set(subagentId, event.subagent);
+    } else {
+      live.delete(subagentId);
+    }
+    if (live.size > 0) this.liveProviderSubagents.set(parentAgentId, live);
+    else this.liveProviderSubagents.delete(parentAgentId);
+  }
+
+  /** FSH: the agent's running provider subagents as last reported, read synchronously. */
+  listLiveProviderSubagents(parentAgentId: string): ProviderSubagentDescriptor[] {
+    return [...(this.liveProviderSubagents.get(parentAgentId)?.values() ?? [])];
   }
 
   private markProviderSubagentRunning(parentAgentId: string, subagentId: string): void {
@@ -9646,7 +9673,6 @@ export class AgentManager {
   private runningProviderSubagentIds(agentId: string): ReadonlySet<string> {
     return this.runningProviderSubagents.get(agentId) ?? new Set<string>();
   }
-
 
   private hasRunningProviderSubagents(agentId: string): boolean {
     return (this.runningProviderSubagents.get(agentId)?.size ?? 0) > 0;
@@ -10466,7 +10492,9 @@ function withoutMcpServers(config: AgentSessionConfig, names: string[]): AgentSe
   const mcpServers = Object.fromEntries(
     Object.entries(config.mcpServers).filter(([name]) => !dropped.has(name)),
   );
-  const preapproved = config.toolPolicy?.preapproved.filter((grant) => !dropped.has(grant.server));
+  const preapproved = config.toolPolicy?.preapproved.filter(
+    (grant) => grant.kind !== "mcp" || !dropped.has(grant.server),
+  );
   return {
     ...config,
     mcpServers: Object.keys(mcpServers).length > 0 ? mcpServers : undefined,

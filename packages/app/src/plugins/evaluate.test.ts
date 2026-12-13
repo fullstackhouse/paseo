@@ -132,7 +132,7 @@ describe("evaluatePluginClientBundle", () => {
   it("removes workspace summary items when the plugin stops", async () => {
     const active = new Set<string>();
     const plugin = runPluginClientBundle(
-      "summary-items",
+      { serverId: "test-host", pluginId: "summary-items" },
       bundle(`
       plugin.addWorkspaceSummaryItem({ id: "asks", workspaceId: "w1", title: "Asks", needsYou: true });
       plugin.addWorkspaceSummaryItem({ id: "asks", workspaceId: "w2", title: "Asks" });

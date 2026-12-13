@@ -150,11 +150,11 @@ export function ProjectStatusIndicator({
       <View style={styles.projectIconBox} testID="sidebar-project-icon-box">
         <View style={archived && archivedRowRecedes(backdrop) && archivedMarkStyles.receded}>
           {avatarDataUri === null ? (
-          <ProjectIcon
-            iconDataUri={iconDataUri}
-            placeholderInitial={placeholderInitial}
-            projectViewKey={projectViewKey}
-          />
+            <ProjectIcon
+              iconDataUri={iconDataUri}
+              placeholderInitial={placeholderInitial}
+              projectViewKey={projectViewKey}
+            />
           ) : (
             <Avatar dataUri={avatarDataUri} />
           )}

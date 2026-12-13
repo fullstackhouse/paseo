@@ -36,7 +36,7 @@ function work(overrides: Partial<AgentBackgroundWorkItem>): AgentBackgroundWorkI
 function source(internal = false) {
   return {
     getAgent: (id: string) => (id === "lead" ? { internal } : null),
-    listProviderSubagents: () => [
+    listLiveProviderSubagents: () => [
       subagent({ id: "a", title: "Build detector phase 1" }),
       subagent({ id: "b", description: "Migrate catalog" }),
       subagent({ id: "c", title: "Review lane A", parentSubagentId: "a" }),

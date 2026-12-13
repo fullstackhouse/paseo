@@ -1244,10 +1244,7 @@ describe("quiet turns", () => {
 
       expect(ids(result.tail)).toEqual(["question", "answer", "quiet-turn:reminder"]);
       expect(result.turns.hostIdByFoldedMessageId.get("marker")).toBe("reminder");
-      expect(result.readingRowReplacements.get("marker")).toEqual({
-        id: "quiet-turn:reminder",
-        folds: true,
-      });
+      expect(result.readingRowReplacements.get("marker")).toBe("quiet-turn:reminder");
     },
   );
 

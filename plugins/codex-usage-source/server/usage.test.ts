@@ -615,10 +615,10 @@ test("a weekly pin means weekly after the provider moves it between slots", asyn
     ]);
     // The old slot ID is ambiguous: do not silently retarget a saved Session pin.
     expect(
-      resolvePinnedUsage(
-        [entry],
-        { ...preferences, pins: [{ sourceId: "codex", windowId: "session" }] },
-      ),
+      resolvePinnedUsage([entry], {
+        ...preferences,
+        pins: [{ sourceId: "codex", windowId: "session" }],
+      }),
     ).toEqual([]);
   }
 });

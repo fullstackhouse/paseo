@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { RotateCcw } from "lucide-react-native";
+import RotateCcw from "lucide-react-native/icons/rotate-ccw";
 import { withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/shallow";

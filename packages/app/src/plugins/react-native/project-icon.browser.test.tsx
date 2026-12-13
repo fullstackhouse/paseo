@@ -86,6 +86,8 @@ function makePlugin(serverId: string): InstalledPlugin {
     commandCenterItems: [],
     clientSlashCommands: [],
     attachmentSources: [],
+    linkHandlers: [],
+    isRunningOnHost: () => true,
     attachmentActions: [],
     themes: [],
     chatFooterItems: [],

@@ -2,7 +2,6 @@ import type { StyleProp, ViewStyle } from "react-native";
 
 export interface DesktopFrameStyleInput {
   desktopMinWidth: number | undefined;
-  desktopMaxWidth?: number;
   desktopLockWidth: boolean;
   referenceWidth: number | null;
   desktopFixedHeight: number | undefined;
@@ -25,7 +24,6 @@ function resolveFixedHeight(
 export function buildDesktopFrameStyle(input: DesktopFrameStyleInput): StyleProp<ViewStyle> {
   const {
     desktopMinWidth,
-    desktopMaxWidth,
     desktopLockWidth,
     referenceWidth,
     desktopFixedHeight,
@@ -46,7 +44,7 @@ export function buildDesktopFrameStyle(input: DesktopFrameStyleInput): StyleProp
   const floor = Math.max(desktopMinWidth ?? 0, referenceWidth ?? 200);
   const widthStyle = desktopLockWidth
     ? { width: floor, minWidth: floor, maxWidth: floor }
-    : { minWidth: floor, maxWidth: Math.max(desktopMaxWidth ?? 400, floor) };
+    : { minWidth: floor, maxWidth: Math.max(400, floor) };
   return [
     {
       position: "absolute" as const,

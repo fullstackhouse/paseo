@@ -353,12 +353,11 @@ function readChildTail(entry: ClaudeReplayEntry, previous: ChildTail): ChildTail
   if (entry.type !== "user") return previous;
   const texts = readUserTexts(entry);
   if (texts.length === 0) return markHandbackDelivered(entry, previous);
+  let status: ProviderSubagentStatus | null = null;
+  if (texts.some(isClaudeInterruptPlaceholderText)) status = "canceled";
+  else if (previous.status === "canceled") status = "running";
   return {
-    status: texts.some(isClaudeInterruptPlaceholderText)
-      ? "canceled"
-      : previous.status === "canceled"
-        ? "running"
-        : null,
+    status,
     handback: null,
   };
 }

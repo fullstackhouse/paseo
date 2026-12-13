@@ -257,15 +257,15 @@ export function useWorkspaceTabLaunchCatalog(input: {
         id: "recently-closed",
         label: t("workspace.tabs.actions.recentlyClosed"),
         items: recentlyClosed.agents.map(
-            (agent): WorkspaceTabLaunchItem => ({
-              id: `recently-closed:${agent.id}`,
-              label: agent.title ?? t("workspace.tabs.actions.untitledAgent"),
-              Icon: getProviderIcon(agent.provider),
-              disabled: false,
-              panelKind: "agent",
-              launch: reopenAgent(agent.id),
-            }),
-          ),
+          (agent): WorkspaceTabLaunchItem => ({
+            id: `recently-closed:${agent.id}`,
+            label: agent.title ?? t("workspace.tabs.actions.untitledAgent"),
+            Icon: getProviderIcon(agent.provider),
+            disabled: false,
+            panelKind: "agent",
+            launch: reopenAgent(agent.id),
+          }),
+        ),
       });
     }
     if (profiles.length > 0) {

@@ -1,7 +1,8 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { PluginScreenRuntimeTitle } from "@getpaseo/plugin/client";
 import { PluginClientStateProvider } from "@getpaseo/plugin/client/host";
-import { AppWindow, CircleAlert } from "lucide-react-native";
+import AppWindow from "lucide-react-native/icons/app-window";
+import CircleAlert from "lucide-react-native/icons/circle-alert";
 import { useCallback, useMemo, useRef } from "react";
 import { Text, View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
@@ -18,6 +19,7 @@ import type { Theme } from "@/styles/theme";
 import type { PluginScreenWorkspaceTabTarget } from "@/workspace-tabs/model";
 import { createPluginClientStateSource } from "../client-state/source";
 import { usePluginHostNavigation } from "../host-navigation";
+import { usePluginOpenScreen } from "../navigation";
 import { PluginInstallationProvider } from "../installation-provider";
 import { resolvePluginPlatform } from "../platform";
 import { useInstalledPlugin } from "../registry";
@@ -59,6 +61,7 @@ function PluginScreenTabBody({ theme }: { theme: PluginTheme }) {
   const layout = useMemo(() => ({ compact, platform: resolvePluginPlatform() }), [compact]);
   const stateSource = useMemo(() => createPluginClientStateSource(serverId), [serverId]);
   const navigation = usePluginHostNavigation(serverId);
+  const openScreen = usePluginOpenScreen(plugin ?? null);
 
   if (!plugin || !screen) return <Unavailable message="This plugin screen is unavailable." />;
   if (!client) return <Unavailable message="Plugin host is offline." />;
@@ -78,6 +81,7 @@ function PluginScreenTabBody({ theme }: { theme: PluginTheme }) {
               layout={layout}
               navigation={navigation}
               params={target.params}
+              openScreen={openScreen}
               setTitle={setTitle}
             />
           </PluginClientStateProvider>

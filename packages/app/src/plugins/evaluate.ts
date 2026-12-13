@@ -29,7 +29,6 @@ import {
   type PluginTimelineRendererContribution,
   type PluginTimelineTransformerContribution,
   type PluginNotificationOpenHandler,
-  type PluginButtonRegistration,
   type PluginActionContribution,
   type PluginKeybindingContribution,
 } from "@getpaseo/plugin/client";

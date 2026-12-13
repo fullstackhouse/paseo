@@ -71,6 +71,8 @@ interface WorkspaceBucketTimestampEntry {
 interface WorkspaceStatusHolder {
   status: WorkspaceStateBucket;
   hasRunningActivity: boolean;
+  /** FSH: idle except for background shells, so agent-reported status may group it. */
+  runningFromBackgroundWork?: boolean;
 }
 
 function recordWorkspaceBucket(holder: WorkspaceStatusHolder, bucket: WorkspaceStateBucket): void {

@@ -137,22 +137,22 @@ function MermaidFenceHostImpl({
         </View>
       ) : null}
       {nearViewport ? (
-      <div inert={!diagramVisible} style={boundaryStyle} {...diagramCopyAttributes}>
-        <ZoomableViewport
-          accessibilityLabel={t("message.diagram.diagram")}
-          actions={actions}
-          contentSize={diagramSize}
-          style={viewportStyle}
-          testID="mermaid-viewport"
-          wheelActivation="modifier"
-        >
-          <MermaidIframeRuntime
-            request={containerWidth > 0 ? request : null}
-            onRendered={handleRendered}
-            onRenderFailed={renderFailed}
-          />
-        </ZoomableViewport>
-      </div>
+        <div inert={!diagramVisible} style={boundaryStyle} {...diagramCopyAttributes}>
+          <ZoomableViewport
+            accessibilityLabel={t("message.diagram.diagram")}
+            actions={actions}
+            contentSize={diagramSize}
+            style={viewportStyle}
+            testID="mermaid-viewport"
+            wheelActivation="modifier"
+          >
+            <MermaidIframeRuntime
+              request={containerWidth > 0 ? request : null}
+              onRendered={handleRendered}
+              onRenderFailed={renderFailed}
+            />
+          </ZoomableViewport>
+        </div>
       ) : null}
       {isFullscreen && visible ? (
         <MermaidFullscreenViewer
@@ -180,7 +180,8 @@ function useNearViewport(ref: React.RefObject<View | null>): boolean {
         if (entries.some((entry) => entry.isIntersecting)) setNear(true);
       },
       // rootMargin only grows the browser viewport; scrollMargin also applies to nested scrollers.
-      { rootMargin: "100% 0px", scrollMargin: "100% 0px" },
+      // scrollMargin is newer than this TypeScript's DOM types.
+      { rootMargin: "100% 0px", scrollMargin: "100% 0px" } as IntersectionObserverInit,
     );
     observer.observe(element);
     return () => observer.disconnect();

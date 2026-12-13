@@ -975,7 +975,7 @@ describe("processTimelineResponse", () => {
             item: { type: "compaction", status: "completed", outcome: "canceled" },
           } as AgentStreamEventPayload,
           timestamp: new Date(3000),
-          timelineCursor: { epoch: "epoch-1", seq: 3 },
+          timelineCursor: { epoch: "epoch-1", seq: 3, anchorSeq: 3 },
         },
       ],
       { source: "canonical" },

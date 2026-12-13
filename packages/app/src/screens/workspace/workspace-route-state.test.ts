@@ -538,7 +538,7 @@ describe("post-unarchive handoff state machine", () => {
       },
       { kind: "loading", hostName: "Laptop", waitingFor: "workspace" },
       { kind: "missing", hostName: "Laptop" },
-      { kind: "recoveryUnavailable", hostName: "Laptop", message: "missing" },
+      { kind: "recoveryUnavailable", hostName: "Laptop", message: "missing", recreate: null },
       { kind: "recoveryInspectionFailed", hostName: "Laptop", error: "boom" },
       {
         kind: "archived",
@@ -602,7 +602,10 @@ describe("resolveArchivedPreviewAgentId", () => {
     expect(resolveArchivedPreviewAgentId(unavailable, null)).toBeNull();
     expect(resolveArchivedPreviewAgentId(unavailable, { kind: "draft", draftId: "d" })).toBeNull();
     expect(
-      resolveArchivedPreviewAgentId({ kind: "loading", hostName: "Laptop" }, agent),
+      resolveArchivedPreviewAgentId(
+        { kind: "loading", hostName: "Laptop", waitingFor: "workspace" },
+        agent,
+      ),
     ).toBeNull();
     expect(
       resolveArchivedPreviewAgentId({ kind: "missing", hostName: "Laptop" }, agent),

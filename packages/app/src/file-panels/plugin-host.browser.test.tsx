@@ -125,6 +125,8 @@ function createPluginFilePanel(
     commandCenterItems: [],
     clientSlashCommands: [],
     attachmentSources: [],
+    linkHandlers: [],
+    isRunningOnHost: () => true,
     attachmentActions: [],
     themes: [],
     chatFooterItems: [],

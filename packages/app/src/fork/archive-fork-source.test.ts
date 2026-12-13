@@ -42,7 +42,7 @@ function harness(input: {
             name: "shop",
           },
     runAttempt: async ({ confirm, archive }) => {
-      if (confirm && !(await confirm())) return;
+      if (confirm && !(await confirm({ onAwaitingConfirmation: () => undefined }))) return;
       await archive();
     },
     archiveWorkspace: async ({ workspace }) => {
