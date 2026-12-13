@@ -278,21 +278,20 @@ never rotate it casually.
 
 ## FSH plugins
 
-These work on upstream Paseo too (0.12+). The [install script](#install-the-desktop-app-and-plugins-macos-fedora) enables plugins and installs all of them on the local daemon. On another daemon:
+These work on upstream Paseo too (0.12+). Which `fullstackhouse/paseo-*` plugins each machine gets, and why the
+others aren't installed, lives in fsh-monorepo's
+[`scripts/paseo-plugins/plugins.json`](https://github.com/fullstackhouse/fsh-monorepo/blob/main/scripts/paseo-plugins/plugins.json)
+(private; its [README](https://github.com/fullstackhouse/fsh-monorepo/blob/main/scripts/paseo-plugins/README.md) has
+the rules). The [install script](#install-the-desktop-app-and-plugins-macos-fedora) enables plugins, updates every
+installed one, and installs the ones listed for `mac` that are missing, on Fedora too. It reads the list with `gh`, so
+without `gh` signed in to an account that can read fsh-monorepo it prints one line and installs nothing new. It never
+removes a plugin; take a retired one off with `paseo plugin remove <id>`. On another daemon:
 
 ```bash
 paseo daemon config set pluginsEnabled true && paseo daemon reload
 paseo plugin install git:fullstackhouse/<plugin>
 paseo plugin ls   # should show "running"
 ```
-
-- [paseo-asks](https://github.com/fullstackhouse/paseo-asks): what agents need from you (decisions, PRs to merge, manual steps), as a list with answer buttons
-- [paseo-status](https://github.com/fullstackhouse/paseo-status): a plain-language status card per agent, written by the agent
-- [paseo-limits](https://github.com/fullstackhouse/paseo-limits) (retired): its Retry card is the **Failed** pill, and usage limits now resume by themselves
-- [paseo-prs](https://github.com/fullstackhouse/paseo-prs): composer pills for an agent's PRs, with Create PR when there is none
-- [paseo-inbox](https://github.com/fullstackhouse/paseo-inbox): drafts reviews of the PRs you're asked to review, read and posted from a review screen; idle until you add sources and rules in Settings → Plugins → paseo-inbox
-- [paseo-claude-cloud](https://github.com/fullstackhouse/paseo-claude-cloud) (archived 2026-12-12): the Claude (cloud) provider; no longer installed. Remove it with `paseo plugin remove paseo-claude-cloud`
-- [paseo-github-cloud](https://github.com/fullstackhouse/paseo-github-cloud) (archived 2026-12-12): the GitHub Copilot (cloud) provider; no longer installed. Remove it with `paseo plugin remove paseo-github-cloud`
 
 Agents that already existed when a plugin was installed don't get its MCP tools. Start a new agent.
 
