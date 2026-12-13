@@ -383,6 +383,7 @@ describe("a Command Center item reaching an agent's composer by id", () => {
       navigation: {
         openSettings() {},
         openSurface() {},
+        openScreenTab() {},
         openWorkspacePanel() {},
         openAgentPanel() {},
       },

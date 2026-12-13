@@ -27,17 +27,20 @@ export function createPluginWorkspaceSnapshot(
     parentAgent?: PluginWorkspaceSnapshot["parentAgent"];
   } = {},
 ): PluginWorkspaceSnapshot {
-  const indicator = deriveEffectiveWorkspaceStatus({
+  const bucket = deriveEffectiveWorkspaceStatus({
     ...context,
     workspace,
     serverId: hostId,
   }).status;
+  // FSH: the plugin contract has no "blocked"; plugins read it as waiting, labelled Blocked.
+  const indicator = bucket === "blocked" ? "waiting" : bucket;
   const parentAgent = context.parentAgent ?? null;
   const cached = workspaceSnapshots.get(workspace)?.get(hostId);
   if (
     cached &&
     cached.language === i18n.language &&
     cached.snapshot.indicator === indicator &&
+    cached.snapshot.indicatorLabel === i18n.t(indicatorLabelKeys[bucket]) &&
     cached.snapshot.parentAgent === parentAgent
   )
     return cached.snapshot;
@@ -57,7 +60,7 @@ export function createPluginWorkspaceSnapshot(
       ? entityRefs.workspace(hostId, workspace.parentWorkspaceId)
       : null,
     indicator,
-    indicatorLabel: i18n.t(indicatorLabelKeys[indicator]),
+    indicatorLabel: i18n.t(indicatorLabelKeys[bucket]),
     id: workspace.id,
     projectId: workspace.projectId,
     projectDisplayName: workspace.projectDisplayName,
@@ -123,6 +126,7 @@ const indicatorLabelKeys = {
   waiting: "sidebar.statusBucket.waiting",
   attention: "sidebar.statusBucket.readyToReview",
   done: "sidebar.statusBucket.done",
+  blocked: "sidebar.statusBucket.blocked",
 } as const;
 interface CachedProject {
   category: ProjectCategory | null;

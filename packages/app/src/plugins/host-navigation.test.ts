@@ -144,6 +144,7 @@ describe("plugin host navigation", () => {
       }),
     ).toThrow("must be a string");
     expect(screens).toEqual([]);
+  });
 
   it("opens a screen on another online host when the rendering host lacks its plugin", () => {
     const { navigation, destinations, screens } = setup();

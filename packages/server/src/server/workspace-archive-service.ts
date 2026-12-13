@@ -34,6 +34,7 @@ import {
 } from "./workspace-automation-gate.js";
 import type { PluginWorktreeManagerRuntime } from "./plugins/runtime.js";
 import type { WorkspaceArchiveOperations } from "./workspace-archive-operations.js";
+import { resolvable } from "../utils/resolvable.js";
 
 export type ActiveWorkspaceRef = Pick<
   PersistedWorkspaceRecord,
@@ -197,7 +198,7 @@ export async function archiveByScope(
       archiveByScopeWithPriority(dependencies, request),
     );
   }
-  const recordsArchived = Promise.withResolvers<ArchiveResult>();
+  const recordsArchived = resolvable<ArchiveResult>();
   const full = runWithGitCommandPriority("high", () =>
     archiveByScopeWithPriority(dependencies, {
       ...request,

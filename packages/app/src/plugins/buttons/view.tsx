@@ -427,9 +427,9 @@ function ButtonControl({ view }: { view: ButtonView }) {
     trigger =
       expanded && !sidePanel ? (
         <ComposerMenuPill {...pillProps} />
-    ) : (
-      <Pill {...pillProps} onPress={press} />
-    );
+      ) : (
+        <Pill {...pillProps} onPress={press} />
+      );
   } else {
     const contents = (
       <>

@@ -19,6 +19,7 @@ export function SidebarHostPicker({
   onAddHost,
   onManageHosts,
   onOpenHostSettings,
+  showLoad,
   children,
 }: {
   label: string;
@@ -28,6 +29,8 @@ export function SidebarHostPicker({
   onAddHost: () => void;
   onManageHosts: () => void;
   onOpenHostSettings: (serverId: string) => void;
+  /** FSH: each host's usage limits, CPU and RAM in its row. */
+  showLoad?: boolean;
   /** The trigger, when the picker has one of its own. */
   children?: ReactNode;
 }): ReactElement {
@@ -44,6 +47,7 @@ export function SidebarHostPicker({
       onAddHost={onAddHost}
       onManageHosts={onManageHosts}
       showActiveConnection
+      showLoad={showLoad}
       searchable
       title={label}
       desktopPlacement="top-start"

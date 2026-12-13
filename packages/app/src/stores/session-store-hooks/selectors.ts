@@ -7,6 +7,7 @@ import {
 } from "@/projects/workspace-structure";
 import type { ProjectLastAgentSetup } from "@getpaseo/protocol/messages";
 import { resolveWorkspaceMapKeyByIdentity } from "@/utils/workspace-identity";
+import type { WorkspaceAgentActivity } from "@/utils/workspace-agent-activity";
 import type { Agent, ProjectDescriptor, WorkspaceDescriptor } from "../session-store";
 
 export type { WorkspaceStructure, WorkspaceStructureProject } from "@/projects/workspace-structure";
@@ -335,10 +336,8 @@ function activityTime(item: { lastUserMessageAt: Date | null; createdAt: Date | 
 }
 
 function agentSetup(agent: Agent): RecentAgentSetup {
-  const featureValues: Record<string, unknown> = {};
-  for (const feature of agent.features ?? []) {
-    featureValues[feature.id] = feature.value;
-  }
+  // Upstream folded feature values into provider options, keyed the same way.
+  const featureValues: Record<string, unknown> = { ...agent.options };
   return {
     provider: agent.provider,
     modelId: agent.model ?? "",

@@ -2,6 +2,7 @@ import { useAddHost } from "@/hosts/add-host";
 import type { CreateWorkspaceRequestOptions } from "@getpaseo/client/internal/daemon-client";
 import type { AgentSnapshotPayload, CreationSnapshot } from "@getpaseo/protocol/messages";
 import { prepareImageAttachmentsForSend } from "@/attachments/service";
+import { ensureCheckoutStatus } from "@/git/checkout-status-cache";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -1468,16 +1469,17 @@ export function NewWorkspaceScreen({
               cwd: selectedSourceDirectory,
             })
           : checkoutStatus;
-      const baseItem =
+      const createBaseItem =
         selectedItem ??
         (checkoutStatusForCreate
           ? defaultBasePickerItem(checkoutStatusForCreate, workspaceStart)
           : null);
-      const checkoutRequest = createsWorktree
-        ? baseItem
-          ? checkoutRequestOrExplain(() => setup.checkoutRequestFor(baseItem), t)
-          : { action: "branch-off" as const }
-        : undefined;
+      let checkoutRequest: PickerCheckoutRequest | { action: "branch-off" } | undefined;
+      if (createsWorktree) {
+        checkoutRequest = createBaseItem
+          ? checkoutRequestOrExplain(() => setup.checkoutRequestFor(createBaseItem), t)
+          : { action: "branch-off" as const };
+      }
       const sourceDirectory = workingDirectory;
       const create = (isolation: "local" | "worktree") =>
         createMultiplicityWorkspace({
@@ -1534,6 +1536,7 @@ export function NewWorkspaceScreen({
       effectiveIsolation,
       launchTarget,
       mergeWorkspaces,
+      queryClient,
       selectedItem,
       selectedProject,
       selectedServerId,
@@ -1862,9 +1865,19 @@ export function NewWorkspaceScreen({
   const chatComposerState = chatDraft.composerState;
   // A card picks its project and the setup its last agent ran with, which the card shows.
   const handleSelectRecentProject = useCallback(
-    (choice: RecentProjectChoice) => {
-      handleSelectProjectOption(choice.optionId);
-      if (choice.agentSetup) chatComposerState?.applyAgentSetup(choice.agentSetup);
+    (recent: RecentProjectChoice) => {
+      handleSelectProjectOption(recent.optionId);
+      const agentSetup = recent.agentSetup;
+      if (agentSetup) {
+        chatComposerState?.applyAgentSetup({
+          provider: agentSetup.provider,
+          modelId: agentSetup.modelId,
+          modeId: agentSetup.modeId,
+          thinkingOptionId: agentSetup.thinkingOptionId,
+          options: agentSetup.featureValues,
+          systemPrompt: "",
+        });
+      }
     },
     [chatComposerState, handleSelectProjectOption],
   );

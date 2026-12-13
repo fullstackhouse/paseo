@@ -14,7 +14,9 @@ import {
   resolveAgentLabel,
   terminalTabLabel,
 } from "@/panels/tab-labels";
+import { pluginButtonStore } from "@/plugins/buttons/store";
 import { pluginRegistry } from "@/plugins/registry";
+import { resolvePluginScreenTitle } from "@/plugins/surface-contribution";
 import { resolvePluginWorkspacePanel } from "@/plugins/workspace-panels/resolution";
 import { buildTerminalsQueryKey } from "@/screens/workspace/terminals/state";
 import { useCreateFlowStore } from "@/stores/create-flow-store";
@@ -72,7 +74,47 @@ export function readTabTitle({ serverId, workspaceId, target }: TabTitleInput): 
       return i18n.t("workspace.setup.descriptor.label");
     case "commit_diff":
       return commitDiffTabLabel(target.sha);
+    // FSH panels.
+    case "lineage":
+      return i18n.t("panels.lineage.label");
+    case "overview":
+      return i18n.t("panels.overview.label");
+    case "plugin_button":
+      return readPluginButtonTitle(serverId, target);
+    case "plugin_screen":
+      return readPluginScreenTitle(serverId, target);
   }
+}
+
+function readPluginButtonTitle(
+  serverId: string,
+  target: Extract<WorkspaceTabTarget, { kind: "plugin_button" }>,
+): string {
+  const entry = pluginButtonStore
+    .getSnapshot()
+    .find(
+      (candidate) =>
+        candidate.installation.serverId === serverId &&
+        candidate.installation.id === target.pluginId &&
+        candidate.id === target.buttonId,
+    );
+  return entry?.button.title ?? "Plugin unavailable";
+}
+
+function readPluginScreenTitle(
+  serverId: string,
+  target: Extract<WorkspaceTabTarget, { kind: "plugin_screen" }>,
+): string {
+  const plugin = pluginRegistry
+    .getSnapshot()
+    .find((candidate) => candidate.serverId === serverId && candidate.id === target.pluginId);
+  const screen = plugin?.surfaces.find((surface) => surface.id === target.screenId);
+  if (!plugin || !screen) return "Plugin unavailable";
+  return (
+    resolvePluginScreenTitle(screen, null, target.params, (text) =>
+      plugin.i18n.resolve(text, plugin.locale),
+    ) ?? "Plugin unavailable"
+  );
 }
 
 /** Calls back whenever a title may read differently. */
@@ -85,6 +127,7 @@ export function subscribeTabTitles(listener: () => void): () => void {
     useBrowserStore.subscribe(listener),
     queryClient.getQueryCache().subscribe(listener),
     pluginRegistry.subscribe(listener),
+    pluginButtonStore.subscribe(listener),
     () => {
       i18n.off("languageChanged", listener);
     },

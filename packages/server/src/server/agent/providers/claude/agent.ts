@@ -6249,7 +6249,7 @@ class ClaudeAgentSession implements AgentSession {
         kind === "plan"
           ? buildClaudePlanPermissionActions(
               this.planResumeMode,
-              claudeAutoModeUnavailableOn(this.harnessEnvironment) === null,
+              claudeDefaultMode(this.harnessEnvironment) === "auto",
             )
           : undefined,
       metadata: Object.keys(metadata).length ? metadata : undefined,

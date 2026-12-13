@@ -76,11 +76,15 @@ export async function archiveForkSource(
       workspace: target.workspace,
       confirm:
         descriptor?.workspaceKind === "worktree"
-          ? async () =>
-              ports.confirmRisk({
-                workspaceName: descriptor.name,
-                ...(await readWorktreeArchiveRisk(client, descriptor.workspaceDirectory)),
-              })
+          ? async (context) => {
+              const risk = await readWorktreeArchiveRisk(client, descriptor.workspaceDirectory);
+              const confirmed = await ports.confirmRisk(
+                { workspaceName: descriptor.name, ...risk },
+                undefined,
+                { onPromptOpen: context.onAwaitingConfirmation },
+              );
+              return confirmed ? { force: risk.isDirty === true } : null;
+            }
           : undefined,
       archive: () => ports.archiveWorkspace({ client, workspace: target.workspace, toast }),
     });

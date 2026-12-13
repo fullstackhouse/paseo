@@ -1979,7 +1979,9 @@ function configEntries(config: PluginWireBeforeRequests["agent.create.before"]["
   return {
     mcpServers: new Set(Object.keys(config.mcpServers ?? {})),
     toolGrants: new Set(
-      (config.toolPolicy?.preapproved ?? []).map((grant) => `${grant.server}.${grant.tool}`),
+      (config.toolPolicy?.preapproved ?? []).map((grant) =>
+        grant.kind === "mcp" ? `${grant.server}.${grant.tool}` : `tool:${grant.name}`,
+      ),
     ),
   };
 }

@@ -1036,6 +1036,7 @@ describe("reaching the handle outside a panel", () => {
   const navigation = {
     openSettings: () => navigations.push("settings"),
     openSurface: () => navigations.push("surface"),
+    openScreenTab: () => navigations.push("screen-tab"),
     openWorkspacePanel: () => navigations.push("workspace-panel"),
     openAgentPanel: () => navigations.push("agent-panel"),
   };

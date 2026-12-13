@@ -3479,11 +3479,7 @@ function WorkspaceScreenContent({
         headerAction={explorerControls.dockAction}
       />
     );
-    return (
-      <ExplorerFrame isWorkspaceActive={isRouteFocused}>
-        {dock}
-      </ExplorerFrame>
-    );
+    return <ExplorerFrame isWorkspaceActive={isRouteFocused}>{dock}</ExplorerFrame>;
   }, [
     explorerPane,
     persistenceKey,

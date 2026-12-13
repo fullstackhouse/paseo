@@ -3326,7 +3326,10 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
       this.scheduleSharedConfigChange(target);
       return true;
     }
-    if (commonRelativePath === "packed-refs" || commonRelativePath?.startsWith("reftable/") === true) {
+    if (
+      commonRelativePath === "packed-refs" ||
+      commonRelativePath?.startsWith("reftable/") === true
+    ) {
       target.knownRemoteRefs = null;
     }
     return false;

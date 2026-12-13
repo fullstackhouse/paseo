@@ -255,6 +255,7 @@ function createHarness(initialApprovals?: Record<string, Record<string, "approve
       evaluations += 1;
       return {
         hosts: createPluginHosts(hosts, installation.lifetime.signal),
+        serverId: installation.serverId,
         paseo: getPluginClientApi(installation).paseo,
         i18n: installation.i18n,
         rpc: async () => {
@@ -271,6 +272,7 @@ function createHarness(initialApprovals?: Record<string, Record<string, "approve
         openPanel() {},
         addComposerPill: () => ({ update() {}, remove() {} }),
         addHeaderButton: () => ({ update() {}, remove() {} }),
+        addWorkspaceSummaryItem: () => ({ update() {}, remove() {} }),
         subscribe: () => {
           throw new Error("Subscriptions are not used here");
         },

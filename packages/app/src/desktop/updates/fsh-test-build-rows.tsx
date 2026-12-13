@@ -3,9 +3,8 @@
 import { useFocusEffect } from "expo-router/react-navigation";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { Text, View } from "react-native";
-import { StyleSheet } from "react-native-unistyles";
-import { SettingsRevealText } from "@/components/settings/reveal-text";
+import { View } from "react-native";
+import { SettingsRow } from "@/components/settings";
 import { Button } from "@/components/ui/button";
 import {
   formatTestBuildLabel,
@@ -39,39 +38,35 @@ export function FshTestBuildRows({
   return (
     <>
       {installed ? (
-        <View style={[settingsStyles.row, settingsStyles.rowBorder]} testID="fsh-on-test-build">
-          <View style={settingsStyles.rowContent}>
-            <SettingsRevealText style={settingsStyles.rowTitle}>
-              {t("desktop.updates.testBuilds.onTestBuild", {
-                build: formatTestBuildLabel(installed),
-              })}
-            </SettingsRevealText>
-            <Text style={settingsStyles.rowHint}>
-              {t("desktop.updates.testBuilds.onTestBuildHint")}
-            </Text>
-          </View>
-          <Button
-            variant="default"
-            onPress={backToStable}
-            disabled={busy}
-            testID="fsh-back-to-stable"
+        <View style={settingsStyles.rowBorder}>
+          <SettingsRow
+            label={t("desktop.updates.testBuilds.onTestBuild", {
+              build: formatTestBuildLabel(installed),
+            })}
+            hint={t("desktop.updates.testBuilds.onTestBuildHint")}
+            testID="fsh-on-test-build"
           >
-            {t("desktop.updates.testBuilds.backToStable")}
-          </Button>
+            <Button
+              variant="default"
+              onPress={backToStable}
+              disabled={busy}
+              testID="fsh-back-to-stable"
+            >
+              {t("desktop.updates.testBuilds.backToStable")}
+            </Button>
+          </SettingsRow>
         </View>
       ) : null}
-      <View style={[settingsStyles.row, settingsStyles.rowBorder]}>
-        <View style={settingsStyles.rowContent}>
-          <SettingsRevealText style={settingsStyles.rowTitle}>
-            {t("desktop.updates.testBuilds.title")}
-          </SettingsRevealText>
-          <Text style={settingsStyles.rowHint}>
-            {info.testBuilds.length > 0
+      <View style={settingsStyles.rowBorder}>
+        <SettingsRow
+          label={t("desktop.updates.testBuilds.title")}
+          hint={
+            info.testBuilds.length > 0
               ? t("desktop.updates.testBuilds.description")
-              : t("desktop.updates.testBuilds.none")}
-          </Text>
-          {info.errorMessage ? <Text style={styles.errorText}>{info.errorMessage}</Text> : null}
-        </View>
+              : t("desktop.updates.testBuilds.none")
+          }
+          error={info.errorMessage ?? undefined}
+        />
       </View>
       {info.testBuilds.map((build) => (
         <TestBuildRow
@@ -100,33 +95,18 @@ function TestBuildRow({
   const { t } = useTranslation();
   const install = useStableEvent(() => confirm({ kind: "test", build }));
   return (
-    <View
-      style={[settingsStyles.row, settingsStyles.rowBorder]}
-      testID={`fsh-test-build-${build.tag}`}
-    >
-      <View style={settingsStyles.rowContent}>
-        <Text style={styles.buildLabel}>{formatTestBuildLabel(build)}</Text>
-        {build.publishedAt ? (
-          <Text style={settingsStyles.rowHint}>{new Date(build.publishedAt).toLocaleString()}</Text>
-        ) : null}
-      </View>
-      <Button variant="outline" onPress={install} disabled={busy || isInstalled}>
-        {isInstalled
-          ? t("desktop.updates.testBuilds.installed")
-          : t("desktop.updates.testBuilds.install")}
-      </Button>
+    <View style={settingsStyles.rowBorder}>
+      <SettingsRow
+        label={formatTestBuildLabel(build)}
+        hint={build.publishedAt ? new Date(build.publishedAt).toLocaleString() : undefined}
+        testID={`fsh-test-build-${build.tag}`}
+      >
+        <Button variant="outline" onPress={install} disabled={busy || isInstalled}>
+          {isInstalled
+            ? t("desktop.updates.testBuilds.installed")
+            : t("desktop.updates.testBuilds.install")}
+        </Button>
+      </SettingsRow>
     </View>
   );
 }
-
-const styles = StyleSheet.create((theme) => ({
-  buildLabel: {
-    color: theme.colors.foreground,
-    fontSize: theme.fontSize.sm,
-  },
-  errorText: {
-    color: theme.colors.palette.red[300],
-    fontSize: theme.fontSize.sm,
-    marginTop: theme.spacing[1],
-  },
-}));

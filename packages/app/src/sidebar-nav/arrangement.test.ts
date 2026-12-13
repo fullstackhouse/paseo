@@ -113,8 +113,15 @@ describe("arrangeSidebarItems on compact", () => {
       { place: "plugins", rows: [{ key: inboxKey, move: null }] },
       { place: "more", rows: [{ key: linearKey, move: null }] },
     ]);
+    // FSH: the footer holds Usage and Host load, so wide has something to reorder there.
     expect(listed("wide", sources({}))).toEqual([
-      { place: "footer", rows: [{ key: "usage", move: null }] },
+      {
+        place: "footer",
+        rows: [
+          { key: "usage", move: [false, true] },
+          { key: "host-load", move: [true, false] },
+        ],
+      },
     ]);
   });
 
@@ -154,18 +161,20 @@ describe("moveSidebarItem", () => {
     ]);
   });
 
-  it("leaves a place's fixed item where it is", () => {
+  it("leaves a place's last item where it is when moved past the end", () => {
     const from = sources({});
 
-    expect(
-      moveSidebarItem({
-        layout: "wide",
-        sources: from,
-        placeId: "footer",
-        key: "usage",
-        direction: "down",
-      }),
-    ).toEqual({});
+    const moved = moveSidebarItem({
+      layout: "wide",
+      sources: from,
+      placeId: "footer",
+      key: "host-load",
+      direction: "down",
+    });
+    expect(moved.footer?.map((item) => item.key) ?? ["usage", "host-load"]).toEqual([
+      "usage",
+      "host-load",
+    ]);
   });
 
   it("leaves an item alone when its place has nothing to reorder", () => {
@@ -231,6 +240,7 @@ describe("arrangeSidebarItems on wide", () => {
         place: "footer",
         rows: [
           { key: "usage", move: [false, true] },
+          { key: "host-load", move: [true, true] },
           { key: linearKey, move: [true, false] },
         ],
       },

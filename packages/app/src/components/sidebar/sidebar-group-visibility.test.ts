@@ -54,6 +54,7 @@ describe("selectSidebarGroupVisibility", () => {
     const result = selectSidebarGroupVisibility({
       items,
       expanded: false,
+      collapsed: false,
       policy: workspacePolicy,
       selection: null,
     });

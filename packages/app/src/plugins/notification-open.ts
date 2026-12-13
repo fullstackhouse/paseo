@@ -154,6 +154,9 @@ export async function openPluginNotification(
             ),
           );
         },
+        openScreenTab() {
+          throw new Error("No active workspace");
+        },
         openWorkspacePanel() {
           throw new Error("No active workspace");
         },

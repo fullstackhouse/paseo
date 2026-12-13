@@ -1662,9 +1662,9 @@ export function createAgentMessageDelivery(dependencies: Dependencies): AgentMes
 }
 
 /** Queued messages come from agents, or from the daemon (change-request updates). */
-function batchOrigin(messages: readonly { source: AgentPromptSource }[]): AgentTurnOrigin {
+function batchOrigin(messages: readonly { source?: AgentPromptSource | null }[]): AgentTurnOrigin {
   for (const { source } of messages) {
-    if (source.kind === "agent-message" || source.kind === "agent-notification") {
+    if (source?.kind === "agent-message" || source?.kind === "agent-notification") {
       return { kind: "agent", agentId: source.agentId };
     }
   }

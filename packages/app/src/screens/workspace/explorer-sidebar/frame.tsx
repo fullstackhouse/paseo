@@ -14,11 +14,7 @@ import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { useExplorerGeometry } from "./geometry";
 import type { ExplorerFrameProps } from "./frame-props";
 
-function ExplorerFrameBase({
-  children,
-  surfaceColor,
-  isWorkspaceActive,
-}: ExplorerFrameProps) {
+function ExplorerFrameBase({ children, surfaceColor, isWorkspaceActive }: ExplorerFrameProps) {
   const trailing = useTrailingRegionLayout();
   const containerWidth = trailing.containerWidth;
   const overlay = trailing.placement === "overlay";

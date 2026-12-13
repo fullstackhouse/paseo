@@ -2272,7 +2272,11 @@ describe("Claude login from CLAUDE_CODE_OAUTH_TOKEN", () => {
     const home = emptyHome();
     writeClaudeCredentials(home, "fixture-file-login");
     const { calls, api } = recordingFetch();
-    const accounts = await discover(sessionScope(home, { CLAUDE_CODE_OAUTH_TOKEN: TOKEN }), {}, api);
+    const accounts = await discover(
+      sessionScope(home, { CLAUDE_CODE_OAUTH_TOKEN: TOKEN }),
+      {},
+      api,
+    );
     expect(accounts).toEqual([expect.objectContaining({ label: "token", provider: "claude" })]);
     expect(calls).toEqual([]);
   });

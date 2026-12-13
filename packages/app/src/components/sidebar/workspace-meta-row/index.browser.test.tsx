@@ -6,7 +6,10 @@ import { DEFAULT_SIDEBAR_CHECKS_DISPLAY } from "@/components/sidebar/display-pre
 import { DEFAULT_SIDEBAR_ROW_ITEMS } from "@/components/sidebar/display-preferences/row-items";
 import type { PrHint } from "@/git/pr-hint";
 import { openExternalUrl } from "@/utils/open-external-url";
-import { resolveMetaLineTimestamp } from "@/components/sidebar/workspace-trailing";
+import {
+  resolveMetaLineTimestamp,
+  WorkspaceTimestamp,
+} from "@/components/sidebar/workspace-trailing";
 import type { SidebarWorkspaceEntry } from "@/hooks/use-sidebar-workspaces-list";
 import { WorkspaceMetaRow } from "./index";
 
@@ -62,7 +65,6 @@ describe("WorkspaceMetaRow", () => {
             hostBadge={null}
             prHint={OPEN_PR}
             serviceSummary={null}
-            backdrop="surfaceSidebar"
           />
         </Pressable>,
       ),
@@ -82,6 +84,14 @@ describe("WorkspaceMetaRow", () => {
   });
 });
 
+const TWELVE_MINUTES_AGO = (
+  <WorkspaceTimestamp
+    enteredAt={new Date(Date.now() - 12 * 60_000)}
+    backdrop="surfaceSidebar"
+    placement="meta"
+  />
+);
+
 describe("WorkspaceMetaRow timestamp", () => {
   it("ends the line with the time since the workspace's last status change", () => {
     const container = document.createElement("div");
@@ -95,8 +105,7 @@ describe("WorkspaceMetaRow timestamp", () => {
           hostBadge={null}
           prHint={OPEN_PR}
           serviceSummary={null}
-          timestamp={new Date(Date.now() - 12 * 60_000)}
-          backdrop="surfaceSidebar"
+          trailing={TWELVE_MINUTES_AGO}
         />,
       ),
     );
@@ -104,7 +113,8 @@ describe("WorkspaceMetaRow timestamp", () => {
 
     const timestamp = container.querySelector('[data-testid="sidebar-workspace-timestamp"]');
     expect(timestamp?.textContent).toBe("12m");
-    expect(container.textContent).toBe("42·12m");
+    // Upstream's trailing slot ends the line; it draws no separator of its own.
+    expect(container.textContent?.endsWith("12m")).toBe(true);
   });
 });
 

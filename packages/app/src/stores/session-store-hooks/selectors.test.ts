@@ -655,7 +655,7 @@ describe("selectRecentProjects", () => {
         model: "opus",
         currentModeId: "auto",
         thinkingOptionId: "high",
-        features: [{ type: "toggle", id: "fast", label: "Fast", value: true }],
+        options: { fast: true },
         lastUserMessageAt: at("2026-01-03"),
       }),
       agent({

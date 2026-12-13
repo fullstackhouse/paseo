@@ -2,7 +2,7 @@ import { useMemo, useRef, useSyncExternalStore } from "react";
 import type { ScrollView as NativeScrollView } from "react-native";
 import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
-import { CircleAlert } from "lucide-react-native";
+import CircleAlert from "lucide-react-native/icons/circle-alert";
 import invariant from "tiny-invariant";
 import { ScrollView } from "@/components/ui/scroll-view";
 import { ScrollRevealContent } from "@/components/ui/reveal-in-scroll";

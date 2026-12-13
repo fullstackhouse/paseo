@@ -170,6 +170,7 @@ export function createFshUpdater(deps: FshUpdaterDeps): FshUpdater {
     date: null,
     errorMessage: null,
     ...fields,
+    downloading: fields.downloading ?? false,
   });
 
   const isInstalledOnDisk = async (): Promise<boolean> =>

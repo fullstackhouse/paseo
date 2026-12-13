@@ -313,7 +313,8 @@ export function SidebarModelProvider({
     [filteredProjects, pinnedKeys, pinnedWorkspaceOrder, snoozedKeys],
   );
   const snoozedWorkspaces = useMemo(
-    () => resolveSnoozedWorkspaces(structuralProjection.snoozedChats, filteredWorkspaceEntriesByKey),
+    () =>
+      resolveSnoozedWorkspaces(structuralProjection.snoozedChats, filteredWorkspaceEntriesByKey),
     [filteredWorkspaceEntriesByKey, structuralProjection.snoozedChats],
   );
   // Project mode renders rows from structural placements and reads entries per block/row, so

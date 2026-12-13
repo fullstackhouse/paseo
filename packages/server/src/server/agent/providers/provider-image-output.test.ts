@@ -20,7 +20,6 @@ import {
   MAX_PROVIDER_IMAGE_BYTES,
   isProviderImageMarkdown,
   loadChatHistoryImages,
-  materializeProviderImage,
   renderProviderImageOutputAsAssistantMarkdown,
 } from "./provider-image-output.js";
 

@@ -414,5 +414,8 @@ describe("buildSidebarProjection", () => {
       pinnedKeys: { pinnedWorkspaceKeys: [], pinnedAtByKey: {} },
       snoozedKeys: new Map([[snoozed.placement.workspaceKey, null]]),
       workspaceEntriesByKey: new Map([[snoozed.entry.workspaceKey, snoozed.entry]]),
-   
+    });
+
+    expect(projection.shortcutModel.shortcutTargets).toEqual([]);
+  });
 });

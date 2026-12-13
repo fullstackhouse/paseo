@@ -171,6 +171,8 @@ export type SidebarWorkspaceRowSubject = Pick<
   | "waitingOn"
   | "heartbeatCount"
   | "prHint"
+  | "appearance"
+  | "inProgressReason"
 >;
 
 export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowContent({
@@ -246,6 +248,14 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
   );
   const titleIcon = workspace.appearance?.titleIcon ?? null;
   const leadingKind = workspaceLeadingVisualKind({ avatarDataUri, leadingProjectName });
+
+  const metaTrailing = useMemo(
+    () =>
+      metaTimestamp ? (
+        <WorkspaceTimestamp enteredAt={metaTimestamp} backdrop={backdrop} placement="meta" />
+      ) : null,
+    [backdrop, metaTimestamp],
+  );
 
   // Under Working only because of in-progress work: nothing of its own runs, so nothing spins.
   const still = workspace.inProgressReason === "working";
@@ -332,11 +342,7 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
               serviceSummary={serviceSummary}
               labels={labels}
               workspace={workspace}
-              trailing={
-                metaTimestamp ? (
-                  <WorkspaceTimestamp enteredAt={metaTimestamp} backdrop={backdrop} placement="meta" />
-                ) : null
-              }
+              trailing={metaTrailing}
             />
           </View>
         </View>

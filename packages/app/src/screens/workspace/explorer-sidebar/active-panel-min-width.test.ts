@@ -53,7 +53,9 @@ function createTestPlugin(): InstalledPlugin {
       subscribe: (() => ({ close: () => {} })) as never,
       addComposerPill: () => ({ update: () => {}, remove: () => {} }),
       addHeaderButton: () => ({ update: () => {}, remove: () => {} }),
+      addWorkspaceSummaryItem: (() => ({ update: () => {}, remove: () => {} })) as never,
       hosts: {} as never,
+      serverId: "srv",
     },
   );
   return {
@@ -67,6 +69,7 @@ function createTestPlugin(): InstalledPlugin {
     serverId: "srv",
     clientBundle: "",
     queryClient: {} as never,
+    isRunningOnHost: () => true,
   };
 }
 

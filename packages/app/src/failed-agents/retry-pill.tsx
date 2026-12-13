@@ -2,7 +2,7 @@
 import { memo, useCallback, type ReactElement } from "react";
 import { Text } from "react-native";
 import { useTranslation } from "react-i18next";
-import { RotateCcw } from "lucide-react-native";
+import RotateCcw from "lucide-react-native/icons/rotate-ccw";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { ComposerTrackActions, ComposerTrackPill, ComposerTrackRow } from "@/composer/tracks";
 import { useSessionStore } from "@/stores/session-store";

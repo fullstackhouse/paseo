@@ -13,6 +13,8 @@ import { CoreRegistriesProvider } from "@/core-actions/testing";
 import { DiffDocumentWorkspaceCacheProvider } from "@/git/diff-document/workspace-cache";
 import { SheetPaneHostProvider, type SheetPaneHost } from "@/screens/workspace/sheet-pane";
 import { useSessionStore, type Agent, type WorkspaceDescriptor } from "@/stores/session-store";
+import type { ToastApi } from "@/components/toast-host";
+import { ToastApiProvider } from "@/contexts/toast-api-context";
 import { SubagentsTrack } from "./track";
 import type { SubagentRow } from "./select";
 
@@ -114,6 +116,7 @@ function row(
     turn: { phase: "idle", cancellationRequestId: null },
     requiresAttention: false,
     createdAt: CREATED_AT,
+    work: null,
   };
 }
 
@@ -171,25 +174,29 @@ function seed(workspaces: WorkspaceDescriptor[], rows: SubagentRow[]): void {
   store.setAgents(SERVER_ID, new Map(rows.map((entry) => [entry.id, agentFor(entry)])));
 }
 
+const TOAST: ToastApi = { show: () => () => {}, copied() {}, error() {} };
+
 /** What a workspace screen provides around every pane: editing sessions, caches, file links. */
 function WorkspaceEnvironment({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
-      <ComposerEditingSessionsProvider>
-        <WorkspaceComposerEditingSessionsProvider
-          workspaceKey={SHEET_PANE_HOST.workspaceKey}
-          tabIds={[]}
-        >
-          <DiffDocumentWorkspaceCacheProvider>
-            <AssistantFileLinkResolverProvider
-              workspaceRoot="/work/app"
-              onOpenWorkspaceFile={NO_OP_OPEN_FILE}
-            >
-              {children}
-            </AssistantFileLinkResolverProvider>
-          </DiffDocumentWorkspaceCacheProvider>
-        </WorkspaceComposerEditingSessionsProvider>
-      </ComposerEditingSessionsProvider>
+      <ToastApiProvider api={TOAST}>
+        <ComposerEditingSessionsProvider>
+          <WorkspaceComposerEditingSessionsProvider
+            workspaceKey={SHEET_PANE_HOST.workspaceKey}
+            tabIds={[]}
+          >
+            <DiffDocumentWorkspaceCacheProvider>
+              <AssistantFileLinkResolverProvider
+                workspaceRoot="/work/app"
+                onOpenWorkspaceFile={NO_OP_OPEN_FILE}
+              >
+                {children}
+              </AssistantFileLinkResolverProvider>
+            </DiffDocumentWorkspaceCacheProvider>
+          </WorkspaceComposerEditingSessionsProvider>
+        </ComposerEditingSessionsProvider>
+      </ToastApiProvider>
     </QueryClientProvider>
   );
 }

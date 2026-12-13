@@ -667,7 +667,10 @@ export class WorkspaceDirectory {
   private applyProviderSubagentContributions(params: {
     activeAgents: AgentSnapshotPayload[];
     providerSubagentActivity: ProviderSubagentWorkspaceActivity[];
-    descriptorsByWorkspaceId: Map<string, { status: WorkspaceStateBucket }>;
+    descriptorsByWorkspaceId: Map<
+      string,
+      { status: WorkspaceStateBucket; runningFromBackgroundWork?: boolean }
+    >;
     activityEntriesByWorkspaceId: Map<string, WorkspaceBucketTimestampEntry[]>;
   }): void {
     const {
@@ -718,7 +721,10 @@ export class WorkspaceDirectory {
   // running (a turn) or waiting (background work) to the nearest ancestor in that workspace.
   private applyAgentBucketContributions(params: {
     activeAgents: AgentSnapshotPayload[];
-    descriptorsByWorkspaceId: Map<string, { status: WorkspaceStateBucket }>;
+    descriptorsByWorkspaceId: Map<
+      string,
+      { status: WorkspaceStateBucket; runningFromBackgroundWork?: boolean }
+    >;
   }): void {
     const { activeAgents, descriptorsByWorkspaceId } = params;
     const activeAgentsById = new Map(activeAgents.map((agent) => [agent.id, agent] as const));
@@ -787,7 +793,10 @@ export class WorkspaceDirectory {
       workspaceId?: string;
       activity: TerminalActivity | null;
     }>,
-    descriptorsByWorkspaceId: Map<string, { status: WorkspaceStateBucket }>,
+    descriptorsByWorkspaceId: Map<
+      string,
+      { status: WorkspaceStateBucket; runningFromBackgroundWork?: boolean }
+    >,
   ): Map<string, WorkspaceBucketTimestampEntry[]> {
     const activityEntriesByWorkspaceId = new Map<string, WorkspaceBucketTimestampEntry[]>();
     for (const { workspaceId, activity } of terminalContributions) {
@@ -805,7 +814,7 @@ export class WorkspaceDirectory {
       ) {
         existing.status = bucket;
       }
-      if (bucket === "running" || bucket === "waiting") delete existing.runningFromBackgroundWork;
+      if (bucket === "running") delete existing.runningFromBackgroundWork;
       const entries = activityEntriesByWorkspaceId.get(workspaceId) ?? [];
       entries.push({ bucket, changedAtIso: new Date(activity.changedAt).toISOString() });
       activityEntriesByWorkspaceId.set(workspaceId, entries);

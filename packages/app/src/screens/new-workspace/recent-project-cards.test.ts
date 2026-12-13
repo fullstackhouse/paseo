@@ -20,7 +20,7 @@ const cloud = provider("paseo-claude-cloud", "Claude (cloud)", [
 const codex = provider("codex", "Codex", [{ id: "gpt-6", label: "GPT-6" }]);
 
 function setup(providerId: string, modelId: string) {
-  return { provider: providerId, modelId, modeId: "auto", thinkingOptionId: "", options: {} };
+  return { provider: providerId, modelId, modeId: "auto", thinkingOptionId: "", featureValues: {} };
 }
 
 describe("summarizeAgentSetup", () => {

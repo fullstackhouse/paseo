@@ -2214,8 +2214,9 @@ function buildCanonicalUserMessage(params: {
   turnId?: string;
   timestamp: Date;
   timelineCursor?: TimelinePosition;
+  automated?: boolean;
 }): { canonical: UserMessageItem; hasContent: boolean } {
-  const { tail, head, item, turnId, timestamp, timelineCursor } = params;
+  const { tail, head, item, turnId, timestamp, timelineCursor, automated } = params;
   const normalized = normalizeChunk(item.text);
   const images = toDaemonUploadedImageAttachments(item.images);
   const hasContent = normalized.hasContent || Boolean(images?.length);
@@ -2232,6 +2233,7 @@ function buildCanonicalUserMessage(params: {
     text: normalized.chunk,
     images,
     timestamp,
+    automated,
   });
   return { canonical, hasContent };
 }

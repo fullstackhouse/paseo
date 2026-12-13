@@ -25,6 +25,7 @@ import {
   useEffect,
   useRef,
   useSyncExternalStore,
+  type ReactElement,
   type ReactNode,
   type MutableRefObject,
   type Ref,
@@ -534,14 +535,13 @@ function ProjectMenuItems({
           {t("sidebar.project.actions.openNewWindow")}
         </ContextMenuItem>
       ) : null}
-      <ProjectMenuItem
-        surface={surface}
+      <ContextMenuItem
         testID={`sidebar-project-menu-pin-${projectViewKey}`}
         leading={isPinned ? pinOffLeadingIcon : pinLeadingIcon}
         onSelect={handleTogglePin}
       >
         {isPinned ? t("sidebar.project.actions.unpin") : t("sidebar.project.actions.pin")}
-      </ProjectMenuItem>
+      </ContextMenuItem>
       <ProjectCategorySubTrigger projectViewKey={projectViewKey} />
       <OpenInFileManagerMenuItem
         serverId={localDaemonServerId}

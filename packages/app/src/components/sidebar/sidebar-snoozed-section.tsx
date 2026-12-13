@@ -46,11 +46,10 @@ export function SidebarSnoozedSection(props: SidebarSnoozedSectionProps) {
         collapsed={collapsed}
         onToggle={toggleCollapsed}
         testID="sidebar-snoozed-section-header"
-      >
-        {[...blockedCountByServerId].map(([serverId, count]) => (
+        actions={[...blockedCountByServerId].map(([serverId, count]) => (
           <SnoozedBlockedCount key={serverId} serverId={serverId} count={count} />
         ))}
-      </SidebarSectionHeader>
+      />
       {collapsed
         ? null
         : props.workspaces.map((workspace) => (
@@ -62,7 +61,6 @@ export function SidebarSnoozedSection(props: SidebarSnoozedSectionProps) {
                 projectIconByProjectViewKey: props.projectIconByProjectViewKey,
                 hostBadgeByServerId: props.hostBadgeByServerId,
               })}
-              inStatusGroup={false}
               shortcutNumber={props.shortcutIndexByWorkspaceKey.get(workspace.workspaceKey) ?? null}
               showShortcutBadge={props.showShortcutBadges}
               canPin={props.supportsPinningByServerId.get(workspace.serverId) === true}

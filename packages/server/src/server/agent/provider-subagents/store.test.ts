@@ -298,6 +298,9 @@ describe("ProviderSubagentStore", () => {
     const subagents = new ProviderSubagentStore(new AgentTimeline());
     await subagents.apply("parent", "codex", statusAt("completed", "2026-07-12T10:00:00.000Z"));
 
-    expect(await subagents.get("parent", "child-1")).toMatchObject({ workedMs: 0, runStartedAt: null });
+    expect(await subagents.get("parent", "child-1")).toMatchObject({
+      workedMs: 0,
+      runStartedAt: null,
+    });
   });
 });

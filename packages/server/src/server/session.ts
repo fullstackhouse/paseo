@@ -385,6 +385,7 @@ import {
 import { runGitCommand } from "../utils/run-git-command.js";
 import { CreateAgentLifecycleDispatch } from "./agent/create-agent-lifecycle-dispatch.js";
 import { resolveWorktreeSourceCwd } from "./workspace-source.js";
+import { resolvable } from "../utils/resolvable.js";
 
 type ProviderSubagentManagerEvent = Extract<
   AgentManagerEvent,
@@ -9627,7 +9628,7 @@ export class Session {
       // FSH: reply once the records are archived. Directory removal keeps running inside this
       // archive's queue item, so an undo still waits for it or cancels it before the point of no
       // return; only the reply stops waiting for `git worktree remove`, which can take 20-90 s.
-      const recordsArchived = Promise.withResolvers<"records-archived">();
+      const recordsArchived = resolvable<"records-archived">();
       // Claim the archive queue before any await, so an undo sent right behind this request
       // queues after it and cancels it instead of running first.
       const archiving = this.workspaceArchiveOperations.archive(
@@ -9710,8 +9711,13 @@ export class Session {
           workspaceId: request.workspaceId,
           archivedAt,
           error: null,
-          removedDirectory: outcome.result.removedDirectory,
-          directoryLeftBehind: outcome.result.directoryLeftBehind,
+          // FSH: a reply sent once the records are archived doesn't know how removal ends.
+          ...(outcome === "records-archived"
+            ? {}
+            : {
+                removedDirectory: outcome.result.removedDirectory,
+                directoryLeftBehind: outcome.result.directoryLeftBehind,
+              }),
         },
       });
     } catch (error) {

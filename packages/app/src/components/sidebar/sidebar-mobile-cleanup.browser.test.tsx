@@ -153,6 +153,7 @@ function SidebarListHarness() {
       workspaceGroups={model.workspaceGroups}
       projectIconTargets={model.projectIconTargets}
       pinnedGroups={model.pinnedGroups}
+      snoozedWorkspaces={model.snoozedWorkspaces}
       projects={model.projects}
       hasProjectsBeforeFilter={model.hasProjectsBeforeFilter}
       hasActiveProjectFilter={model.resolvedProjectFilters.length > 0}

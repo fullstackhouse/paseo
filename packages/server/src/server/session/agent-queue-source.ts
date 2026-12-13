@@ -35,6 +35,9 @@ function toQueuedMessageSender(source: PersistedQueuedMessage["source"]): Queued
         kind: "change_request_update",
         url: source.url,
       };
+    // FSH: the queue protocol has no plugin sender; a queued plugin message reads as the user's.
+    case "plugin-message":
+      return { kind: "user" };
   }
 }
 

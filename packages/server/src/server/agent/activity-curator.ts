@@ -198,7 +198,9 @@ export function curateProjectedActivityEntries(
       case "compaction":
         // A compaction opens a marker when it starts and closes it when it ends.
         if (item.status === "completed") {
-          entries.push(activityEntry(item.outcome ? `[Compaction ${item.outcome}]` : "[Compacted]"));
+          entries.push(
+            activityEntry(item.outcome ? `[Compaction ${item.outcome}]` : "[Compacted]"),
+          );
         }
         break;
       case "provider_switch":

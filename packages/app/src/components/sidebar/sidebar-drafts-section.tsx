@@ -1,5 +1,6 @@
 import { router, useGlobalSearchParams, usePathname } from "expo-router";
-import { SquarePen, X } from "lucide-react-native";
+import SquarePen from "lucide-react-native/icons/square-pen";
+import X from "lucide-react-native/icons/x";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View, type PressableStateCallbackType } from "react-native";
@@ -60,20 +61,30 @@ export function SidebarDraftsSection({
   useEffect(() => {
     useNewWorkspaceDraftsStore.getState().revealDrafts(drafts.map((draft) => draft.draftKey));
   }, [drafts]);
+  // Upstream's section headers fold; Drafts starts open, for this session only.
+  const [collapsed, setCollapsed] = useState(false);
+  const toggleCollapsed = useCallback(() => setCollapsed((value) => !value), []);
 
   if (drafts.length === 0) return null;
 
   return (
     <View style={styles.section} testID="sidebar-drafts-section">
-      <SidebarSectionHeader title={t("sidebar.drafts.title")} />
-      {drafts.map((draft) => (
-        <DraftRow
-          key={draft.draftKey}
-          draft={draft}
-          selected={isOpen(draft)}
-          onPress={onDraftPress}
-        />
-      ))}
+      <SidebarSectionHeader
+        title={t("sidebar.drafts.title")}
+        collapsed={collapsed}
+        onToggle={toggleCollapsed}
+        testID="sidebar-drafts-section-header"
+      />
+      {collapsed
+        ? null
+        : drafts.map((draft) => (
+            <DraftRow
+              key={draft.draftKey}
+              draft={draft}
+              selected={isOpen(draft)}
+              onPress={onDraftPress}
+            />
+          ))}
     </View>
   );
 }

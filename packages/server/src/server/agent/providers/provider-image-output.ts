@@ -383,20 +383,14 @@ export function findProviderImagePaths(text: string): string[] {
 
 async function readHistoryImage(
   filePath: string,
-  tmpDir: string,
+  attachmentDir: string,
 ): Promise<{ data: string; mimeType: string } | null> {
   const name = MATERIALIZED_IMAGE_NAME.exec(path.basename(filePath));
   if (!name) return null;
   try {
-    // Only read files Paseo materialized itself: <tmpdir>/paseo-attachments-*/<sha256>.<ext>.
+    // Only read files Paseo materialized itself: <PASEO_HOME>/paseo-attachments/<sha256>.<ext>.
     const realPath = await fs.realpath(filePath);
-    const dir = path.dirname(realPath);
-    if (
-      path.dirname(dir) !== tmpDir ||
-      !path.basename(dir).startsWith(PROVIDER_IMAGE_ATTACHMENT_DIR_PREFIX)
-    ) {
-      return null;
-    }
+    if (path.dirname(realPath) !== attachmentDir) return null;
     const stats = await fs.lstat(realPath);
     if (!stats.isFile() || stats.size > MAX_HISTORY_IMAGE_BYTES) return null;
     const bytes = await fs.readFile(realPath);
@@ -420,16 +414,16 @@ export async function loadChatHistoryImages(
       : [],
   );
   if (paths.length === 0) return [];
-  let tmpDir: string;
+  let attachmentDir: string;
   try {
-    tmpDir = await fs.realpath(os.tmpdir());
+    attachmentDir = await fs.realpath(path.join(resolvePaseoHome(), PROVIDER_IMAGE_ATTACHMENT_DIR));
   } catch {
     return [];
   }
   const images: Array<{ data: string; mimeType: string }> = [];
   for (const filePath of paths.toReversed()) {
     if (images.length >= MAX_HISTORY_IMAGES) break;
-    const image = await readHistoryImage(filePath, tmpDir);
+    const image = await readHistoryImage(filePath, attachmentDir);
     if (image) images.push(image);
   }
   return images.toReversed();

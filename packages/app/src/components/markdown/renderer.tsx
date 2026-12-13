@@ -369,17 +369,3 @@ const MarkdownPart = memo(function MarkdownPart({
     </MarkdownStreamingContext.Provider>
   );
 });
-
-interface TouchPoint {
-  x: number;
-  y: number;
-}
-
-/** Anchors a popover menu (wide layouts) at the long-pressed point. */
-function MenuAnchor({ point }: { point: TouchPoint | null }) {
-  const { setAnchorRect } = useContextMenu();
-  useLayoutEffect(() => {
-    if (point) setAnchorRect({ x: point.x, y: point.y, width: 0, height: 0 });
-  }, [point, setAnchorRect]);
-  return null;
-}

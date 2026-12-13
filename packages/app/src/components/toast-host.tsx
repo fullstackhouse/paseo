@@ -272,6 +272,14 @@ export function ToastViewport({
     () => ({ onDismiss: dismissShown, onPause: pauseDismiss, onResume: resumeDismiss }),
     [dismissShown, pauseDismiss, resumeDismiss],
   );
+  const bottomSwipe = useMemo(
+    () => (swipeable ? { edge: "bottom" as const, ...swipeHandlers } : null),
+    [swipeHandlers, swipeable],
+  );
+  const topSwipe = useMemo(
+    () => (swipeable ? { edge: "top" as const, ...swipeHandlers } : null),
+    [swipeHandlers, swipeable],
+  );
   const durationMs = toast?.durationMs ?? null;
   useEffect(() => {
     if (toastId === undefined) return;
@@ -316,7 +324,7 @@ export function ToastViewport({
           style={animatedStyles.sidebarWidthBoundary}
           onPointerEnter={pauseDismiss}
           onPointerLeave={resumeDismiss}
-          swipe={swipeable ? { edge: "bottom", ...swipeHandlers } : null}
+          swipe={bottomSwipe}
         />
         <FadingToastSlot
           toast={persistentToast}
@@ -335,7 +343,7 @@ export function ToastViewport({
       boundaryStyle={styles.widthBoundary}
       onPointerEnter={pauseDismiss}
       onPointerLeave={resumeDismiss}
-      swipe={swipeable ? { edge: "top", ...swipeHandlers } : null}
+      swipe={topSwipe}
     />
   );
 

@@ -1,7 +1,6 @@
 import { useSettingsContentPresented } from "@/navigation/settings-presentation";
 import { registerRouteLeaveGuard } from "@/navigation/route-leave-guard";
 import { AppearanceText as Text } from "@/appearance/text";
-import { useHardwareKeyboardPresent } from "@/keyboard";
 import { useAddHost } from "@/hosts/add-host";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ComponentType, ReactNode } from "react";
@@ -47,7 +46,7 @@ import { ComboboxTrigger, type ComboboxTriggerState } from "@/components/ui/comb
 import { SearchField } from "@/components/ui/search-field";
 import type { EditingTextInputHandle } from "@/components/ui/text-input";
 import { findShortcutPlatform, isFindShortcut } from "@/pane-find";
-import { hasActiveWebOverlay } from "@/lib/overlay-root";
+import { hasActiveOverlay, useHardwareKeyboardPresent } from "@/keyboard";
 import { isImeComposingKeyboardEvent } from "@/utils/keyboard-ime";
 import { SidebarHeaderRow } from "@/components/sidebar/sidebar-header-row";
 import { HostPicker as SharedHostPicker } from "@/components/hosts/host-picker";
@@ -136,7 +135,6 @@ import {
   PluginPage,
   type PluginPageSubject,
 } from "@/plugins/gallery";
-import { HostLoadInlineMeters } from "@/host-load";
 import { HostVoicePage } from "@/screens/settings/voice/voice-page";
 import ProjectsScreen from "@/screens/projects-screen";
 import ProjectSettingsScreen from "@/screens/project-settings-screen";
@@ -1164,7 +1162,7 @@ function SettingsSearchBar({
     useCallback(() => {
       if (!isWeb) return undefined;
       function onKeyDown(event: KeyboardEvent) {
-        if (event.defaultPrevented || hasActiveWebOverlay() || isImeComposingKeyboardEvent(event))
+        if (event.defaultPrevented || hasActiveOverlay() || isImeComposingKeyboardEvent(event))
           return;
         if (!isFindShortcut(event, findShortcutPlatform())) return;
         event.preventDefault();

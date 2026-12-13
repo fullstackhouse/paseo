@@ -302,7 +302,7 @@ export function PluginSurfaceScreenView({
       router.replace(buildPluginSurfaceRoute(fallbackServerId, pluginId, identity, params));
   }, [fallbackServerId, identity, params, pluginId]);
   // Keyed to the screen it came from, so another screen or params never shows a stale title.
-  const runtimeKey = `${serverId}/${pluginId}/${identity?.kind}/${contributionId}?${paramsKey}`;
+  const runtimeKey = `${serverId}/${pluginId}/${identity?.kind}/${identity?.id}?${JSON.stringify(params)}`;
   const [runtimeTitle, setRuntimeTitle] = useState<{ key: string; label: string } | null>(null);
   const setTitle = useCallback(
     (next: PluginScreenRuntimeTitle | null) => {
@@ -365,10 +365,10 @@ export function PluginSurfaceScreenView({
   );
   const headerActions = useMemo(
     () =>
-      plugin && surface && client ? (
+      plugin && surface ? (
         <HeaderActionsOutlet slot={headerSlot} installation={plugin} wrap={wrapHeaderActions} />
       ) : null,
-    [client, headerSlot, plugin, surface, wrapHeaderActions],
+    [headerSlot, plugin, surface, wrapHeaderActions],
   );
   const headerRight = useMemo(
     () => (

@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react-native";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { Text, View, type PressableStateCallbackType } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -18,6 +18,7 @@ import { useSessionStore } from "@/stores/session-store";
 import { settingsStyles } from "@/styles/settings";
 import { ICON_SIZE, type Theme } from "@/styles/theme";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
+import { fshRowStyles } from "@/styles/fsh-rows";
 
 const ThemedChevron = withUnistyles(ChevronRight);
 const hoveredIconColorMapping = (theme: Theme) => ({ color: theme.colors.foreground });
@@ -192,10 +193,10 @@ function ScheduleRunRow({
       {({ hovered }: HoverState) => (
         <>
           <View style={styles.text}>
-            <Text style={settingsStyles.rowTitle} numberOfLines={1}>
+            <Text style={fshRowStyles.rowTitle} numberOfLines={1}>
               {run.startedLabel}
             </Text>
-            <Text style={settingsStyles.rowHint} numberOfLines={1}>
+            <Text style={fshRowStyles.rowHint} numberOfLines={1}>
               {run.durationLabel}
             </Text>
             {run.error ? (
@@ -216,7 +217,7 @@ function ScheduleRunRow({
 }
 
 function rowStyle({ hovered, pressed }: HoverState) {
-  return [settingsStyles.row, styles.row, hovered && styles.hovered, pressed && styles.pressed];
+  return [fshRowStyles.row, styles.row, hovered && styles.hovered, pressed && styles.pressed];
 }
 
 function emptyReportMessage(run: ScheduleRunView): string {

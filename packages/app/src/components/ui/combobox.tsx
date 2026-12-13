@@ -142,8 +142,6 @@ export interface ComboboxProps {
   desktopPreventInitialFlash?: boolean;
   /** Minimum width for the desktop popover (overrides trigger-based width). */
   desktopMinWidth?: number;
-  /** Widest the desktop popover grows to fit its rows; 400 unless rows carry more, like the Hosts menu. */
-  desktopMaxWidth?: number;
   /** Keep the desktop popover at its opening width as its content changes. */
   desktopLockWidth?: boolean;
   /** Fixed height for the desktop popover (overrides default 400px max). */
@@ -293,8 +291,6 @@ export interface ComboboxItemProps {
   /** Muted text before the label, such as a pull request number. */
   labelPrefix?: string;
   description?: string;
-  /** A line under the label, for row details too wide to sit beside it on a phone. */
-  detail?: ReactNode;
   kind?: "directory" | "file";
   leadingSlot?: ReactNode;
   trailingSlot?: ReactNode;
@@ -335,7 +331,6 @@ export function ComboboxItem({
   label,
   labelPrefix,
   description,
-  detail,
   kind,
   leadingSlot,
   trailingSlot,
@@ -413,14 +408,21 @@ export function ComboboxItem({
   const content = (
     <>
       {leadingContent}
-      {detail ? (
-        <View style={styles.comboboxItemContentStack}>
-          {content}
-          {detail}
-        </View>
-      ) : (
-        content
-      )}
+      <View style={itemContentStyle}>
+        {labelPrefix ? (
+          <Text numberOfLines={1} style={styles.comboboxItemLabelPrefix}>
+            {labelPrefix}
+          </Text>
+        ) : null}
+        <Text numberOfLines={1} style={labelStyle}>
+          {label}
+        </Text>
+        {description ? (
+          <Text numberOfLines={1} style={styles.comboboxItemDescription}>
+            {description}
+          </Text>
+        ) : null}
+      </View>
       {selected || trailingSlot ? (
         <View style={styles.comboboxItemTrailingContainer}>
           <View style={styles.comboboxItemTrailingSlot}>
@@ -1647,7 +1649,6 @@ export function Combobox({
   desktopPlacement = "bottom-start",
   desktopPreventInitialFlash = true,
   desktopMinWidth,
-  desktopMaxWidth,
   desktopLockWidth,
   desktopFixedHeight,
   stickyHeader,
@@ -1923,7 +1924,6 @@ export function Combobox({
     () =>
       buildDesktopFrameStyle({
         desktopMinWidth,
-        desktopMaxWidth,
         desktopLockWidth: Boolean(desktopLockWidth),
         referenceWidth,
         desktopFixedHeight,
@@ -1933,7 +1933,6 @@ export function Combobox({
       }),
     [
       desktopMinWidth,
-      desktopMaxWidth,
       desktopLockWidth,
       referenceWidth,
       desktopFixedHeight,
@@ -2171,12 +2170,6 @@ const styles = StyleSheet.create((theme) => ({
   comboboxItemContent: {
     flex: 1,
     flexShrink: 1,
-  },
-  comboboxItemContentStack: {
-    flex: 1,
-    flexShrink: 1,
-    minWidth: 0,
-    gap: theme.spacing[1],
   },
   comboboxItemContentInline: {
     flexDirection: "row",

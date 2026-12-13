@@ -1225,6 +1225,7 @@ export default function contribute(client: PluginClientContext) {
 ```
 
 The handler receives `PluginCommandCapabilities` (`paseo`, `rpc`, `openScreen`, `composers`, `openSettings`), `navigation.openAgent`, `navigation.openWorkspace`, and `event: { type: "opened", notificationId, data }`. Registering `onNotificationOpen` takes ownership of all notification taps for that plugin. On cold launch from a notification tap, Paseo waits for the target host's plugin catalog to finish loading before invoking your handler; if the plugin has no registered handler, every registered handler throws, or the catalog cannot load in time, Paseo falls back to the notification's declarative `open` target. See `plugin-examples/notifications`.
+
 ### Server filesystem paths {#server-filesystem-paths}
 
 `server.paths` provides host-local absolute paths: `source` is the installed plugin directory;
