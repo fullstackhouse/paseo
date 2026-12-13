@@ -66,26 +66,8 @@ function inOneDay(): string {
   return new Date(Date.now() + 24 * 60 * 60_000).toISOString();
 }
 
-/**
- * FSH: the window runs out before it resets, so the sidebar Usage item shows it; a window with no
- * such forecast stays out of the item.
- */
-export function atRiskWindow<Window extends object>(window: Window): Window {
-  return {
-    resetsAt: inOneDay(),
-    runsOutAt: new Date(Date.now() + 12 * 60 * 60_000).toISOString(),
-    ...window,
-  };
-}
-
-/** FSH: every available window of each report runs out before it resets. */
-export function atRiskReports(entries: UsageReportEntry[]): UsageReportEntry[] {
-  return entries.map((entry) =>
-    entry.report.status === "available"
-      ? { ...entry, report: { ...entry.report, windows: entry.report.windows.map(atRiskWindow) } }
-      : entry,
-  );
-}
+// FSH: the usage reports fixture makes every window at risk, so the sidebar Usage item shows it.
+export { atRiskReports, atRiskWindow } from "./usage-reports";
 
 /** Claude and Codex reports shaped like the built-in sources report them. */
 export function claudeAndCodexReports(): [

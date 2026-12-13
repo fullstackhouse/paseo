@@ -119,10 +119,13 @@ export function UpdateCalloutSource() {
   // Per-version choice from the callout; overrides the setting for that version only.
   const [idleChoice, setIdleChoice] = useState<{ version: string; wait: boolean } | null>(null);
   const latestVersion = availableUpdate?.latestVersion ?? "";
+  // FSH: only automatic mode installs by itself; notify mode leaves the update to the user.
   const waitingForIdle =
     status === "available" &&
     !isInstalling &&
-    (idleChoice?.version === latestVersion ? idleChoice.wait : autoInstallWhenIdle);
+    (idleChoice?.version === latestVersion
+      ? idleChoice.wait
+      : autoInstallWhenIdle && updateMode === "automatic");
 
   const install = useStableEvent(() => {
     void installUpdate();
