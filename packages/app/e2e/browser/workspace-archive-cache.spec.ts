@@ -93,7 +93,9 @@ test.describe("Remembered workspace archived while the app is closed", () => {
       await expectSavedWorkspace(page, null);
 
       await gotoAppShell(page);
-      await expectAppRoute(page, buildNewWorkspaceRoute(), { timeout: 30_000 });
+      await expectAppRoute(page, buildNewWorkspaceRoute({ serverId: getServerId() }), {
+        timeout: 30_000,
+      });
     } finally {
       await workspace.cleanup();
     }
@@ -114,7 +116,9 @@ test.describe("Remembered workspace archived while the app is closed", () => {
       await expectSavedWorkspace(page, null);
 
       await gotoAppShell(page);
-      await expectAppRoute(page, buildNewWorkspaceRoute(), { timeout: 30_000 });
+      await expectAppRoute(page, buildNewWorkspaceRoute({ serverId: getServerId() }), {
+        timeout: 30_000,
+      });
     } finally {
       await workspace.cleanup();
     }
