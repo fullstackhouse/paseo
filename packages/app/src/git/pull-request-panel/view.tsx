@@ -1,5 +1,6 @@
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Image, Pressable, ScrollView, Text, View, type ViewStyle } from "react-native";
+import { ScrollRevealContent } from "@/components/ui/reveal-in-scroll";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import {
   CircleCheck,
@@ -50,6 +51,8 @@ import {
 import { formatPullRequestThreadPath } from "./activity-location";
 import { canAddPullRequestActivityToChat } from "./context-attachment";
 import { ChecksSection } from "./checks-section";
+import { PrActivityFocusProvider, usePrActivityFocus } from "./focus-reveal";
+import { findPrActivityFocus } from "./focus";
 import { getActivityVerbKey, getStateLabelKey } from "./presentation";
 import type { PrPaneActivity, PrPaneCheck, PrPaneData, PrState } from "./data";
 import { CheckPresentationIcon } from "@/git/check-presentation.view";
@@ -149,6 +152,8 @@ export interface PullRequestPaneViewProps {
   scrollable?: boolean;
   showHeader?: boolean;
   toolbarMeta?: ReactNode;
+  /** A comment or review URL: its activity opens, is highlighted and scrolls into view. */
+  focusUrl?: string;
   nativeHeaderMeta?: ReactNode;
   renderNativeChecks?: (state: { open: boolean; onToggle(): void }) => ReactNode;
   attachments?: {
@@ -175,6 +180,7 @@ export function PullRequestPaneView({
   scrollable = true,
   showHeader = true,
   toolbarMeta,
+  focusUrl,
   nativeHeaderMeta,
   renderNativeChecks,
   attachments,
@@ -183,6 +189,7 @@ export function PullRequestPaneView({
   const [checksOpen, setChecksOpen] = useState(true);
   const [activityOpen, setActivityOpen] = useState(true);
   const [activityState, setActivityState] = useState(getActivityState);
+  const scrollRef = useRef<ScrollView>(null);
   const handleOpenPrUrl = useCallback(() => {
     void openExternalUrl(data.url);
   }, [data.url]);
@@ -207,6 +214,24 @@ export function PullRequestPaneView({
   ).length;
 
   const timelineEntries = useMemo(() => buildPrTimeline(data.activity), [data.activity]);
+  const focus = useMemo(
+    () => findPrActivityFocus(timelineEntries, focusUrl),
+    [timelineEntries, focusUrl],
+  );
+  const focusEntryIds = focus?.entryIds.join("\n");
+  // Opens the focused activity once per target; a refresh doesn't undo the reader's own collapsing.
+  useEffect(() => {
+    if (!focusEntryIds) return;
+    setActivityOpen(true);
+    setActivityState((current) =>
+      focusEntryIds
+        .split("\n")
+        .reduce(
+          (state, activityId) => expandActivity(state, { prNumber: data.number, activityId }),
+          current,
+        ),
+    );
+  }, [data.number, focusEntryIds]);
   const visibleEntries = useMemo(
     () =>
       getVisibleEntries(activityState, {
@@ -345,14 +370,17 @@ export function PullRequestPaneView({
       </Section>
     </>
   );
+  const focusedContent = (
+    <PrActivityFocusProvider activityId={focus?.activityId}>{content}</PrActivityFocusProvider>
+  );
   return (
     <View style={scrollable ? styles.root : styles.embedded} testID="pr-pane">
       {scrollable ? (
-        <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
-          {content}
+        <ScrollView ref={scrollRef} style={styles.scroll} showsVerticalScrollIndicator={false}>
+          <ScrollRevealContent scrollRef={scrollRef}>{focusedContent}</ScrollRevealContent>
         </ScrollView>
       ) : (
-        content
+        focusedContent
       )}
     </View>
   );
@@ -675,6 +703,7 @@ function SingleActivityCard({
   const { actionsVisible, handlePointerEnter, handlePointerLeave, setMenuOpen } =
     useRevealOnHover();
   const hasBody = activity.body.trim() !== "";
+  const focus = usePrActivityFocus(activity.id);
   const handleAddToChat = useCallback(() => onAddToChat(activity), [activity, onAddToChat]);
   const handleHeaderPress = useCallback(() => {
     if (hasBody) {
@@ -687,7 +716,8 @@ function SingleActivityCard({
   if (!hasBody) {
     return (
       <View
-        style={styles.eventRow}
+        ref={focus.ref}
+        style={focus.focused ? [styles.eventRow, styles.focused] : styles.eventRow}
         onPointerEnter={handlePointerEnter}
         onPointerLeave={handlePointerLeave}
         testID="pr-pane-activity-row"
@@ -710,7 +740,8 @@ function SingleActivityCard({
 
   return (
     <View
-      style={styles.card}
+      ref={focus.ref}
+      style={focus.focused ? [styles.card, styles.focused] : styles.card}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
       testID="pr-pane-activity-row"
@@ -796,6 +827,7 @@ function ReviewCard({
   const { actionsVisible, handlePointerEnter, handlePointerLeave, setMenuOpen } =
     useRevealOnHover();
   const hasBody = review.body.trim() !== "";
+  const focus = usePrActivityFocus(review.id);
   const handleAddToChat = useCallback(() => onAddToChat(review), [onAddToChat, review]);
   const handleHeaderPress = useCallback(() => {
     onToggleCollapsed(entry.id, collapsed);
@@ -803,7 +835,8 @@ function ReviewCard({
 
   return (
     <View
-      style={styles.card}
+      ref={focus.ref}
+      style={focus.focused ? [styles.card, styles.focused] : styles.card}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
       testID="pr-pane-activity-row"
@@ -999,8 +1032,8 @@ function threadHeaderPressableStyle({ hovered }: { hovered?: boolean }) {
   return [styles.threadHeader, Boolean(hovered) && styles.hoverable];
 }
 
-function threadCommentStyle(contentStyle?: ViewStyle) {
-  return contentStyle ? [styles.threadComment, contentStyle] : styles.threadComment;
+function threadCommentStyle(contentStyle: ViewStyle | undefined, focused: boolean) {
+  return [styles.threadComment, contentStyle, focused && styles.focused];
 }
 
 function ThreadComment({
@@ -1018,9 +1051,11 @@ function ThreadComment({
 }) {
   const { actionsVisible, handlePointerEnter, handlePointerLeave, setMenuOpen } =
     useRevealOnHover();
+  const focus = usePrActivityFocus(comment.id);
   return (
     <View
-      style={threadCommentStyle(contentStyle)}
+      ref={focus.ref}
+      style={threadCommentStyle(contentStyle, focus.focused)}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
     >
@@ -1062,6 +1097,9 @@ const styles = StyleSheet.create((theme) => ({
     opacity: 0,
   },
   hoverable: {
+    backgroundColor: theme.colors.surfaceSidebarHover,
+  },
+  focused: {
     backgroundColor: theme.colors.surfaceSidebarHover,
   },
   header: {
