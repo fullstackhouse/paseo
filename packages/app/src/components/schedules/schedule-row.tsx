@@ -1,4 +1,4 @@
-import History from "lucide-react-native/icons/history";
+import History from "lucide-react-native/icons/rotate-ccw-clock";
 import MoreVertical from "lucide-react-native/icons/ellipsis-vertical";
 import Pause from "lucide-react-native/icons/pause";
 import Pencil from "lucide-react-native/icons/pencil";
