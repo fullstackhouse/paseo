@@ -193,8 +193,8 @@ function atRiskWindow(
   if (!forecast?.label || !value?.meter) return null;
   return {
     ...value,
+    // The line shows the window as it is, in the danger tone; the forecast is read out.
     label: `${value.label}, ${forecast.label}`,
-    valueText: `${value.valueText} · ${forecast.label}`,
     meter: { ...value.meter, tone: forecast.tone },
   };
 }

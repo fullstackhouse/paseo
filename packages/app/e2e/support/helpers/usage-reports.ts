@@ -50,7 +50,40 @@ export type UsageListResponse =
   | { error: string }
   | { stream: Array<UsageReportEntry | Promise<unknown>> };
 
+/**
+ * FSH: the window runs out before it resets, so the sidebar Usage item shows it; a window with no
+ * such forecast stays out of the item. A window that sets its own times keeps them.
+ */
+export function atRiskWindow<Window extends object>(window: Window): Window {
+  return {
+    resetsAt: new Date(Date.now() + 24 * 60 * 60_000).toISOString(),
+    runsOutAt: new Date(Date.now() + 12 * 60 * 60_000).toISOString(),
+    ...window,
+  };
+}
+
+/** FSH: every available window of each report runs out before it resets. */
+export function atRiskReports(entries: UsageReportEntry[]): UsageReportEntry[] {
+  return entries.map(atRiskReport);
+}
+
+function atRiskReport(entry: UsageReportEntry): UsageReportEntry {
+  if (entry.report.status !== "available") return entry;
+  return { ...entry, report: { ...entry.report, windows: entry.report.windows.map(atRiskWindow) } };
+}
+
 type WebSocketMessage = string | Buffer;
+
+/** FSH: every scripted report, streamed ones included, is at risk. */
+function atRiskResponse(response: UsageListResponse): UsageListResponse {
+  if (Array.isArray(response)) return atRiskReports(response);
+  if ("stream" in response) {
+    return {
+      stream: response.stream.map((item) => (item instanceof Promise ? item : atRiskReport(item))),
+    };
+  }
+  return response;
+}
 
 function parseJson(message: WebSocketMessage): unknown {
   return parseWsJsonFrame(message);
@@ -225,7 +258,9 @@ export async function installUsageReportsFixture(
         };
         listRequests.push(listRequest);
         const scripted = pick(options.lists ?? [[]], listRequests.length - 1);
-        const response = typeof scripted === "function" ? scripted(listRequest) : scripted;
+        const response = atRiskResponse(
+          typeof scripted === "function" ? scripted(listRequest) : scripted,
+        );
         if ("error" in response) {
           ws.send(
             JSON.stringify({
@@ -361,7 +396,7 @@ export async function installUsageReportsFixture(
               payload: {
                 status: "usage_report_changed",
                 subscriptionId,
-                report,
+                report: atRiskReport(report),
               },
             },
           }),

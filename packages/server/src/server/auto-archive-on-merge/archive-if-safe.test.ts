@@ -726,10 +726,14 @@ describe("archiveIfSafe", () => {
 
     expect(archivedWorkspaceIds.has(workspaceId)).toBe(true);
     // FSH: auto-archive returns once the records are archived; teardown finishes in the background.
-    await vi.waitFor(() => {
-      expect(assertWorkspaceAutomationAllowed).toHaveBeenCalledWith(workspaceId);
-      expect(existsSync(worktree.worktreePath)).toBe(false);
-    });
+    await vi.waitFor(
+      () => {
+        expect(assertWorkspaceAutomationAllowed).toHaveBeenCalledWith(workspaceId);
+        expect(existsSync(worktree.worktreePath)).toBe(false);
+        // Windows can hold the directory busy for a while before it goes.
+      },
+      { timeout: 15_000 },
+    );
     expect(existsSync(marker)).toBe(false);
   });
 });

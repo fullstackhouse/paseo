@@ -386,7 +386,10 @@ test.describe("Usage item", () => {
     await test.step("remaining flips the Usage item and the Usage modal", async () => {
       await showUsageAs(page, "remaining");
       await expectPinnedUsage(page, ["69% 5h", "88% wk"]);
-      await expect(usageItem(page)).toHaveAccessibleName(/Claude .*69% left, Codex .*88% left/);
+      // FSH: each at-risk window is read out with its forecast.
+      await expect(usageItem(page)).toHaveAccessibleName(
+        /Claude .*69% left, runs out .+, Codex .*88% left/,
+      );
       await expect(
         screen.getByTestId("usage-report-claude:default").getByText("69% left"),
       ).toBeVisible();

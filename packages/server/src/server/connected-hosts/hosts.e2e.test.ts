@@ -621,7 +621,7 @@ export default function contribute(server) {
 });
 
 async function writeSameIdPlugin(instance: TestPaseoDaemon, label: string): Promise<string> {
-  const directory = join(instance.staticDir, "same-id-plugin");
+  const directory = join(instance.workDir, "same-id-plugin");
   await mkdir(directory);
   await writeFile(
     join(directory, "paseo-plugin.json"),
@@ -709,7 +709,7 @@ test("plugin RPC through a routed host reaches that host's copy of the same plug
   const pending = routed.invokePluginRpc("same-id", "hang", {}).catch((error: unknown) => error);
   await expect
     .poll(() =>
-      stat(join(b.staticDir, "same-id-plugin", "hang-received")).then(
+      stat(join(b.workDir, "same-id-plugin", "hang-received")).then(
         () => true,
         () => false,
       ),
