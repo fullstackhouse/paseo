@@ -261,14 +261,14 @@ done
 
 # Like the app's plugin update check: every installed plugin, local directories left alone.
 say "Updating plugins"
-"$PASEO" plugin update --all --yes
+"$PASEO" plugin update --all --yes </dev/null || echo "    Some plugins didn't update; see above."
 
 if list="$(fsh_plugin_list)"; then
   installed="$("$PASEO" plugin ls -q 2>/dev/null || true)"
   while read -r plugin id; do
     grep -qxF "$id" <<<"$installed" && continue
     say "Installing $plugin"
-    "$PASEO" plugin install "git:fullstackhouse/$plugin" </dev/null >/dev/null || echo "    $plugin didn't install; rerun this script to retry."
+    "$PASEO" plugin install "git:fullstackhouse/$plugin" </dev/null >/dev/null || echo "    $plugin didn't install; see the error above."
   done <<<"$list"
 else
   echo "    Skipped installing new FSH plugins: reading their list needs gh signed in with access to fullstackhouse/fsh-monorepo."
