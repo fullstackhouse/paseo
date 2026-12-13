@@ -75,7 +75,7 @@ import { useStableEvent } from "@/hooks/use-stable-event";
 import { useContainerWidthBelow } from "@/hooks/use-container-width";
 import { reconcileMissingAgentStateWithPresentAgent } from "@/panels/agent-panel-load-state";
 import { TimelineSyncStatus } from "@/timeline/sync-status";
-import { usePaneContext, usePaneFocus } from "@/panels/pane-context";
+import { usePaneContext, usePaneFocus, usePaneReadOnly } from "@/panels/pane-context";
 import type { PaneHost } from "@/panels/panel-manifest";
 import { useAgentFactsLine } from "@/panels/agent-facts-line";
 import { PaneSubtitle } from "@/panels/pane-subtitle";
@@ -1223,7 +1223,7 @@ const ChatAgentReadyContent = memo(function ChatAgentReadyContent({
 }) {
   const { t } = useTranslation();
   // Shown for reading only (an archived workspace's agent): no composer, tracks, fork or rewind.
-  const readOnly = usePaneContext().readOnly === true;
+  const readOnly = usePaneReadOnly();
   const showsComposer = draft !== null || surfaceShowsComposer(surface);
   // The dock lays out fullscreen for the same session the composer edits in.
   const composerEditingSession = useComposerEditingSession("chat");

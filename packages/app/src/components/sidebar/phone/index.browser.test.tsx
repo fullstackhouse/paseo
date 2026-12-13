@@ -354,9 +354,8 @@ function makeUsageReports(count: number): UsageReportEntry[] {
   const runsOutAt = new Date(Date.now() + 24 * 60 * 60_000).toISOString();
   const reports = all.slice(0, count);
   for (const entry of reports) {
-    // One window per source at risk keeps a two-source summary on one line.
-    const first = entry.report.status === "available" ? entry.report.windows[0] : undefined;
-    if (first) Object.assign(first, { resetsAt, runsOutAt });
+    if (entry.report.status !== "available") continue;
+    for (const window of entry.report.windows) Object.assign(window, { resetsAt, runsOutAt });
   }
   return reports;
 }
