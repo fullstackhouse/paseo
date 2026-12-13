@@ -1,6 +1,5 @@
 import { useCallback, useMemo, type ReactElement, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
-import type { GestureResponderEvent } from "react-native";
 import { Plus, Server, Settings } from "lucide-react-native";
 import { StyleSheet, useUnistyles } from "react-native-unistyles";
 import { HostStatusDot } from "@/components/host-status-dot";
@@ -87,10 +86,7 @@ export function HostPickerOption({
       : undefined;
   const leadingSlot = useMemo(() => <HostStatusDotSlot serverId={serverId} />, [serverId]);
   const handleSettingsPress = useCallback(
-    (event: GestureResponderEvent) => {
-      event.stopPropagation();
-      onOpenHostSettings?.(serverId);
-    },
+    () => onOpenHostSettings?.(serverId),
     [onOpenHostSettings, serverId],
   );
   const isCompact = useIsCompactFormFactor();
@@ -104,34 +100,28 @@ export function HostPickerOption({
       ) : null,
     [serverId, showLoad],
   );
-  const trailingSlot = useMemo(() => {
-    const settingsButton = onOpenHostSettings ? (
-      <Pressable
-        onPress={handleSettingsPress}
-        hitSlop={8}
-        accessibilityRole="button"
-        accessibilityLabel={`Open ${label} settings`}
-      >
-        <Settings size={theme.iconSize.sm} color={theme.colors.foregroundMuted} />
-      </Pressable>
-    ) : null;
-    // On a phone the metrics go under the host name, where they can wrap.
-    if (!metrics || isCompact) return settingsButton ?? undefined;
-    return (
-      <View style={styles.trailingWithLoad}>
-        {metrics}
-        {settingsButton}
-      </View>
-    );
-  }, [
-    handleSettingsPress,
-    isCompact,
-    label,
-    metrics,
-    onOpenHostSettings,
-    theme.colors.foregroundMuted,
-    theme.iconSize.sm,
-  ]);
+  const settingsButton = useMemo(
+    () =>
+      onOpenHostSettings ? (
+        <Pressable
+          onPress={handleSettingsPress}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={`Open ${label} settings`}
+        >
+          <Settings size={theme.iconSize.sm} color={theme.colors.foregroundMuted} />
+        </Pressable>
+      ) : undefined,
+    [
+      handleSettingsPress,
+      label,
+      onOpenHostSettings,
+      theme.colors.foregroundMuted,
+      theme.iconSize.sm,
+    ],
+  );
+  // On a phone the metrics go under the host name, where they can wrap.
+  const trailingSlot = isCompact ? undefined : (metrics ?? undefined);
 
   return (
     <ComboboxItem
@@ -140,6 +130,7 @@ export function HostPickerOption({
       detail={isCompact ? metrics : undefined}
       leadingSlot={leadingSlot}
       trailingSlot={trailingSlot}
+      trailingAction={settingsButton}
       selected={selected}
       active={active}
       onPress={onPress}
@@ -359,11 +350,6 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     columnGap: theme.spacing[3],
     rowGap: theme.spacing[1],
-  },
-  trailingWithLoad: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: theme.spacing[3],
   },
   statusDotSlot: {
     width: theme.iconSize.sm,

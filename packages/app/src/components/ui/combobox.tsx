@@ -239,6 +239,11 @@ export interface ComboboxItemProps {
   kind?: "directory" | "file";
   leadingSlot?: ReactNode;
   trailingSlot?: ReactNode;
+  /**
+   * A control of its own at the row's end, such as a settings button. It sits beside the row's
+   * button rather than inside it: on web a button inside a button is invalid HTML.
+   */
+  trailingAction?: ReactNode;
   selected?: boolean;
   active?: boolean;
   disabled?: boolean;
@@ -257,6 +262,7 @@ export function ComboboxItem({
   kind,
   leadingSlot,
   trailingSlot,
+  trailingAction,
   selected,
   active,
   disabled,
@@ -265,6 +271,14 @@ export function ComboboxItem({
   onPress,
   testID,
 }: ComboboxItemProps): ReactElement {
+  // With a trailing action the row's fill moves to a wrapper around both controls, so hover and
+  // press are tracked there (docs/hover.md).
+  const [rowHovered, setRowHovered] = useState(false);
+  const [rowPressed, setRowPressed] = useState(false);
+  const handlePointerEnter = useCallback(() => setRowHovered(true), []);
+  const handlePointerLeave = useCallback(() => setRowHovered(false), []);
+  const handlePressIn = useCallback(() => setRowPressed(true), []);
+  const handlePressOut = useCallback(() => setRowPressed(false), []);
   let leadingContent: ReactElement | null = null;
   if (leadingSlot) {
     leadingContent = <View style={styles.comboboxItemLeadingSlot}>{leadingSlot}</View>;
@@ -323,15 +337,8 @@ export function ComboboxItem({
     </View>
   );
 
-  return (
-    <Pressable
-      testID={testID}
-      disabled={disabled}
-      onPress={onPress}
-      style={itemPressableStyle}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-    >
+  const body = (
+    <>
       {leadingContent}
       {detail ? (
         <View style={styles.comboboxItemContentStack}>
@@ -349,7 +356,50 @@ export function ComboboxItem({
           {trailingSlot}
         </View>
       ) : null}
-    </Pressable>
+    </>
+  );
+
+  if (!trailingAction) {
+    return (
+      <Pressable
+        testID={testID}
+        disabled={disabled}
+        onPress={onPress}
+        style={itemPressableStyle}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? label}
+      >
+        {body}
+      </Pressable>
+    );
+  }
+
+  return (
+    <View
+      style={[
+        styles.comboboxItemActionRow,
+        rowHovered && (elevated ? styles.comboboxItemHoveredElevated : styles.comboboxItemHovered),
+        rowPressed && (elevated ? styles.comboboxItemPressedElevated : styles.comboboxItemPressed),
+        active && styles.comboboxItemActive,
+        disabled && styles.comboboxItemDisabled,
+      ]}
+      onPointerEnter={handlePointerEnter}
+      onPointerLeave={handlePointerLeave}
+    >
+      <Pressable
+        testID={testID}
+        disabled={disabled}
+        onPress={onPress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        style={[styles.comboboxItem, styles.comboboxItemInActionRow]}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? label}
+      >
+        {body}
+      </Pressable>
+      <View style={styles.comboboxItemAction}>{trailingAction}</View>
+    </View>
   );
 }
 
@@ -1760,6 +1810,26 @@ const styles = StyleSheet.create((theme) => ({
           marginHorizontal: theme.spacing[1],
           marginBottom: theme.spacing[1],
         }),
+  },
+  comboboxItemActionRow: {
+    position: "relative",
+    flexDirection: "row",
+    alignItems: "center",
+    ...(IS_WEB
+      ? {}
+      : {
+          marginHorizontal: theme.spacing[1],
+          marginBottom: theme.spacing[1],
+        }),
+  },
+  comboboxItemInActionRow: {
+    flex: 1,
+    minWidth: 0,
+    marginHorizontal: 0,
+    marginBottom: 0,
+  },
+  comboboxItemAction: {
+    paddingRight: theme.spacing[3],
   },
   comboboxItemHovered: {
     backgroundColor: theme.colors.surface1,
