@@ -309,6 +309,20 @@ interface UserMessageProductionResult {
   matched: boolean;
 }
 
+function isSameUserMessage(a: UserMessageItem, b: UserMessageItem): boolean {
+  return (
+    a.id === b.id &&
+    a.automated === b.automated &&
+    a.clientMessageId === b.clientMessageId &&
+    a.messageId === b.messageId &&
+    a.timelineCursor === b.timelineCursor &&
+    a.text === b.text &&
+    a.timestamp === b.timestamp &&
+    a.images === b.images &&
+    a.attachments === b.attachments
+  );
+}
+
 function produceUserMessage(
   items: StreamItem[],
   incoming: UserMessageItem,
@@ -345,17 +359,7 @@ function produceUserMessage(
     ...advanceTimelinePosition(existing.timelineCursor, incoming.timelineCursor),
     automated: incoming.automated ?? existing.automated,
   });
-  if (
-    existing.id === merged.id &&
-    existing.automated === merged.automated &&
-    existing.clientMessageId === merged.clientMessageId &&
-    existing.messageId === merged.messageId &&
-    existing.timelineCursor === merged.timelineCursor &&
-    existing.text === merged.text &&
-    existing.timestamp === merged.timestamp &&
-    existing.images === merged.images &&
-    existing.attachments === merged.attachments
-  ) {
+  if (isSameUserMessage(existing, merged)) {
     return { items, index, message: existing, matched: true };
   }
   const next = [...items];

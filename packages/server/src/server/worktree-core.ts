@@ -90,10 +90,11 @@ async function createWorktreeCoreWithPriority(
   deps: CreateWorktreeCoreDeps,
 ): Promise<CreateWorktreeCoreResult> {
   const repoRoot = await resolveWorktreeRepoRoot(input, deps.workspaceGitService);
-  await assertRepositoryHasCommits(repoRoot);
-  return runWithRepositoryRoot(repoRoot, () =>
-    createWorktreeAtRepositoryRoot(input, deps, repoRoot),
-  );
+  // Inside the repository-root context, so a bare repository root is named through GIT_DIR.
+  return runWithRepositoryRoot(repoRoot, async () => {
+    await assertRepositoryHasCommits(repoRoot);
+    return createWorktreeAtRepositoryRoot(input, deps, repoRoot);
+  });
 }
 
 async function createWorktreeAtRepositoryRoot(

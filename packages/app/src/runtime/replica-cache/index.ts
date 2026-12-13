@@ -533,6 +533,20 @@ function serializeAgentToolCall(data: AgentToolCallData): StoredToolCall {
   }
 }
 
+function serializeUserMessageItem(
+  base: ReturnType<typeof timelineBase>,
+  item: Extract<StreamItem, { kind: "user_message" }>,
+): StoredTimelineItem {
+  return {
+    ...base,
+    kind: item.kind,
+    ...(item.clientMessageId ? { clientMessageId: item.clientMessageId } : {}),
+    ...(item.messageId ? { messageId: item.messageId } : {}),
+    text: item.text,
+    ...(item.automated ? { automated: true } : {}),
+  };
+}
+
 function serializeProviderSwitchItem(
   base: ReturnType<typeof timelineBase>,
   item: Extract<StreamItem, { kind: "provider_switch" }>,
@@ -557,14 +571,7 @@ function serializeTimelineItem(item: StreamItem): StoredTimelineItem | null {
   const base = timelineBase(item);
   switch (item.kind) {
     case "user_message":
-      return {
-        ...base,
-        kind: item.kind,
-        ...(item.clientMessageId ? { clientMessageId: item.clientMessageId } : {}),
-        ...(item.messageId ? { messageId: item.messageId } : {}),
-        text: item.text,
-        ...(item.automated ? { automated: true } : {}),
-      };
+      return serializeUserMessageItem(base, item);
     case "assistant_message":
       return {
         ...base,

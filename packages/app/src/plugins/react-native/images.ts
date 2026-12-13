@@ -7,7 +7,6 @@ import {
   persistAttachmentFromDataUrl,
   persistAttachmentFromFileUri,
 } from "@/attachments/service";
-import { pickAndPersistImages } from "@/composer/actions";
 import type { PickedImageAttachmentInput } from "@/hooks/image-attachment-picker";
 
 export type { PluginImage };
@@ -20,14 +19,20 @@ export async function encodePluginImages(
   picked: readonly PickedImageAttachmentInput[],
 ): Promise<PluginImage[]> {
   if (picked.length === 0) return [];
-  const stored = await pickAndPersistImages({
-    pickImages: async () => [...picked],
-    persister: {
-      persistFromBlob: persistAttachmentFromBlob,
-      persistFromDataUrl: persistAttachmentFromDataUrl,
-      persistFromFileUri: persistAttachmentFromFileUri,
-    },
-  });
+  // Persisted here rather than through the composer's actions, which import the plugin runtime.
+  const stored = await Promise.all(
+    picked.map((image) => {
+      const fileName = image.fileName ?? null;
+      const { mimeType, source } = image;
+      if (source.kind === "blob") {
+        return persistAttachmentFromBlob({ blob: source.blob, mimeType, fileName });
+      }
+      if (source.kind === "data_url") {
+        return persistAttachmentFromDataUrl({ dataUrl: source.dataUrl, mimeType, fileName });
+      }
+      return persistAttachmentFromFileUri({ uri: source.uri, mimeType, fileName });
+    }),
+  );
   try {
     return (await encodeAttachmentsForSend(stored)) ?? [];
   } finally {

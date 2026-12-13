@@ -74,7 +74,19 @@ export function readTabTitle({ serverId, workspaceId, target }: TabTitleInput): 
       return i18n.t("workspace.setup.descriptor.label");
     case "commit_diff":
       return commitDiffTabLabel(target.sha);
-    // FSH panels.
+    default:
+      return readFshTabTitle(serverId, target);
+  }
+}
+
+type FshTabTarget = Extract<
+  WorkspaceTabTarget,
+  { kind: "lineage" | "overview" | "plugin_button" | "plugin_screen" }
+>;
+
+/** FSH panels, kept apart from upstream's kinds. */
+function readFshTabTitle(serverId: string, target: FshTabTarget): string {
+  switch (target.kind) {
     case "lineage":
       return i18n.t("panels.lineage.label");
     case "overview":

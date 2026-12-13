@@ -1577,8 +1577,7 @@ export class Session {
       workspaceLastUserMessageTimes: (workspaceIds) =>
         this.agentDirectory.workspaceLastUserMessageTimes(workspaceIds),
       listProviderSubagentActivity: async () => this.agentManager.listProviderSubagentActivity(),
-      agentWaitsOnBackgroundWork: (agentId) =>
-        this.agentManager.listAgentBackgroundWork(agentId).some((item) => item.kind === "monitor"),
+      agentWaitsOnBackgroundWork: (agentId) => this.agentWaitsOnMonitor(agentId),
       listTerminalActivityContributions: () => this.listTerminalActivityContributions(),
       isProviderVisibleToClient: (provider) => this.isProviderVisibleToClient(provider),
       resolveWorkspaceName: (workspace, nameOptions) =>
@@ -3912,15 +3911,16 @@ export class Session {
         return this.handleWorkspacePinSetRequest(msg.workspaceId, msg.pinned, msg.requestId);
       case "workspace.base_branch.set.request":
         return this.handleWorkspaceBaseBranchSetRequest(msg);
-      case "workspace.background.set.request":
-        return this.handleWorkspaceBackgroundSetRequest(msg);
       default:
         return undefined;
     }
   }
 
+  /** FSH workspace messages. */
   private dispatchWorkspaceSnoozeMessage(msg: SessionInboundMessage): Promise<void> | undefined {
     switch (msg.type) {
+      case "workspace.background.set.request":
+        return this.handleWorkspaceBackgroundSetRequest(msg);
       case "workspace.snooze.set.request":
         return this.handleWorkspaceSnoozeSetRequest(msg);
       case "workspace.attention.report.request":
@@ -6574,6 +6574,17 @@ export class Session {
   /**
    * Handle push token registration
    */
+  /** FSH: a monitor is work the agent waits on; an unknown or private agent waits on nothing. */
+  private agentWaitsOnMonitor(agentId: string): boolean {
+    try {
+      return this.agentManager
+        .listAgentBackgroundWork(agentId)
+        .some((item) => item.kind === "monitor");
+    } catch {
+      return false;
+    }
+  }
+
   private handleRegisterPushToken(
     token: string,
     preferences: Parameters<PushNotifications["renew"]>[1],
@@ -8036,6 +8047,11 @@ export class Session {
             lastEmitted,
             removedProjectId: options?.removedProjectId,
             syncEnabled: subscription.syncEnabled === true,
+            outsideSubscription: await this.isOutsideSubscription(
+              subscription,
+              workspaceId,
+              lastEmitted,
+            ),
           })
         ) {
           continue;
@@ -8096,18 +8112,36 @@ export class Session {
     return { ...workspace, status: optimisticStatus };
   }
 
+  /** A background workspace a foreground-only sync subscription never listed. */
+  private async isOutsideSubscription(
+    subscription: WorkspaceUpdatesSubscriptionState,
+    workspaceId: string,
+    lastEmitted: WorkspaceUpdatePayload | undefined,
+  ): Promise<boolean> {
+    if (
+      subscription.syncEnabled !== true ||
+      lastEmitted ||
+      subscription.filter?.includeBackground
+    ) {
+      return false;
+    }
+    return (await this.workspaceRegistry.get(workspaceId))?.background === true;
+  }
+
   private shouldSkipWorkspaceRemoval(input: {
     lastEmitted: WorkspaceUpdatePayload | undefined;
     removedProjectId: string | undefined;
     syncEnabled: boolean;
+    /** A background workspace this foreground-only subscription never listed. */
+    outsideSubscription: boolean;
   }): boolean {
-    const { lastEmitted, removedProjectId, syncEnabled } = input;
+    const { lastEmitted, removedProjectId, syncEnabled, outsideSubscription } = input;
     if (lastEmitted?.kind === "remove") {
       return !removedProjectId || lastEmitted.removedProjectId === removedProjectId;
     }
     // A sync catch-up seeds lastEmitted with changed rows only, while the client still
     // holds every row from its cached directory. Never skip a removal it may be showing.
-    if (syncEnabled) return false;
+    if (syncEnabled) return outsideSubscription && !removedProjectId;
     return !lastEmitted && !removedProjectId;
   }
 

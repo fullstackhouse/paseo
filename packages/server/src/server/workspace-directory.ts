@@ -58,6 +58,12 @@ const FETCH_WORKSPACES_SORT_KEYS = [
  * workspace enters its initial `done` bucket at creation time, even before any
  * agent or terminal contributes activity.
  */
+/** A workspace's winning bucket while agents, terminals and subagents contribute to it. */
+interface StatusHolder {
+  status: WorkspaceStateBucket;
+  runningFromBackgroundWork?: boolean;
+}
+
 interface WorkspaceBucketHistoryEntry {
   bucket: WorkspaceStateBucket;
   enteredAt: string;
@@ -569,7 +575,11 @@ export class WorkspaceDirectory {
       nowIso: new Date().toISOString(),
     });
     for (const [workspaceId, descriptor] of descriptorsByWorkspaceId) {
-      descriptor.status = aggregation.statusHolders.get(workspaceId)?.status ?? "done";
+      const holder = aggregation.statusHolders.get(workspaceId);
+      descriptor.status = holder?.status ?? "done";
+      // FSH: an idle agent's background shells alone hold the workspace in Waiting.
+      if (holder?.runningFromBackgroundWork) descriptor.runningFromBackgroundWork = true;
+      else delete descriptor.runningFromBackgroundWork;
       descriptor.statusEnteredAt = enteredAtByWorkspaceId.get(workspaceId) ?? null;
       const contributingAgents = aggregation.contributingAgentsByWorkspaceId.get(workspaceId) ?? [];
       descriptor.waitingOn = contributingAgents.reduce(
@@ -589,7 +599,7 @@ export class WorkspaceDirectory {
     records: PersistedWorkspaceRecord[];
     activeWorkspaceIds: ReadonlySet<string>;
   }): Promise<{
-    statusHolders: Map<string, { status: WorkspaceStateBucket }>;
+    statusHolders: Map<string, StatusHolder>;
     activityEntriesByWorkspaceId: Map<string, WorkspaceBucketTimestampEntry[]>;
     contributingAgentsByWorkspaceId: Map<string, AgentSnapshotPayload[]>;
   }> {
@@ -607,7 +617,7 @@ export class WorkspaceDirectory {
         !agent.background &&
         this.deps.isProviderVisibleToClient(agent.provider),
     );
-    const statusHolders = new Map<string, { status: WorkspaceStateBucket }>(
+    const statusHolders = new Map<string, StatusHolder>(
       input.records.map((workspace) => [workspace.workspaceId, { status: "done" }]),
     );
     this.applyAgentBucketContributions({
@@ -667,10 +677,7 @@ export class WorkspaceDirectory {
   private applyProviderSubagentContributions(params: {
     activeAgents: AgentSnapshotPayload[];
     providerSubagentActivity: ProviderSubagentWorkspaceActivity[];
-    descriptorsByWorkspaceId: Map<
-      string,
-      { status: WorkspaceStateBucket; runningFromBackgroundWork?: boolean }
-    >;
+    descriptorsByWorkspaceId: Map<string, StatusHolder>;
     activityEntriesByWorkspaceId: Map<string, WorkspaceBucketTimestampEntry[]>;
   }): void {
     const {
@@ -721,10 +728,7 @@ export class WorkspaceDirectory {
   // running (a turn) or waiting (background work) to the nearest ancestor in that workspace.
   private applyAgentBucketContributions(params: {
     activeAgents: AgentSnapshotPayload[];
-    descriptorsByWorkspaceId: Map<
-      string,
-      { status: WorkspaceStateBucket; runningFromBackgroundWork?: boolean }
-    >;
+    descriptorsByWorkspaceId: Map<string, StatusHolder>;
   }): void {
     const { activeAgents, descriptorsByWorkspaceId } = params;
     const activeAgentsById = new Map(activeAgents.map((agent) => [agent.id, agent] as const));
@@ -742,16 +746,7 @@ export class WorkspaceDirectory {
       if (!isWorkspaceRoot && !isAgentBusy(agent)) {
         continue;
       }
-      const bucket = isWorkspaceRoot
-        ? deriveAgentStateBucket({
-            status: agent.status,
-            pendingPermissionCount: agent.pendingPermissions?.length ?? 0,
-            requiresAttention: agent.requiresAttention,
-            attentionReason: agent.attentionReason ?? null,
-            backgroundWork: agent.backgroundWork,
-            waitingOn: agent.waitingOn,
-          })
-        : descendantBucket(agent);
+      const bucket = isWorkspaceRoot ? rootAgentBucket(agent) : descendantBucket(agent);
 
       const workspaceId = workspaceAgent.workspaceId;
       if (!workspaceId) {
@@ -775,12 +770,11 @@ export class WorkspaceDirectory {
         (fromShells ? shellOnlyWorkspaceIds : otherwiseRunningWorkspaceIds).add(workspaceId);
       }
     }
-    for (const workspaceId of shellOnlyWorkspaceIds) {
-      const descriptor = descriptorsByWorkspaceId.get(workspaceId);
-      if (descriptor?.status === "waiting" && !otherwiseRunningWorkspaceIds.has(workspaceId)) {
-        descriptor.runningFromBackgroundWork = true;
-      }
-    }
+    markRunningFromBackgroundWork({
+      descriptorsByWorkspaceId,
+      shellOnlyWorkspaceIds,
+      otherwiseRunningWorkspaceIds,
+    });
   }
 
   // Apply working terminal contributions to descriptor statuses and seed the
@@ -793,10 +787,7 @@ export class WorkspaceDirectory {
       workspaceId?: string;
       activity: TerminalActivity | null;
     }>,
-    descriptorsByWorkspaceId: Map<
-      string,
-      { status: WorkspaceStateBucket; runningFromBackgroundWork?: boolean }
-    >,
+    descriptorsByWorkspaceId: Map<string, StatusHolder>,
   ): Map<string, WorkspaceBucketTimestampEntry[]> {
     const activityEntriesByWorkspaceId = new Map<string, WorkspaceBucketTimestampEntry[]>();
     for (const { workspaceId, activity } of terminalContributions) {
@@ -1468,6 +1459,31 @@ function groupAgentsByWorkspaceId(
     byWorkspaceId.set(workspaceId, entries);
   }
   return byWorkspaceId;
+}
+
+function rootAgentBucket(agent: AgentSnapshotPayload): WorkspaceStateBucket {
+  return deriveAgentStateBucket({
+    status: agent.status,
+    pendingPermissionCount: agent.pendingPermissions?.length ?? 0,
+    requiresAttention: agent.requiresAttention,
+    attentionReason: agent.attentionReason ?? null,
+    backgroundWork: agent.backgroundWork,
+    waitingOn: agent.waitingOn,
+  });
+}
+
+/** FSH: a waiting workspace that only idle root agents' background shells keep busy. */
+function markRunningFromBackgroundWork(params: {
+  descriptorsByWorkspaceId: Map<string, StatusHolder>;
+  shellOnlyWorkspaceIds: ReadonlySet<string>;
+  otherwiseRunningWorkspaceIds: ReadonlySet<string>;
+}): void {
+  for (const workspaceId of params.shellOnlyWorkspaceIds) {
+    const holder = params.descriptorsByWorkspaceId.get(workspaceId);
+    if (holder?.status === "waiting" && !params.otherwiseRunningWorkspaceIds.has(workspaceId)) {
+      holder.runningFromBackgroundWork = true;
+    }
+  }
 }
 
 function descendantBucket(agent: AgentSnapshotPayload): "running" | "waiting" {

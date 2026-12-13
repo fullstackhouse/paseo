@@ -1021,19 +1021,25 @@ class ProviderRuntimeSession {
       return;
     }
     if (event.type === "session.runtime_failed" || event.type === "session.closed") {
-      if (event.type === "session.closed") this.closedByProvider = true;
-      if (this.terminal) return;
-      this.terminal = true;
-      const runtimeError =
-        event.type === "session.runtime_failed" ? new Error(event.error.message) : null;
-      if (runtimeError) this.runtimeFailure = runtimeError;
-      this.publish(event);
-      this.rejectPending(
-        runtimeError ?? new Error(event.error?.message ?? `Provider session ${this.id} closed`),
-      );
+      this.acceptSessionEnd(event);
       return;
     }
     this.publish(event);
+  }
+
+  private acceptSessionEnd(
+    event: Extract<ProviderEvent, { type: "session.runtime_failed" | "session.closed" }>,
+  ): void {
+    if (event.type === "session.closed") this.closedByProvider = true;
+    if (this.terminal) return;
+    this.terminal = true;
+    const runtimeError =
+      event.type === "session.runtime_failed" ? new Error(event.error.message) : null;
+    if (runtimeError) this.runtimeFailure = runtimeError;
+    this.publish(event);
+    this.rejectPending(
+      runtimeError ?? new Error(event.error?.message ?? `Provider session ${this.id} closed`),
+    );
   }
 
   hasPendingOpen(): boolean {

@@ -182,10 +182,18 @@ export interface WorkspaceDescriptor {
 }
 
 /** Where the user put the workspace by hand: snoozed, or moved to a sidebar group. FSH-only. */
-function normalizeWorkspaceAttentionFields(
+/** FSH workspace fields, each optional on the wire. */
+function normalizeFshWorkspaceFields(
   payload: WorkspaceDescriptorPayload,
-): Pick<WorkspaceDescriptor, "snoozedAt" | "snoozedUntil" | "manualGroup"> {
+): Pick<
+  WorkspaceDescriptor,
+  "snoozedAt" | "snoozedUntil" | "manualGroup" | "appearance" | "runningFromBackgroundWork"
+> {
   return {
+    // COMPAT(workspaceAppearance): hosts without plugin appearances omit it.
+    appearance: payload.appearance ?? null,
+    // Optional by design: hosts send it only when true.
+    runningFromBackgroundWork: payload.runningFromBackgroundWork ?? false,
     // COMPAT(workspaceSnooze): hosts without snooze omit both.
     snoozedAt: payload.snoozedAt ?? null,
     snoozedUntil: payload.snoozedUntil ?? null,
@@ -226,15 +234,11 @@ export function normalizeWorkspaceDescriptor(
     name: payload.name,
     title: payload.title ?? null,
     pinnedAt: payload.pinnedAt ?? null,
-    ...normalizeWorkspaceAttentionFields(payload),
-    // COMPAT(workspaceAppearance): hosts without plugin appearances omit it.
-    appearance: payload.appearance ?? null,
+    ...normalizeFshWorkspaceFields(payload),
     // COMPAT(workspaceLabels): old daemons omit assignments.
     labels: payload.labels ?? [],
     metadata: payload.metadata ?? {},
     status: payload.status,
-    // Optional by design: hosts send it only when true.
-    runningFromBackgroundWork: payload.runningFromBackgroundWork ?? false,
     statusEnteredAt,
     waitingOn: payload.waitingOn,
     heartbeatCount: payload.heartbeatCount,

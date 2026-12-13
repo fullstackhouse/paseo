@@ -312,10 +312,14 @@ export function SidebarModelProvider({
       }),
     [filteredProjects, pinnedKeys, pinnedWorkspaceOrder, snoozedKeys],
   );
+  // Only snoozed rows read the entries; without any, status updates leave the list model alone.
+  const snoozedEntries =
+    structuralProjection.snoozedChats.length > 0
+      ? filteredWorkspaceEntriesByKey
+      : EMPTY_WORKSPACE_ENTRIES;
   const snoozedWorkspaces = useMemo(
-    () =>
-      resolveSnoozedWorkspaces(structuralProjection.snoozedChats, filteredWorkspaceEntriesByKey),
-    [filteredWorkspaceEntriesByKey, structuralProjection.snoozedChats],
+    () => resolveSnoozedWorkspaces(structuralProjection.snoozedChats, snoozedEntries),
+    [snoozedEntries, structuralProjection.snoozedChats],
   );
   // Project mode renders rows from structural placements and reads entries per block/row, so
   // status updates must not rebuild workspaceGroups or shortcutModel in project mode.

@@ -134,8 +134,6 @@ describe.skipIf(isPlatform("win32"))("worktree-bootstrap POSIX-only", () => {
           projectSlug: "repo",
           branchName: "feature-plain-shell",
           scriptName: "api",
-          daemonPort: 6767,
-          serviceProxy: new ScriptRouteStore(),
           runtimeStore: new WorkspaceScriptRuntimeStore(),
           terminalManager,
         });

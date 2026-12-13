@@ -1254,8 +1254,11 @@ function SettingsSearchResultRow({
       testID={`settings-search-result-${doc.id}`}
       style={itemStyle}
     >
-      <View style={sidebarStyles.resultText}>
-        <Text style={sidebarStyles.resultTitle} numberOfLines={1}>
+      <View style={[sidebarStyles.resultText, isCompact && sidebarStyles.resultTextCompact]}>
+        <Text
+          style={[sidebarStyles.resultTitle, isCompact && sidebarStyles.resultTitleCompact]}
+          numberOfLines={1}
+        >
           {doc.title}
         </Text>
         <Text style={sidebarStyles.resultLocation} numberOfLines={1}>
@@ -2294,12 +2297,18 @@ const sidebarStyles = StyleSheet.create((theme) => ({
   resultText: {
     flex: 1,
     minWidth: 0,
-    paddingVertical: { xs: theme.spacing[1], md: theme.spacing[0.5] },
+    paddingVertical: theme.spacing[0.5],
+  },
+  resultTextCompact: {
+    paddingVertical: theme.spacing[1],
   },
   resultTitle: {
-    fontSize: { xs: theme.fontSize.lg, md: theme.fontSize.base },
+    fontSize: theme.fontSize.base,
     color: theme.colors.foreground,
     fontWeight: theme.fontWeight.normal,
+  },
+  resultTitleCompact: {
+    fontSize: theme.fontSize.lg,
   },
   resultLocation: {
     fontSize: theme.fontSize.sm,

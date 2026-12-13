@@ -507,6 +507,26 @@ function validateWorktreeBeforeResult(
   return next;
 }
 
+function validateAgentCreateBeforeResult(
+  input: unknown,
+  result: unknown,
+): PluginWireBeforeRequests["agent.create.before"] {
+  const previous = beforeSchemas["agent.create.before"].parse(input);
+  const next = beforeSchemas["agent.create.before"].parse(result);
+  if (previous.config.cwd !== next.config.cwd) {
+    throw new Error("agent.create.before hooks cannot change the workspace directory");
+  }
+  if ((next.workspaceId ?? previous.workspaceId ?? null) !== (previous.workspaceId ?? null)) {
+    throw new Error("agent.create.before hooks cannot change the workspace");
+  }
+  // Omitted means unchanged: the next hook sees what this one was handed.
+  return {
+    ...(result as PluginWireBeforeRequests["agent.create.before"]),
+    metadata: next.metadata ?? previous.metadata,
+    workspaceId: previous.workspaceId ?? null,
+  };
+}
+
 export async function validateBeforeResult<Name extends keyof PluginWireBeforeRequests>(
   name: Name,
   input: PluginWireBeforeRequests[Name],
@@ -533,20 +553,7 @@ export async function validateBeforeResult<Name extends keyof PluginWireBeforeRe
     };
   }
   if (name === "agent.create.before") {
-    const previous = beforeSchemas["agent.create.before"].parse(input);
-    const next = beforeSchemas["agent.create.before"].parse(result);
-    if (previous.config.cwd !== next.config.cwd) {
-      throw new Error("agent.create.before hooks cannot change the workspace directory");
-    }
-    if ((next.workspaceId ?? previous.workspaceId ?? null) !== (previous.workspaceId ?? null)) {
-      throw new Error("agent.create.before hooks cannot change the workspace");
-    }
-    // Omitted means unchanged: the next hook sees what this one was handed.
-    return {
-      ...result,
-      metadata: next.metadata ?? previous.metadata,
-      workspaceId: previous.workspaceId ?? null,
-    };
+    return validateAgentCreateBeforeResult(input, result) as PluginWireBeforeRequests[Name];
   }
   if (name === "workspace.create.before") {
     const previous = beforeSchemas["workspace.create.before"].parse(input);

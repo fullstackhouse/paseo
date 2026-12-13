@@ -264,10 +264,6 @@ function openPanel(): void {
   click(pill);
 }
 
-function isPanelOpen(): boolean {
-  return byTestId("subagents-track-header")?.getAttribute("aria-expanded") === "true";
-}
-
 function metaText(id: string): string | null {
   return byTestId(`subagents-track-row-meta-${id}`)?.textContent ?? null;
 }
@@ -434,9 +430,9 @@ describe("subagent rows in another workspace", () => {
     openPanel();
 
     const meta = byTestId("subagents-track-row-meta-remote");
-    const link = meta?.querySelector('[role="link"]');
-    expect(link).not.toBeNull();
-    expect(link!.getBoundingClientRect().right).toBeLessThanOrEqual(
+    const changeRequest = meta?.querySelector('[data-testid="sidebar-workspace-pr"]');
+    expect(changeRequest).not.toBeNull();
+    expect(changeRequest!.getBoundingClientRect().right).toBeLessThanOrEqual(
       meta!.getBoundingClientRect().right,
     );
     useSessionStore.getState().clearSession(longHost);
@@ -463,7 +459,7 @@ describe("subagent rows in another workspace", () => {
   });
 });
 
-describe("the change request link on a subagent row", () => {
+describe("the change request on a subagent row", () => {
   function seedOpenChangeRequest(): SubagentRow {
     const elsewhere = row("far", "workspace-far", "Phase 2");
     seed(
@@ -480,23 +476,19 @@ describe("the change request link on a subagent row", () => {
     return elsewhere;
   }
 
-  it("opens the change request and leaves the panel and the subagent alone", () => {
+  // FSH (#224): the change request is information, not a link, so a click anywhere on the row,
+  // the change request included, opens the subagent.
+  it("opens the subagent, not the change request, when the change request is clicked", () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     const onOpenSubagent = vi.fn();
     mountTrack([seedOpenChangeRequest()], { onOpenSubagent });
     openPanel();
 
-    const link = document.querySelector('[role="link"]');
-    expect(link).not.toBeNull();
-    click(link as Element);
+    expect(document.querySelector('[role="link"]')).toBeNull();
+    click(byTestId("sidebar-workspace-pr") as Element);
 
-    expect(open).toHaveBeenCalledWith(
-      "https://github.com/acme/app/pull/12514",
-      "_blank",
-      "noopener,noreferrer",
-    );
-    expect(onOpenSubagent).not.toHaveBeenCalled();
-    expect(isPanelOpen()).toBe(true);
+    expect(onOpenSubagent).toHaveBeenCalledTimes(1);
+    expect(open).not.toHaveBeenCalled();
   });
 
   it("still opens the subagent when the rest of the row is chosen", () => {
