@@ -5,16 +5,23 @@ import {
   StyleSheet as RNStyleSheet,
   ScrollView,
   View,
+  type LayoutChangeEvent,
   type TextStyle,
   type ViewStyle,
 } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import Code from "lucide-react-native/icons/code";
+import Maximize2 from "lucide-react-native/icons/maximize-2";
 import Workflow from "lucide-react-native/icons/workflow";
 import X from "lucide-react-native/icons/x";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { HighlightedCodeBlock } from "@/components/highlighted-code-block";
+import {
+  iconButtonChromeGlyphSize,
+  iconButtonChromeStyle,
+} from "@/components/ui/icon-button-chrome";
+import { useIsCompactFormFactor } from "@/constants/layout";
 import { useViewportSnapshot } from "@/shell-layout/viewport-context";
 import type { Theme } from "@/styles/theme";
 import type { MarkdownFenceRendererProps } from "./types";
@@ -27,7 +34,7 @@ import {
 } from "./runtime/messages";
 import { MermaidRuntimeRequestDriver } from "./runtime/request-driver";
 import { useMermaidRenderModel } from "./use-render-model";
-import { getDiagramBoxStyle } from "./presentation";
+import { getDiagramBoxStyle, getDiagramPreviewHeight } from "./presentation";
 
 interface MermaidFenceHostImplProps extends MarkdownFenceRendererProps {
   colorScheme?: "light" | "dark";
@@ -35,7 +42,6 @@ interface MermaidFenceHostImplProps extends MarkdownFenceRendererProps {
 
 const WEBVIEW_SOURCE = { html: mermaidRuntimeHtml };
 const WEBVIEW_ORIGIN_WHITELIST = ["*"];
-const MAX_PREVIEW_HEIGHT = 480;
 
 interface MermaidWebViewProps {
   request: MermaidRenderRequest | null;
@@ -315,14 +321,19 @@ function MermaidFenceHostImpl({
   const [viewerOpen, setViewerOpen] = useState(false);
   const openViewer = useCallback(() => setViewerOpen(true), []);
   const closeViewer = useCallback(() => setViewerOpen(false), []);
+  const [frameWidth, setFrameWidth] = useState(0);
+  const handleFrameLayout = useCallback(
+    (event: LayoutChangeEvent) => setFrameWidth(event.nativeEvent.layout.width),
+    [],
+  );
   const visible = state.visible;
   const canShowDiagram = visible !== null && hasRuntimeContent;
   const previewInnerStyle = useMemo(
     () =>
       canShowDiagram && visible
-        ? { height: Math.min(visible.height, MAX_PREVIEW_HEIGHT) }
+        ? { height: getDiagramPreviewHeight(visible, frameWidth) }
         : previewStyles.measuringInner,
-    [canShowDiagram, visible],
+    [canShowDiagram, frameWidth, visible],
   );
   const diagramBoxStyle = getDiagramBoxStyle(textStyle);
 
@@ -336,26 +347,27 @@ function MermaidFenceHostImpl({
           textStyle={textStyle}
         />
       ) : null}
-      <Pressable
-        onPress={openViewer}
-        disabled={!canShowDiagram}
-        accessibilityRole={canShowDiagram ? "imagebutton" : undefined}
-        accessibilityLabel={t("message.diagram.diagram")}
-        style={
-          canShowDiagram
-            ? [diagramBoxStyle, previewStyles.preview]
-            : [diagramBoxStyle, previewStyles.measuring]
-        }
-      >
-        <View style={previewInnerStyle} pointerEvents="none">
-          <MermaidWebView
-            request={request}
-            interactive={false}
-            onRendered={handleRendered}
-            onRenderFailed={renderFailed}
-          />
-        </View>
-      </Pressable>
+      <View style={canShowDiagram ? previewStyles.frame : previewStyles.measuring}>
+        <Pressable
+          onPress={openViewer}
+          disabled={!canShowDiagram}
+          accessibilityRole={canShowDiagram ? "imagebutton" : undefined}
+          accessibilityLabel={t("message.diagram.diagram")}
+          style={[diagramBoxStyle, previewStyles.preview]}
+        >
+          <View style={previewInnerStyle} onLayout={handleFrameLayout} pointerEvents="none">
+            <MermaidWebView
+              request={request}
+              interactive={false}
+              onRendered={handleRendered}
+              onRenderFailed={renderFailed}
+            />
+          </View>
+        </Pressable>
+        {canShowDiagram ? (
+          <ExpandButton label={t("message.diagram.fullscreen")} onPress={openViewer} />
+        ) : null}
+      </View>
       {viewerOpen && canShowDiagram && visible ? (
         <MermaidDiagramViewer
           code={visible.source}
@@ -369,7 +381,50 @@ function MermaidFenceHostImpl({
   );
 }
 
+/** Tapping the diagram also opens the viewer; the button says that it can. */
+function ExpandButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const isCompact = useIsCompactFormFactor();
+  const buttonStyle = useCallback(
+    ({ pressed }: { pressed: boolean }) =>
+      iconButtonChromeStyle({
+        size: "small",
+        compact: isCompact,
+        state: { pressed },
+        style: expandStyles.button,
+      }),
+    [isCompact],
+  );
+  return (
+    <Pressable
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      hitSlop={6}
+      onPress={onPress}
+      style={buttonStyle}
+      testID="mermaid-fullscreen"
+    >
+      <ThemedExpandIcon
+        size={iconButtonChromeGlyphSize("small", isCompact)}
+        uniProps={mutedIconColor}
+      />
+    </Pressable>
+  );
+}
+
+const ThemedExpandIcon = withUnistyles(Maximize2);
+const mutedIconColor = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
+
+const expandStyles = StyleSheet.create((theme) => ({
+  button: {
+    position: "absolute",
+    top: theme.spacing[2],
+    right: theme.spacing[2],
+    backgroundColor: theme.colors.surface2,
+  },
+}));
+
 const previewStyles = RNStyleSheet.create({
+  frame: { position: "relative" },
   measuring: {
     position: "absolute",
     left: 0,
