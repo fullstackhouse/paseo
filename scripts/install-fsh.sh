@@ -10,7 +10,6 @@
 set -euo pipefail
 
 REPO="fullstackhouse/paseo"
-PLUGINS=(paseo-asks paseo-status paseo-limits paseo-prs paseo-inbox)
 MARKER="$HOME/.paseo/fsh-release"
 
 yes=0 plugins=1 force=0 want_tag=""
@@ -53,6 +52,24 @@ case "$(uname -s)/$(uname -m)" in
     ;;
   *) die "macOS on Apple Silicon or x86_64 Linux with dnf only." ;;
 esac
+
+# The FSH plugins the "mac" machine gets, one "<repo> <plugin id>" line each, from fsh-monorepo's shared
+# list (scripts/paseo-plugins/plugins.json). The repo is private, so this needs gh
+# signed in with access to it; it fails otherwise. gh's built-in jq parses the JSON, so the script
+# needs no python3 or jq. The desktop app runs this script with a GUI PATH, hence the Homebrew paths.
+fsh_plugin_list() {
+  local gh list
+  for gh in "$(command -v gh)" /opt/homebrew/bin/gh /usr/local/bin/gh; do
+    [[ -x "$gh" ]] && break
+  done
+  [[ -x "$gh" ]] || return 1
+  list="$("$gh" api -H 'Accept: application/vnd.github.raw' \
+    'repos/fullstackhouse/fsh-monorepo/contents/scripts/paseo-plugins/plugins.json?ref=main' \
+    --jq '.plugins | to_entries[] | select(.value.machines | index("mac")) | "\(.key) \(.value.id // .key)"' \
+    2>/dev/null)" || return 1
+  grep -qvE '^paseo-[a-z0-9-]+ [A-Za-z0-9._-]+$' <<<"$list" && return 1
+  [[ -n "$list" ]] && echo "$list"
+}
 
 # The desktop app's processes: the main process and its Chromium helpers (renderer, GPU, zygote,
 # utility), which carry --type=. The daemon, supervisor, terminal worker and plugin processes run the
@@ -242,15 +259,19 @@ done
 "$PASEO" daemon config set pluginsEnabled true >/dev/null
 "$PASEO" daemon reload >/dev/null
 
-installed="$("$PASEO" plugin ls -q 2>/dev/null || true)"
-for plugin in "${PLUGINS[@]}"; do
-  if grep -qx "$plugin" <<<"$installed"; then
-    say "Updating $plugin"
-    "$PASEO" plugin update "$plugin" --yes
-  else
+# Like the app's plugin update check: every installed plugin, local directories left alone.
+say "Updating plugins"
+"$PASEO" plugin update --all --yes </dev/null || echo "    Some plugins didn't update; see above."
+
+if list="$(fsh_plugin_list)"; then
+  installed="$("$PASEO" plugin ls -q 2>/dev/null || true)"
+  while read -r plugin id; do
+    grep -qxF "$id" <<<"$installed" && continue
     say "Installing $plugin"
-    "$PASEO" plugin install "git:fullstackhouse/$plugin" >/dev/null
-  fi
-done
+    "$PASEO" plugin install "git:fullstackhouse/$plugin" </dev/null >/dev/null || echo "    $plugin didn't install; see the error above."
+  done <<<"$list"
+else
+  echo "    Skipped installing new FSH plugins: reading their list needs gh signed in with access to fullstackhouse/fsh-monorepo."
+fi
 
 say "Done. Agents started before a plugin was installed don't get its tools; start a new agent."
