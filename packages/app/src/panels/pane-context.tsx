@@ -82,6 +82,11 @@ export function usePaneHost(): PaneHost | null {
   return useContext(PaneContext)?.host ?? null;
 }
 
+/** FSH: the pane shows its content read-only; false outside a pane, such as a plugin's AgentChat. */
+export function usePaneReadOnly(): boolean {
+  return useContext(PaneContext)?.readOnly === true;
+}
+
 export function usePaneFocus(): PaneFocusContextValue {
   const value = useContext(PaneFocusContext);
   invariant(value, "PaneFocusContext is required");
