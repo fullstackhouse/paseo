@@ -618,7 +618,11 @@ export class WorkspaceDirectory {
       nowIso: new Date().toISOString(),
     });
     for (const [workspaceId, descriptor] of descriptorsByWorkspaceId) {
-      descriptor.status = aggregation.statusHolders.get(workspaceId)?.status ?? "done";
+      const holder = aggregation.statusHolders.get(workspaceId);
+      descriptor.status = holder?.status ?? "done";
+      // FSH: an idle agent's background shells alone hold the workspace in Waiting.
+      if (holder?.runningFromBackgroundWork) descriptor.runningFromBackgroundWork = true;
+      else delete descriptor.runningFromBackgroundWork;
       descriptor.statusEnteredAt = enteredAtByWorkspaceId.get(workspaceId) ?? null;
       const contributingAgents = aggregation.contributingAgentsByWorkspaceId.get(workspaceId) ?? [];
       descriptor.waitingOn = contributingAgents.reduce(
@@ -796,16 +800,7 @@ export class WorkspaceDirectory {
       if (!isWorkspaceRoot && !isAgentBusy(agent)) {
         continue;
       }
-      const bucket = isWorkspaceRoot
-        ? deriveAgentStateBucket({
-            status: agent.status,
-            pendingPermissionCount: agent.pendingPermissions?.length ?? 0,
-            requiresAttention: agent.requiresAttention,
-            attentionReason: agent.attentionReason ?? null,
-            backgroundWork: agent.backgroundWork,
-            waitingOn: agent.waitingOn,
-          })
-        : descendantBucket(agent);
+      const bucket = isWorkspaceRoot ? rootAgentBucket(agent) : descendantBucket(agent);
 
       const workspaceId = workspaceAgent.workspaceId;
       if (!workspaceId) {
@@ -825,12 +820,11 @@ export class WorkspaceDirectory {
         (fromShells ? shellOnlyWorkspaceIds : otherwiseRunningWorkspaceIds).add(workspaceId);
       }
     }
-    for (const workspaceId of shellOnlyWorkspaceIds) {
-      const descriptor = descriptorsByWorkspaceId.get(workspaceId);
-      if (descriptor?.status === "waiting" && !otherwiseRunningWorkspaceIds.has(workspaceId)) {
-        descriptor.runningFromBackgroundWork = true;
-      }
-    }
+    markRunningFromBackgroundWork({
+      descriptorsByWorkspaceId,
+      shellOnlyWorkspaceIds,
+      otherwiseRunningWorkspaceIds,
+    });
   }
 
   // Apply working terminal contributions to descriptor statuses and seed the
@@ -1590,6 +1584,31 @@ function groupAgentsByWorkspaceId(
     byWorkspaceId.set(workspaceId, entries);
   }
   return byWorkspaceId;
+}
+
+function rootAgentBucket(agent: AgentSnapshotPayload): WorkspaceStateBucket {
+  return deriveAgentStateBucket({
+    status: agent.status,
+    pendingPermissionCount: agent.pendingPermissions?.length ?? 0,
+    requiresAttention: agent.requiresAttention,
+    attentionReason: agent.attentionReason ?? null,
+    backgroundWork: agent.backgroundWork,
+    waitingOn: agent.waitingOn,
+  });
+}
+
+/** FSH: a waiting workspace that only idle root agents' background shells keep busy. */
+function markRunningFromBackgroundWork(params: {
+  descriptorsByWorkspaceId: Map<string, WorkspaceStatusHolder>;
+  shellOnlyWorkspaceIds: ReadonlySet<string>;
+  otherwiseRunningWorkspaceIds: ReadonlySet<string>;
+}): void {
+  for (const workspaceId of params.shellOnlyWorkspaceIds) {
+    const holder = params.descriptorsByWorkspaceId.get(workspaceId);
+    if (holder?.status === "waiting" && !params.otherwiseRunningWorkspaceIds.has(workspaceId)) {
+      holder.runningFromBackgroundWork = true;
+    }
+  }
 }
 
 function descendantBucket(agent: AgentSnapshotPayload): "running" | "waiting" {

@@ -21,6 +21,21 @@ interface CachedWorkspace {
 const workspaceSnapshots = new WeakMap<WorkspaceDescriptor, Map<string, CachedWorkspace>>();
 const agentSnapshots = new WeakMap<Agent, Map<string, PluginAgentSnapshot>>();
 
+function readCachedWorkspaceSnapshot(
+  workspace: WorkspaceDescriptor,
+  hostId: string,
+  current: Pick<PluginWorkspaceSnapshot, "indicator" | "indicatorLabel" | "parentAgent">,
+): PluginWorkspaceSnapshot | null {
+  const cached = workspaceSnapshots.get(workspace)?.get(hostId);
+  if (!cached || cached.language !== i18n.language) return null;
+  const { snapshot } = cached;
+  const matches =
+    snapshot.indicator === current.indicator &&
+    snapshot.indicatorLabel === current.indicatorLabel &&
+    snapshot.parentAgent === current.parentAgent;
+  return matches ? snapshot : null;
+}
+
 export function createPluginWorkspaceSnapshot(
   workspace: WorkspaceDescriptor,
   hostId: string,
@@ -36,15 +51,12 @@ export function createPluginWorkspaceSnapshot(
   // FSH: the plugin contract has no "blocked"; plugins read it as waiting, labelled Blocked.
   const indicator = bucket === "blocked" ? "waiting" : bucket;
   const parentAgent = context.parentAgent ?? null;
-  const cached = workspaceSnapshots.get(workspace)?.get(hostId);
-  if (
-    cached &&
-    cached.language === i18n.language &&
-    cached.snapshot.indicator === indicator &&
-    cached.snapshot.indicatorLabel === i18n.t(indicatorLabelKeys[bucket]) &&
-    cached.snapshot.parentAgent === parentAgent
-  )
-    return cached.snapshot;
+  const cached = readCachedWorkspaceSnapshot(workspace, hostId, {
+    indicator,
+    indicatorLabel: i18n.t(indicatorLabelKeys[bucket]),
+    parentAgent,
+  });
+  if (cached) return cached;
   const diffStat = workspace.diffStat ? Object.freeze({ ...workspace.diffStat }) : null;
   const snapshot = Object.freeze({
     ref: entityRefs.workspace(hostId, workspace.id),

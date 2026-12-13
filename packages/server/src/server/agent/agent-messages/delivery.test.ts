@@ -99,6 +99,7 @@ test("a batch's turn comes from its first agent sender, else from the daemon", a
   const clock = createClock();
   const origins: unknown[] = [];
   const delivery = createAgentMessageDelivery({
+    store: createMemoryAgentMessageQueueStore(),
     schedule: clock.schedule,
     dispatch: async (batch) => {
       origins.push(batch.origin);
@@ -108,27 +109,33 @@ test("a batch's turn comes from its first agent sender, else from the daemon", a
       throw error;
     },
   });
-  delivery.enqueue({
+  const pr = await delivery.enqueue({
     recipientId: "parent",
     messageId: "pr",
-    prompt: "PR merged",
+    text: "PR merged",
     source: { kind: "change-request-update", url: "https://github.com/acme/app/pull/1" },
   });
-  delivery.enqueue({
+  await delivery.enqueue({
     recipientId: "parent",
     messageId: "report",
-    prompt: "Results",
+    text: "Results",
     source: { kind: "agent-message", agentId: "worker" },
   });
-  delivery.enqueue({
+  const prOnly = await delivery.enqueue({
     recipientId: "other",
     messageId: "pr-only",
-    prompt: "PR merged",
+    text: "PR merged",
     source: { kind: "change-request-update", url: "https://github.com/acme/app/pull/2" },
   });
   clock.advance(2000);
+  await pr.dispatched;
+  await prOnly.dispatched;
   await delivery.close();
-  expect(origins).toEqual([{ kind: "agent", agentId: "worker" }, { kind: "system" }]);
+  // One batch per recipient, in either order.
+  expect(origins).toHaveLength(2);
+  expect(origins).toEqual(
+    expect.arrayContaining([{ kind: "agent", agentId: "worker" }, { kind: "system" }]),
+  );
 });
 
 test("recipient timers are independent, later messages form another batch, and a closed queue refuses more", async () => {

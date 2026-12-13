@@ -107,6 +107,15 @@ export function resolveAgentAttentionNotification(
   });
 }
 
+function readLatestAssistantMessage(
+  session: SessionState | undefined,
+  agentId: string,
+): string | null {
+  const head = session?.agentStreamHead.get(agentId) ?? [];
+  const tail = session?.agentStreamTail.get(agentId) ?? [];
+  return findLatestAssistantMessageText(head) ?? findLatestAssistantMessageText(tail);
+}
+
 export function deliverAgentAttentionOsNotification(input: {
   serverId: string;
   params: {
@@ -146,10 +155,7 @@ export function deliverAgentAttentionOsNotification(input: {
   }
   input.attentionNotified.set(input.params.agentId, timestampMs);
 
-  const head = input.session?.agentStreamHead.get(input.params.agentId) ?? [];
-  const tail = input.session?.agentStreamTail.get(input.params.agentId) ?? [];
-  const assistantMessage =
-    findLatestAssistantMessageText(head) ?? findLatestAssistantMessageText(tail);
+  const assistantMessage = readLatestAssistantMessage(input.session, input.params.agentId);
   const permissionRequest = getLatestPermissionRequest(input.session, input.params.agentId);
   const sessionAgent = input.session?.agents?.get(input.params.agentId);
   const workspaceId = sessionAgent?.workspaceId;

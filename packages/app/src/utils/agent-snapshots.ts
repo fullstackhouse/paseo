@@ -72,6 +72,17 @@ export function lastReplyAtField(agent: Pick<Agent, "lastReplyAt">): {
   return { lastReplyAt: agent.lastReplyAt?.toISOString() ?? null };
 }
 
+/** FSH fields on the wire snapshot: reply time, worked time, interruption. */
+function projectFshAgentFields(
+  agent: Pick<Agent, "lastReplyAt" | "workedMs" | "interruptedAt">,
+): Pick<AgentSnapshotPayload, "lastReplyAt" | "workedMs" | "interruptedAt"> {
+  return {
+    ...lastReplyAtField(agent),
+    ...(agent.workedMs === undefined ? {} : { workedMs: agent.workedMs }),
+    interruptedAt: agent.interruptedAt?.toISOString() ?? null,
+  };
+}
+
 export function projectAgentSnapshot(agent: Agent): AgentSnapshotPayload {
   return {
     id: agent.id,
@@ -85,12 +96,11 @@ export function projectAgentSnapshot(agent: Agent): AgentSnapshotPayload {
     createdAt: agent.createdAt.toISOString(),
     updatedAt: agent.updatedAt.toISOString(),
     lastUserMessageAt: agent.lastUserMessageAt?.toISOString() ?? null,
-    ...lastReplyAtField(agent),
+    ...projectFshAgentFields(agent),
     status: agent.status,
     backgroundWork: agent.backgroundWork,
     waitingOn: agent.waitingOn,
     ...projectActiveTurn(agent),
-    ...(agent.workedMs === undefined ? {} : { workedMs: agent.workedMs }),
     capabilities: agent.capabilities,
     currentModeId: agent.currentModeId,
     availableModes: agent.availableModes,
@@ -109,7 +119,6 @@ export function projectAgentSnapshot(agent: Agent): AgentSnapshotPayload {
     attentionTimestamp: agent.attentionTimestamp?.toISOString() ?? null,
     archivedAt: agent.archivedAt?.toISOString() ?? null,
     ...(agent.background ? { background: true } : {}),
-    interruptedAt: agent.interruptedAt?.toISOString() ?? null,
   };
 }
 

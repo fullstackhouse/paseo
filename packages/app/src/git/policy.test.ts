@@ -346,10 +346,11 @@ describe("git-actions-policy", () => {
         shipDefault: "merge",
       }),
     );
-    expect(actions.primary?.id).toBe("pull");
+    // FSH (#12): a diverged branch leads with Pull and push, so its unpushed commits show.
+    expect(actions.primary?.id).toBe("pull-and-push");
     expect(actionsWithoutPrimary(actions).map((action) => action.id)).toEqual([
+      "pull",
       "push",
-      "pull-and-push",
       "archive-workspace",
     ]);
   });
@@ -612,12 +613,13 @@ describe("git-actions-policy", () => {
       expect(actions.primary).toMatchObject({ id: "pull", label: "Pull" });
     });
 
-    it("offers Pull first and Pull and push when the branch is ahead and behind", () => {
+    it("offers Pull and push first when the branch is ahead and behind", () => {
       const actions = buildGitActions(
         createInput({ ...tracksDorasMono, aheadOfOrigin: 1, behindOfOrigin: 2 }),
       );
 
-      expect(actions.primary).toMatchObject({ id: "pull", label: "Pull" });
+      // FSH (#12): a diverged branch leads with Pull and push.
+      expect(actions.primary).toMatchObject({ id: "pull-and-push", label: "Pull and push" });
       expect(pullAndPushActionOf(actions)).toMatchObject({
         disabled: false,
         unavailableMessage: undefined,

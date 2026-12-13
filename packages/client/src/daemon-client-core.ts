@@ -5437,26 +5437,25 @@ export class DaemonClientCore {
   // Agent Interaction
   // ============================================================================
 
+  private assertSendMessageOptionsSupported(options: SendMessageOptions): void {
+    const features = this.lastServerInfoMessage?.features;
+    if (options.sourceAgentId && features?.agentMessageProvenance !== true) {
+      throw new Error("Update the Paseo host to send messages with agent provenance.");
+    }
+    if (options.sourceAgentServerId && features?.agentMessageBatching !== true) {
+      throw new Error("Update the Paseo host to send messages with a qualified agent address.");
+    }
+    if (options.automated && features?.quietTurns !== true) {
+      throw new Error("Update the Paseo host to send automated messages.");
+    }
+  }
+
   async sendAgentMessage(
     agentId: string,
     text: string,
     options: SendMessageOptions = {},
   ): Promise<AgentMessageReceipt> {
-    if (
-      options.sourceAgentId &&
-      this.lastServerInfoMessage?.features?.agentMessageProvenance !== true
-    ) {
-      throw new Error("Update the Paseo host to send messages with agent provenance.");
-    }
-    if (
-      options.sourceAgentServerId &&
-      this.lastServerInfoMessage?.features?.agentMessageBatching !== true
-    ) {
-      throw new Error("Update the Paseo host to send messages with a qualified agent address.");
-    }
-    if (options.automated && this.lastServerInfoMessage?.features?.quietTurns !== true) {
-      throw new Error("Update the Paseo host to send automated messages.");
-    }
+    this.assertSendMessageOptionsSupported(options);
     const activeTurnBehavior = this.activeTurnBehaviorForHost(options);
     const requestId = this.createRequestId();
     const messageId = options.messageId ?? crypto.randomUUID();

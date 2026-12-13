@@ -59,6 +59,10 @@ function isComponent(value: unknown): boolean {
   );
 }
 
+function isPopoverPresentation(presentation: unknown): boolean {
+  return presentation === undefined || presentation === "popover" || presentation === "side-panel";
+}
+
 function validateBehavior(
   behavior: PluginButtonBehavior,
   validation: ButtonValidation,
@@ -74,11 +78,7 @@ function validateBehavior(
       return { ...behavior };
     case "popover":
       if (!isComponent(behavior.Content)) throw new Error("Plugin button popover needs Content");
-      if (
-        behavior.presentation !== undefined &&
-        behavior.presentation !== "popover" &&
-        behavior.presentation !== "side-panel"
-      )
+      if (!isPopoverPresentation(behavior.presentation))
         throw new Error("Invalid plugin button popover presentation");
       return { ...behavior };
     case "menu": {

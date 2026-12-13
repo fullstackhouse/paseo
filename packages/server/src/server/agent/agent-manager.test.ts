@@ -7662,17 +7662,18 @@ test("resuming without stored history restores provider children from the provid
       id: "restored-child",
       parentAgentId: snapshot.id,
       title: "Restored child",
-      status: "running",
+      // FSH: a child the history leaves running died with the old process (settleReplayedSubagents).
+      status: "canceled",
     }),
   ]);
   // A history report is not the runtime's report: it does not keep the workspace or runtime busy.
   expect(await manager.listProviderSubagentActivity()).toEqual([]);
   expect(runtimeIsCollectable(manager, snapshot.id)).toBe(true);
 
-  // Closing the runtime does not invent an outcome for a child that runtime never reported.
+  // Closing the runtime keeps the settled outcome.
   await manager.closeAgent(snapshot.id);
   expect((await manager.getProviderSubagent(snapshot.id, "restored-child"))?.status).toBe(
-    "running",
+    "canceled",
   );
   await storage.flush();
 });
@@ -8769,7 +8770,9 @@ async function startAgentWithBackgroundSubagent(options: { subagentWakeGraceMs: 
     provider: "codex",
     event: { type: "upsert", id: "research", title: "Research", status: "running" },
   });
-  await vi.waitFor(() => expect(manager.listProviderSubagents(snapshot.id)).toHaveLength(1));
+  await vi.waitFor(async () =>
+    expect(await manager.listProviderSubagents(snapshot.id)).toHaveLength(1),
+  );
 
   await manager.runAgent(snapshot.id, "fan out");
   await manager.flush();
@@ -8781,8 +8784,8 @@ async function startAgentWithBackgroundSubagent(options: { subagentWakeGraceMs: 
     provider: "codex",
     event: { type: "upsert", id: "research", status: "completed" },
   });
-  await vi.waitFor(() =>
-    expect(manager.listProviderSubagents(snapshot.id)).toEqual([
+  await vi.waitFor(async () =>
+    expect(await manager.listProviderSubagents(snapshot.id)).toEqual([
       expect.objectContaining({ status: "completed" }),
     ]),
   );
@@ -12655,12 +12658,14 @@ test("a quiet wake turn still announces the finish that waited for background su
       event: { type: "upsert", id: "research", title: "Research", status },
     });
   subagent("running");
-  await vi.waitFor(() => expect(manager.listProviderSubagents(agentId)).toHaveLength(1));
+  await vi.waitFor(async () =>
+    expect(await manager.listProviderSubagents(agentId)).toHaveLength(1),
+  );
   await wake([{ type: "assistant_message", text: "I started the research." }]);
   expect(attentionEvents).toEqual([]);
   subagent("completed");
-  await vi.waitFor(() =>
-    expect(manager.listProviderSubagents(agentId)[0]?.status).toBe("completed"),
+  await vi.waitFor(async () =>
+    expect((await manager.listProviderSubagents(agentId))[0]?.status).toBe("completed"),
   );
 
   await wake([taskNotification, noUpdate]);
@@ -14141,7 +14146,8 @@ test.each([
     await manager.flush();
     unsubscribe();
 
-    const expectedLabels = { team: "ios" };
+    // FSH: detach records the former parent so Lineage keeps it (#66).
+    const expectedLabels = { team: "ios", "paseo.detached-from": parent.id };
     const storedChild = await storage.get(child.id);
     expect(storedChild?.archivedAt).toBeUndefined();
     expect(storedChild?.labels).toEqual(expectedLabels);
@@ -14630,8 +14636,7 @@ test("turn_failed adds no system error row when the provider already showed that
 
   expect(manager.getAgent(agent.id)?.lifecycle).toBe("error");
   expect(
-    manager
-      .getTimeline(agent.id)
+    (await manager.getTimeline(agent.id))
       .filter((item) => item.type === "assistant_message")
       .map((item) => item.text),
   ).toEqual([limitText]);
