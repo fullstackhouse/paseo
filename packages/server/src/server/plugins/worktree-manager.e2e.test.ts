@@ -269,14 +269,19 @@ export default function contribute(server) {
 
     // Archive delegates removal to `wt remove` (run from repoRoot) AFTER Paseo writes refs/paseo/kept-commits/*.
     const retained = await client.archiveWorkspace(workspaceId);
-    expect(retained).toMatchObject({
-      error: null,
-      removedDirectory: false,
-      directoryLeftBehind: { path: worktreePath },
-    });
+    // FSH: the reply goes out once the records are archived, before removal decides to keep the
+    // worktree, so it carries no removal outcome.
+    expect(retained.error).toBeNull();
+    expect(retained.removedDirectory).toBeUndefined();
     expect((await stat(worktreePath)).isDirectory()).toBe(true);
-    const archived = await client.archiveWorkspace(workspaceId, undefined, { force: true });
-    expect(archived.error).toBeNull();
+    // FSH: the first archive's removal still runs after its reply; a forced archive is accepted
+    // once it ends.
+    await expect
+      .poll(
+        async () => (await client.archiveWorkspace(workspaceId, undefined, { force: true })).error,
+        { timeout: 30_000 },
+      )
+      .toBeNull();
     await expectGone(worktreePath);
 
     // Restart daemon and restore: delegates to `wt switch --path <recordedPath> <branch>`.
@@ -813,14 +818,19 @@ test("untrusted workspaces pass untrusted=true to worktree manager remove and re
     await client.connect();
 
     const retained = await client.archiveWorkspace(workspaceId);
-    expect(retained).toMatchObject({
-      error: null,
-      removedDirectory: false,
-      directoryLeftBehind: { path: worktreePath },
-    });
+    // FSH: the reply goes out once the records are archived, before removal decides to keep the
+    // worktree, so it carries no removal outcome.
+    expect(retained.error).toBeNull();
+    expect(retained.removedDirectory).toBeUndefined();
     expect((await stat(worktreePath)).isDirectory()).toBe(true);
-    const archived = await client.archiveWorkspace(workspaceId, undefined, { force: true });
-    expect(archived.error).toBeNull();
+    // FSH: the first archive's removal still runs after its reply; a forced archive is accepted
+    // once it ends.
+    await expect
+      .poll(
+        async () => (await client.archiveWorkspace(workspaceId, undefined, { force: true })).error,
+        { timeout: 30_000 },
+      )
+      .toBeNull();
     await expectGone(worktreePath);
 
     await client.restoreWorkspace(workspaceId);

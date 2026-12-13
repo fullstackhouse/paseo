@@ -3,9 +3,19 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { UsageReport } from "@getpaseo/protocol/messages";
 import { expect, type Page } from "@playwright/test";
+import { atRiskWindow } from "./usage-reports";
 import { expectPinnedUsage, pinRow, usageItem } from "./usage-sidebar-item";
 import { connectNewWorkspaceDaemonClient } from "./new-workspace";
 import { pluginRequirements } from "./plugin-fixture";
+
+/** FSH: every window runs out before it resets, so the sidebar Usage item shows it. */
+function atRiskLoginReports(report: UsageReport | LoginReports): UsageReport | LoginReports {
+  const atRisk = (one: UsageReport): UsageReport =>
+    one.status === "available" ? { ...one, windows: one.windows.map(atRiskWindow) } : one;
+  return Array.isArray(report)
+    ? report.map((entry) => ({ ...entry, report: atRisk(entry.report) }))
+    : atRisk(report);
+}
 
 /** A real store-backed plugin on the worker's isolated daemon. */
 type LoginReports = Array<{ harness: string; report: UsageReport }>;
@@ -16,7 +26,7 @@ export async function installLoginUsage(initialReport: UsageReport | LoginReport
   const previous = await client.getDaemonConfig();
   const store = path.join(directory, "report.json");
   const setReport = (report: UsageReport | LoginReports) =>
-    writeFile(store, JSON.stringify(report));
+    writeFile(store, JSON.stringify(atRiskLoginReports(report)));
   const cleanup = async () => {
     try {
       await client.removePlugin("login-journey");

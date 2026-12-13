@@ -83,7 +83,8 @@ test("Usage is offered once: as the Usage item, or while it is off as the footer
   await page.keyboard.press("Escape");
   await expect(addProjectFlow(page)).toBeHidden();
   await openSidebarNavSettings(page);
-  await expectFooterSettingsKeys(page, ["usage"]);
+  // FSH: the Host load row (#382) is a footer row too.
+  await expectFooterSettingsKeys(page, ["usage", "host-load"]);
   await setFooterItemVisible(page, "usage", false);
   await leaveSettings(page);
   await expectFooterSeparator(page, false);
@@ -253,7 +254,8 @@ test.describe("Sidebar footer rows in Appearance settings", () => {
       await expect(page.getByTestId("sidebar-nav-section-footer-info")).toHaveAccessibleName(
         "About Footer",
       );
-      await expectFooterSettingsKeys(page, ["usage", syncKey, brokenKey]);
+      // FSH: the Host load row (#382) is a footer row too.
+      await expectFooterSettingsKeys(page, ["usage", "host-load", syncKey, brokenKey]);
       await leaveSettings(page);
       await expectFooterOrder(page, ["usage", syncKey]);
       await expectFooterIconRow(page, { usageIcon: false });
@@ -264,7 +266,7 @@ test.describe("Sidebar footer rows in Appearance settings", () => {
       await openSidebarNavSettings(page);
       await moveFooterItemUp(page, syncKey);
       await setFooterItemVisible(page, "usage", false);
-      await expectFooterSettingsKeys(page, [syncKey, "usage", brokenKey]);
+      await expectFooterSettingsKeys(page, ["usage", syncKey, "host-load", brokenKey]);
       await leaveSettings(page);
       await expectFooterItemHidden(page, "usage");
       await expect(
@@ -283,7 +285,7 @@ test.describe("Sidebar footer rows in Appearance settings", () => {
       await expectFooterIconRow(page, { usageIcon: true });
       await expectFooterSeparator(page, true);
       await openSidebarNavSettings(page);
-      await expectFooterSettingsKeys(page, [syncKey, "usage", brokenKey]);
+      await expectFooterSettingsKeys(page, ["usage", syncKey, "host-load", brokenKey]);
     });
   });
 });

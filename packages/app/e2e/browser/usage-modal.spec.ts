@@ -45,6 +45,7 @@ import {
   showUsageAs,
   refreshAllUsage,
   togglePin,
+  expectUsageEntryRow,
   usageItem,
   usageModal,
 } from "../support/helpers/usage-sidebar-item";
@@ -674,7 +675,8 @@ for (const shape of ["seven-day-only", "Spark"] as const) {
     const reset = Math.floor(Date.now() / 1000) + 5 * 86400;
     const source = await installCodexWindowUsage({
       rate_limit: {
-        primary_window: { used_percent: 11, limit_window_seconds: 604800, reset_at: reset },
+        // FSH: two days into the week at 60%, on pace to run out before it resets.
+        primary_window: { used_percent: 60, limit_window_seconds: 604800, reset_at: reset },
         secondary_window: null,
       },
       additional_rate_limits:
@@ -685,7 +687,7 @@ for (const shape of ["seven-day-only", "Spark"] as const) {
                 metered_feature: "codex_bengalfox",
                 rate_limit: {
                   primary_window: {
-                    used_percent: 0,
+                    used_percent: 90,
                     limit_window_seconds: 18000,
                     reset_at: Math.floor(Date.now() / 1000) + 3600,
                   },
@@ -866,23 +868,12 @@ for (const compact of [false, true]) {
       await refreshLoginUsage(page);
       await expectRetainedLoginUsage(page, "Claude: Rate limited");
       await expectLoginUsageFreshness(page, "Last updated 1h ago", compact);
-      if (compact) {
-        await qaScreenshot(page, "usage-error-detail-compact");
-        await closeUsage(page);
-        await expectPinnedUsage(page, ["42% Weekly"]);
-        await expect(usageItem(page).getByTestId("sidebar-usage-error")).toBeVisible();
-        await expect(usageItem(page)).toHaveAccessibleName(/Unable to refresh usage/);
-        await qaScreenshot(page, "usage-error-summary-compact", "summary");
-        await openUsageFromItem(page);
-      } else {
-        await expectPinnedUsage(page, ["42% Weekly"]);
-        await expect(usageItem(page).getByTestId("sidebar-usage-error")).toBeVisible();
-        await expect(usageItem(page)).toHaveAccessibleName(/Unable to refresh usage/);
-        await qaScreenshot(page, "usage-error-detail-desktop");
-        await closeUsage(page);
-        await qaScreenshot(page, "usage-error-summary-desktop", "summary");
-        await openUsageFromItem(page);
-      }
+      // FSH: a reading kept from before a failed refresh has no forecast, so the sidebar leaves
+      // it out and the Usage item is the plain Usage row.
+      await qaScreenshot(page, `usage-error-detail-${compact ? "compact" : "desktop"}`);
+      await closeUsage(page);
+      await expectUsageEntryRow(page);
+      await openUsageFromItem(page);
       await expectRetainedLoginUsage(page, "Claude: Rate limited");
 
       await refreshLoginUsage(page);
@@ -896,10 +887,8 @@ for (const compact of [false, true]) {
       await refreshLoginUsage(page);
       await expectRetainedLoginUsage(page, "Claude: No active quota");
       await expectLoginUsageFreshness(page, "Last updated 1h ago", compact);
-      if (!compact) {
-        await expectPinnedUsage(page, ["42% Weekly"]);
-        await expect(usageItem(page).getByTestId("sidebar-usage-error")).toHaveCount(0);
-      }
+      // FSH: still a kept reading, so still no forecast and nothing in the sidebar summary.
+      if (!compact) await expectUsageEntryRow(page);
 
       await fixture.setReport({
         status: "available",
@@ -1254,5 +1243,6 @@ test("transient rate-limit backoff stays calm until explicitly refreshed, and su
   );
   await expect(card.getByTestId("usage-notice")).toHaveCount(0);
   await closeUsage(page);
-  await expect(usageItem(page).getByTestId("sidebar-usage-error")).toBeVisible();
+  // FSH: a failed source has no forecast, so the Usage item is the plain Usage row.
+  await expectUsageEntryRow(page);
 });
