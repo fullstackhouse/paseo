@@ -594,9 +594,10 @@ async function createWorkspaceChatAgent(input: CreateChatAgentInput): Promise<Su
     ...(images.length > 0 ? { images } : {}),
     attachments: mergedAttachments.length > 0 ? mergedAttachments : undefined,
   };
-  let createdWorkspaceId: string | null = null;
+  // Assigned inside `execute`; the cast keeps TS from narrowing it to null at the read below.
+  let created = null as { workspaceId: string; agentId: string } | null;
   const execute = async (): Promise<AgentSnapshotPayload> => {
-    const { workspace: created, agent } = await ensureWorkspace({
+    const { workspace: createdWorkspace, agent } = await ensureWorkspace({
       cwd,
       prompt: text,
       attachments: workspaceNamingAttachments,
@@ -637,7 +638,7 @@ async function createWorkspaceChatAgent(input: CreateChatAgentInput): Promise<Su
       },
     });
     if (!agent) throw new Error("Workspace creation returned no agent");
-    createdWorkspaceId = created.id;
+    created = { workspaceId: createdWorkspace.id, agentId: agent.id };
     return agent;
   };
   // A retry after a failed agent start belongs to the ready workspace's draft, not to this creation.
@@ -649,7 +650,10 @@ async function createWorkspaceChatAgent(input: CreateChatAgentInput): Promise<Su
     if (delivery.outcome === "navigated") return delivery.outcome;
     throw error;
   }
-  if (createdWorkspaceId) input.onAgentStarted?.({ serverId, workspaceId: createdWorkspaceId });
+  if (created) {
+    input.onAgentStarted?.({ serverId, workspaceId: created.workspaceId });
+    input.forkDraftSetup?.onAgentStarted?.({ serverId, ...created });
+  }
   if (delivery.outcome === "background") clearConsumedDraft();
   return delivery.outcome;
 }
