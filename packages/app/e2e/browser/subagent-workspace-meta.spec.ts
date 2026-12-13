@@ -32,6 +32,8 @@ test("a subagent in another workspace of the same project adds no meta line and 
     await waitForSidebarHydration(page);
     await openSubagentsTrack(page);
     await expectSubagentRowVisible(page, agents.child.id);
+    // FSH: Done folds while another group is listed; the idle sibling sits under it.
+    await page.getByTestId("subagents-track-group-done").click();
     await expectSubagentRowVisible(page, sibling.id);
 
     // Same project, no change request and no diff: nothing to add, and never the branch.
