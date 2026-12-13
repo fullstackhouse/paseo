@@ -406,6 +406,11 @@ export interface PullRequestPanelProps {
   showHeader?: boolean;
   /** Optional freshness or commit label beside the shared toolbar actions. */
   toolbarMeta?: ReactNode;
+  /**
+   * A comment or review URL (GitHub's `#issuecomment-1`, `#discussion_r1`, `#r1`, `#pullrequestreview-1`): its
+   * activity opens, is highlighted and scrolls into view in the nearest host scroll container. Older hosts ignore it.
+   */
+  focusUrl?: string;
 }
 
 /** The Explorer's checks and activity UI with plugin-supplied data; no workspace or writes. */
