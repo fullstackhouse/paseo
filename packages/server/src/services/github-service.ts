@@ -530,8 +530,8 @@ const ForkPullRequestRefsSchema = z.array(
 const PullRequestCheckoutTargetSchema = z.object({
   data: z.object({
     repository: z.object({
-      nameWithOwner: z.string(),
-      url: z.string(),
+      nameWithOwner: z.string().optional(),
+      url: z.string().optional(),
       sshUrl: z.string().nullable().optional(),
       pullRequest: z
         .object({
@@ -3318,8 +3318,8 @@ export function createGitHubService(options: CreateGitHubServiceOptions = {}): G
             await resolvePullHeadCheckoutRefs({
               cwd: input.cwd,
               number: input.number,
-              repo: repository.nameWithOwner,
-              repositoryUrl: repository.url,
+              repo: repository.nameWithOwner ?? `${owner}/${name}`,
+              repositoryUrl: repository.url ?? `https://github.com/${owner}/${name}`,
               repositorySshUrl: repository.sshUrl ?? null,
               headOid: repository.pullRequest?.headRefOid ?? null,
             }),

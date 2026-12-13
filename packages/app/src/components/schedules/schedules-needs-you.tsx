@@ -9,6 +9,7 @@ import type { ScheduleAttentionItem } from "@/schedules/schedule-attention";
 import { settingsStyles } from "@/styles/settings";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { fshRowStyles } from "@/styles/fsh-rows";
+import { useIsCompactFormFactor } from "@/constants/layout";
 
 /**
  * Scheduled runs waiting on you. Open goes to the run's agent, which a run that needs you keeps
@@ -22,9 +23,10 @@ export function SchedulesNeedsYou({
   items: ScheduleAttentionItem[];
   showHost: boolean;
 }): ReactElement | null {
+  const isCompact = useIsCompactFormFactor();
   if (items.length === 0) return null;
   return (
-    <View style={styles.section} testID="schedules-needs-you">
+    <View style={isCompact ? styles.sectionCompact : styles.section} testID="schedules-needs-you">
       <View style={settingsStyles.sectionHeader}>
         <Text style={settingsStyles.sectionHeaderTitle}>Needs you</Text>
       </View>
@@ -108,7 +110,10 @@ function NeedsYouRow({
 
 const styles = StyleSheet.create((theme) => ({
   section: {
-    paddingHorizontal: { xs: theme.spacing[3], md: theme.spacing[6] },
+    paddingHorizontal: theme.spacing[6],
+  },
+  sectionCompact: {
+    paddingHorizontal: theme.spacing[3],
   },
   row: {
     gap: theme.spacing[3],

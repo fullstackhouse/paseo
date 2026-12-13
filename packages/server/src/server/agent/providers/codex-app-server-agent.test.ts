@@ -2660,6 +2660,8 @@ describe("Codex app-server provider", () => {
         "mcp_servers.plugin-tool": {
           command: "node",
           args: ["server.js"],
+          // FSH: stdio servers get the agent id forwarded.
+          env_vars: ["PASEO_AGENT_ID"],
         },
       });
       expect(startConfig).not.toHaveProperty("mcp_servers");
@@ -2820,19 +2822,14 @@ describe("Codex app-server provider", () => {
     await session.startTurn("ask");
 
     const turnStart = request.mock.calls.find(([method]) => method === "turn/start")?.[1];
-    expect(turnStart).toMatchObject({
-      config: {
-        mcp_servers: {
-          asks: {
-            command: "node",
-            args: ["bridge.mjs"],
-            env: { ASKS: "1" },
-            env_vars: ["PASEO_AGENT_ID"],
-          },
-        },
-      },
+    const config = (turnStart as { config?: Record<string, unknown> } | undefined)?.config;
+    expect(config?.["mcp_servers.asks"]).toMatchObject({
+      command: "node",
+      args: ["bridge.mjs"],
+      env: { ASKS: "1" },
+      env_vars: ["PASEO_AGENT_ID"],
     });
-    expect(turnStart).not.toHaveProperty("config.mcp_servers.hub.env_vars");
+    expect(config?.["mcp_servers.hub"]).not.toHaveProperty("env_vars");
   });
 
   test("passes ephemeral: true to thread/start when constructed as ephemeral", async () => {

@@ -1,79 +1,64 @@
-import { forwardRef, useCallback, type ElementRef } from "react";
-import type { TextInputProps } from "react-native";
+import { forwardRef, useCallback, useEffect, useRef, useState, type ElementRef } from "react";
 import { useTranslation } from "react-i18next";
-import type { PastedFile } from "@mattermost/react-native-paste-input";
 
-import type { SheetAwareTextInput } from "@/components/ui/text-input/sheet-aware";
-import type * as SheetKeyboardTarget from "@/components/ui/text-input/sheet-keyboard-target";
+import { SheetAwareTextInput } from "@/components/ui/text-input/sheet-aware";
 import { useOptionalToast } from "@/contexts/toast-api-context";
-import { normalizeNativePastedImages } from "@/composer/native-pasted-image";
-import { encodePluginImages, type PluginImage } from "./images";
+import { collectImageFilesFromClipboardData } from "@/utils/image-attachments-from-files";
+import { encodePluginImages } from "./images";
+import type { PluginTextInputProps } from "./text-input-props";
 
-export interface PluginTextInputProps extends TextInputProps {
-  onPasteImages?: (images: PluginImage[]) => void;
-}
+type Input = ElementRef<typeof SheetAwareTextInput>;
 
-/** Native: images arrive from the OS paste menu, which only the paste-capable input offers. */
-export const TextInput = forwardRef<ElementRef<typeof SheetAwareTextInput>, PluginTextInputProps>(
-  function TextInput({ onPasteImages, ...props }, ref) {
-    const { t } = useTranslation();
-    const toast = useOptionalToast();
-    const fail = useCallback(
-      (cause: unknown) => {
-        console.error("[plugins] Failed to read pasted images:", cause);
-        toast?.error(t("composer.errors.pasteImageFailed"));
-      },
-      [t, toast],
-    );
-    const receive = useCallback(
-      (files: readonly PastedFile[]) => {
-        if (files.length === 0 || !onPasteImages) return;
-        void Promise.resolve()
-          .then(() => encodePluginImages(normalizeNativePastedImages(files)))
-          .then((images) => {
-            if (images.length > 0) onPasteImages(images);
-            return undefined;
-          })
-          .catch(fail);
-      },
-      [fail, onPasteImages],
-    );
-    const handlePaste = useCallback(
-      (message: string | null | undefined, files: PastedFile[]) =>
-        message ? fail(message) : receive(files),
-      [fail, receive],
-    );
+/** Web (native lives in text-input.native.tsx): a paste holding images hands them over and keeps the paste's text out of the field. */
+export const TextInput = forwardRef<Input, PluginTextInputProps>(function TextInput(
+  { onPasteImages, ...props },
+  ref,
+) {
+  const { t } = useTranslation();
+  const toast = useOptionalToast();
+  const [element, setElement] = useState<HTMLElement | null>(null);
+  const onPasteImagesRef = useRef(onPasteImages);
+  onPasteImagesRef.current = onPasteImages;
+  const hasPasteHandler = onPasteImages !== undefined;
 
-    // The paste input is not BottomSheetTextInput, so in a sheet it names itself the keyboard target.
-    const { useSheetKeyboardTarget } =
-      require("../../components/ui/text-input/sheet-keyboard-target") as typeof SheetKeyboardTarget;
-    const sheetTarget = useSheetKeyboardTarget(props.onFocus, props.onBlur);
-    const { register } = sheetTarget;
-    const setPasteRef = useCallback(
-      (input: ElementRef<typeof SheetAwareTextInput> | null) => {
-        register(input);
-        if (typeof ref === "function") ref(input);
-        else if (ref) ref.current = input;
-      },
-      [ref, register],
-    );
+  const setRef = useCallback(
+    (input: Input | null) => {
+      if (typeof ref === "function") ref(input);
+      else if (ref) ref.current = input;
+      setElement(input instanceof HTMLElement ? input : null);
+    },
+    [ref],
+  );
 
-    if (onPasteImages) {
-      const PasteInput = (
-        require("@mattermost/react-native-paste-input") as typeof import("@mattermost/react-native-paste-input")
-      ).default;
-      return (
-        <PasteInput
-          {...props}
-          ref={setPasteRef as never}
-          onFocus={sheetTarget.onFocus}
-          onBlur={sheetTarget.onBlur}
-          onPaste={handlePaste}
-        />
-      );
-    }
-    const { SheetAwareTextInput } =
-      require("../../components/ui/text-input/sheet-aware") as typeof import("../../components/ui/text-input/sheet-aware");
-    return <SheetAwareTextInput {...props} ref={ref} />;
-  },
-);
+  useEffect(() => {
+    if (!element || !hasPasteHandler) return;
+    let disposed = false;
+    const handlePaste = (event: ClipboardEvent) => {
+      const files = collectImageFilesFromClipboardData(event.clipboardData);
+      if (files.length === 0) return;
+      event.preventDefault();
+      encodePluginImages(
+        files.map(({ file, mimeType }) => ({
+          source: { kind: "blob" as const, blob: file },
+          mimeType,
+          fileName: file.name,
+        })),
+      )
+        .then((images) => {
+          if (!disposed && images.length > 0) onPasteImagesRef.current?.(images);
+          return undefined;
+        })
+        .catch((error) => {
+          console.error("[plugins] Failed to read pasted images:", error);
+          toast?.error(t("composer.errors.pasteImageFailed"));
+        });
+    };
+    element.addEventListener("paste", handlePaste);
+    return () => {
+      disposed = true;
+      element.removeEventListener("paste", handlePaste);
+    };
+  }, [element, hasPasteHandler, t, toast]);
+
+  return <SheetAwareTextInput {...props} ref={setRef} />;
+});

@@ -4347,6 +4347,9 @@ class ClaudeAgentSession implements AgentSession {
   }
 
   private ensureQuery(launchMode: PermissionMode = this.currentMode): Promise<Query> {
+    // FSH: only a managed token file needs launches serialized behind credential refreshes.
+    // Without one, concurrent callers share the in-flight launch as upstream does.
+    if (this.oauthTokenFile === undefined) return this.ensureAdmittedQuery(launchMode);
     return this.withQueryAdmission(() => this.ensureAdmittedQuery(launchMode));
   }
 
@@ -6468,22 +6471,7 @@ class ClaudeAgentSession implements AgentSession {
     // Claude Code reports a turn that stopped on an API error (a usage limit, an overloaded or
     // rejected request) as `success` with `is_error`, carrying the error text in `result`.
     if (message.subtype === "success" && message.is_error) {
-      const withheld = this.withheldErrorReply;
-      this.withheldErrorReply = [];
-      const resultText = typeof message.result === "string" ? message.result.trim() : "";
-      const withheldText = withheld
-        .map((item) => (item.type === "assistant_message" ? item.text : ""))
-        .join("\n")
-        .trim();
-      if (usage) events.push({ type: "usage_updated", provider: "claude", usage });
-      events.push(...this.sidechainTracker.finishAll("failed"));
-      // FSH: the reply stays in the chat as Claude wrote it, and the agent manager adds no
-      // "[System Error]" copy of the same text.
-      for (const item of withheld) events.push({ type: "timeline", item, provider: "claude" });
-      const failed = this.buildTurnFailedEvent(resultText || withheldText || "Claude run failed");
-      if (this.limitResetsAt) failed.limitResetsAt = this.limitResetsAt;
-      this.limitResetsAt = null;
-      events.push(failed);
+      this.appendApiErrorOutcome(message.result, usage, events);
       return;
     }
     this.limitResetsAt = null;
@@ -6529,6 +6517,29 @@ class ClaudeAgentSession implements AgentSession {
     }
     events.push(...this.sidechainTracker.finishAll("failed"));
     events.push(this.buildTurnFailedEvent(errorMessage));
+  }
+
+  private appendApiErrorOutcome(
+    result: unknown,
+    usage: AgentUsage | undefined,
+    events: AgentStreamEvent[],
+  ): void {
+    const withheld = this.withheldErrorReply;
+    this.withheldErrorReply = [];
+    const resultText = typeof result === "string" ? result.trim() : "";
+    const withheldText = withheld
+      .map((item) => (item.type === "assistant_message" ? item.text : ""))
+      .join("\n")
+      .trim();
+    if (usage) events.push({ type: "usage_updated", provider: "claude", usage });
+    events.push(...this.sidechainTracker.finishAll("failed"));
+    // FSH: the reply stays in the chat as Claude wrote it, and the agent manager adds no
+    // "[System Error]" copy of the same text.
+    for (const item of withheld) events.push({ type: "timeline", item, provider: "claude" });
+    const failed = this.buildTurnFailedEvent(resultText || withheldText || "Claude run failed");
+    if (this.limitResetsAt) failed.limitResetsAt = this.limitResetsAt;
+    this.limitResetsAt = null;
+    events.push(failed);
   }
 
   private releaseWithheldErrorReply(events: AgentStreamEvent[]): void {

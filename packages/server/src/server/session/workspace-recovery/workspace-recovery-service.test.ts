@@ -1197,10 +1197,11 @@ test("restores a Paseo worktree whose record lost its worktree fields", async ()
     mainRepoRoot: null,
   }));
 
+  // Upstream still finds the branch the worktree was on, from its recorded checkout.
   await expect(fixture.service.inspect(fixture.workspace.workspaceId)).resolves.toMatchObject({
     kind: "recoverable",
     action: "restore",
-    branch: null,
+    branch: "feature",
   });
   await expect(fixture.service.restore(fixture.workspace.workspaceId)).resolves.toEqual({
     workspaceId: fixture.workspace.workspaceId,
@@ -1212,7 +1213,10 @@ test("restores a Paseo worktree whose record lost its worktree fields", async ()
       encoding: "utf8",
     }).trim(),
   ).toBe(
-    execFileSync("git", ["rev-parse", "main"], { cwd: fixture.repoDir, encoding: "utf8" }).trim(),
+    execFileSync("git", ["rev-parse", "feature"], {
+      cwd: fixture.repoDir,
+      encoding: "utf8",
+    }).trim(),
   );
   expect((await fixture.registry.get(fixture.workspace.workspaceId))?.archivedAt).toBeNull();
 });
@@ -1259,6 +1263,15 @@ for (const trackingRef of ["kept", "pruned"] as const) {
       action: "restore",
       branch: "feature",
     });
+    if (trackingRef === "kept") {
+      // Upstream restores the branch from origin's last known copy, which needs no network.
+      await expect(fixture.service.restore(fixture.workspace.workspaceId)).resolves.toEqual({
+        workspaceId: fixture.workspace.workspaceId,
+        action: "restore",
+      });
+      expect((await fixture.registry.get(fixture.workspace.workspaceId))?.archivedAt).toBeNull();
+      return;
+    }
     await expect(fixture.service.restore(fixture.workspace.workspaceId)).rejects.toThrow();
     expect(existsSync(fixture.workspace.cwd)).toBe(false);
     expect((await fixture.registry.get(fixture.workspace.workspaceId))?.archivedAt).not.toBeNull();

@@ -360,6 +360,26 @@ export function createDesktopAppUpdater(deps: DesktopAppUpdaterDeps): DesktopApp
       if (quietErrors) commit({ ...state, status: statusBefore, errorMessage: errorBefore });
       else console.warn("[DesktopUpdater] Silent update check failed", message);
     };
+    const quiet = quietErrors || silent;
+    const reportResultError = (error: {
+      message: string;
+      quiet: boolean;
+      lastCheckedAt: number | null;
+    }) => {
+      if (error.quiet) {
+        failQuietly(error.message);
+        return;
+      }
+      commit({
+        ...state,
+        status: "error",
+        availableUpdate: null,
+        downloadProgress: null,
+        errorMessage: error.message,
+        installMessage: null,
+        lastCheckedAt: error.lastCheckedAt,
+      });
+    };
 
     commit({
       ...state,
@@ -376,18 +396,9 @@ export function createDesktopAppUpdater(deps: DesktopAppUpdaterDeps): DesktopApp
 
       const nextLastCheckedAt = intent === "manual" ? deps.now() : state.lastCheckedAt;
       if (result.errorMessage) {
-        if ((quietErrors || silent) && !result.hasUpdate) {
-          failQuietly(result.errorMessage);
-          return result;
-        }
-
-        commit({
-          ...state,
-          status: "error",
-          availableUpdate: null,
-          downloadProgress: null,
-          errorMessage: result.errorMessage,
-          installMessage: null,
+        reportResultError({
+          message: result.errorMessage,
+          quiet: quiet && !result.hasUpdate,
           lastCheckedAt: nextLastCheckedAt,
         });
         return result;
@@ -412,7 +423,7 @@ export function createDesktopAppUpdater(deps: DesktopAppUpdaterDeps): DesktopApp
       }
 
       const message = getErrorMessage(error);
-      if (quietErrors || silent) {
+      if (quiet) {
         failQuietly(message);
       } else {
         commit({

@@ -293,6 +293,15 @@ function useButtonSidePanel(view: ButtonView) {
   );
 }
 
+/** Composer pills always say something; compact headers drop the label. */
+function buttonLabel(
+  button: ButtonView["entry"]["button"],
+  place: { composer: boolean; compact: boolean },
+): string | undefined {
+  if (place.composer) return button.label ?? button.title;
+  return place.compact ? undefined : button.label;
+}
+
 function ButtonControl({ view }: { view: ButtonView }) {
   const { entry, props } = view;
   const { button } = entry;
@@ -328,9 +337,7 @@ function ButtonControl({ view }: { view: ButtonView }) {
   // the label and the chevron with it.
   const chevron = expanded && (composer || !props.layout.compact);
   const Chevron = composer ? ChevronUp : ChevronDown;
-  let label = button.label;
-  if (composer) label = button.label ?? button.title;
-  else if (props.layout.compact) label = undefined;
+  const label = buttonLabel(button, { composer, compact: props.layout.compact });
   const press = useCallback(() => {
     if (sidePanel && workspaceKey && entry.context.context === "agent") {
       if (sidePanelTabId) {

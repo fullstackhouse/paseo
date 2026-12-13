@@ -729,9 +729,12 @@ describe("archiveIfSafe", () => {
       log: harness.log,
     });
 
-    expect(assertWorkspaceAutomationAllowed).toHaveBeenCalledWith(workspaceId);
     expect(archivedWorkspaceIds.has(workspaceId)).toBe(true);
-    expect(existsSync(worktree.worktreePath)).toBe(false);
+    // FSH: auto-archive returns once the records are archived; teardown finishes in the background.
+    await vi.waitFor(() => {
+      expect(assertWorkspaceAutomationAllowed).toHaveBeenCalledWith(workspaceId);
+      expect(existsSync(worktree.worktreePath)).toBe(false);
+    });
     expect(existsSync(marker)).toBe(false);
   });
 

@@ -195,9 +195,20 @@ export function createSidebarWorkspaceEntry(input: {
     archiveUnpushedCommitCount: input.workspace.gitRuntime?.aheadOfOrigin ?? null,
     scripts: input.workspace.scripts,
     hasRunningScripts: input.workspace.scripts.some((script) => script.lifecycle === "running"),
-    inProgressNotMoving: effectiveStatus.inProgress?.notMoving ?? 0,
-    inProgressReason: effectiveStatus.inProgress?.reason ?? null,
-    inProgressReasonCount: effectiveStatus.inProgress?.reasonCount ?? 0,
+    ...inProgressFields(effectiveStatus.inProgress),
+  };
+}
+
+function inProgressFields(
+  inProgress: ReturnType<typeof deriveEffectiveWorkspaceStatus>["inProgress"],
+): Pick<
+  SidebarWorkspaceEntry,
+  "inProgressNotMoving" | "inProgressReason" | "inProgressReasonCount"
+> {
+  return {
+    inProgressNotMoving: inProgress?.notMoving ?? 0,
+    inProgressReason: inProgress?.reason ?? null,
+    inProgressReasonCount: inProgress?.reasonCount ?? 0,
   };
 }
 

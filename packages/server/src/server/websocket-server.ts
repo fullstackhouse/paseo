@@ -4060,6 +4060,26 @@ export class VoiceAssistantWebSocketServer {
     return record?.title ?? agent.config.title ?? null;
   }
 
+  private async collectAttentionClients(
+    agent: ManagedAgent,
+  ): Promise<Array<{ ws: WebSocketLike; state: ClientPresenceState }>> {
+    const clientEntries: Array<{ ws: WebSocketLike; state: ClientPresenceState }> = [];
+    for (const [ws, connection] of this.sessions) {
+      if (
+        agent.workspaceId &&
+        !(await connection.session.supportsAgentWorkspaceForSource(agent.workspaceId, ws))
+      ) {
+        continue;
+      }
+      const wanted = connection.session.delivery.isModern(ws)
+        ? connection.session.wantsSourceEvent(ws, "agent_attention_required")
+        : await connection.session.subscribesToAgent(agent, ws);
+      if (!wanted) continue;
+      clientEntries.push({ ws, state: this.getClientActivityState(connection.session, ws) });
+    }
+    return clientEntries;
+  }
+
   private async broadcastAgentAttention(params: AgentAttentionEvent): Promise<void> {
     const agent = this.agentManager.getAgent(params.agentId);
     if (!agent?.workspaceId) {
@@ -4068,24 +4088,7 @@ export class VoiceAssistantWebSocketServer {
     const workspace = await this.workspaceRegistry.get(agent.workspaceId);
     const snoozedAttention = await this.resolveAgentSnoozedAttention(workspace, params);
     if (snoozedAttention === "answered") return;
-    const clientEntries: Array<{
-      ws: WebSocketLike;
-      state: ClientPresenceState;
-    }> = [];
-
-    for (const [ws, connection] of this.sessions) {
-      if (
-        !(await connection.session.supportsAgentWorkspaceForSource(agent.workspaceId, ws)) ||
-        (connection.session.delivery.isModern(ws)
-          ? !connection.session.wantsSourceEvent(ws, "agent_attention_required")
-          : !(await connection.session.subscribesToAgent(agent, ws)))
-      )
-        continue;
-      clientEntries.push({
-        ws,
-        state: this.getClientActivityState(connection.session, ws),
-      });
-    }
+    const clientEntries = await this.collectAttentionClients(agent);
 
     const notificationEntries = clientEntries.filter(({ ws }) =>
       this.sessions.get(ws)?.session.wantsSourceNotification(ws, "agent_attention_required"),
@@ -4108,18 +4111,19 @@ export class VoiceAssistantWebSocketServer {
 
     // A snoozed workspace, or a background one finishing a turn, still records attention for its
     // rows, but nobody is notified.
-    const plan =
-      snoozedAttention === "quiet" || isQuietBackgroundAttention(workspace, params.reason)
-        ? { inAppRecipientIndex: null, shouldPush: false }
-        : this.planOncePerUnreadFinish(
-            params,
-            computeNotificationPlan({
-              allStates,
-              focusTarget: { kind: "agent", id: params.agentId },
-              pushEligible: isPushEligibleAttentionReason(params.reason),
-              nowMs,
-            }),
-          );
+    const quiet =
+      snoozedAttention === "quiet" || isQuietBackgroundAttention(workspace, params.reason);
+    const plan = quiet
+      ? { inAppRecipientIndex: null, shouldPush: false }
+      : this.planOncePerUnreadFinish(
+          params,
+          computeNotificationPlan({
+            allStates,
+            focusTarget: { kind: "agent", id: params.agentId },
+            pushEligible: isPushEligibleAttentionReason(params.reason),
+            nowMs,
+          }),
+        );
 
     if (plan.shouldPush) this.pushAgentAttention(params, notification);
 

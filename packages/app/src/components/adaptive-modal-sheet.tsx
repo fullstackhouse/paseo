@@ -799,6 +799,16 @@ function isFixedDesktopHeight(desktopHeight: DimensionValue | undefined): boolea
   return desktopHeight != null && desktopHeight !== "auto";
 }
 
+/** Back steps the header back first, when the header has a back step. */
+function useHeaderBackHandler(header: AdaptiveModalSheetProps["header"]): () => boolean {
+  const headerBack = header?.back?.onPress;
+  return useCallback(() => {
+    if (!headerBack) return false;
+    headerBack();
+    return true;
+  }, [headerBack]);
+}
+
 function AdaptiveModalSheetPresentation({
   header,
   showCloseButton = true,
@@ -838,12 +848,7 @@ function AdaptiveModalSheetPresentation({
     }
   }, [visible]);
 
-  const headerBack = header?.back?.onPress;
-  const handleBack = useCallback(() => {
-    if (!headerBack) return false;
-    headerBack();
-    return true;
-  }, [headerBack]);
+  const handleBack = useHeaderBackHandler(header);
   const { sheetRef, handleSheetChange, handleSheetDismiss } = useIsolatedBottomSheetVisibility({
     visible,
     isEnabled: isSheet,

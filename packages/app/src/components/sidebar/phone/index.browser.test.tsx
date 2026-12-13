@@ -361,7 +361,16 @@ function makeUsageReports(count: number): UsageReportEntry[] {
       },
     },
   ];
-  return all.slice(0, count);
+  // FSH: the sidebar shows a window only once it runs out before it resets.
+  const resetsAt = new Date(Date.now() + 7 * 24 * 60 * 60_000).toISOString();
+  const runsOutAt = new Date(Date.now() + 24 * 60 * 60_000).toISOString();
+  const reports = all.slice(0, count);
+  for (const entry of reports) {
+    // One window per source at risk keeps a two-source summary on one line.
+    const first = entry.report.status === "available" ? entry.report.windows[0] : undefined;
+    if (first) Object.assign(first, { resetsAt, runsOutAt });
+  }
+  return reports;
 }
 
 async function installPluginSidebarView() {
@@ -998,9 +1007,10 @@ describe("Phone sidebar usage strip", () => {
     // Skeleton's leading icon circle sits on the 16pt rail aligned with Workspaces title.
     expect(skeleton.getBoundingClientRect().left).toBeCloseTo(16, 1);
 
-    // Resolve with 2 providers (1-line summary): 0px shift on Plugins and Workspaces.
+    // Resolve with a 1-line summary: 0px shift on Plugins and Workspaces. FSH's "runs out" forecast
+    // gives each source its own line, so one source keeps it to one.
     await act(async () => {
-      releaseReports({ reports: makeUsageReports(2) });
+      releaseReports({ reports: makeUsageReports(1) });
     });
     await expect.poll(() => usage.getAttribute("aria-busy")).toBe("false");
     expect(usage.querySelector('[data-testid="sidebar-usage-skeleton"]')).toBeNull();

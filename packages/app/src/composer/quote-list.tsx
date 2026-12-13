@@ -21,17 +21,14 @@ import X from "lucide-react-native/icons/x";
 import { useTranslation } from "react-i18next";
 import type { QuoteComposerAttachment } from "@/attachments/types";
 import { Button } from "@/components/ui/button";
-import {
-  EditingTextInput as TextInput,
-  type EditingTextInputHandle,
-} from "@/components/ui/text-input";
-import { isWeb } from "@/constants/platform";
+import { FormTextInput } from "@/components/ui/form-field";
+import type { EditingTextInputHandle } from "@/components/ui/text-input";
 import type { Theme } from "@/styles/theme";
 
-const WEB_NO_OUTLINE = isWeb ? { outlineStyle: "none" } : null;
 const QUOTE_MAX_HEIGHT = 160;
 
-const ThemedTextInput = withUnistyles(TextInput, (theme: Theme) => ({
+// Flush, with its frame reset: the composer frame around the quotes draws the focus.
+const ThemedTextInput = withUnistyles(FormTextInput, (theme: Theme) => ({
   placeholderTextColor: theme.colors.foregroundMuted,
   selectionColor: theme.colors.foreground,
 }));
@@ -219,8 +216,6 @@ function QuoteRow({
   const quoteRef = useRef<EditingTextInputHandle | null>(null);
   const commentRef = useRef<EditingTextInputHandle | null>(null);
   const { id } = quote;
-  const quoteStyle = useMemo(() => [styles.quoteInput, WEB_NO_OUTLINE], []);
-  const commentStyle = useMemo(() => [styles.comment, WEB_NO_OUTLINE], []);
   useGrowingTextarea(quoteRef, quote.text, QUOTE_MAX_HEIGHT);
 
   useEffect(() => {
@@ -272,8 +267,9 @@ function QuoteRow({
           <ThemedTextInput
             ref={quoteRef}
             testID="composer-quote-text"
-            // @ts-expect-error - outlineStyle is web-only
-            style={quoteStyle}
+            appearance="flush"
+            frameStyle={styles.bareFrame}
+            inputStyle={styles.quoteInput}
             multiline
             initialValue={quote.text}
             onChangeText={handleQuoteChange}
@@ -287,8 +283,9 @@ function QuoteRow({
         <ThemedTextInput
           ref={commentRef}
           testID="composer-quote-comment"
-          // @ts-expect-error - outlineStyle is web-only
-          style={commentStyle}
+          appearance="flush"
+          frameStyle={styles.bareFrame}
+          inputStyle={styles.comment}
           initialValue={quote.comment ?? ""}
           onChangeText={handleCommentChange}
           onKeyPress={handleCommentKeyPress}
@@ -346,6 +343,13 @@ const styles = StyleSheet.create((theme) => ({
     borderLeftWidth: 3,
     borderLeftColor: theme.colors.borderAccent,
     paddingLeft: theme.spacing[2],
+  },
+  bareFrame: {
+    minHeight: 0,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    borderRadius: 0,
+    backgroundColor: "transparent",
   },
   quoteInput: {
     color: theme.colors.foregroundMuted,

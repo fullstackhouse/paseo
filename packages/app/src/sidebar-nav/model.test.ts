@@ -108,17 +108,17 @@ describe("resolveSidebarNavItems", () => {
 });
 
 describe("resolveSidebarNavItems for the Usage and Host load items", () => {
-  it("hides the Usage and Host load items until they are turned on", () => {
+  it("shows Usage by default and hides Host load until it is turned on", () => {
     const resolve = (preferences: SidebarNavPreference[]) =>
       summarize(resolveSidebarNavItems({ section: "footer", pluginGroups: [], preferences }));
 
     expect(resolve([])).toEqual([
-      { key: "usage", visible: false },
+      { key: "usage", visible: true },
       { key: "host-load", visible: false },
     ]);
     expect(resolve([{ key: "host-load", visible: true }])).toEqual([
       { key: "host-load", visible: true },
-      { key: "usage", visible: false },
+      { key: "usage", visible: true },
     ]);
   });
 });
@@ -339,7 +339,7 @@ describe("footer section", () => {
     });
 
     expect(summarize(items)).toEqual([
-      { key: "usage", visible: false },
+      { key: "usage", visible: true },
       { key: "host-load", visible: false },
       { key: syncKey, visible: true },
     ]);
@@ -353,7 +353,7 @@ describe("footer section", () => {
     });
 
     expect(summarize(items)).toEqual([
-      { key: "usage", visible: false },
+      { key: "usage", visible: true },
       { key: "host-load", visible: false },
     ]);
   });

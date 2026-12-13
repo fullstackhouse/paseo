@@ -168,7 +168,7 @@ describe("observeReplaySubagents", () => {
       convertEntry: () => [],
     });
 
-    expect(applyToStore(replay.observations)).toMatchObject({
+    expect(await applyToStore(replay.observations)).toMatchObject({
       status: "completed",
       workedMs: 5 * 60_000,
       runStartedAt: null,
@@ -239,7 +239,7 @@ describe("observeReplaySubagents", () => {
       convertEntry: () => [],
     });
 
-    expect(applyToStore(replay.observations)).toMatchObject({
+    expect(await applyToStore(replay.observations)).toMatchObject({
       status: "completed",
       workedMs: 5 * 60_000,
     });
@@ -263,7 +263,7 @@ describe("observeReplaySubagents", () => {
       convertEntry: () => [],
     });
 
-    expect(applyToStore(replay.observations)).toMatchObject({ workedMs: 41 * 60_000 });
+    expect(await applyToStore(replay.observations)).toMatchObject({ workedMs: 41 * 60_000 });
   });
 
   it("links a subagent to its Task call through meta.toolUseId", async () => {

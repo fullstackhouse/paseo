@@ -46,7 +46,8 @@ describe("pickWakeAgent", () => {
 describe("formatWakePrompt", () => {
   test("wraps the prompt as system context that explains why it arrived", () => {
     const prompt = formatWakePrompt("Continue where you left off.");
-    expect(prompt.startsWith("<paseo-system>\n")).toBe(true);
+    // Upstream marks system context with a trailing <paseo-message kind="schedule"/> marker.
+    expect(prompt).toMatch(/<paseo-message kind="schedule"[^>]*\/>$/);
     expect(prompt).toContain("snooze ended");
     expect(prompt).toContain("Continue where you left off.");
   });

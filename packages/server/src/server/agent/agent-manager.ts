@@ -5633,6 +5633,37 @@ export class AgentManager {
     }
   }
 
+  /**
+   * The turn this prompt replaced left the agent running for it, so without a turn the agent
+   * would look busy for good. A turn the provider started itself stays running.
+   */
+  private abandonUnadmittedTurn(
+    agent: ActiveManagedAgent,
+    agentId: string,
+    pendingRun: PendingForegroundRun,
+  ): void {
+    if (agent.pendingTurnClaim === "replacement") agent.pendingTurnClaim = null;
+    if (agent.lifecycle === "running" && !agent.activeForegroundTurnId && !agent.activeTurnId) {
+      this.finalizeForegroundTurn(agent);
+    }
+    this.runs.settleForegroundRun(agentId, pendingRun.token);
+  }
+
+  /** A terminal rejection belongs after the submitted prompt even though no provider turn exists. */
+  private async recordRejectedPrompt(
+    agent: ActiveManagedAgent,
+    prompt: AgentPromptInput,
+    options: AgentPromptSubmissionOptions | undefined,
+  ): Promise<void> {
+    if (!options?.clientMessageId) return;
+    await this.recordSubmittedPrompt(agent, prompt, options.clientMessageId, "rejected", {
+      messageId: options.clientMessageId,
+      uploadedImages: options.uploadedImages,
+      uploadedImagesByMessageId: options.uploadedImagesByMessageId,
+      origin: options.origin,
+    });
+  }
+
   private async startPendingForegroundTurn(params: {
     agent: ActiveManagedAgent;
     agentId: string;
@@ -5643,13 +5674,7 @@ export class AgentManager {
   }): Promise<{ turnId: string; effectivePrompt: AgentPromptInput } | null> {
     const { agent, agentId, pendingRun, prompt, options, promptStart } = params;
     if (promptStart?.admit?.() === false) {
-      // The turn this prompt replaced left the agent running for it, so without a turn the
-      // agent would look busy for good. A turn the provider started itself stays running.
-      if (agent.pendingTurnClaim === "replacement") agent.pendingTurnClaim = null;
-      if (agent.lifecycle === "running" && !agent.activeForegroundTurnId && !agent.activeTurnId) {
-        this.finalizeForegroundTurn(agent);
-      }
-      this.runs.settleForegroundRun(agentId, pendingRun.token);
+      this.abandonUnadmittedTurn(agent, agentId, pendingRun);
       return null;
     }
     let effectivePrompt = prompt;
@@ -5668,20 +5693,7 @@ export class AgentManager {
       this.clearPendingSubmittedPrompt(options);
       if (error instanceof AgentTurnStartCanceledError) {
         if (!pendingRun.settled) {
-          if (options?.clientMessageId) {
-            await this.recordSubmittedPrompt(
-              agent,
-              effectivePrompt,
-              options.clientMessageId,
-              "rejected",
-              {
-                messageId: options.clientMessageId,
-                uploadedImages: options.uploadedImages,
-                uploadedImagesByMessageId: options.uploadedImagesByMessageId,
-                origin: options.origin,
-              },
-            );
-          }
+          await this.recordRejectedPrompt(agent, effectivePrompt, options);
           await this.handleStreamEvent(agent, {
             type: "turn_canceled",
             provider: agent.provider,
@@ -5711,21 +5723,7 @@ export class AgentManager {
       const errorMsg = error instanceof Error ? error.message : "Failed to start turn";
       this.runs.settleForegroundStart(pendingRun, { status: "failed", error: errorMsg });
       try {
-        // A terminal rejection belongs after the submitted prompt even though no provider turn exists.
-        if (options?.clientMessageId) {
-          await this.recordSubmittedPrompt(
-            agent,
-            effectivePrompt,
-            options.clientMessageId,
-            "rejected",
-            {
-              messageId: options.clientMessageId,
-              uploadedImages: options.uploadedImages,
-              uploadedImagesByMessageId: options.uploadedImagesByMessageId,
-              origin: options.origin,
-            },
-          );
-        }
+        await this.recordRejectedPrompt(agent, effectivePrompt, options);
         await this.handleStreamEvent(agent, {
           type: "turn_failed",
           provider: agent.provider,
@@ -7913,7 +7911,7 @@ export class AgentManager {
       attention: resolveInitialAttention(options.attention),
       internal: config.internal ?? false,
       background: params.background,
-      ...agentEntityData(options),
+      ...agentEntityData(params.options),
     } as ActiveManagedAgent;
   }
 

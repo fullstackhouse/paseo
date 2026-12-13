@@ -460,8 +460,7 @@ function getPrimaryActionId(input: BuildGitActionsInput): GitActionId | null {
     return "commit";
   }
   if (canPull(input)) {
-    // A diverged branch would otherwise hide its unpushed commits behind a plain Pull.
-    return (input.aheadOfOrigin ?? 0) > 0 ? "pull-and-push" : "pull";
+    return getPullActionId(input);
   }
   if (canPush(input)) {
     return "push";
@@ -495,6 +494,11 @@ function getPrimaryActionId(input: BuildGitActionsInput): GitActionId | null {
   }
 
   return null;
+}
+
+/** A diverged branch would otherwise hide its unpushed commits behind a plain Pull. */
+function getPullActionId(input: BuildGitActionsInput): "pull" | "pull-and-push" {
+  return (input.aheadOfOrigin ?? 0) > 0 && input.hasPushRemote ? "pull-and-push" : "pull";
 }
 
 function getPullRequestActionIds(filter: {

@@ -54,6 +54,12 @@ function mountStream(node: ReactNode): HTMLDivElement {
   document.body.appendChild(container);
   root = createRoot(container);
   queryClient = new QueryClient();
+  // FSH defaults to Collapse tool calls (#55); seed the stored display so the first render uses it.
+  queryClient.setQueryData(APP_SETTINGS_QUERY_KEY, {
+    ...DEFAULT_APP_SETTINGS,
+    chatDisplay: "collapseTurns",
+    autoExpandReasoning: false,
+  });
   const focus = createPaneFocusContextValue({ isWorkspaceFocused: true, isPaneFocused: true });
   act(() =>
     root.render(

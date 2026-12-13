@@ -482,7 +482,7 @@ class PromptingScheduleSession implements AgentSession {
 }
 
 function waitForPendingReplacement(manager: AgentManager, agentId: string): Promise<true> {
-  return vi.waitUntil(() => manager.getAgent(agentId)?.pendingReplacement === true);
+  return vi.waitUntil(() => manager.getAgent(agentId)?.pendingTurnClaim === "replacement");
 }
 
 // Starting a run creates an agent, a workspace and a session. vi.waitFor's default 1 s is too short
@@ -1726,6 +1726,9 @@ describe("ScheduleService", () => {
         },
         now: () => now,
       });
+      // runOnce waits until the service is dispatching.
+      await service.start();
+      onTestFinished(() => service.stop());
       const { id } = await service.create({
         prompt: "ask for permission",
         cadence: { type: "every", everyMs: 60_000 },
@@ -2084,10 +2087,10 @@ describe("ScheduleService", () => {
         releaseInterrupt = resolve;
       });
 
-      messages.enqueue({
+      void messages.enqueue({
         recipientId: run.agentId,
-        source: { kind: "agent", agentId: "00000000-0000-0000-0000-000000000001" },
-        prompt: "do it another way",
+        source: { kind: "agent-message", agentId: "00000000-0000-0000-0000-000000000001" },
+        text: "do it another way",
         activeTurnBehavior: "interrupt",
       });
       await waitForPendingReplacement(t.manager, run.agentId);

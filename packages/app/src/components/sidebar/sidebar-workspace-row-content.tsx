@@ -374,14 +374,100 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
           </View>
         </View>
       </View>
-      {!isSelectionMode && showShortcutBadge && shortcutNumber !== null ? (
-        <View style={styles.shortcutBadgeOverlay} pointerEvents="none">
-          <SidebarWorkspaceShortcutBadge number={shortcutNumber} />
-        </View>
-      ) : null}
+      <RowShortcutBadge number={isSelectionMode || !showShortcutBadge ? null : shortcutNumber} />
     </View>
   );
 });
+
+function RowShortcutBadge({ number }: { number: number | null }) {
+  if (number === null) return null;
+  return (
+    <View style={styles.shortcutBadgeOverlay} pointerEvents="none">
+      <SidebarWorkspaceShortcutBadge number={number} />
+    </View>
+  );
+}
+
+/** The row's leading visual: a selection checkbox, a plugin avatar, the project icon or the status. */
+function WorkspaceRowLeadingVisual({
+  workspace,
+  leadingProjectName,
+  leadingProjectIconDataUri,
+  backdrop,
+  isLoading,
+  isArchived,
+  isSelectionMode,
+  isBulkSelected,
+  reserveIdleStatusIndicatorSpace,
+}: {
+  workspace: SidebarWorkspaceRowSubject;
+  leadingProjectName: string | null;
+  leadingProjectIconDataUri: string | null;
+  backdrop: SidebarSurfaceBackdrop;
+  isLoading: boolean;
+  isArchived: boolean;
+  isSelectionMode: boolean;
+  isBulkSelected: boolean;
+  reserveIdleStatusIndicatorSpace: boolean;
+}) {
+  // A plugin's mark on its own workspace: the avatar takes the project icon's place, so the row
+  // stands apart without spending title width; the icon says which plugin owns it.
+  const avatar = workspace.appearance?.avatar ?? null;
+  const avatarDataUri = useMemo(
+    () => (avatar === null ? null : `data:${avatar.mimeType};base64,${avatar.data}`),
+    [avatar],
+  );
+  const leadingKind = workspaceLeadingVisualKind({ avatarDataUri, leadingProjectName });
+
+  // Under Working only because of in-progress work: nothing of its own runs, so nothing spins.
+  const still = workspace.inProgressReason === "working";
+
+  if (isSelectionMode) {
+    return (
+      <WorkspaceSelectionCheckbox checked={isBulkSelected} workspaceKey={workspace.workspaceKey} />
+    );
+  }
+  if (leadingKind === "avatar" && avatarDataUri !== null) {
+    return (
+      <ProjectStatusIndicator
+        iconDataUri={null}
+        avatarDataUri={avatarDataUri}
+        displayName={workspace.name}
+        projectViewKey={workspace.projectViewKey}
+        statusBucket={workspace.statusBucket}
+        backdrop={backdrop}
+        loading={isLoading}
+        archived={isArchived}
+        still={still}
+        testID={`sidebar-row-avatar-${workspace.workspaceKey}`}
+      />
+    );
+  }
+  if (leadingKind === "project" && leadingProjectName) {
+    return (
+      <ProjectStatusIndicator
+        iconDataUri={leadingProjectIconDataUri}
+        displayName={leadingProjectName}
+        projectViewKey={workspace.projectViewKey}
+        statusBucket={workspace.statusBucket}
+        backdrop={backdrop}
+        loading={isLoading}
+        archived={isArchived}
+        still={still}
+        testID={`sidebar-row-project-icon-${workspace.workspaceKey}`}
+      />
+    );
+  }
+  return (
+    <WorkspaceStatusIndicator
+      bucket={workspace.statusBucket}
+      workspaceKind={workspace.workspaceKind}
+      loading={isLoading}
+      still={still}
+      reserveIdleSpace={reserveIdleStatusIndicatorSpace}
+    />
+  );
+}
 
 /**
  * A pencil before the title while a chat open in the workspace holds a message the user started
