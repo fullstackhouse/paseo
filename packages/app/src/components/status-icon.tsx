@@ -149,6 +149,8 @@ const knockoutStyles = StyleSheet.create((theme) => ({
   surface0: { backgroundColor: theme.colors.surface0 },
   surface1: { backgroundColor: theme.colors.surface1 },
   surface2: { backgroundColor: theme.colors.surface2 },
+  surfaceHover: { backgroundColor: theme.colors.surfaceHover },
+  surfaceSelected: { backgroundColor: theme.colors.surfaceSelected },
   surfaceSidebar: { backgroundColor: theme.colors.surfaceSidebar },
   surfaceSidebarHover: { backgroundColor: theme.colors.surfaceSidebarHover },
   surfaceSidebarSelected: { backgroundColor: theme.colors.surfaceSidebarSelected },

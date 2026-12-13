@@ -68,12 +68,12 @@ async function chooseReadAction(page: Page, workspaceId: string, action: "read" 
 }
 
 async function markAsUnread(page: Page, workspaceId: string) {
-  await chooseReadAction(page, workspaceId, "Mark as unread");
+  await chooseReadAction(page, workspaceId, "unread");
   await expectStatus(page, workspaceId, "attention");
 }
 
 async function markAsRead(page: Page, workspaceId: string) {
-  await chooseReadAction(page, workspaceId, "Mark as read");
+  await chooseReadAction(page, workspaceId, "read");
   await expectStatus(page, workspaceId, "done");
 }
 
@@ -368,8 +368,8 @@ test("workspace read actions follow the selected language", async ({ page, works
   await openAgentRoute(page, other);
   await switchToFrench(page);
 
-  await chooseReadAction(page, subject.workspaceId, "Marquer comme non lu");
+  await chooseReadAction(page, subject.workspaceId, "unread");
   await expectStatus(page, subject.workspaceId, "attention");
-  await chooseReadAction(page, subject.workspaceId, "Marquer comme lu");
+  await chooseReadAction(page, subject.workspaceId, "read");
   await expectStatus(page, subject.workspaceId, "done");
 });

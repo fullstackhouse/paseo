@@ -120,7 +120,7 @@ function recordUpdatingToastTiming(): void {
     ) {
       timing.askedAt ??= performance.now();
     }
-    return send.call(this, data);
+    return send.call(this, data as Parameters<typeof send>[0]);
   };
   new MutationObserver(() => noteToast(timing)).observe(document, {
     childList: true,

@@ -305,6 +305,7 @@ describe("plugin Command Center contributions", () => {
       navigation: {
         openSettings() {},
         openSurface() {},
+        openScreenTab() {},
         openWorkspacePanel() {},
         openAgentPanel() {},
       },
@@ -338,6 +339,7 @@ describe("plugin Command Center contributions", () => {
       navigation: {
         openSettings() {},
         openSurface() {},
+        openScreenTab() {},
         openWorkspacePanel() {},
         openAgentPanel() {},
       },
@@ -362,6 +364,7 @@ describe("plugin Command Center contributions", () => {
       navigation: {
         openSettings() {},
         openSurface() {},
+        openScreenTab() {},
         openWorkspacePanel() {},
         openAgentPanel() {},
       },

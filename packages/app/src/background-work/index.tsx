@@ -23,6 +23,7 @@ import { isWeb } from "@/constants/platform";
 import { useRevealsWithoutHover } from "@/hooks/hover-reveal";
 import { CODE_SURFACE_DATASET } from "@/styles/code-surface";
 import { formatTimeOfDay } from "@/utils/time";
+import { ActionScope } from "@/actions";
 import { useOverlayRegistration, type KeyboardInputEvent } from "@/keyboard";
 import { useOverlayLayer } from "@/lib/overlay-root";
 import type { PaseoAgentBackgroundWorkItem } from "@getpaseo/client";
@@ -387,99 +388,101 @@ function BackgroundWorkDetail({
     },
     [onBack],
   );
-  const setOverlayScope = useOverlayRegistration({
+  const overlay = useOverlayRegistration({
     keys: ["Escape"],
     active: onBack !== null,
     layer: floatingLayer,
     onKeyDown: handleKeyDown,
   });
   return (
-    <View
-      ref={setOverlayScope}
-      collapsable={false}
-      style={styles.detail}
-      testID="background-work-detail"
-    >
-      {onBack ? (
-        <View style={styles.detailHeader}>
-          <ToolbarButton
-            label={t("common.back")}
-            tooltipSide="top"
-            compact={isCompact}
-            onPress={onBack}
-            testID="background-work-detail-back"
-          >
-            <ThemedChevronLeft size={BACK_ICON_SIZE} uniProps={mutedIconColorMapping} />
-          </ToolbarButton>
-          <Text style={styles.detailTitle} numberOfLines={2}>
-            {detailTitle}
-          </Text>
-        </View>
-      ) : null}
-      <View style={styles.detailFacts}>
-        <View style={styles.detailStatus}>
-          <ComposerTrackMark bucket={backgroundWorkBucket({ state, stopStatus })} />
-          <Text style={styles.facts}>
-            {t(stateLabelKey(state))} · {kind}
-            {entry.live ? (
-              <>
-                {" · "}
-                <LiveElapsed
-                  startedAt={startedAt}
-                  active={state === "running"}
-                  style={styles.facts}
-                />
-              </>
-            ) : null}
-          </Text>
-        </View>
-        <Text style={styles.facts}>
-          {t("message.backgroundWork.started", { time: formatTimeOfDay(startedAt) })}
-        </Text>
-      </View>
-      {item.command ? (
-        <View style={styles.commandSection}>
-          <Text style={styles.sectionLabel}>{t("message.backgroundWork.command")}</Text>
-          <ScrollView
-            style={styles.commandBlock}
-            contentContainerStyle={styles.commandContent}
-            nestedScrollEnabled
-          >
-            <Text
-              style={styles.command}
-              selectable
-              dataSet={CODE_SURFACE_DATASET}
-              testID="background-work-detail-command"
+    <ActionScope activation={overlay.actionScope}>
+      <View
+        ref={overlay.ref}
+        collapsable={false}
+        style={styles.detail}
+        testID="background-work-detail"
+      >
+        {onBack ? (
+          <View style={styles.detailHeader}>
+            <ToolbarButton
+              label={t("common.back")}
+              tooltipSide="top"
+              compact={isCompact}
+              onPress={onBack}
+              testID="background-work-detail-back"
             >
-              {item.command}
+              <ThemedChevronLeft size={BACK_ICON_SIZE} uniProps={mutedIconColorMapping} />
+            </ToolbarButton>
+            <Text style={styles.detailTitle} numberOfLines={2}>
+              {detailTitle}
             </Text>
-          </ScrollView>
+          </View>
+        ) : null}
+        <View style={styles.detailFacts}>
+          <View style={styles.detailStatus}>
+            <ComposerTrackMark bucket={backgroundWorkBucket({ state, stopStatus })} />
+            <Text style={styles.facts}>
+              {t(stateLabelKey(state))} · {kind}
+              {entry.live ? (
+                <>
+                  {" · "}
+                  <LiveElapsed
+                    startedAt={startedAt}
+                    active={state === "running"}
+                    style={styles.facts}
+                  />
+                </>
+              ) : null}
+            </Text>
+          </View>
+          <Text style={styles.facts}>
+            {t("message.backgroundWork.started", { time: formatTimeOfDay(startedAt) })}
+          </Text>
         </View>
-      ) : null}
-      {stopStatus === "error" ? (
-        <Text style={styles.error}>{t("message.backgroundWork.stopError")}</Text>
-      ) : null}
-      {canStop ? (
-        <Button
-          variant="secondary"
-          size="md"
-          style={styles.stopButton}
-          accessibilityLabel={`${t("message.backgroundWork.stop")} ${title}`}
-          disabled={stopStatus === "pending"}
-          onPress={stop}
-          testID="background-work-detail-stop"
-        >
-          {stopStatus === "pending"
-            ? t("message.backgroundWork.stopping")
-            : t("message.backgroundWork.stop")}
-        </Button>
-      ) : null}
-      {!entry.live && stopStatus === "error" ? (
-        <Button variant="secondary" size="md" style={styles.stopButton} onPress={dismiss}>
-          {t("message.backgroundWork.dismiss")}
-        </Button>
-      ) : null}
-    </View>
+        {item.command ? (
+          <View style={styles.commandSection}>
+            <Text style={styles.sectionLabel}>{t("message.backgroundWork.command")}</Text>
+            <ScrollView
+              style={styles.commandBlock}
+              contentContainerStyle={styles.commandContent}
+              nestedScrollEnabled
+            >
+              <Text
+                style={styles.command}
+                selectable
+                dataSet={CODE_SURFACE_DATASET}
+                testID="background-work-detail-command"
+              >
+                {item.command}
+              </Text>
+            </ScrollView>
+          </View>
+        ) : null}
+        {stopStatus === "error" ? (
+          <Text style={styles.error}>{t("message.backgroundWork.stopError")}</Text>
+        ) : null}
+        {canStop ? (
+          <Button
+            variant="secondary"
+            size="md"
+            style={styles.stopButton}
+            accessibilityLabel={`${t("message.backgroundWork.stop")} ${title}`}
+            disabled={stopStatus === "pending"}
+            onPress={stop}
+            testID="background-work-detail-stop"
+          >
+            {stopStatus === "pending"
+              ? t("message.backgroundWork.stopping")
+              : t("message.backgroundWork.stop")}
+          </Button>
+        ) : null}
+        {!entry.live && stopStatus === "error" ? (
+          <Button variant="secondary" size="md" style={styles.stopButton} onPress={dismiss}>
+            {t("message.backgroundWork.dismiss")}
+          </Button>
+        ) : null}
+      </View>
+    </ActionScope>
   );
 }
 

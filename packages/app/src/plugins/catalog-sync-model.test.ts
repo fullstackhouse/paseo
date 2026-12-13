@@ -708,6 +708,7 @@ function approvalHarness(initial?: Record<string, Record<string, "approved" | "d
     createRuntime(installation) {
       executed.push(`${installation.serverId}/${installation.id}`);
       return {
+        serverId: installation.serverId,
         hosts: createPluginHosts(
           {
             getHosts: () => [],
@@ -735,6 +736,7 @@ function approvalHarness(initial?: Record<string, Record<string, "approved" | "d
         openPanel() {},
         addComposerPill: () => ({ update() {}, remove() {} }),
         addHeaderButton: () => ({ update() {}, remove() {} }),
+        addWorkspaceSummaryItem: () => ({ update() {}, remove() {} }),
         subscribe: () => {
           throw new Error("Subscriptions are not used here");
         },

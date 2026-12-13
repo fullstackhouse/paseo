@@ -283,9 +283,7 @@ describe("plugin timeline projection", () => {
       { type: "plugin", id: sourceId, pluginId: "redraw", kind: "row", version: 1, data: {} },
     ]);
 
-    expect(
-      projected.map((item) => isTurnTrigger(item)),
-    ).toEqual([true, true, false]);
+    expect(projected.map((item) => isTurnTrigger(item))).toEqual([true, true, false]);
   });
 
   it("filters and explodes source rows", () => {

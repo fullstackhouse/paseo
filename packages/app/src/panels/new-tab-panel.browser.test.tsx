@@ -1,6 +1,6 @@
 import { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import React, { act } from "react";
+import React, { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -22,7 +22,19 @@ import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
 import { useSessionStore } from "@/stores/session-store";
 import { NewTabLauncherProvider } from "@/workspace-tabs/launcher";
 import { workspaceRef } from "@/workspace/ref";
+import type { ToastApi } from "@/components/toast-host";
+import { ToastApiProvider } from "@/contexts/toast-api-context";
 import { newTabPanelRegistration } from "./new-tab-panel";
+
+const TOAST: ToastApi = { show: () => () => {}, copied() {}, error() {} };
+
+function LauncherWithToast({ children }: { children: ReactNode }) {
+  return (
+    <ToastApiProvider api={TOAST}>
+      <NewTabLauncherProvider value={LAUNCHER_VALUE}>{children}</NewTabLauncherProvider>
+    </ToastApiProvider>
+  );
+}
 
 vi.mock("expo-router", () => ({
   useRouter: () => ({ push: vi.fn() }),
@@ -216,6 +228,7 @@ const LAUNCHER_VALUE = {
   showBrowser: true,
   terminalDisabled: false,
   launch: noop,
+  workspaceId: "ws-1",
 };
 
 describe("NewTabPanel spacing and plugin panel grouping", () => {
@@ -283,9 +296,9 @@ describe("NewTabPanel spacing and plugin panel grouping", () => {
             <CoreRegistriesProvider>
               <PaneFocusProvider value={PANE_FOCUS_VALUE}>
                 <PaneProvider value={PANE_VALUE}>
-                  <NewTabLauncherProvider value={LAUNCHER_VALUE}>
+                  <LauncherWithToast>
                     <NewTabPanel />
-                  </NewTabLauncherProvider>
+                  </LauncherWithToast>
                 </PaneProvider>
               </PaneFocusProvider>
             </CoreRegistriesProvider>

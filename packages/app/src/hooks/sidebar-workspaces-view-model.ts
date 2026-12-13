@@ -59,7 +59,7 @@ export interface SidebarWorkspaceEntry extends SidebarStatusWorkspacePlacement {
   snoozedUntil?: string | null;
   labels?: string[];
   /** How a plugin marks this row: an avatar in place of the project icon, an icon before the title. */
-  appearance: WorkspaceAppearance | null;
+  appearance?: WorkspaceAppearance | null;
   // Checkout branch (null when not a git checkout or detached HEAD).
   currentBranch: string | null;
   archivingAt: string | null;

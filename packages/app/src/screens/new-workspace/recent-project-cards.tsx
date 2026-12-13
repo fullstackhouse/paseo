@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View, type StyleProp, type ViewStyle } from "react-native";
-import { Pin, PinOff } from "lucide-react-native";
+import Pin from "lucide-react-native/icons/pin";
+import PinOff from "lucide-react-native/icons/pin-off";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import type { ProviderSnapshotEntry } from "@getpaseo/protocol/agent-types";
 import { buildAgentProfileTags } from "@/agent-profiles";

@@ -47,6 +47,14 @@ export interface WorkspaceRecoveryController {
   retryInspection: () => void;
 }
 
+function resolveRecreatePhase(input: {
+  pending: boolean;
+  error: string | null;
+}): "ready" | "restoring" | "failed" {
+  if (input.pending) return "restoring";
+  return input.error ? "failed" : "ready";
+}
+
 function resolveRecoveryPhase(input: {
   pending: boolean;
   error: string | null;
@@ -115,7 +123,7 @@ export function resolveWorkspaceRecoveryModel(input: {
       kind: "unavailable",
       recovery: input.inspection.data,
       recreate: input.inspection.data.canRecreate
-        ? { phase: resolveRecoveryPhase(input.recreate), error: input.recreate.error }
+        ? { phase: resolveRecreatePhase(input.recreate), error: input.recreate.error }
         : null,
     };
   }

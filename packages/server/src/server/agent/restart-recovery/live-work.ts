@@ -6,7 +6,7 @@ import type { ProviderSubagentDescriptor } from "../provider-subagents/store.js"
 
 interface LiveWorkSource {
   getAgent(agentId: string): { internal?: boolean } | null;
-  listProviderSubagents(agentId: string): ProviderSubagentDescriptor[];
+  listLiveProviderSubagents(agentId: string): ProviderSubagentDescriptor[];
   listAgentBackgroundWork(agentId: string): AgentBackgroundWorkItem[];
 }
 
@@ -25,7 +25,7 @@ export function describeLiveWork(source: LiveWorkSource, agentId: string): strin
   const agent = source.getAgent(agentId);
   if (!agent || agent.internal) return [];
   const subagents = source
-    .listProviderSubagents(agentId)
+    .listLiveProviderSubagents(agentId)
     .filter((subagent) => subagent.status === "running" && subagent.parentSubagentId === null)
     .map((subagent) => `Subagent: ${subagent.title ?? subagent.description ?? subagent.id}`);
   const background = source

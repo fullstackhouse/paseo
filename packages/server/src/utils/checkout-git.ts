@@ -3236,11 +3236,11 @@ export async function resolveWorktreeRelativeCwd({
   worktreeRoot: string;
   cwd: string;
 }): Promise<string | null> {
-  const relative = await getRealpathAwareRelativePathAsync({
+  const relativePath = await getRealpathAwareRelativePathAsync({
     root: worktreeRoot,
     candidate: cwd,
   });
-  return relative === null ? null : relative.replace(/\\/g, "/");
+  return relativePath === null ? null : relativePath.replace(/\\/g, "/");
 }
 
 /**

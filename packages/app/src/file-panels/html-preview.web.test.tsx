@@ -55,5 +55,4 @@ describe("FileHtmlPreview on web", () => {
     const [document] = deliveredDocument(frame);
     expect(typeof document === "string" && document.endsWith(html)).toBe(true);
   });
-
 });

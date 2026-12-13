@@ -879,9 +879,7 @@ test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
     const retry = await ctx.client.archiveWorkspace(workspace.id, undefined, { force: true });
 
     expect(retry.error).toBeNull();
-    await expect
-      .poll(() => existsSync(directory), { timeout: 15000, interval: 100 })
-      .toBe(false);
+    await expect.poll(() => existsSync(directory), { timeout: 15000, interval: 100 }).toBe(false);
   },
   60000,
 );

@@ -369,11 +369,7 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
               serviceSummary={serviceSummary}
               labels={labels}
               workspace={workspace}
-              trailing={
-                metaTimestamp ? (
-                  <WorkspaceTimestamp enteredAt={metaTimestamp} backdrop={backdrop} placement="meta" />
-                ) : null
-              }
+              trailing={metaTrailing}
             />
           </View>
         </View>

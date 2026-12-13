@@ -410,6 +410,7 @@ import {
 import { runGitCommand } from "../utils/run-git-command.js";
 import { CreateAgentLifecycleDispatch } from "./agent/create-agent-lifecycle-dispatch.js";
 import { resolveWorktreeSourceCwd } from "./workspace-source.js";
+import { resolvable } from "../utils/resolvable.js";
 
 type ProviderSubagentManagerEvent = Extract<
   AgentManagerEvent,
@@ -10603,10 +10604,7 @@ export class Session {
       // FSH: reply once the records are archived. Directory removal keeps running inside this
       // archive's queue item, so an undo still waits for it or cancels it before the point of no
       // return; only the reply stops waiting for `git worktree remove`, which can take 20-90 s.
-      let resolveRecordsArchived!: (value: "records-archived") => void;
-      const recordsArchived = new Promise<"records-archived">((resolveValue) => {
-        resolveRecordsArchived = resolveValue;
-      });
+      const recordsArchived = resolvable<"records-archived">();
       // Claim the archive queue before any await, so an undo sent right behind this request
       // queues after it and cancels it instead of running first.
       const archiving = this.workspaceArchiveOperations.archive(
@@ -10622,12 +10620,12 @@ export class Session {
             requestId: request.requestId,
             signal,
             skipBuiltInChecks,
-            onRecordsArchived: () => resolveRecordsArchived("records-archived"),
+            onRecordsArchived: () => recordsArchived.resolve("records-archived"),
           });
         },
         request.force,
       );
-      const outcome = await Promise.race([recordsArchived, archiving]);
+      const outcome = await Promise.race([recordsArchived.promise, archiving]);
       if (outcome === "records-archived") {
         void archiving.catch((error: unknown) => {
           this.sessionLogger.warn(

@@ -490,6 +490,8 @@ describe("mounted plugin UI surfaces stay mounted across C1 -> null -> C2", () =
         attachments: [],
         onChangeAttachments: noop,
         anchorRef,
+        insertText: noop,
+        agentId: undefined,
       });
       const openFirst = useCallback(() => {
         menuItems[0]?.onSelect();

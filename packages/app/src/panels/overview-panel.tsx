@@ -8,20 +8,18 @@ import {
 } from "react";
 import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import {
-  Archive,
-  Bot,
-  ChevronRight,
-  CircleAlert,
-  CircleDashed,
-  FolderOpen,
-  GitCommitHorizontal,
-  GitPullRequest,
-  LayoutDashboard,
-  MessageCircleQuestion,
-  ShieldQuestion,
-  User,
-} from "lucide-react-native";
+import Archive from "lucide-react-native/icons/archive";
+import Bot from "lucide-react-native/icons/bot";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
+import CircleAlert from "lucide-react-native/icons/circle-alert";
+import CircleDashed from "lucide-react-native/icons/circle-dashed";
+import FolderOpen from "lucide-react-native/icons/folder-open";
+import GitCommitHorizontal from "lucide-react-native/icons/git-commit-horizontal";
+import GitPullRequest from "lucide-react-native/icons/git-pull-request";
+import LayoutDashboard from "lucide-react-native/icons/layout-dashboard";
+import MessageCircleQuestion from "lucide-react-native/icons/message-circle-question-mark";
+import ShieldQuestion from "lucide-react-native/icons/shield-question-mark";
+import User from "lucide-react-native/icons/user";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import invariant from "tiny-invariant";
 import type { AgentPermissionAction, AgentPermissionRequest } from "@getpaseo/protocol/agent-types";
@@ -200,6 +198,7 @@ function OverviewPanel(): ReactElement {
   const isGitWorkspace = Boolean(facts?.isGitWorkspace);
   const { gitActions, isGit: gitStatusLoaded } = useGitActions({
     serverId,
+    workspaceId,
     cwd: facts?.cwd ?? "",
     icons: GIT_ACTION_ICONS,
   });

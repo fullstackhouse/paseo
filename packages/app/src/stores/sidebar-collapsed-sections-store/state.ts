@@ -138,15 +138,15 @@ export function mergePersistedCollapsedProjects<S extends CollapsedProjectsState
   const restoredPinned = persisted.collapsedPinned ?? current.collapsedPinned;
   const restoredWorkspaces = persisted.collapsedWorkspaces ?? current.collapsedWorkspaces;
   const restoredPlugins = persisted.collapsedPlugins ?? current.collapsedPlugins;
-  const restoredArchived = persisted.expandedArchived ?? current.expandedArchived; &&
-    current.collapsedSnoozed === restoredSnoozed
+  const restoredArchived = persisted.expandedArchived ?? current.expandedArchived;
+  const restoredSnoozed = persisted.collapsedSnoozed ?? current.collapsedSnoozed;
   if (
     areSetsEqual(current.collapsedProjectKeys, restoredProjects) &&
     areSetsEqual(current.collapsedWorkspaceGroupKeys, restoredWorkspaceGroups) &&
     current.collapsedPinned === restoredPinned &&
     current.collapsedWorkspaces === restoredWorkspaces &&
     current.collapsedPlugins === restoredPlugins &&
-    current.expandedArchived === restoredArchived
+    current.expandedArchived === restoredArchived &&
     current.collapsedSnoozed === restoredSnoozed
   ) {
     return current;

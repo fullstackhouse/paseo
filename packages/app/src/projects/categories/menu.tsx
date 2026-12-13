@@ -2,7 +2,9 @@ import { useCallback, useMemo, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, type PressableStateCallbackType } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
-import { ChevronDown, Folders, Plus } from "lucide-react-native";
+import ChevronDown from "lucide-react-native/icons/chevron-down";
+import Folders from "lucide-react-native/icons/folders";
+import Plus from "lucide-react-native/icons/plus";
 import {
   MenuHint,
   MenuItem,

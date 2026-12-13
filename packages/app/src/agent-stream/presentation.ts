@@ -304,7 +304,7 @@ export function createStreamPresentation() {
         get(id) {
           if (result.turns.nestedItemIds.has(id)) return undefined;
           const quietRowId = quiet.rowIdByHiddenItemId.get(id);
-          if (quietRowId) return { id: quietRowId, folds: true };
+          if (quietRowId) return quietRowId;
           const groupHost = liveGroupHosts.get(id) ?? retainedGroupHosts.get(id) ?? id;
           return (
             result.turns.hostIdByHiddenRowId.get(id) ??

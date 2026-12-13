@@ -363,7 +363,7 @@ function createService(options?: CreateServiceTestOptions, logger = createLogger
       };
     });
   return new WorkspaceGitServiceImpl({
-    logger: (options?.logger ?? logger) as unknown as pino.Logger,
+    logger: (options?.logger ?? createLogger()) as unknown as pino.Logger,
     paseoHome: "/tmp/paseo-test",
     deps,
   });
@@ -999,22 +999,20 @@ describe("WorkspaceGitServiceImpl", () => {
   test("getSnapshot logs why the forge auth probe failed", async () => {
     const probeError = new Error("gh timed out");
     const logger = createLogger();
-    const service = createService(
-      {
-        getCheckoutStatus: vi.fn(async (cwd: string) =>
-          createCheckoutStatus(cwd, { remoteUrl: "https://github.com/acme/repo.git" }),
-        ),
-        forgeOverrides: {
-          github: {
-            ...createGitHubServiceStub(),
-            isAuthenticated: vi.fn(async () => {
-              throw probeError;
-            }),
-          },
+    const service = createService({
+      getCheckoutStatus: vi.fn(async (cwd: string) =>
+        createCheckoutStatus(cwd, { remoteUrl: "https://github.com/acme/repo.git" }),
+      ),
+      forgeOverrides: {
+        github: {
+          ...createGitHubServiceStub(),
+          isAuthenticated: vi.fn(async () => {
+            throw probeError;
+          }),
         },
       },
       logger,
-    );
+    });
 
     const snapshot = await service.getSnapshot(REPO_CWD);
 
@@ -1029,20 +1027,18 @@ describe("WorkspaceGitServiceImpl", () => {
 
   test("getSnapshot logs an auth failure from the PR status lookup", async () => {
     const logger = createLogger();
-    const service = createService(
-      {
-        getCheckoutStatus: vi.fn(async (cwd: string) =>
-          createCheckoutStatus(cwd, { remoteUrl: "https://github.com/acme/repo.git" }),
-        ),
-        getPullRequestStatus: vi.fn(async () => ({
-          ...createPullRequestStatusResult(),
-          status: null,
-          authState: "unauthenticated" as const,
-          githubFeaturesEnabled: false,
-        })),
-      },
+    const service = createService({
+      getCheckoutStatus: vi.fn(async (cwd: string) =>
+        createCheckoutStatus(cwd, { remoteUrl: "https://github.com/acme/repo.git" }),
+      ),
+      getPullRequestStatus: vi.fn(async () => ({
+        ...createPullRequestStatusResult(),
+        status: null,
+        authState: "unauthenticated" as const,
+        githubFeaturesEnabled: false,
+      })),
       logger,
-    );
+    });
 
     await service.getSnapshot(REPO_CWD);
 

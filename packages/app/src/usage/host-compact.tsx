@@ -24,9 +24,10 @@ export function HostUsageCompact({ serverId }: { serverId: string }) {
   // Windows only: balances keep to the Usage modal.
   const sources = useMemo(
     () =>
-      resolvePinnedUsage(reports, preferences, t)
-        .map((source) => ({ ...source, values: source.values.filter((value) => value.meter) }))
-        .filter((source) => source.values.length > 0),
+      resolvePinnedUsage(reports, preferences, t).flatMap((source) => {
+        const values = source.values.filter((value) => value.meter);
+        return values.length > 0 ? [{ key: source.key, icon: source.icon, values }] : [];
+      }),
     [preferences, reports, t],
   );
   if (sources.length === 0) return null;

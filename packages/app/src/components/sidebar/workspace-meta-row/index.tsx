@@ -154,12 +154,7 @@ export function WorkspaceMetaLine({
   });
   const hasPluginItems = Boolean(workspace) && pluginItems.length > 0;
 
-  if (
-    items.length === 0 &&
-    !hasPluginItems &&
-    inProgressBadges.length === 0 &&
-    trailing === null
-  ) {
+  if (items.length === 0 && !hasPluginItems && inProgressBadges.length === 0 && trailing === null) {
     return null;
   }
 

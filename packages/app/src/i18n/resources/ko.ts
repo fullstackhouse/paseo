@@ -3245,6 +3245,21 @@ export const ko: TranslationResources = {
             description: "PR 상세 정보를 '변경 사항' 패널 옆에 엽니다",
           },
           serviceUrls: { label: "스크립트의 서비스 URL을 클릭할 때" },
+          explorerOnWorkspaceEnter: {
+            label: "워크스페이스에 들어가면 탐색기 사이드바 열기",
+            options: {
+              never: "안 함",
+              needed: "확인이 필요한 항목이 있을 때",
+              always: "항상",
+            },
+          },
+          explorerOnWorkspaceEnterTab: {
+            label: "탐색기 사이드바가 열리는 탭",
+            options: {
+              overview: "개요",
+              needed: "확인이 필요한 탭",
+            },
+          },
         },
       },
     },

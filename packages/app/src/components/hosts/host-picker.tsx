@@ -300,7 +300,6 @@ export interface HostPickerProps {
   title?: string;
   desktopPlacement?: ComboboxProps["desktopPlacement"];
   desktopMinWidth?: number;
-  desktopMaxWidth?: number;
   addHostTestID?: string;
   hostOptionTestID?: (serverId: string) => string;
   children: ReactNode;
@@ -483,7 +482,6 @@ export function HostPicker({
         restoreFocusRef={restoreFocusRef}
         desktopPlacement={desktopPlacement}
         desktopMinWidth={desktopMinWidth}
-        desktopMaxWidth={desktopMaxWidth}
       />
     </>
   );

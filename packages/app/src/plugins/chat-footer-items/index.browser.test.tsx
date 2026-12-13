@@ -100,6 +100,8 @@ function makePlugin(
     commandCenterItems: [],
     clientSlashCommands: [],
     attachmentSources: [],
+    linkHandlers: [],
+    isRunningOnHost: () => true,
     attachmentActions: [],
     themes: [],
     chatFooterItems,

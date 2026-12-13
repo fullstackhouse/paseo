@@ -65,6 +65,7 @@ const TEST_LAUNCHER: NewTabLauncher = {
   showBrowser: false,
   terminalDisabled: true,
   launch: NOOP,
+  workspaceId: "ws-1",
 };
 const TEST_TABS = [
   {
