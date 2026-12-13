@@ -4,6 +4,7 @@ import {
   askIdOf,
   callAgentTool,
   connectAttentionClient,
+  approveAttentionPluginsInUi,
   installAttentionPlugins,
   removeAttentionPlugins,
   type AttentionDaemonClient,
@@ -90,6 +91,7 @@ async function savedAsks(agent: MockAgentWorkspace): Promise<string> {
 
 async function expectShown(page: Page, agent: MockAgentWorkspace, title: string, labels: string[]) {
   await gotoWorkspace(page, agent.workspaceId);
+  await approveAttentionPluginsInUi(page);
   await openOverviewPanel(page);
   const yourMove = page
     .getByTestId("overview-panel")

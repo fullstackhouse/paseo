@@ -251,12 +251,14 @@ async function readSettledFrameBorder(page: Page): Promise<string> {
 // Soft translucent `border` at rest, `borderFocus` while focused: neutral in both themes, never the accent.
 // Chromium serializes 0.109 (28/255) as 0.11 in computed styles.
 const FRAME_BORDERS = {
-  dark: { rest: "rgba(250, 250, 250, 0.035)", focus: "rgba(250, 250, 250, 0.11)" },
-  light: { rest: "rgba(26, 26, 30, 0.063)", focus: "rgba(26, 26, 30, 0.18)" },
+  dark: { rest: "rgba(250, 250, 250, 0.035)" },
+  light: { rest: "rgba(26, 26, 30, 0.063)" },
 } as const;
+// FSH (#267): focus takes the accent, like other inputs' focus ring, in both themes.
+const FOCUS_ACCENT = "rgb(32, 116, 74)";
 
 for (const colorScheme of ["dark", "light"] as const) {
-  test(`the composer frame takes a neutral border on focus in the ${colorScheme} theme`, async ({
+  test(`the composer frame takes the accent border on focus in the ${colorScheme} theme`, async ({
     page,
   }) => {
     const agent = await seedMockAgentWorkspace({
@@ -277,14 +279,16 @@ for (const colorScheme of ["dark", "light"] as const) {
       await composer.click();
       await page.mouse.move(0, 0);
       await expectComposerFocused(page);
-      expect(await readSettledFrameBorder(page)).toBe(borders.focus);
+      expect(await readSettledFrameBorder(page)).toBe(FOCUS_ACCENT);
 
       await blurComposerInput(page);
       expect(await readSettledFrameBorder(page)).toBe(borders.rest);
 
-      // Hover alone leaves the frame at rest, so the border only ever means focus.
+      // FSH (#267): hover steps the frame up one surface, short of the focus accent.
       await composer.hover();
-      expect(await readSettledFrameBorder(page)).toBe(borders.rest);
+      const hovered = await readSettledFrameBorder(page);
+      expect(hovered).not.toBe(borders.rest);
+      expect(hovered).not.toBe(FOCUS_ACCENT);
     } finally {
       await agent.cleanup();
     }

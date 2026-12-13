@@ -550,9 +550,9 @@ test("Changes pushes and pulls a branch whose only remote is not named origin", 
     pushTeammateCommits(workspace, ["Teammate three", "Teammate four"]);
     fetchRemote(workspace, "doras-mono");
     expect(trackingStatus(workspace)).toBe("## main...doras-mono/main [ahead 1, behind 2]");
-    await expect(primary).toHaveAccessibleName("Pull", { timeout: 30_000 });
-    await page.getByTestId("changes-primary-cta-caret").click();
-    await page.getByTestId("changes-menu-pull-and-push").click();
+    // FSH (#12): a diverged branch leads with Pull and push, so its unpushed commits show.
+    await expect(primary).toHaveAccessibleName("Pull and push", { timeout: 30_000 });
+    await primary.click();
     await expectInSyncWithRemote(workspace);
     expect(remoteBranchSubjects(workspace, "main")).toEqual(
       expect.arrayContaining(["More local work", "Teammate three", "Teammate four"]),
