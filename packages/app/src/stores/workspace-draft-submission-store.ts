@@ -3,7 +3,7 @@ import { create } from "zustand";
 import type { ComposerAttachment } from "@/attachments/types";
 import type { AgentProvider } from "@getpaseo/protocol/agent-types";
 import type { WorkspaceDraftTabSetup } from "@/workspace-tabs/model";
-import type { ForkSource } from "@/fork/fork-host";
+import type { ForkSource, ForkStartedAgent } from "@/fork/fork-host";
 
 export interface PendingWorkspaceDraftSubmission {
   /** Already-running creation. Mounting the draft only observes its result. */
@@ -31,6 +31,8 @@ export interface PendingWorkspaceDraftSetup {
   sourceDirectory?: string | null;
   /** The forked agent, so another host picked for the new workspace gets a model it has and the history's images. */
   forkSource?: ForkSource | null;
+  /** Runs once the fork's agent has started (a plugin forking an agent, say Asks handing an ask to another host). */
+  onAgentStarted?: (started: ForkStartedAgent) => void;
 }
 
 interface WorkspaceDraftSubmissionState {
@@ -42,6 +44,7 @@ interface WorkspaceDraftSubmissionState {
     setup: WorkspaceDraftTabSetup;
     sourceDirectory?: string | null;
     forkSource?: ForkSource | null;
+    onAgentStarted?: (started: ForkStartedAgent) => void;
   }) => void;
   clearDraftSetup: (input: { draftId: string }) => void;
   consumePending: (input: {
@@ -77,7 +80,7 @@ export const useWorkspaceDraftSubmissionStore = create<WorkspaceDraftSubmissionS
           [submission.draftId]: submission,
         },
       })),
-    setDraftSetup: ({ draftId, setup, sourceDirectory, forkSource }) => {
+    setDraftSetup: ({ draftId, setup, sourceDirectory, forkSource, onAgentStarted }) => {
       const normalizedDraftId = normalizeDraftId(draftId);
       if (!normalizedDraftId) return;
       set((state) => ({
@@ -87,6 +90,7 @@ export const useWorkspaceDraftSubmissionStore = create<WorkspaceDraftSubmissionS
             setup,
             sourceDirectory: sourceDirectory ?? null,
             forkSource: forkSource ?? null,
+            ...(onAgentStarted ? { onAgentStarted } : {}),
           },
         },
       }));

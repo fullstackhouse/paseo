@@ -193,6 +193,30 @@ export interface PluginRpcClient {
  * older than the export; check `getPluginRpc !== undefined` before calling it.
  */
 export declare const getPluginRpc: ((serverId: string) => PluginRpcClient) | undefined;
+
+/** The agent to fork, and what Fork in a new workspace starts with. */
+export interface PluginAgentForkInput {
+  /** The host that runs the agent; your plugin's own host when left out. */
+  serverId?: string;
+  agentId: string;
+  /** Text put in the composer, under the agent's chat history. */
+  prompt?: string;
+  /**
+   * Runs once the user starts the new agent, with where it started: possibly another host. Not
+   * called when they leave the screen without starting.
+   */
+  onStarted?(started: { serverId: string; workspaceId: string; agentId: string }): void;
+}
+
+/**
+ * Opens Fork in a new workspace for an agent, as the Fork button under its turns does: its chat
+ * history attached, `prompt` in the composer. The user picks the host, project and agent there and
+ * starts it; nothing starts without them. Rejects when the agent's host is offline, can't fork, or
+ * doesn't know the agent. Undefined on apps older than the export.
+ */
+export declare const forkAgentInNewWorkspace:
+  | ((input: PluginAgentForkInput) => Promise<void>)
+  | undefined;
 /** What dictation is doing: asking for the microphone, recording, waiting for the final transcript, or failed. */
 export type PluginDictationStatus = "idle" | "starting" | "recording" | "transcribing" | "error";
 

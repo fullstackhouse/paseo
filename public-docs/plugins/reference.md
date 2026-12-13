@@ -3331,6 +3331,32 @@ again; their handlers start over. Hosts reached through another daemon work the 
 A plugin with your ID on another host can be another version, or different code from a different
 source: plugin IDs are only unique within one daemon. Treat what it returns as data from that host.
 
+#### Fork an agent into a new workspace
+
+`forkAgentInNewWorkspace` opens **Fork in a new workspace** for an agent, as the Fork button under
+its turns does: the agent's chat history is attached and your `prompt` is in the composer. The user
+picks the host, project and agent there, so the work can move to another host, and nothing starts
+until they submit. `onStarted` runs once the new agent has started, with its host, workspace and
+agent IDs. Leave out `serverId` for an agent on your plugin's own host:
+
+```ts
+import { forkAgentInNewWorkspace } from "@getpaseo/plugin/client";
+
+export async function handOver(ask: { serverId: string; agentId: string; title: string }) {
+  if (forkAgentInNewWorkspace === undefined) throw new Error("Update Paseo to hand asks over");
+  await forkAgentInNewWorkspace({
+    serverId: ask.serverId,
+    agentId: ask.agentId,
+    prompt: `Take over: ${ask.title}`,
+    onStarted: (started) => console.log("continued on", started.serverId, started.agentId),
+  });
+}
+```
+
+The promise resolves once the screen is open. It rejects when the agent's host is offline, can't
+fork, or doesn't know the agent. `onStarted` is not called when the user leaves without starting.
+`forkAgentInNewWorkspace` is undefined in apps older than it.
+
 ## Add plugin-specific backend behavior
 
 Use plugin RPC only for work that is not a normal Paseo operation: reading a vendor API, accessing daemon-local resources, or keeping credentials off the client.
