@@ -49,6 +49,7 @@ import type {
   PluginComposerPillItemContribution,
 } from "./types";
 import type { ComponentType } from "react";
+import { forkPluginAgentInNewWorkspace } from "./fork-agent";
 import { parsePluginIcon, parseSerializablePluginIcon } from "./icons";
 import { parsePluginThemeContribution } from "./themes/palette";
 import { evaluatePluginSource } from "./uncaught-errors";
@@ -1041,6 +1042,8 @@ export function runPluginClientBundle(
         openExternalUrl: openUrlInWorkspaceOrExternal,
         getPaseoClient: (serverId: string) => runtime.hosts.getPaseoClient(serverId),
         getPluginRpc: (serverId: string) => runtime.hosts.getPluginRpc(serverId),
+        forkAgentInNewWorkspace: (input: import("@getpaseo/plugin/client").PluginAgentForkInput) =>
+          forkPluginAgentInNewWorkspace({ ...input, serverId: input.serverId ?? runtime.serverId }),
         useBlockPanelSwipes: useBlockMobilePanelOpenGestures,
         useDictation: () => usePluginDictation(runtime.serverId),
         useSendKeys: usePluginSendKeys,

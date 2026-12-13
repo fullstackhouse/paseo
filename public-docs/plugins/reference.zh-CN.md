@@ -3500,6 +3500,30 @@ export function watch(serverId: string, onAsks: (asks: unknown) => void) {
 另一台主机上与你同 ID 的插件可能是其他版本，或者来自其他来源的不同代码：插件 ID 只在同一个 daemon 内唯一。
 请把它返回的内容视为来自该主机的数据。
 
+#### 把智能体分叉到新工作区 {#fork-an-agent-into-a-new-workspace}
+
+`forkAgentInNewWorkspace` 为一个智能体打开 **Fork in a new workspace**，和它回合下方的 Fork 按钮一样：
+附上智能体的聊天记录，并把你的 `prompt` 放进输入框。用户在那里选择主机、项目和智能体，所以工作可以转到
+另一台主机；在用户提交之前不会启动任何东西。新智能体启动后，`onStarted` 会带着它的主机、工作区和智能体 ID
+运行。智能体在你插件自己的主机上时，可以省略 `serverId`：
+
+```ts
+import { forkAgentInNewWorkspace } from "@getpaseo/plugin/client";
+
+export async function handOver(ask: { serverId: string; agentId: string; title: string }) {
+  if (forkAgentInNewWorkspace === undefined) throw new Error("Update Paseo to hand asks over");
+  await forkAgentInNewWorkspace({
+    serverId: ask.serverId,
+    agentId: ask.agentId,
+    prompt: `Take over: ${ask.title}`,
+    onStarted: (started) => console.log("continued on", started.serverId, started.agentId),
+  });
+}
+```
+
+界面打开后 promise 即完成。智能体所在主机离线、无法分叉或不认识该智能体时，它会拒绝。用户没有启动就离开时，
+不会调用 `onStarted`。在比它更旧的应用中，`forkAgentInNewWorkspace` 为 undefined。
+
 ## 添加插件特有的后端行为 {#add-plugin-specific-backend-behavior}
 
 插件 RPC 只用于不属于普通 Paseo 操作的工作：读取厂商 API、访问 daemon 本地资源，或者让凭据不经过客户端。

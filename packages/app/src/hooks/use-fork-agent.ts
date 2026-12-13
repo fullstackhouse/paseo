@@ -8,9 +8,11 @@ import type { WorkspaceComposerAttachment } from "@/attachments/types";
 import type { AssistantForkTarget } from "@/components/assistant-fork-menu";
 import type { ToastApi } from "@/components/toast-host";
 import type { AgentScreenAgent } from "@/hooks/use-agent-screen-state-machine";
+import type { ForkStartedAgent } from "@/fork/fork-host";
 import { useStableEvent } from "@/hooks/use-stable-event";
 import { useHostFeature } from "@/runtime/host-features";
-import { generateDraftId } from "@/stores/draft-keys";
+import { buildNewWorkspaceDraftKey, generateDraftId } from "@/stores/draft-keys";
+import { useDraftStore } from "@/stores/draft-store";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { useSessionStore } from "@/stores/session-store";
 import {
@@ -157,6 +159,81 @@ function buildForkDraftTabTarget(
   return setup ? { kind: "draft", draftId, setup } : { kind: "draft", draftId };
 }
 
+async function prepareForkDraft(input: {
+  serverId: string;
+  client: DaemonClient;
+  agentId: string;
+  boundary?: ForkAgentBoundary;
+  missingAttachmentMessage: string;
+}): Promise<string> {
+  const draftId = generateDraftId();
+  const payload = await input.client.buildAgentForkContext(input.agentId, input.boundary);
+  const attachment = buildChatHistoryAttachment({
+    draftId,
+    serverId: input.serverId,
+    agentId: input.agentId,
+    payload,
+    missingAttachmentMessage: input.missingAttachmentMessage,
+  });
+  useWorkspaceAttachmentsStore.getState().setWorkspaceAttachments({
+    scopeKey: buildDraftWorkspaceAttachmentScopeKey(draftId),
+    attachments: [attachment],
+  });
+  return draftId;
+}
+
+/**
+ * Seeds a fresh New workspace draft with the agent's chat history (and `prompt`, when given, in
+ * the composer) and returns the route that opens it. `onAgentStarted` runs once the user submits
+ * and the new agent has started, on whichever host they picked.
+ */
+export async function prepareForkInNewWorkspace(input: {
+  serverId: string;
+  client: DaemonClient;
+  agentId: string;
+  agent: ForkAgentSource;
+  workspaceId?: string;
+  boundary?: ForkAgentBoundary;
+  prompt?: string;
+  onAgentStarted?: (started: ForkStartedAgent) => void;
+  /** The host can create a workspace with no project. */
+  hostCreatesWithNoProject: boolean;
+  missingAttachmentMessage: string;
+}): Promise<ReturnType<typeof buildNewWorkspaceRoute>> {
+  const { serverId, agentId, agent } = input;
+  const draftId = await prepareForkDraft(input);
+  if (input.prompt) {
+    const draftKey = buildNewWorkspaceDraftKey(draftId);
+    const drafts = useDraftStore.getState();
+    drafts.saveDraftInput({ draftKey, draft: { text: input.prompt, attachments: [] } });
+    drafts.replaceDraftText({ draftKey, text: input.prompt });
+  }
+  const fork = resolveForkNewWorkspace({
+    serverId,
+    agent,
+    draftId,
+    hostCreatesWithNoProject: input.hostCreatesWithNoProject,
+  });
+  const draftSetup = buildForkDraftSetup(agent);
+  if (draftSetup) {
+    useWorkspaceDraftSubmissionStore.getState().setDraftSetup({
+      draftId,
+      setup: draftSetup,
+      sourceDirectory: fork.sourceDirectory,
+      forkSource: {
+        serverId,
+        agentId,
+        workspaceId: input.workspaceId ?? null,
+        cwd: agent.cwd,
+        provider: agent.provider ?? null,
+        model: resolveForkSourceModel(agent),
+      },
+      onAgentStarted: input.onAgentStarted,
+    });
+  }
+  return fork.route;
+}
+
 /**
  * Shared fork driver behind both turn-footer fork affordances: the completed
  * turn's footer (which supplies a boundary pinned to that turn) and the
@@ -183,60 +260,37 @@ export function useForkAgent(
       if (!client) {
         throw new Error(t("workspace.terminal.hostDisconnected"));
       }
-      const draftSetup = buildForkDraftSetup(agent);
-      const prepareForkDraft = async () => {
-        const draftId = generateDraftId();
-        const payload = await client.buildAgentForkContext(agentId, boundary);
-        const attachment = buildChatHistoryAttachment({
-          draftId,
-          serverId,
-          agentId,
-          payload,
-          missingAttachmentMessage: t("message.actions.forkFailed"),
-        });
-        useWorkspaceAttachmentsStore.getState().setWorkspaceAttachments({
-          scopeKey: buildDraftWorkspaceAttachmentScopeKey(draftId),
-          attachments: [attachment],
-        });
-        return draftId;
-      };
-
       if (target === "tab") {
         if (!workspaceId) {
           throw new Error(t("message.actions.forkMissingWorkspace"));
         }
-        const draftId = await prepareForkDraft();
+        const draftId = await prepareForkDraft({
+          serverId,
+          client,
+          agentId,
+          boundary,
+          missingAttachmentMessage: t("message.actions.forkFailed"),
+        });
         navigateToWorkspace({
           serverId,
           workspaceId,
-          target: buildForkDraftTabTarget(draftSetup, draftId),
+          target: buildForkDraftTabTarget(buildForkDraftSetup(agent), draftId),
         });
         return;
       }
 
-      const draftId = await prepareForkDraft();
-      const fork = resolveForkNewWorkspace({
-        serverId,
-        agent,
-        draftId,
-        hostCreatesWithNoProject,
-      });
-      if (draftSetup) {
-        useWorkspaceDraftSubmissionStore.getState().setDraftSetup({
-          draftId,
-          setup: draftSetup,
-          sourceDirectory: fork.sourceDirectory,
-          forkSource: {
-            serverId,
-            agentId,
-            workspaceId: workspaceId ?? null,
-            cwd: agent.cwd,
-            provider: agent.provider ?? null,
-            model: resolveForkSourceModel(agent),
-          },
-        });
-      }
-      router.push(fork.route);
+      router.push(
+        await prepareForkInNewWorkspace({
+          serverId,
+          client,
+          agentId,
+          agent,
+          workspaceId,
+          boundary,
+          hostCreatesWithNoProject,
+          missingAttachmentMessage: t("message.actions.forkFailed"),
+        }),
+      );
     } catch (error) {
       toast?.error(toErrorMessage(error) || t("message.actions.forkFailed"));
     }
