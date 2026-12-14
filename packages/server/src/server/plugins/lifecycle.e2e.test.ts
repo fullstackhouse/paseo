@@ -841,7 +841,8 @@ export default function contribute(server) {
     await sdk.close();
     await client.close();
     await daemon.close();
-    await rm(root, { recursive: true, force: true });
+    // Archive replies before the worktree removal finishes (FSH), which can still hold it on Windows.
+    await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 }, 120_000);
 
