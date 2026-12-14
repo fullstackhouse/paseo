@@ -598,6 +598,29 @@ describe("resolveArchivedPreviewAgentId", () => {
     ).toBe("agent-1");
   });
 
+  it("keeps previewing the agent while unarchiving after its tab took the pending target", () => {
+    const archived = (phase: "ready" | "unarchiving") =>
+      ({
+        kind: "archived",
+        hostName: "Laptop",
+        recovery: {
+          kind: "recoverable",
+          recovery: {
+            kind: "recoverable",
+            workspaceId: "workspace-1",
+            workspaceName: "Feature",
+            action: "restore",
+            branch: "feature",
+          },
+          phase,
+          error: null,
+        },
+      }) as const;
+    expect(resolveArchivedPreviewAgentId(archived("unarchiving"), null, "agent-1")).toBe("agent-1");
+    expect(resolveArchivedPreviewAgentId(archived("ready"), null, "agent-1")).toBeNull();
+    expect(resolveArchivedPreviewAgentId({ kind: "ready" }, null, "agent-1")).toBeNull();
+  });
+
   it("keeps the full-page states when there is no agent to show or the workspace is not archived", () => {
     expect(resolveArchivedPreviewAgentId(unavailable, null)).toBeNull();
     expect(resolveArchivedPreviewAgentId(unavailable, { kind: "draft", draftId: "d" })).toBeNull();

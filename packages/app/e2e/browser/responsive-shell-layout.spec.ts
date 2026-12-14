@@ -74,8 +74,9 @@ test.describe("Single-frame responsive shell layout", () => {
         expected: {
           leadingPosition: "relative",
           leadingWidth: 320,
-          mainWidth: 640,
-          explorerWidth: 320,
+          // FSH (#190): the Explorer opens at 420px when the workspace keeps its tab row.
+          mainWidth: 540,
+          explorerWidth: 420,
           desktopTabRailVisible: true,
         },
       });
