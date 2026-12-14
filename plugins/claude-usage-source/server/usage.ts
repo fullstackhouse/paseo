@@ -517,7 +517,8 @@ const OAUTH_TOKEN_ENV = "CLAUDE_CODE_OAUTH_TOKEN";
 const OAUTH_TOKEN_FILE_ENV = "PASEO_CLAUDE_OAUTH_TOKEN_FILE";
 
 /**
- * The login Claude Code takes from CLAUDE_CODE_OAUTH_TOKEN when no stored login exists: on the
+ * The login Claude Code takes from CLAUDE_CODE_OAUTH_TOKEN when no stored login exists, or always
+ * under a daemon with a token file (see claudeRoute): on the
  * host, the daemon's PASEO_CLAUDE_OAUTH_TOKEN_FILE when one is configured, since the daemon hands
  * its agents that token and not the one it inherited (docs/custom-providers.md). A session's env
  * already holds the token its agent runs with, so a session never reads the file. A
@@ -638,6 +639,9 @@ function claudeKeychainRoute(lookup: ClaudeCredentialLookup) {
 }
 
 async function claudeRoute(lookup: ClaudeCredentialLookup): Promise<UsageInput> {
+  // Under a daemon with a token file, agents run on the file's token, never a stored login.
+  if ((lookup.env ?? process.env)[OAUTH_TOKEN_FILE_ENV] !== undefined)
+    return { route: { store: "env" } };
   const route = claudeKeychainRoute(lookup);
   return (await keychainCredentialRecord(lookup, route))
     ? { route }
