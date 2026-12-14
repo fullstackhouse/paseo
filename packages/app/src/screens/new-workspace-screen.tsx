@@ -650,12 +650,18 @@ async function createWorkspaceChatAgent(input: CreateChatAgentInput): Promise<Su
     if (delivery.outcome === "navigated") return delivery.outcome;
     throw error;
   }
-  if (created) {
-    input.onAgentStarted?.({ serverId, workspaceId: created.workspaceId });
-    input.forkDraftSetup?.onAgentStarted?.({ serverId, ...created });
-  }
+  if (created) reportChatAgentStarted(input, created);
   if (delivery.outcome === "background") clearConsumedDraft();
   return delivery.outcome;
+}
+
+function reportChatAgentStarted(
+  input: CreateChatAgentInput,
+  created: { workspaceId: string; agentId: string },
+): void {
+  const { serverId } = input;
+  input.onAgentStarted?.({ serverId, workspaceId: created.workspaceId });
+  input.forkDraftSetup?.onAgentStarted?.({ serverId, ...created });
 }
 
 function resolveForkSourceReadFile(forkDraftSetup: PendingWorkspaceDraftSetup | null | undefined) {
