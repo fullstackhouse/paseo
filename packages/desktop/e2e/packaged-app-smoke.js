@@ -379,7 +379,7 @@ function readDarwinSipStatus(runSync) {
   return { enabled: !disabled, raw: raw || `<exit ${result.status}>` };
 }
 
-function assertDarwinBundleEntitlements(appPath, { runSync, log }) {
+function assertDarwinBundleEntitlements(appPath, { runSync, log, hardenedRuntime = true }) {
   const expectedBundles = [
     {
       label: `${EXECUTABLE_NAME}.app`,
@@ -413,7 +413,8 @@ function assertDarwinBundleEntitlements(appPath, { runSync, log }) {
   ];
 
   for (const { label, bundlePath, expectedKeys } of expectedBundles) {
-    assertDarwinHardenedRuntimeFlag(bundlePath, label, runSync);
+    // FSH builds sign with a self-signed identity and turn Hardened Runtime off (fsh-desktop.yml).
+    if (hardenedRuntime) assertDarwinHardenedRuntimeFlag(bundlePath, label, runSync);
     const actualKeys = readDarwinBundleEntitlements(bundlePath, runSync);
     log(`Packaged desktop smoke: entitlements for ${label}: ${actualKeys.join(", ") || "<none>"}`);
     assert.deepEqual(
@@ -534,7 +535,11 @@ function assertDarwinSigningAndLibraryValidation(appPath, deps = {}) {
 
   const runSync = deps.spawnSync ?? spawnSync;
   const log = deps.log ?? console.log;
-  assertDarwinBundleEntitlements(appPath, { runSync, log });
+  assertDarwinBundleEntitlements(appPath, {
+    runSync,
+    log,
+    hardenedRuntime: deps.hardenedRuntime ?? true,
+  });
   assertDarwinAdhocAddonLibraryValidation(appPath, {
     runSync,
     arch: deps.arch ?? process.arch,
@@ -1328,10 +1333,11 @@ async function smokePackagedDesktopApp({
   executablePath = getExecutablePath(appPath),
   launchArgs = [],
   expectedSandbox,
+  hardenedRuntime = true,
 }) {
   assertExecutable(executablePath, "Packaged app executable");
   assertLinuxDesktopIdentity(appPath);
-  assertDarwinSigningAndLibraryValidation(appPath);
+  assertDarwinSigningAndLibraryValidation(appPath, { hardenedRuntime });
   await smokeColdCliDaemonStart({ appPath });
 
   const userData = createTempDir("paseo-smoke-user-data-");
