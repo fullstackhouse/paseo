@@ -61,7 +61,7 @@ Paseo 只观察返回的 Promise，因此独立任务没有错误报告，也没
 | `agent.archive.after`        | 否   | `{ agent, archivedAt }`                                |                                                                         |
 | `agent.turn.before`          | 否   | `{ agent, turnId, origin? }`                           |                                                                         |
 | `agent.turn.after`           | 否   | `{ agent, turnId, outcome }`                           |                                                                         |
-| `agent.permission.before`    | 否   | `{ agent, request }`                                   |                                                                         |
+| `agent.permission.before`    | 否   | `{ agent, request, tool? }`                            |                                                                         |
 | `agent.permission.after`     | 否   | `{ agent, requestId, resolution }`                     |                                                                         |
 | `terminal.create.before`     | 是   | `{ request }`                                          | `env`、`wrap`；抛出错误则拒绝                                           |
 | `command.run.before`         | 是   | `{ request }`                                          | `env`、`wrap`；抛出错误则拒绝                                           |
@@ -686,9 +686,9 @@ Turn ends: "out of credits"
 
 ## agent.permission.before {#agentpermissionbefore}
 
-权限或问题进入待处理状态后触发，收到 `{ agent, request }`；`request` 为 `AgentPermissionRequest`。通过 SDK 回应。
+权限或问题进入待处理状态后触发，收到 `{ agent, request, tool? }`；`request` 为 `AgentPermissionRequest`。通过 SDK 回应。
 
-当请求针对 Agent 的某个 MCP 工具时，`tool` 为 `{ kind: "mcp", server, tool }`，与 Provider 如何命名无关（`mcp__prs__prs_link`、`prs.prs_link`、`prs_prs_link`）。请用 `tool.server` 匹配你自己的工具，而不是 `request.name`。
+当请求针对 Agent 的某个 MCP 工具时，`tool` 为 `{ kind: "mcp", server, tool }`，与 Provider 如何命名无关（`mcp__prs__prs_link`、`prs.prs_link`、`prs_prs_link`）。它复制自 `request.mcp`，仅 FSH 提供。请用 `tool.server` 或 `request.mcp.server` 匹配你自己的工具，而不是 `request.name`。
 
 ### 回应权限请求 {#answer-a-permission-request}
 

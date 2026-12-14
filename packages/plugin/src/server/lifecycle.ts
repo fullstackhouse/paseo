@@ -5,6 +5,7 @@ import type {
   AgentSessionConfig,
   AgentTurnOrigin,
   JsonValue,
+  McpToolRef,
 } from "@getpaseo/protocol/agent-types";
 import type { PaseoApi } from "@getpaseo/client";
 import type { WorkspaceCreateRequest } from "@getpaseo/protocol/messages";
@@ -219,7 +220,16 @@ export interface PluginHookEvents {
      */
     outcome: PluginTurnOutcome;
   };
-  "agent.permission.before": { agent: PluginHookAgent; request: AgentPermissionRequest };
+  "agent.permission.before": {
+    agent: PluginHookAgent;
+    request: AgentPermissionRequest;
+    /**
+     * FSH-only: the MCP tool the request is for, copied from `request.mcp`. Absent when the request
+     * isn't for an MCP tool.
+     * COMPAT(permissionToolRef): FSH plugins read `tool`; remove once they read `request.mcp`.
+     */
+    tool?: McpToolRef;
+  };
   "agent.permission.after": {
     agent: PluginHookAgent;
     requestId: string;

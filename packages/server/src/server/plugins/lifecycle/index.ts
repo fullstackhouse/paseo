@@ -433,7 +433,13 @@ export function publishAgentStream(
       outcome: { kind: "canceled", reason: event.reason },
     });
   } else if (event.type === "permission_requested") {
-    lifecycle.emit("agent.permission.before", { agent, request: event.request });
+    // COMPAT(permissionToolRef): FSH plugins read `tool`; remove once they read `request.mcp`.
+    const mcp = event.request.mcp;
+    lifecycle.emit("agent.permission.before", {
+      agent,
+      request: event.request,
+      ...(mcp ? { tool: { kind: "mcp", server: mcp.server, tool: mcp.tool } } : {}),
+    });
   } else if (event.type === "permission_resolved") {
     lifecycle.emit("agent.permission.after", {
       agent,
