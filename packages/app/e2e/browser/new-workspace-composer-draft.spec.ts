@@ -209,9 +209,12 @@ test("a second New workspace screen opens empty while a creation is pending", as
     await test.step("the first creation finishing keeps the prompt typed on the second screen", async () => {
       await fillNewWorkspaceDraft(page, "Write the release notes.");
       delay.release();
-      await page.waitForURL((url) => url.pathname.includes("/workspace/"));
-      await openGlobalNewWorkspaceComposer(page);
+      // The first screen was replaced, so its creation finishes in the background, without
+      // taking the user off the screen they are typing on.
+      await waitForTypedTextToReachDraft(page);
+      await expect(page).toHaveURL(/\/new(?:\?.*)?$/);
       await expectNewWorkspaceDraft(page, "Write the release notes.");
+      await expect(composerLocator(page)).toBeEditable();
     });
     expect(delay.agentRequests).toHaveLength(1);
   } finally {
@@ -268,10 +271,11 @@ test.describe("New workspace creation failure", () => {
         .filter({ hasText: "Please investigate the workspace startup failure." }),
     ).toBeVisible();
 
-    await page.goBack();
-    await expect(
-      page.getByTestId("composer-error").filter({ visible: true }).first(),
-    ).toContainText("Workspace provisioning failed for test");
+    // Opening another New workspace replaced the failed screen; its prompt waits under Drafts.
+    await page
+      .locator('[data-testid^="sidebar-draft-row-new-workspace:draft:"]:visible')
+      .filter({ hasText: "Please investigate the workspace startup failure." })
+      .click();
     await expectNewWorkspaceDraft(page, DRAFT);
     await expect(composerLocator(page)).toBeEditable();
     await expect(
