@@ -2288,6 +2288,23 @@ describe("ScheduleService", () => {
       await daemon.service.stop();
     });
 
+    test("fails after a crash with resume off, and keeps and shows its workspace", async () => {
+      const run = await interruptRun();
+      const record = await agentStorage.get(run.agentId);
+      await agentStorage.upsert({ ...record!, resumeOnStartup: false });
+
+      const daemon = restartDaemon();
+      await daemon.service.start();
+      expect((await daemon.service.inspect(run.id)).runs[0]).toMatchObject({
+        id: run.runId,
+        status: "failed",
+        error: "Daemon restarted before the scheduled run completed",
+      });
+      expect(daemon.archived).toEqual([]);
+      expect(daemon.revealed).toEqual([run.workspaceId]);
+      await daemon.service.stop();
+    });
+
     test("fails at a clean shutdown with resume off, and keeps its workspace", async () => {
       const run = await shutDownCleanly({ resume: false });
       expect((await run.service.inspect(run.id)).runs[0]).toMatchObject({ status: "failed" });
@@ -3871,7 +3888,7 @@ describe("ScheduleService", () => {
     await service2.stop();
   });
 
-  test("startup recovery archives an interrupted run workspace with an associated agent", async () => {
+  test("startup recovery keeps and shows an interrupted run workspace with an associated agent", async () => {
     const service1 = createScheduleService({
       paseoHome: tempDir,
       logger: createTestLogger(),
@@ -3915,6 +3932,7 @@ describe("ScheduleService", () => {
     }));
 
     const archiveCalls: string[] = [];
+    const revealCalls: string[] = [];
     now = new Date("2026-01-01T00:10:00.000Z");
     const service2 = createScheduleService({
       paseoHome: tempDir,
@@ -3927,10 +3945,14 @@ describe("ScheduleService", () => {
       archiveWorkspace: async (archivedWorkspaceId) => {
         archiveCalls.push(archivedWorkspaceId);
       },
+      revealWorkspace: async (revealedWorkspaceId) => {
+        revealCalls.push(revealedWorkspaceId);
+      },
     });
     await service2.start();
 
-    expect(archiveCalls).toEqual([workspaceId]);
+    expect(archiveCalls).toEqual([]);
+    expect(revealCalls).toEqual([workspaceId]);
     const inspected = await service2.inspect(created.id);
     expect(inspected.runs[0]).toMatchObject({
       status: "failed",
