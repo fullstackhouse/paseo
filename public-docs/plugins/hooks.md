@@ -65,7 +65,7 @@ Paseo only sees the returned promise, so detached work gets no error reporting a
 | `agent.archive.after`      | no    | `{ agent, archivedAt }`                                |                                                                        |
 | `agent.turn.before`        | no    | `{ agent, turnId, origin? }`                                    |                                                                        |
 | `agent.turn.after`         | no    | `{ agent, turnId, outcome }`                           |                                                                        |
-| `agent.permission.before`  | no    | `{ agent, request }`                                   |                                                                        |
+| `agent.permission.before`  | no    | `{ agent, request, tool? }`                                   |                                                                        |
 | `agent.permission.after`   | no    | `{ agent, requestId, resolution }`                     |                                                                        |
 | `terminal.create.before`   | yes   | `{ request }`                                          | `env`, `wrap`; throw to refuse                                         |
 | `command.run.before`       | yes   | `{ request }`                                          | `env`, `wrap`; throw to refuse                                         |
@@ -767,9 +767,9 @@ add limits or delays in your plugin when needed. Attachments and tool effects ar
 
 ## agent.permission.before
 
-A permission or question becomes pending. Receives `{ agent, request }`; `request` is an `AgentPermissionRequest`. Send the answer through the SDK.
+A permission or question becomes pending. Receives `{ agent, request, tool? }`; `request` is an `AgentPermissionRequest`. Send the answer through the SDK.
 
-`tool` is `{ kind: "mcp", server, tool }` when the request is for one of the agent's MCP tools, whatever the provider calls it (`mcp__prs__prs_link`, `prs.prs_link`, `prs_prs_link`). Match your own tools on `tool.server`, not on `request.name`.
+`tool` is `{ kind: "mcp", server, tool }` when the request is for an MCP tool, whatever the provider calls it (`mcp__prs__prs_link`, `prs.prs_link`, `prs_prs_link`). It copies `request.mcp`; FSH-only. Match your own tools on `tool.server` or `request.mcp.server`, not on `request.name`.
 
 While a plugin registers this hook, parents of the agent are told about the request only after a short grace period (about 20 seconds). A plugin that answers within that time avoids a stale notice to the parent.
 
