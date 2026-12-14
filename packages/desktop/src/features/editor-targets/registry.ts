@@ -4,6 +4,7 @@ import type {
   EditorTargetLaunchInput,
   EditorTargetRuntime,
 } from "./target.js";
+import { canOpenInDefaultApp } from "./default-app-policy.js";
 import { androidStudioTarget } from "./targets/android-studio.js";
 import { antigravityTarget } from "./targets/antigravity.js";
 import { aquaTarget } from "./targets/aqua.js";
@@ -130,7 +131,20 @@ export async function openEditorTarget(
   await target.launch(input, runtime);
 }
 
-/** Opens a file with whatever application the operating system associates with it. */
+/**
+ * Opens a document, image, media file or folder with whatever application the operating system
+ * associates with it. Anything else is refused (FSH allow-list).
+ */
 export async function openInDefaultApp(path: string, runtime: EditorTargetRuntime): Promise<void> {
-  await runtime.openPath(resolveLocalPath(path, "Default app path", runtime));
+  const expanded = resolveLocalPath(path, "Default app path", runtime);
+  const resolved = runtime.resolveRealPath(expanded);
+  if (!resolved) {
+    throw new Error(`Path does not exist: ${expanded}`);
+  }
+  if (!canOpenInDefaultApp(resolved.path, resolved.isDirectory)) {
+    throw new Error(
+      `Paseo only opens documents, images, media and folders in their default app: ${expanded}`,
+    );
+  }
+  await runtime.openPath(resolved.path);
 }

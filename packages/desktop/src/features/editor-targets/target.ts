@@ -28,6 +28,8 @@ export interface EditorTargetRuntime {
   readonly env: NodeJS.ProcessEnv;
 
   pathExists(path: string): boolean;
+  /** Follows symlinks; null when nothing exists at the path. */
+  resolveRealPath(path: string): { path: string; isDirectory: boolean } | null;
   isAbsolutePath(path: string): boolean;
   listDirectory(path: string): EditorTargetDirectoryEntry[];
   /** Resolves a leading `~` to the user's home directory. */
