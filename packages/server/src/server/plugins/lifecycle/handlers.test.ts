@@ -942,3 +942,42 @@ test("agent.turn.before carries who started the turn, and omits it when unknown"
     { name: "agent.turn.before", event: { agent, turnId: "t2" } },
   ]);
 });
+
+// COMPAT(permissionToolRef): FSH plugins read `tool`; remove once they read `request.mcp`.
+test("agent.permission.before copies the request's MCP tool to tool", () => {
+  const emitted: Array<{ name: string; event: { tool?: unknown } }> = [];
+  const lifecycle = {
+    emit: (name: string, event: { tool?: unknown }) => emitted.push({ name, event }),
+  } as unknown as PluginLifecycle;
+  const agent = {
+    id: "a1",
+    workspaceId: null,
+    parentAgentId: null,
+    provider: "copilot",
+    cwd: "/tmp",
+    title: null,
+    background: false,
+    metadata: {},
+  };
+  publishAgentStream(lifecycle, agent, {
+    type: "permission_requested",
+    provider: "copilot",
+    request: {
+      id: "r1",
+      provider: "copilot",
+      name: "prs.prs_link",
+      kind: "tool",
+      mcp: { server: "prs", tool: "prs_link" },
+    },
+  });
+  publishAgentStream(lifecycle, agent, {
+    type: "permission_requested",
+    provider: "copilot",
+    request: { id: "r2", provider: "copilot", name: "Bash", kind: "tool" },
+  });
+  expect(emitted.map((entry) => [entry.name, entry.event.tool])).toEqual([
+    ["agent.permission.before", { kind: "mcp", server: "prs", tool: "prs_link" }],
+    ["agent.permission.before", undefined],
+  ]);
+  expect(emitted[1]?.event).not.toHaveProperty("tool");
+});
