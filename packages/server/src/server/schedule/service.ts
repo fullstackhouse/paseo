@@ -4,7 +4,7 @@ import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { Logger } from "pino";
 import type { AgentManager, WaitForAgentResult } from "../agent/agent-manager.js";
-import type { AgentRunResult, AgentSessionConfig } from "../agent/agent-sdk-types.js";
+import type { AgentSessionConfig } from "../agent/agent-sdk-types.js";
 import type { AgentStorage } from "../agent/agent-storage.js";
 import { curateAgentActivity } from "../agent/activity-curator.js";
 import { ensureAgentLoaded } from "../agent/agent-loading.js";
@@ -31,6 +31,7 @@ import type {
 import type { FirstAgentContext } from "@getpaseo/protocol/messages";
 
 const SCHEDULE_TICK_INTERVAL_MS = 1000;
+const INTERRUPTED_RUN_MESSAGE = "Daemon restarted before the scheduled run completed";
 
 // A run failed because its target no longer exists: the agent was deleted or
 // archived, or a new-agent cwd was removed. These are permanent, so the schedule
@@ -48,6 +49,15 @@ class ScheduleRunArchivedError extends Error {
   constructor() {
     super("Archived before the scheduled run finished");
     this.name = "ScheduleRunArchivedError";
+  }
+}
+
+// Shutdown closed the run's agent, which restart recovery resumes, so the run stays running for the
+// next start to follow.
+class ScheduleRunHeldError extends Error {
+  constructor() {
+    super("Held for restart recovery");
+    this.name = "ScheduleRunHeldError";
   }
 }
 
@@ -252,6 +262,7 @@ type ScheduleAgentManager = Pick<
     | "getRegisteredProviderIds"
     | "hydrateTimelineFromProvider"
     | "isWaitingForPermission"
+    | "onStop"
     | "resumeAgentFromPersistence"
     | "runAgent"
     | "subscribe"
@@ -277,6 +288,30 @@ function describePermissionAttention(
   return { reason: "permission", message: `Waiting for permission: ${label}` };
 }
 
+type NewAgentConfig = Extract<ScheduleTarget, { type: "new-agent" }>["config"];
+
+/** A run cut off by a daemon restart whose agent restart recovery resumes. */
+interface ResumedRun {
+  runId: string;
+  agentId: string;
+  workspaceId: string;
+  config: NewAgentConfig;
+}
+
+/** A run's workspace and agent, each set once it exists. */
+interface RunResources {
+  workspaceId: string | null;
+  agentId: string | null;
+}
+
+/** What a run's agent did in the turn the run waited on. */
+interface RunTurn {
+  waitResult: WaitForAgentResult;
+  canceled: boolean;
+  timelineText: string;
+  finalText: string;
+}
+
 interface ScheduleWorkspaceCreateInput {
   cwd: string;
   firstAgentContext: FirstAgentContext;
@@ -299,6 +334,8 @@ export interface ScheduleServiceOptions {
   archiveWorkspace: (workspaceId: string) => Promise<void>;
   /** Moves a run's background workspace into the sidebar. */
   revealWorkspace: (workspaceId: string) => Promise<void>;
+  /** Settles once restart recovery sent this agent's resume prompt, or gave up on it. */
+  waitForResume: (agentId: string, signal: AbortSignal) => Promise<void>;
   /**
    * Lets plugins decide that a finished run needs a human (e.g. it left open asks). Runs once
    * per run that reached its agent; returns the attention to record, or null for none.
@@ -324,6 +361,7 @@ export class ScheduleService {
   ) => Promise<CreatePaseoWorktreeWorkflowResult>;
   private readonly archiveWorkspace: (workspaceId: string) => Promise<void>;
   private readonly revealWorkspace: (workspaceId: string) => Promise<void>;
+  private readonly waitForResume: (agentId: string, signal: AbortSignal) => Promise<void>;
   private readonly resolveRunAttentionHook: (
     input: ScheduleRunFinishInput,
   ) => Promise<ScheduleRunAttentionInput | null>;
@@ -337,6 +375,8 @@ export class ScheduleService {
   private readonly releaseCallers = new Map<string, () => void>();
   private readonly heartbeatStops = new Map<string, () => Promise<void>>();
   private recovering = false;
+  /** Agents whose runs a shutdown leaves running, for restart recovery to resume next start. */
+  private readonly heldAgents = new Set<string>();
   private tickTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(options: ScheduleServiceOptions) {
@@ -356,6 +396,7 @@ export class ScheduleService {
     this.createPaseoWorktreeWorkspace = options.createPaseoWorktreeWorkspace;
     this.archiveWorkspace = options.archiveWorkspace;
     this.revealWorkspace = options.revealWorkspace;
+    this.waitForResume = options.waitForResume;
     this.resolveRunAttentionHook =
       options.resolveRunAttention ?? (async (input) => input.attention);
     this.now = options.now ?? (() => new Date());
@@ -383,6 +424,22 @@ export class ScheduleService {
     }, SCHEDULE_TICK_INTERVAL_MS);
     (timer as unknown as { unref?: () => void }).unref?.();
     this.tickTimer = timer;
+  }
+
+  /**
+   * Call after restart recovery marked the agents it resumes, and before the agents close. Closing
+   * an agent ends its run's turn; a run whose agent will resume stays running, with its workspace,
+   * and the next start follows it. Other runs end as before.
+   */
+  async prepareForShutdown(): Promise<void> {
+    for (const agentId of this.liveRuns.agentIds()) {
+      const record = await this.agentStorage.get(agentId);
+      if (record?.resumeOnStartup && !record.archivedAt) this.heldAgents.add(agentId);
+    }
+  }
+
+  private isHeld(agentId: string | null): boolean {
+    return agentId !== null && this.heldAgents.has(agentId);
   }
 
   async stop(): Promise<void> {
@@ -797,12 +854,19 @@ export class ScheduleService {
     }> = [];
     // An interrupted run's kept workspace may have started hidden; it needs you now.
     const keptWorkspaces: Array<{ workspaceId: string; runId: string }> = [];
-    await this.store.update(scheduleId, (current) => {
+    // Runs whose agent restart recovery resumes go on, and end when the resumed turn does.
+    const resumedRuns: ResumedRun[] = [];
+    const recovered = await this.store.update(scheduleId, async (current) => {
       let updated = { ...current };
       let dirty = false;
 
       // Runs that waited on a prompt can overlap newer ones, so several may be interrupted.
-      const interruptedRuns = updated.runs.filter((run) => run.status === "running");
+      const interruptedRuns: ScheduleRun[] = [];
+      for (const run of updated.runs.filter((candidate) => candidate.status === "running")) {
+        const resumed = await this.findResumedRun(updated, run);
+        if (resumed) resumedRuns.push(resumed);
+        else interruptedRuns.push(run);
+      }
       for (const run of interruptedRuns) {
         if (
           updated.target.type === "new-agent" &&
@@ -824,17 +888,21 @@ export class ScheduleService {
         }
       }
       if (interruptedRuns.length > 0) {
-        const message = "Daemon restarted before the scheduled run completed";
+        const interruptedIds = new Set(interruptedRuns.map((run) => run.id));
         updated = {
           ...updated,
           runs: updated.runs.map((run) =>
-            run.status === "running"
+            interruptedIds.has(run.id)
               ? {
                   ...run,
                   status: "failed",
                   endedAt: now.toISOString(),
-                  error: message,
-                  attention: { reason: "failed", message, resolvedAt: null },
+                  error: INTERRUPTED_RUN_MESSAGE,
+                  attention: {
+                    reason: "failed",
+                    message: INTERRUPTED_RUN_MESSAGE,
+                    resolvedAt: null,
+                  },
                 }
               : run,
           ),
@@ -876,6 +944,51 @@ export class ScheduleService {
     for (const kept of keptWorkspaces) {
       await this.createRunReveal(scheduleId, kept.runId, kept.workspaceId)();
     }
+    if (recovered) {
+      for (const resumed of resumedRuns) this.followResumedRun(recovered, resumed);
+    }
+  }
+
+  /**
+   * A new-agent run whose agent restart recovery chose to resume, which it does once the daemon
+   * accepts messages. Its workspace must stay, or recovery skips the agent.
+   */
+  private async findResumedRun(
+    schedule: StoredSchedule,
+    run: ScheduleRun,
+  ): Promise<ResumedRun | null> {
+    if (schedule.target.type !== "new-agent" || !run.agentId || !run.workspaceId) return null;
+    const record = await this.agentStorage.get(run.agentId);
+    if (!record?.resumeOnStartup || record.archivedAt) return null;
+    return {
+      runId: run.id,
+      agentId: run.agentId,
+      workspaceId: run.workspaceId,
+      config: schedule.target.config,
+    };
+  }
+
+  /** Records a resumed run when its turn ends, as if the restart never happened. */
+  private followResumedRun(schedule: StoredSchedule, resumed: ResumedRun): void {
+    this.liveRuns.start(schedule.id, resumed.runId);
+    this.liveRuns.setAgent(schedule.id, resumed.runId, resumed.agentId);
+    void this.settleRun({
+      scheduleId: schedule.id,
+      runId: resumed.runId,
+      manual: false,
+      execute: () =>
+        this.executeNewAgentSchedule(schedule, resumed.runId, resumed.config, {
+          agentId: resumed.agentId,
+          workspaceId: resumed.workspaceId,
+        }),
+    })
+      .catch((error) => {
+        this.logger.error(
+          { err: error, scheduleId: schedule.id, runId: resumed.runId },
+          "Failed to record a scheduled run resumed after a daemon restart",
+        );
+      })
+      .finally(() => this.liveRuns.end(schedule.id, resumed.runId));
   }
 
   // Orphaned agent-target schedules (agent deleted while the daemon was down, or
@@ -955,11 +1068,26 @@ export class ScheduleService {
     if (!scheduleWithRun) {
       return;
     }
+    await this.settleRun({
+      scheduleId: schedule.id,
+      runId,
+      manual,
+      execute: () => this.runner(scheduleWithRun, runId),
+    });
+  }
 
+  /** Executes a recorded run and records how it ended. */
+  private async settleRun(params: {
+    scheduleId: string;
+    runId: string;
+    manual: boolean;
+    execute: () => Promise<ScheduleExecutionResult>;
+  }): Promise<void> {
+    const { scheduleId, runId, manual } = params;
     try {
-      const result = await this.runner(scheduleWithRun, runId);
+      const result = await params.execute();
       await this.finishRun({
-        scheduleId: schedule.id,
+        scheduleId,
         runId,
         status: "succeeded",
         agentId: result.agentId,
@@ -970,9 +1098,10 @@ export class ScheduleService {
         manual,
       });
     } catch (error) {
+      if (error instanceof ScheduleRunHeldError) return;
       const message = error instanceof Error ? error.message : String(error);
       await this.finishRun({
-        scheduleId: schedule.id,
+        scheduleId,
         runId,
         status: "failed",
         agentId: null,
@@ -1211,22 +1340,62 @@ export class ScheduleService {
    * Runs the prompt until its turn ends, however many permission prompts it waits on. Also waits
    * for a turn that replaced it, such as your reply to a prompt.
    */
-  private async runUntilTurnEnds(
-    agentId: string,
-    prompt: string,
-  ): Promise<{ result: AgentRunResult; waitResult: WaitForAgentResult }> {
+  private async runUntilTurnEnds(agentId: string, prompt: string): Promise<RunTurn> {
     try {
       const result = await this.agentManager.runAgent(agentId, prompt);
-      let waitResult = await this.agentManager.waitForAgentEvent(agentId, { waitForActive: true });
-      while (waitResult.permission && waitResult.status === "running") {
-        await this.waitUntilPromptsCloseOrTurnEnds(agentId);
-        waitResult = await this.agentManager.waitForAgentEvent(agentId, { waitForActive: true });
-      }
-      return { result, waitResult };
+      return {
+        waitResult: await this.waitForTurnEnd(agentId),
+        canceled: result.canceled === true,
+        timelineText: curateAgentActivity(result.timeline),
+        finalText: result.finalText,
+      };
     } finally {
       // Archiving closes the agent, which settles its turn in different ways.
       await this.assertRunAgentNotArchived(agentId);
     }
+  }
+
+  /**
+   * Waits out the turn restart recovery resumed. A resume that never started a turn leaves the
+   * agent unloaded, or marked interrupted for Resume all, and fails the run.
+   */
+  private async waitForResumedTurn(agentId: string): Promise<RunTurn> {
+    // The resumed turn's result belongs to restart recovery's dispatch, so a Stop is seen here.
+    let canceled = false;
+    const stopWatchingStop = this.agentManager.onStop((stoppedId) => {
+      if (stoppedId === agentId) canceled = true;
+    });
+    try {
+      await this.waitForResume(agentId, new AbortController().signal);
+      const record = await this.agentStorage.get(agentId);
+      if (!this.agentManager.getAgent(agentId) || record?.interruptedAt) {
+        throw new Error(INTERRUPTED_RUN_MESSAGE);
+      }
+      const waitResult = await this.waitForTurnEnd(agentId);
+      // Closing the agent, as a shutdown does, ends the wait without ending the turn.
+      if (waitResult.status === "closed") {
+        throw new Error(`Scheduled agent ${agentId} closed before its turn ended`);
+      }
+      return {
+        waitResult,
+        canceled,
+        timelineText: "",
+        finalText: waitResult.lastMessage ?? "",
+      };
+    } finally {
+      stopWatchingStop();
+      await this.assertRunAgentNotArchived(agentId);
+    }
+  }
+
+  /** Waits until the agent's turn ends, however many permission prompts it waits on. */
+  private async waitForTurnEnd(agentId: string): Promise<WaitForAgentResult> {
+    let waitResult = await this.agentManager.waitForAgentEvent(agentId, { waitForActive: true });
+    while (waitResult.permission && waitResult.status === "running") {
+      await this.waitUntilPromptsCloseOrTurnEnds(agentId);
+      waitResult = await this.agentManager.waitForAgentEvent(agentId, { waitForActive: true });
+    }
+    return waitResult;
   }
 
   private async waitUntilPromptsCloseOrTurnEnds(agentId: string): Promise<void> {
@@ -1347,110 +1516,96 @@ export class ScheduleService {
     return this.executeNewAgentSchedule(schedule, runId, config);
   }
 
+  /**
+   * Runs a new agent's turn and archives its workspace after. `resumed` follows the turn restart
+   * recovery resumed for a run a daemon restart cut off, instead of starting one.
+   */
   private async executeNewAgentSchedule(
     schedule: StoredSchedule,
     runId: string,
-    config: Extract<ScheduleTarget, { type: "new-agent" }>["config"],
+    config: NewAgentConfig,
+    resumed?: { agentId: string; workspaceId: string },
   ): Promise<ScheduleExecutionResult> {
-    await this.assertNewAgentCwdDirectory(config.cwd);
-    let workspace: PersistedWorkspaceRecord | null = null;
-    let agentId: string | null = null;
+    const run: RunResources = {
+      workspaceId: resumed?.workspaceId ?? null,
+      agentId: resumed?.agentId ?? null,
+    };
     // A run that needs a human keeps its workspace, so its agent stays reachable.
     let keepWorkspace = false;
     let stopTrackingPermissions = async () => {};
     // A run that will be archived runs hidden, and shows up in the sidebar once it needs you.
     const background = config.archiveOnFinish ?? true;
-    let reveal = async () => {};
+    let revealOnce: (() => Promise<void>) | null = null;
+    const reveal = async () => {
+      if (!background || !run.workspaceId) return;
+      revealOnce ??= this.createRunReveal(schedule.id, runId, run.workspaceId);
+      await revealOnce();
+    };
     let stopRevealing = () => {};
     let personJoined = false;
+    let held = false;
     try {
-      workspace = await this.createScheduleRunWorkspace(config, schedule.prompt, background);
-      if (background) reveal = this.createRunReveal(schedule.id, runId, workspace.workspaceId);
-      await this.recordRunWorkspace({
-        scheduleId: schedule.id,
-        runId,
-        workspaceId: workspace.workspaceId,
-        agentId: null,
-      });
-      const runConfig = { ...config, cwd: workspace.cwd };
-      const created = await this.createAgent({
-        kind: "mcp",
-        origin: { kind: "system" },
-        provider: formatScheduleProviderModel(runConfig),
-        config: buildScheduleAgentConfig(runConfig),
-        cwd: workspace.cwd,
-        workspaceId: workspace.workspaceId,
-        title: resolveScheduleAgentTitle(config, schedule.prompt),
-        labels: {
-          "paseo.schedule-id": schedule.id,
-          "paseo.schedule-run": runId,
-        },
-        mode: config.modeId,
-        thinking: config.thinkingOptionId,
-        unattended: true,
-        promptFailure: "return-error",
-        notifyOnFinish: false,
-      });
-      const agent = created.snapshot;
-      agentId = agent.id;
-      await this.recordRunWorkspace({
-        scheduleId: schedule.id,
-        runId,
-        workspaceId: workspace.workspaceId,
-        agentId,
-      });
-      if (created.initialPromptError) {
-        throw created.initialPromptError;
-      }
-      this.liveRuns.setAgent(schedule.id, runId, agent.id);
-      stopTrackingPermissions = this.trackRunPermissions(schedule, runId, agent.id);
-      stopRevealing = this.revealRunWhenNeeded(agent.id, reveal, () => {
+      const agentId = resumed
+        ? resumed.agentId
+        : await this.startRunAgent({ schedule, runId, config, background, run });
+      stopTrackingPermissions = this.trackRunPermissions(schedule, runId, agentId);
+      stopRevealing = this.revealRunWhenNeeded(agentId, reveal, () => {
         personJoined = true;
       });
-      const { result, waitResult } = await this.runUntilTurnEnds(agent.id, schedule.prompt);
-      if (result.canceled) {
-        throw new Error(`Scheduled agent ${agent.id} was canceled`);
+      const { waitResult, canceled, timelineText, finalText } = resumed
+        ? await this.waitForResumedTurn(agentId)
+        : await this.runUntilTurnEnds(agentId, schedule.prompt);
+      if (canceled) {
+        throw new Error(`Scheduled agent ${agentId} was canceled`);
       }
       const attention = await this.resolveFinishedRunAttention({
         schedule,
         runId,
-        agentId: agent.id,
-        workspaceId: workspace.workspaceId,
+        agentId,
+        workspaceId: run.workspaceId,
         waitResult,
       });
       // An agent whose turn ended with a prompt open stays, whatever plugins decide.
       keepWorkspace = attention !== null || waitResult.permission !== null || personJoined;
-      const timelineText = curateAgentActivity(result.timeline);
       return {
-        agentId: agent.id,
+        agentId,
         output: buildRunOutput({
           output: waitResult.lastMessage ?? null,
           timelineText,
-          finalText: result.finalText,
+          finalText,
         }),
         attention,
       };
     } catch (error) {
       // A failed run whose agent exists keeps its workspace, so you can see what went wrong.
-      keepWorkspace = agentId !== null;
+      keepWorkspace = run.agentId !== null;
+      // Only a turn that failed is held: one that finished during shutdown is recorded as usual.
+      if (this.isHeld(run.agentId)) {
+        held = true;
+        throw new ScheduleRunHeldError();
+      }
       throw error;
     } finally {
       stopRevealing();
       await stopTrackingPermissions();
-      if (keepWorkspace) await reveal();
+      // Shutdown closed an agent that will resume: its workspace stays as it is for the next start.
+      if (keepWorkspace && !held) await reveal();
       if (
-        workspace &&
+        run.workspaceId &&
         !keepWorkspace &&
-        shouldArchiveScheduleRunWorkspace({ agentId, archiveOnFinish: config.archiveOnFinish })
+        shouldArchiveScheduleRunWorkspace({
+          agentId: run.agentId,
+          archiveOnFinish: config.archiveOnFinish,
+        })
       ) {
         try {
-          await this.archiveWorkspace(workspace.workspaceId);
+          await this.archiveWorkspace(run.workspaceId);
         } catch (error) {
           this.logger.warn(
             {
               err: error,
-              agentId,
-              workspaceId: workspace.workspaceId,
+              agentId: run.agentId,
+              workspaceId: run.workspaceId,
               scheduleId: schedule.id,
               runId,
             },
@@ -1463,8 +1618,67 @@ export class ScheduleService {
     }
   }
 
+  /**
+   * Creates a run's workspace and agent, recording each in `run` as soon as it exists so a failure
+   * can clean it up. Returns the agent, ready for the schedule's prompt.
+   */
+  private async startRunAgent(params: {
+    schedule: StoredSchedule;
+    runId: string;
+    config: NewAgentConfig;
+    background: boolean;
+    run: RunResources;
+  }): Promise<string> {
+    const { schedule, runId, config, run } = params;
+    await this.assertNewAgentCwdDirectory(config.cwd);
+    const workspace = await this.createScheduleRunWorkspace(
+      config,
+      schedule.prompt,
+      params.background,
+    );
+    run.workspaceId = workspace.workspaceId;
+    await this.recordRunWorkspace({
+      scheduleId: schedule.id,
+      runId,
+      workspaceId: workspace.workspaceId,
+      agentId: null,
+    });
+    const runConfig = { ...config, cwd: workspace.cwd };
+    const created = await this.createAgent({
+      kind: "mcp",
+      origin: { kind: "system" },
+      provider: formatScheduleProviderModel(runConfig),
+      config: buildScheduleAgentConfig(runConfig),
+      cwd: workspace.cwd,
+      workspaceId: workspace.workspaceId,
+      title: resolveScheduleAgentTitle(config, schedule.prompt),
+      labels: {
+        "paseo.schedule-id": schedule.id,
+        "paseo.schedule-run": runId,
+      },
+      mode: config.modeId,
+      thinking: config.thinkingOptionId,
+      unattended: true,
+      promptFailure: "return-error",
+      notifyOnFinish: false,
+    });
+    const agentId = created.snapshot.id;
+    run.agentId = agentId;
+    await this.recordRunWorkspace({
+      scheduleId: schedule.id,
+      runId,
+      workspaceId: workspace.workspaceId,
+      agentId,
+    });
+    if (created.initialPromptError) {
+      throw created.initialPromptError;
+    }
+    this.liveRuns.setAgent(schedule.id, runId, agentId);
+    return agentId;
+  }
+
   private async createScheduleRunWorkspace(
-    config: Extract<ScheduleTarget, { type: "new-agent" }>["config"],
+    config: NewAgentConfig,
     prompt: string,
     background: boolean,
   ): Promise<PersistedWorkspaceRecord> {

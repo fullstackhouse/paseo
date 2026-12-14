@@ -309,6 +309,78 @@ test.each([false, true])(
   60000,
 );
 
+// FSH: the daemon's order (shutdown: capture, then the schedule service, then close; startup:
+// prepare, then the schedule service, then resume) keeps a cut-off scheduled run going.
+test.each([false, true])(
+  "a scheduled run cut off by a restart resumes with its agent and finishes (abrupt=%s)",
+  async (abrupt) => {
+    const root = await mkdtemp(path.join(tmpdir(), "schedule-resume-process-"));
+    const processes: ChildProcess[] = [];
+    let client: DaemonClient | undefined;
+    const resumes = async () =>
+      (await readFile(path.join(root, "all-prompts.jsonl"), "utf8"))
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line).prompt)
+        .filter((prompt) => prompt === "Resume working.");
+    try {
+      const first = await restartFixture(root, { resumeOnStartup: true });
+      processes.push(first.child);
+      client = new DaemonClient({ url: `ws://127.0.0.1:${first.port}/ws`, appVersion: "0.13.0" });
+      await client.connect();
+      const created = await client.scheduleCreate({
+        prompt: "HOLD_CHILD",
+        cadence: { type: "every", everyMs: 3_600_000 },
+        target: {
+          type: "new-agent",
+          config: { provider: "claude", cwd: first.cwd, modeId: "full-access", isolation: "local" },
+        },
+        runOnCreate: true,
+      });
+      const scheduleId = created.schedule!.id;
+      const firstRun = async (daemonClient: DaemonClient) =>
+        (await daemonClient.scheduleInspect({ id: scheduleId })).schedule?.runs[0];
+      await expect
+        .poll(async () => (await firstRun(client!))?.agentId, { timeout: 10000 })
+        .toBeTruthy();
+      const agentId = (await firstRun(client))!.agentId!;
+      await expect
+        .poll(
+          async () =>
+            (
+              await new AgentStorage(path.join(first.paseoHome, "agents"), createTestLogger()).get(
+                agentId,
+              )
+            )?.lastStatus,
+        )
+        .toBe("running");
+      await client.close();
+      client = undefined;
+      await stopFixture(first.child, abrupt);
+
+      const second = await restartFixture(root, { resumeOnStartup: true });
+      processes.push(second.child);
+      client = new DaemonClient({ url: `ws://127.0.0.1:${second.port}/ws`, appVersion: "0.13.0" });
+      await client.connect();
+      await expect.poll(resumes, { timeout: 15000 }).toHaveLength(1);
+      await expect
+        .poll(async () => (await firstRun(client!))?.status, { timeout: 10000 })
+        .toBe("succeeded");
+      expect(await firstRun(client)).toMatchObject({ agentId, error: null });
+    } catch (error) {
+      console.error(
+        await readFile(path.join(root, "fixture.log"), "utf8").catch(() => "No fixture log"),
+      );
+      throw error;
+    } finally {
+      await client?.close();
+      for (const child of processes.toReversed()) await stopFixture(child, true);
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+  60000,
+);
+
 test("a provider that is slow to reopen does not hold daemon startup", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "resume-background-process-"));
   const processes: ChildProcess[] = [];
