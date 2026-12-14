@@ -22,7 +22,8 @@ const cleanupPaths: string[] = [];
 
 afterEach(() => {
   for (const target of cleanupPaths.splice(0)) {
-    rmSync(target, { recursive: true, force: true });
+    // FSH's background worktree removal can still hold the repository on Windows.
+    rmSync(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
