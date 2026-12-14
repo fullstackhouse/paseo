@@ -8,6 +8,7 @@ import { AgentManager } from "../agent/agent-manager.js";
 import { AgentStorage } from "../agent/agent-storage.js";
 import { createAgentCommand } from "../agent/create-agent/create.js";
 import { startAgentRun } from "../agent/agent-prompt.js";
+import { ensureAgentLoaded } from "../agent/agent-loading.js";
 import { archiveAgentCommand, cancelAgentRunCommand } from "../agent/lifecycle-command.js";
 import { createTestAgentMessages } from "../test-utils/agent-messages.js";
 import type {
@@ -117,6 +118,7 @@ type TestScheduleServiceOptions = Omit<
   | "createPaseoWorktreeWorkspace"
   | "archiveWorkspace"
   | "revealWorkspace"
+  | "waitForResume"
 > & {
   agentManager: AgentManager;
   providerSnapshotManager: Pick<ProviderSnapshotManager, "resolveCreateConfig">;
@@ -125,6 +127,7 @@ type TestScheduleServiceOptions = Omit<
   createPaseoWorktreeWorkspace?: ScheduleServiceOptions["createPaseoWorktreeWorkspace"];
   archiveWorkspace?: ScheduleServiceOptions["archiveWorkspace"];
   revealWorkspace?: ScheduleServiceOptions["revealWorkspace"];
+  waitForResume?: ScheduleServiceOptions["waitForResume"];
 };
 
 function createScheduleService(options: TestScheduleServiceOptions): ScheduleService {
@@ -225,6 +228,7 @@ function createScheduleService(options: TestScheduleServiceOptions): ScheduleSer
         };
       }),
     archiveWorkspace: options.archiveWorkspace ?? archiveDefaultWorkspace,
+    waitForResume: options.waitForResume ?? (async () => {}),
     revealWorkspace:
       options.revealWorkspace ??
       (async (workspaceId) => {
@@ -2099,6 +2103,137 @@ describe("ScheduleService", () => {
       };
       expect((await restarted.inspect(t.id)).runs).toMatchObject([interrupted, interrupted]);
       expect(archived).toEqual([]);
+    });
+  });
+
+  describe("a run a daemon restart cut off", () => {
+    /** Starts a run, then stops its daemon the way shutdown recovery does mid-turn. */
+    async function interruptRun() {
+      const client = new PromptingScheduleClient();
+      const manager = new AgentManager({
+        logger: createTestLogger(),
+        clients: { claude: client },
+        registry: agentStorage,
+      });
+      const service = createScheduleService({
+        paseoHome: tempDir,
+        logger: createTestLogger(),
+        agentManager: manager,
+        agentStorage,
+        providerSnapshotManager: NO_UNATTENDED_SCHEDULE_POLICY,
+        archiveWorkspace: async () => {},
+        now: () => now,
+      });
+      const { id } = await service.create({
+        prompt: "keep CI green",
+        cadence: { type: "every", everyMs: 60_000 },
+        target: {
+          type: "new-agent",
+          config: { provider: "claude", model: "test-model", cwd: tempDir },
+        },
+      });
+      // The run never ends in this daemon: the restart cuts it off mid-turn.
+      void service.tick();
+      await client.turn(0);
+      const run = await vi.waitFor(
+        async () => {
+          const [started] = (await service.inspect(id)).runs;
+          if (!started?.agentId || !started.workspaceId) throw new Error("No agent yet");
+          return started;
+        },
+        { timeout: RUN_START_TIMEOUT_MS },
+      );
+      await service.stop();
+      await agentStorage.flush();
+      const record = await agentStorage.get(run.agentId!);
+      await agentStorage.upsert({ ...record!, lastStatus: "closed", resumeOnStartup: true });
+      return { id, runId: run.id, agentId: run.agentId!, workspaceId: run.workspaceId! };
+    }
+
+    /** The restarted daemon; `sendResume` plays restart recovery sending the resume prompt. */
+    function restartDaemon() {
+      const client = new PromptingScheduleClient();
+      const manager = new AgentManager({
+        logger: createTestLogger(),
+        clients: { claude: client },
+        registry: agentStorage,
+      });
+      let sendResume!: () => void;
+      const resumeSent = new Promise<void>((resolve) => {
+        sendResume = resolve;
+      });
+      const archived: string[] = [];
+      const revealed: string[] = [];
+      const service = createScheduleService({
+        paseoHome: tempDir,
+        logger: createTestLogger(),
+        agentManager: manager,
+        agentStorage,
+        providerSnapshotManager: NO_UNATTENDED_SCHEDULE_POLICY,
+        waitForResume: () => resumeSent,
+        archiveWorkspace: async (workspaceId) => {
+          archived.push(workspaceId);
+        },
+        revealWorkspace: async (workspaceId) => {
+          revealed.push(workspaceId);
+        },
+        now: () => now,
+      });
+      return { client, manager, service, sendResume, archived, revealed };
+    }
+
+    function waitForFirstRun(service: ScheduleService, scheduleId: string, expected: object) {
+      return vi.waitFor(
+        async () => expect((await service.inspect(scheduleId)).runs[0]).toMatchObject(expected),
+        { timeout: RUN_START_TIMEOUT_MS },
+      );
+    }
+
+    test("resumes with its agent and finishes when the resumed turn ends", async () => {
+      const run = await interruptRun();
+      const daemon = restartDaemon();
+      now = new Date("2026-01-01T00:00:30.000Z");
+      await daemon.service.start();
+
+      const [kept] = (await daemon.service.inspect(run.id)).runs;
+      expect(kept).toMatchObject({ id: run.runId, status: "running", endedAt: null, error: null });
+      expect(daemon.archived).toEqual([]);
+
+      await ensureAgentLoaded(run.agentId, {
+        agentManager: daemon.manager,
+        agentStorage,
+        logger: createTestLogger(),
+      });
+      await startAgentRun(daemon.manager, run.agentId, "Resume working.", createTestLogger(), {
+        runOptions: { origin: { kind: "system" } },
+      });
+      daemon.sendResume();
+      now = new Date("2026-01-01T00:00:50.000Z");
+      (await daemon.client.turn(0)).complete("CI is green");
+
+      await waitForFirstRun(daemon.service, run.id, {
+        status: "succeeded",
+        endedAt: "2026-01-01T00:00:50.000Z",
+        output: "CI is green",
+        attention: null,
+      });
+      expect(daemon.archived).toEqual([run.workspaceId]);
+      await daemon.service.stop();
+    });
+
+    test("fails and keeps its workspace when the resume never starts", async () => {
+      const run = await interruptRun();
+      const daemon = restartDaemon();
+      await daemon.service.start();
+      daemon.sendResume();
+
+      await waitForFirstRun(daemon.service, run.id, {
+        status: "failed",
+        error: "Daemon restarted before the scheduled run completed",
+      });
+      expect(daemon.archived).toEqual([]);
+      expect(daemon.revealed).toEqual([run.workspaceId]);
+      await daemon.service.stop();
     });
   });
 
