@@ -4,7 +4,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { within } from "@testing-library/dom";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ActionRegistryProvider } from "@/actions";
 import { ToastApiProvider } from "@/contexts/toast-context";
+import { createCoreRegistries } from "@/core-actions";
 import type { ToastApi } from "@/components/toast-host";
 import type { PrPaneActivity, PrPaneData } from "./data";
 import { PullRequestPaneView } from "./view";
@@ -79,15 +81,18 @@ function mountView(focusUrl: string | undefined) {
   container.style.flexDirection = "column";
   document.body.appendChild(container);
   root = createRoot(container);
+  const core = createCoreRegistries();
   act(() =>
     root?.render(
-      <SafeAreaInsetsContext.Provider value={NO_INSETS}>
-        <QueryClientProvider client={new QueryClient()}>
-          <ToastApiProvider api={silentToasts}>
-            <PullRequestPaneView data={pullRequest()} focusUrl={focusUrl} />
-          </ToastApiProvider>
-        </QueryClientProvider>
-      </SafeAreaInsetsContext.Provider>,
+      <ActionRegistryProvider actions={core.actions} scopes={core.scopes}>
+        <SafeAreaInsetsContext.Provider value={NO_INSETS}>
+          <QueryClientProvider client={new QueryClient()}>
+            <ToastApiProvider api={silentToasts}>
+              <PullRequestPaneView data={pullRequest()} focusUrl={focusUrl} />
+            </ToastApiProvider>
+          </QueryClientProvider>
+        </SafeAreaInsetsContext.Provider>
+      </ActionRegistryProvider>,
     ),
   );
   const pane = container.querySelector<HTMLElement>('[data-testid="pr-pane"]');
