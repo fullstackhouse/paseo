@@ -261,7 +261,12 @@ export async function runBrowserFocusIsolationRegression({
       .getByTestId(`workspace-tab-browser_${browserId}`)
       .first()
       .click({ timeout: timeoutMs });
-    const visiblePaneRows = browserDeck.getByTestId("workspace-tabs-row").filter({ visible: true });
+    // FSH (#147): the Explorer sidebar has a tab row of its own; count the work panes' rows only.
+    const visiblePaneRows = browserDeck
+      .locator(
+        '[data-testid="workspace-tabs-row"]:not([data-testid="workspace-explorer-sidebar"] *)',
+      )
+      .filter({ visible: true });
     if ((await visiblePaneRows.count()) < 2) {
       await page.getByTestId("sidebar-search").click();
       await page.getByTestId("command-center-input").fill("Split pane right");

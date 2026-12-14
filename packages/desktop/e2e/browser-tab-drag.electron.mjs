@@ -185,7 +185,12 @@ export async function runBrowserTabDragRegression({
     ).toEqual([]);
 
     await page.mouse.up();
-    const rails = deck.getByTestId("workspace-tabs-row").filter({ visible: true });
+    // FSH (#147): the Explorer sidebar has a tab row of its own; take the work panes' rows only.
+    const rails = deck
+      .locator(
+        '[data-testid="workspace-tabs-row"]:not([data-testid="workspace-explorer-sidebar"] *)',
+      )
+      .filter({ visible: true });
     await expect(rails).toHaveCount(2);
     await expect(rails.last().getByTestId(`workspace-tab-agent_${agentId}`)).toBeVisible();
     await expectBrowserTakesPointer(page, browserId);
