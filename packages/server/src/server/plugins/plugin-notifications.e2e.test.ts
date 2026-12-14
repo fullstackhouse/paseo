@@ -56,6 +56,38 @@ export default function contribute(server: PluginServerContext) {
   return dir;
 }
 
+// COMPAT(pluginNotificationsApi): FSH plugins call paseo.notifications.send; remove once they use server.notifications
+async function writeLegacyNotificationPlugin(pluginId: string): Promise<string> {
+  const dir = await mkdtemp(path.join(tmpdir(), `paseo-${pluginId}-`));
+  roots.push(dir);
+  await writeFile(
+    path.join(dir, "paseo-plugin.json"),
+    JSON.stringify({
+      id: pluginId,
+      requirements: { paseo: `>=${resolveDaemonVersion(import.meta.url)}` },
+    }),
+  );
+  await writeFile(
+    path.join(dir, "index.server.ts"),
+    `import { defineRpc } from "@getpaseo/plugin";
+import type { PluginServerContext } from "@getpaseo/plugin/server";
+import { z } from "zod";
+
+type LegacyNotifier = { notifications: { send(input: unknown): Promise<unknown> } };
+
+const sendRpc = defineRpc({ name: "notify", input: z.unknown(), output: z.unknown() });
+
+export default function contribute(server: PluginServerContext) {
+  server.handle(sendRpc, async (input, { paseo }) => {
+    return await (paseo as unknown as LegacyNotifier).notifications.send(input);
+  });
+  return () => undefined;
+}
+`,
+  );
+  return dir;
+}
+
 describe("plugin notifications E2E", () => {
   test("delivers in-app plugin.notification when client is present, suppresses when focused on target agent, and enforces dedup, rate limit, and 1024-byte data limit", async () => {
     const home = await mkdtemp(path.join(tmpdir(), "paseo-plugin-notif-home-"));
@@ -219,6 +251,74 @@ describe("plugin notifications E2E", () => {
         }),
       ).resolves.toMatchObject({ status: "sent" });
       await expect.poll(() => received.length).toBe(11);
+
+      await feed.release();
+    } finally {
+      await client.close().catch(() => undefined);
+      await daemon.close();
+    }
+  }, 60_000);
+
+  test("sends FSH plugins' paseo.notifications.send through server.notifications", async () => {
+    const daemon = await createTestPaseoDaemon();
+    const client = new DaemonClient({
+      url: `ws://127.0.0.1:${daemon.port}/ws`,
+      appVersion: "0.18.0",
+    });
+
+    try {
+      await client.connect();
+      await client.patchDaemonConfig({ pluginsEnabled: true });
+      await client.installDirectoryPlugin(await writeLegacyNotificationPlugin("legacy-alerts"));
+
+      const received: Array<
+        Extract<SessionOutboundMessage, { type: "plugin.notification" }>["payload"]
+      > = [];
+      const feed = client.observeEvents(["plugin.notification"], { notifications: true });
+      feed.subscribe({
+        snapshot: () => undefined,
+        update: (message) => {
+          if (message.type === "plugin.notification") received.push(message.payload);
+        },
+      });
+      await feed.ready;
+      client.sendHeartbeat({
+        deviceType: "web",
+        focusedAgentId: null,
+        lastActivityAt: new Date().toISOString(),
+        appVisible: true,
+      });
+
+      const review = {
+        title: "Review ready",
+        body: "Run r1 has a draft",
+        key: "review:r1",
+        open: { screen: "review", params: { runId: "r1" } },
+      };
+      await expect(client.invokePluginRpc("legacy-alerts", "notify", review)).resolves.toEqual({
+        delivered: true,
+      });
+      await expect.poll(() => received.length).toBe(1);
+      expect(received[0]).toMatchObject({
+        pluginId: "legacy-alerts",
+        title: "Review ready",
+        open: { type: "screen", screenId: "review", params: { runId: "r1" } },
+      });
+
+      await expect(client.invokePluginRpc("legacy-alerts", "notify", review)).resolves.toEqual({
+        delivered: false,
+        dropped: "duplicate",
+      });
+
+      await expect(
+        client.invokePluginRpc("legacy-alerts", "notify", {
+          title: "Secret needed",
+          body: "An agent asks for a secret",
+          open: { agentId: "agent-target" },
+        }),
+      ).resolves.toEqual({ delivered: true });
+      await expect.poll(() => received.length).toBe(2);
+      expect(received[1]).toMatchObject({ open: { type: "agent", agentId: "agent-target" } });
 
       await feed.release();
     } finally {
