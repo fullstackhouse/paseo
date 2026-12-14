@@ -1,6 +1,11 @@
 import type { ChildProcess, SpawnOptions } from "node:child_process";
 import { spawn as nodeSpawn } from "node:child_process";
-import { existsSync as nodeExistsSync, readdirSync as nodeReaddirSync } from "node:fs";
+import {
+  existsSync as nodeExistsSync,
+  readdirSync as nodeReaddirSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import { readFile } from "node:fs/promises";
 import os from "node:os";
 import path, { posix, win32 } from "node:path";
@@ -29,6 +34,7 @@ export interface EditorTargetRuntimeOptions {
   platform?: NodeJS.Platform;
   env?: NodeJS.ProcessEnv;
   pathExists?: (path: string) => boolean;
+  resolveRealPath?: (path: string) => { path: string; isDirectory: boolean } | null;
   readDirectory?: (path: string) => EditorTargetDirectoryEntry[];
   spawn?: (command: string, args: string[], options: SpawnOptions) => SpawnedProcess;
   openPath?: (path: string) => Promise<string>;
@@ -149,12 +155,22 @@ async function loadBundledIcon(fileName: string): Promise<EditorTargetIcon> {
   return { kind: "image", dataUrl: `data:image/png;base64,${bytes.toString("base64")}` };
 }
 
+function resolveRealLocalPath(targetPath: string): { path: string; isDirectory: boolean } | null {
+  try {
+    const realPath = realpathSync(targetPath);
+    return { path: realPath, isDirectory: statSync(realPath).isDirectory() };
+  } catch {
+    return null;
+  }
+}
+
 export function createEditorTargetRuntime(
   options: EditorTargetRuntimeOptions = {},
 ): EditorTargetRuntime {
   const platform = options.platform ?? process.platform;
   const env = options.env ?? process.env;
   const pathExists = options.pathExists ?? nodeExistsSync;
+  const resolveRealPath = options.resolveRealPath ?? resolveRealLocalPath;
   const listDirectory = options.readDirectory ?? readDirectory;
   const spawn = options.spawn ?? spawnProcess;
   const openPath = options.openPath ?? ((targetPath) => shell.openPath(targetPath));
@@ -177,6 +193,7 @@ export function createEditorTargetRuntime(
     platform,
     env,
     pathExists,
+    resolveRealPath,
     isAbsolutePath: (targetPath) => isAbsolutePath(targetPath, platform),
     listDirectory,
     expandHomePath: (targetPath) => expandHomePath(targetPath, homeDirectory),

@@ -45,6 +45,7 @@ class FakeEditorTargets implements EditorTargetRuntime {
   private readonly macApplications = new Set<string>();
   private readonly directories = new Map<string, EditorTargetDirectoryEntry[]>();
   private readonly directoryErrors = new Map<string, Error>();
+  private readonly links = new Map<string, string>();
 
   constructor(platform: NodeJS.Platform = "linux", env: NodeJS.ProcessEnv = {}) {
     this.platform = platform;
@@ -85,6 +86,17 @@ class FakeEditorTargets implements EditorTargetRuntime {
 
   pathExists(targetPath: string): boolean {
     return this.paths.has(targetPath);
+  }
+
+  resolveRealPath(targetPath: string): { path: string; isDirectory: boolean } | null {
+    const realPath = this.links.get(targetPath) ?? targetPath;
+    if (!this.paths.has(realPath)) return null;
+    return { path: realPath, isDirectory: this.directories.has(realPath) };
+  }
+
+  addLink(linkPath: string, targetPath: string): void {
+    this.paths.add(linkPath);
+    this.links.set(linkPath, targetPath);
   }
 
   expandHomePath(targetPath: string): string {
@@ -590,6 +602,43 @@ describe("editor target registry", () => {
 
     expect(runtime.openedPaths).toEqual(["/home/me/Downloads/report.csv"]);
     expect(runtime.revealedPaths).toEqual([]);
+  });
+
+  it("opens only documents, images, media and folders in the default app", async () => {
+    const runtime = new FakeEditorTargets();
+    runtime.addPath("/repo/report.html");
+    runtime.addPath("/repo/photo.PNG");
+    runtime.addDirectory("/repo/docs", []);
+    runtime.addPath("/repo/install.sh");
+    runtime.addPath("/repo/run.command");
+    runtime.addDirectory("/Applications/Tool.app", []);
+    runtime.addLink("/repo/notes.md", "/repo/install.sh");
+
+    await openInDefaultApp("/repo/report.html", runtime);
+    await openInDefaultApp("/repo/photo.PNG", runtime);
+    await openInDefaultApp("/repo/docs", runtime);
+    for (const refused of [
+      "/repo/install.sh",
+      "/repo/run.command",
+      "/Applications/Tool.app",
+      "/repo/notes.md",
+    ]) {
+      await expect(openInDefaultApp(refused, runtime)).rejects.toThrow(
+        "only opens documents, images, media and folders",
+      );
+    }
+
+    expect(runtime.openedPaths).toEqual(["/repo/report.html", "/repo/photo.PNG", "/repo/docs"]);
+  });
+
+  it("opens the file a symlink points at", async () => {
+    const runtime = new FakeEditorTargets();
+    runtime.addPath("/repo/docs/report.pdf");
+    runtime.addLink("/repo/latest.pdf", "/repo/docs/report.pdf");
+
+    await openInDefaultApp("/repo/latest.pdf", runtime);
+
+    expect(runtime.openedPaths).toEqual(["/repo/docs/report.pdf"]);
   });
 
   it("refuses to open a relative or missing path in the default app", async () => {
