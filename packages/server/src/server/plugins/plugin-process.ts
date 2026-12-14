@@ -50,6 +50,7 @@ import {
 } from "@getpaseo/plugin/server/provider";
 import { createPaseoApi, type PaseoApi } from "@getpaseo/client";
 import { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+import { withLegacyPluginNotifications } from "./legacy-plugin-notifications.js";
 import { createPluginDaemonTransportFactory } from "./daemon-transport.js";
 import { createPluginClientId } from "./plugin-session-identity.js";
 
@@ -603,7 +604,7 @@ export function createPluginWorker(options: {
       // loss is reported directly, so a 10 s ping would only wake both sides.
       livenessHeartbeat: false,
     });
-    paseo = createPaseoApi(daemonClient);
+    paseo = withLegacyPluginNotifications(createPaseoApi(daemonClient), notifications);
     await daemonClient.connect();
     settingsStore = message.settingsDirectory
       ? new PluginSettingsStore(message.settingsDirectory, (settingsId) =>
