@@ -428,13 +428,7 @@ export async function discover(
   for (const input of candidates) {
     const credentials = await resolveClaudeCredentials(input, lookup);
     if (!credentials) {
-      // FSH: a CLAUDE_CODE_OAUTH_TOKEN login, or the daemon's token file on the host, has no
-      // stored credentials to read.
-      const tokenAccount =
-        input.route.store === "env" ||
-        (input.route.store === "claude" && hasOAuthTokenFile(scope, lookup))
-          ? await envTokenAccount(scope, lookup)
-          : null;
+      const tokenAccount = await tokenAccountWithoutStoredLogin(input.route, scope, lookup);
       if (tokenAccount) accounts.push(tokenAccount);
       continue;
     }
@@ -546,6 +540,21 @@ async function envTokenAccount(
     provider: "claude",
     input: { route: { store: "env" } },
   };
+}
+
+/**
+ * FSH: a CLAUDE_CODE_OAUTH_TOKEN login, or the daemon's token file on the host, has no stored
+ * credentials to read.
+ */
+async function tokenAccountWithoutStoredLogin(
+  route: UsageInput["route"],
+  scope: UsageScope,
+  lookup: ClaudeCredentialLookup,
+): Promise<UsageAccount | null> {
+  if (route.store === "env" || (route.store === "claude" && hasOAuthTokenFile(scope, lookup))) {
+    return await envTokenAccount(scope, lookup);
+  }
+  return null;
 }
 
 function hasOAuthTokenFile(scope: UsageScope, lookup: ClaudeCredentialLookup): boolean {
