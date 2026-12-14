@@ -222,8 +222,9 @@ export function createRestartRecovery(deps: Dependencies) {
      * FSH fork: whether restart recovery resumes this agent, so a scheduled run on it can follow.
      * Until captureRunningAgents: true for the agents prepareStartup chose, each until its resume
      * was sent or abandoned (so false before prepareStartup and after resumePending settles it).
-     * From captureRunningAgents on: true for the agents it marked for the next start. A startup
-     * resume that hasn't settled doesn't count: it clears the agent's mark before sending.
+     * From captureRunningAgents on: true only for the agents it marked for the next start. A startup
+     * pick whose resume hadn't begun keeps its stored mark, so the next start resumes it, yet it is
+     * false here; its run still waits on that resume, so nothing ends it before exit.
      */
     willResume(agentId: string): boolean {
       return capturing ? resumingNextStart.has(agentId) : resuming.has(agentId);
