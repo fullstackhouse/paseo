@@ -359,7 +359,8 @@ function createRealOutcomeHarness(input: {
 
 afterEach(() => {
   for (const target of cleanupPaths.splice(0)) {
-    rmSync(target, { recursive: true, force: true });
+    // Windows can still hold a directory the background archive removal just released.
+    rmSync(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });
 
