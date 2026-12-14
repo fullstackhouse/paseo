@@ -307,10 +307,16 @@ Agents that already existed when a plugin was installed don't get its MCP tools.
 - **Specs**: FSH specs and design research go in `docs/specs/` as `SPEC-{NNN}-{YYYY-MM-DD}-{kebab-title}.md`
   (or a folder of that name), from `SPEC-000-template.md`. Take the next number from the index in
   `docs/specs/README.md` and add the row in the same commit. Upstream has no `docs/specs/`, so they stay `fsh`-only.
-- **Refresh**: rebase `fsh` onto the latest stable upstream release tag (`v*`, no prerelease), dropping patches upstream merged. Before dropping one as upstreamed, diff what it adds against upstream's version and search the [FSH plugins](#fsh-plugins) for callers of anything upstream left out (#69's `latestTurn()` and #122's plain error text were dropped this way, which would have broken Asks, Status and Limits). A Paseo schedule tries this every Sunday: a low-risk result lands on `fsh` by itself; anything else stays a draft PR for you to land. Keep the
+- **Refresh**: rebase `fsh` onto the latest stable upstream release tag (`v*`, no prerelease), dropping patches upstream merged. Before dropping one as upstreamed, diff what it adds against upstream's version and search the [FSH plugins](#fsh-plugins) for callers of anything upstream left out (#69's `latestTurn()` and #122's plain error text were dropped this way, which would have broken Asks, Status and Limits). Every refresh PR answers the owner's three questions in its body:
+  - **What do we lose?** Each FSH patch dropped or reworked, whether upstream's version covers it for users and for the FSH plugins, and any patch whose code is missing from the new head.
+  - **What did upstream add?** User-visible features, and behaviour upstream changed or removed, from the release notes of every release since the old base.
+  - **Is it safe?** New runtime dependencies and install scripts, new outbound services or telemetry and what data they receive, changes to auth, permissions, the relay or Electron's security settings, and dangerous new code. Any finding makes the run risky.
+
+  A Paseo schedule tries this every Sunday: a low-risk result lands on `fsh` by itself; anything else stays a draft PR for you to land. Keep the
   `fsh`-only commits (this file, the pointers at the top of
   `README.md` / `CLAUDE.md`, `.github/workflows/fsh-desktop.yml`, `.github/workflows/fsh-android.yml`, `.github/workflows/fsh-cli.yml`, `scripts/install-fsh.sh`,
   the `fsh` variant in `packages/app/app.config.js` and `plugins/with-fsh-release-signing.js`).
+
 - **Build**: every push to `fsh` (except edits to this file, `README.md` or `docs/fsh/`) builds the DMG, the Linux RPM and the Android APK
   and publishes a release for the desktop pair and one for Android (`fsh-*`, `fsh-android-*`). The desktop release
   waits for both: if one build fails, nothing ships, so macOS and Linux stay on the same commit. For a flaky build, use
