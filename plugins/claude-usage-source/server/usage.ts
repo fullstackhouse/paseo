@@ -9,7 +9,7 @@ import {
 import { execFile } from "node:child_process";
 import { existsSync, promises as fs } from "node:fs";
 import { homedir, userInfo } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { promisify } from "node:util";
 import { z } from "zod";
 import {
@@ -428,8 +428,13 @@ export async function discover(
   for (const input of candidates) {
     const credentials = await resolveClaudeCredentials(input, lookup);
     if (!credentials) {
-      // FSH: a CLAUDE_CODE_OAUTH_TOKEN login has no stored credentials to read.
-      const tokenAccount = input.route.store === "env" ? envTokenAccount(lookup) : null;
+      // FSH: a CLAUDE_CODE_OAUTH_TOKEN login, or the daemon's token file on the host, has no
+      // stored credentials to read.
+      const tokenAccount =
+        input.route.store === "env" ||
+        (input.route.store === "claude" && hasOAuthTokenFile(scope, lookup))
+          ? await envTokenAccount(scope, lookup)
+          : null;
       if (tokenAccount) accounts.push(tokenAccount);
       continue;
     }
@@ -516,6 +521,7 @@ async function discoverProfile({
 }
 
 const OAUTH_TOKEN_ENV = "CLAUDE_CODE_OAUTH_TOKEN";
+const OAUTH_TOKEN_FILE_ENV = "PASEO_CLAUDE_OAUTH_TOKEN_FILE";
 
 /**
  * The login Claude Code takes from CLAUDE_CODE_OAUTH_TOKEN when no stored login exists. A
@@ -523,9 +529,15 @@ const OAUTH_TOKEN_ENV = "CLAUDE_CODE_OAUTH_TOKEN";
  * refuse it: the account is named by a one-way fingerprint of the token, and its report is filled
  * by the readings agents observe. The token itself never leaves this function.
  */
-function envTokenAccount(lookup: ClaudeCredentialLookup): UsageAccount | null {
+async function envTokenAccount(
+  scope: UsageScope,
+  lookup: ClaudeCredentialLookup,
+): Promise<UsageAccount | null> {
   const env = lookup.env ?? process.env;
-  const token = env[OAUTH_TOKEN_ENV]?.trim();
+  // A daemon with a token file hands its agents that token, not the one it inherited (see
+  // docs/custom-providers.md). A session's env already holds the token its agent runs with.
+  const file = scope.kind === "global" ? env[OAUTH_TOKEN_FILE_ENV] : undefined;
+  const token = file ? await readOAuthTokenFile(file) : env[OAUTH_TOKEN_ENV]?.trim();
   if (!token) return null;
   return {
     key: hashAccountKey(`${OAUTH_TOKEN_ENV}:${token}`),
@@ -534,6 +546,23 @@ function envTokenAccount(lookup: ClaudeCredentialLookup): UsageAccount | null {
     provider: "claude",
     input: { route: { store: "env" } },
   };
+}
+
+function hasOAuthTokenFile(scope: UsageScope, lookup: ClaudeCredentialLookup): boolean {
+  return scope.kind === "global" && hasNonEmpty((lookup.env ?? process.env)[OAUTH_TOKEN_FILE_ENV]);
+}
+
+/** The token in the daemon's token file, read as the Claude provider reads it; null if invalid. */
+async function readOAuthTokenFile(file: string): Promise<string | null> {
+  if (!isAbsolute(file)) return null;
+  try {
+    const stat = await fs.stat(file);
+    if (!stat.isFile() || stat.size > 8192) return null;
+    const token = (await fs.readFile(file, "utf8")).trim();
+    return /^sk-ant-oat01-[A-Za-z0-9_-]+$/.test(token) ? token : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The Session and Weekly windows of a token login, blank until an agent observes them. */

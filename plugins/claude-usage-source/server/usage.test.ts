@@ -2345,6 +2345,60 @@ describe("Claude login from CLAUDE_CODE_OAUTH_TOKEN", () => {
     expect(calls).toEqual([]);
   });
 
+  it("finds the daemon's token file login on the host as the account its agents run under", async () => {
+    const home = emptyHome();
+    const file = join(home, "claude-token");
+    writeFileSync(file, `${TOKEN}\n`);
+    const { calls, api } = recordingFetch();
+    const host = await discover(
+      { kind: "global" },
+      globalLookup(home, {
+        PASEO_CLAUDE_OAUTH_TOKEN_FILE: file,
+        CLAUDE_CODE_OAUTH_TOKEN: `${TOKEN}-inherited`,
+      }),
+      api,
+    );
+    // An agent runs with the file's token in CLAUDE_CODE_OAUTH_TOKEN; the file var is inherited.
+    const session = await discover(
+      sessionScope(home, { PASEO_CLAUDE_OAUTH_TOKEN_FILE: file, CLAUDE_CODE_OAUTH_TOKEN: TOKEN }),
+      {},
+      api,
+    );
+    expect(host).toEqual([
+      expect.objectContaining({ label: "token", input: { route: { store: "env" } } }),
+    ]);
+    expect(host[0]?.key).toBe(session[0]?.key);
+    expect(JSON.stringify(host)).not.toContain(TOKEN);
+    expect(calls).toEqual([]);
+  });
+
+  it("finds the token file login on a host that inherited no token", async () => {
+    const home = emptyHome();
+    const file = join(home, "claude-token");
+    writeFileSync(file, `${TOKEN}\n`);
+    const host = await discover(
+      { kind: "global" },
+      globalLookup(home, { PASEO_CLAUDE_OAUTH_TOKEN_FILE: file }),
+    );
+    expect(host).toEqual([
+      expect.objectContaining({ label: "token", input: { route: { store: "env" } } }),
+    ]);
+  });
+
+  it("finds no token login when the token file is missing, relative or invalid", async () => {
+    const home = emptyHome();
+    const invalid = join(home, "invalid-token");
+    writeFileSync(invalid, "not a token");
+    for (const file of [join(home, "missing"), "relative-token", invalid]) {
+      expect(
+        await discover(
+          { kind: "global" },
+          globalLookup(home, { PASEO_CLAUDE_OAUTH_TOKEN_FILE: file }),
+        ),
+      ).toEqual([]);
+    }
+  });
+
   it("gives different tokens different accounts", async () => {
     const home = emptyHome();
     const [first] = await discover(
