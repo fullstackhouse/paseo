@@ -30,6 +30,18 @@ export class LiveScheduleRuns {
     if (runs?.size === 0) this.agentsBySchedule.delete(scheduleId);
   }
 
+  /** The run's agent, once it exists. */
+  agentOf(scheduleId: string, runId: string): string | null {
+    return this.agentsBySchedule.get(scheduleId)?.get(runId) ?? null;
+  }
+
+  /** Every live run's agent that exists. */
+  agentIds(): string[] {
+    return Array.from(this.agentsBySchedule.values()).flatMap((runs) =>
+      Array.from(runs.values()).filter((agentId) => agentId !== null),
+    );
+  }
+
   isLive(scheduleId: string, runId: string): boolean {
     return this.agentsBySchedule.get(scheduleId)?.has(runId) ?? false;
   }

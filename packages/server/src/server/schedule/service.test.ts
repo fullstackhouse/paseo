@@ -2107,21 +2107,28 @@ describe("ScheduleService", () => {
   });
 
   describe("a run a daemon restart cut off", () => {
-    /** Starts a run, then stops its daemon the way shutdown recovery does mid-turn. */
-    async function interruptRun() {
+    /** A daemon with one run mid-turn. */
+    async function startRun() {
       const client = new PromptingScheduleClient();
       const manager = new AgentManager({
         logger: createTestLogger(),
         clients: { claude: client },
         registry: agentStorage,
       });
+      const archived: string[] = [];
+      const revealed: string[] = [];
       const service = createScheduleService({
         paseoHome: tempDir,
         logger: createTestLogger(),
         agentManager: manager,
         agentStorage,
         providerSnapshotManager: NO_UNATTENDED_SCHEDULE_POLICY,
-        archiveWorkspace: async () => {},
+        archiveWorkspace: async (workspaceId) => {
+          archived.push(workspaceId);
+        },
+        revealWorkspace: async (workspaceId) => {
+          revealed.push(workspaceId);
+        },
         now: () => now,
       });
       const { id } = await service.create({
@@ -2132,8 +2139,7 @@ describe("ScheduleService", () => {
           config: { provider: "claude", model: "test-model", cwd: tempDir },
         },
       });
-      // The run never ends in this daemon: the restart cuts it off mid-turn.
-      void service.tick();
+      const ticked = service.tick();
       await client.turn(0);
       const run = await vi.waitFor(
         async () => {
@@ -2143,11 +2149,44 @@ describe("ScheduleService", () => {
         },
         { timeout: RUN_START_TIMEOUT_MS },
       );
-      await service.stop();
+      return {
+        service,
+        manager,
+        ticked,
+        archived,
+        revealed,
+        id,
+        runId: run.id,
+        agentId: run.agentId!,
+        workspaceId: run.workspaceId!,
+      };
+    }
+
+    /** What a crash leaves: the run still running, its agent marked for resume. */
+    async function interruptRun() {
+      const daemon = await startRun();
+      await daemon.service.stop();
       await agentStorage.flush();
-      const record = await agentStorage.get(run.agentId!);
+      const record = await agentStorage.get(daemon.agentId);
       await agentStorage.upsert({ ...record!, lastStatus: "closed", resumeOnStartup: true });
-      return { id, runId: run.id, agentId: run.agentId!, workspaceId: run.workspaceId! };
+      return daemon;
+    }
+
+    /**
+     * A clean shutdown, in the daemon's order: restart recovery marks the agent (or not, with
+     * resume off), the schedule service prepares, then the agents close.
+     */
+    async function shutDownCleanly(options: { resume: boolean }) {
+      const daemon = await startRun();
+      await agentStorage.flush();
+      const record = await agentStorage.get(daemon.agentId);
+      await agentStorage.upsert({ ...record!, resumeOnStartup: options.resume });
+      await daemon.service.prepareForShutdown();
+      await daemon.manager.closeAgent(daemon.agentId);
+      await daemon.ticked;
+      await daemon.service.stop();
+      await agentStorage.flush();
+      return daemon;
     }
 
     /** The restarted daemon; `sendResume` plays restart recovery sending the resume prompt. */
@@ -2218,6 +2257,45 @@ describe("ScheduleService", () => {
         attention: null,
       });
       expect(daemon.archived).toEqual([run.workspaceId]);
+      await daemon.service.stop();
+    });
+
+    test("stays running through a clean shutdown and resumes after it", async () => {
+      const run = await shutDownCleanly({ resume: true });
+      expect((await run.service.inspect(run.id)).runs[0]).toMatchObject({
+        status: "running",
+        endedAt: null,
+      });
+      expect(run.archived).toEqual([]);
+      expect(run.revealed).toEqual([]);
+
+      const daemon = restartDaemon();
+      await daemon.service.start();
+      await ensureAgentLoaded(run.agentId, {
+        agentManager: daemon.manager,
+        agentStorage,
+        logger: createTestLogger(),
+      });
+      await startAgentRun(daemon.manager, run.agentId, "Resume working.", createTestLogger(), {
+        runOptions: { origin: { kind: "system" } },
+      });
+      daemon.sendResume();
+      (await daemon.client.turn(0)).complete("CI is green");
+
+      await waitForFirstRun(daemon.service, run.id, { status: "succeeded", output: "CI is green" });
+      expect(daemon.archived).toEqual([run.workspaceId]);
+      await daemon.service.stop();
+    });
+
+    test("fails at a clean shutdown with resume off, and keeps its workspace", async () => {
+      const run = await shutDownCleanly({ resume: false });
+      expect((await run.service.inspect(run.id)).runs[0]).toMatchObject({ status: "failed" });
+      expect(run.archived).toEqual([]);
+
+      const daemon = restartDaemon();
+      await daemon.service.start();
+      expect((await daemon.service.inspect(run.id)).runs[0]).toMatchObject({ status: "failed" });
+      expect(daemon.archived).toEqual([]);
       await daemon.service.stop();
     });
 

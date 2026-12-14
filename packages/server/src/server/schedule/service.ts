@@ -366,6 +366,8 @@ export class ScheduleService {
   private readonly releaseCallers = new Map<string, () => void>();
   private readonly heartbeatStops = new Map<string, () => Promise<void>>();
   private recovering = false;
+  /** Agents whose runs a shutdown leaves running, for restart recovery to resume next start. */
+  private readonly heldAgents = new Set<string>();
   private tickTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(options: ScheduleServiceOptions) {
@@ -413,6 +415,22 @@ export class ScheduleService {
     }, SCHEDULE_TICK_INTERVAL_MS);
     (timer as unknown as { unref?: () => void }).unref?.();
     this.tickTimer = timer;
+  }
+
+  /**
+   * Call after restart recovery marked the agents it resumes, and before the agents close. Closing
+   * an agent ends its run's turn; a run whose agent will resume stays running, with its workspace,
+   * and the next start follows it. Other runs end as before.
+   */
+  async prepareForShutdown(): Promise<void> {
+    for (const agentId of this.liveRuns.agentIds()) {
+      const record = await this.agentStorage.get(agentId);
+      if (record?.resumeOnStartup && !record.archivedAt) this.heldAgents.add(agentId);
+    }
+  }
+
+  private isHeld(agentId: string | null): boolean {
+    return agentId !== null && this.heldAgents.has(agentId);
   }
 
   async stop(): Promise<void> {
@@ -1059,6 +1077,7 @@ export class ScheduleService {
     const { scheduleId, runId, manual } = params;
     try {
       const result = await params.execute();
+      if (this.isHeld(this.liveRuns.agentOf(scheduleId, runId))) return;
       await this.finishRun({
         scheduleId,
         runId,
@@ -1071,6 +1090,7 @@ export class ScheduleService {
         manual,
       });
     } catch (error) {
+      if (this.isHeld(this.liveRuns.agentOf(scheduleId, runId))) return;
       const message = error instanceof Error ? error.message : String(error);
       await this.finishRun({
         scheduleId,
@@ -1550,8 +1570,11 @@ export class ScheduleService {
     } finally {
       stopRevealing();
       await stopTrackingPermissions();
-      if (keepWorkspace) await reveal();
+      // Shutdown closed an agent that will resume: its workspace stays as it is for the next start.
+      const held = this.isHeld(run.agentId);
+      if (keepWorkspace && !held) await reveal();
       if (
+        !held &&
         run.workspaceId &&
         !keepWorkspace &&
         shouldArchiveScheduleRunWorkspace({

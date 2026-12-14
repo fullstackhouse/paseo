@@ -32,6 +32,15 @@ opens connections and resumes every candidate in the background. A provider that
 holds back only its own agent; a failed reopen is logged. Graceful shutdown records intent before
 closing runtimes.
 
+A scheduled run whose agent restart recovery resumes stays running across the restart, and ends when
+the resumed turn does. That depends on order, in `bootstrap.ts`. At shutdown,
+`captureRunningAgents` marks the agents first, then `scheduleService.prepareForShutdown()` holds
+those agents' runs, then the agents close; closing an agent ends its turn, which would otherwise
+fail the run. At startup, `prepareStartup` picks the agents first, then `scheduleService.start()`
+keeps their runs and fails the rest, then `resumePending` sends the prompts. A run whose agent isn't
+resumed fails as `Daemon restarted before the scheduled run completed`. Don't archive a resumed
+run's workspace at startup: recovery skips agents in archived workspaces.
+
 Background work can't wait for shutdown to be recorded. Under systemd's default
 `KillMode=control-group`, a crash or a SIGKILL, the provider process dies before the daemon
 runs its shutdown step (or that step never runs), so its work is already gone from memory. Each

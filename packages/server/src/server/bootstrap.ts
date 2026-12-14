@@ -2262,6 +2262,8 @@ export async function createPaseoDaemon(
     unsubscribeLimitResume();
     limitResume.close();
     await restartRecovery.captureRunningAgents();
+    // After the capture marks the agents restart recovery resumes, before they close.
+    await scheduleService.prepareForShutdown();
     await closeAllAgents(logger, agentManager);
     await withTimeout({
       promise: pluginRuntime.drainEvents(),
