@@ -1612,7 +1612,10 @@ async function runRegression({
   );
 
   // Close the launcher's only tab to undo this regression's right split.
-  const paneRails = originalDeck.getByTestId("workspace-tabs-row").filter({ visible: true });
+  // FSH (#147): the Explorer sidebar has a tab row of its own; take the work panes' rows only.
+  const paneRails = originalDeck
+    .locator('[data-testid="workspace-tabs-row"]:not([data-testid="workspace-explorer-sidebar"] *)')
+    .filter({ visible: true });
   await paneRails
     .last()
     .getByTestId(/^workspace-tab-tab_/)

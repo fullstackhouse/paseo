@@ -79,7 +79,8 @@ jobs:
 
   macos-arm64:
     needs: meta
-    runs-on: macos-15
+    # Upstream's release runner: electron-builder needs the actool of Xcode 26, which macos-15 lacks.
+    runs-on: macos-latest
     # Job-level, so PR events that skip this job (other labels) don't cancel a running build. A newer
     # push to a test branch replaces its build; `fsh` builds every commit.
     concurrency:
