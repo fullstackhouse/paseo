@@ -7,6 +7,16 @@ import { fetchUsage, discover } from "./usage.js";
 import { inputSchema, type UsageInput } from "../shared/input.js";
 import { hashAccountKey, type UsageReport } from "@getpaseo/plugin/server/usage";
 
+// Discovery falls back to process.env, and an agent running these tests under a token-file daemon
+// inherits that daemon's PASEO_CLAUDE_OAUTH_TOKEN_FILE, which would override every stored login.
+beforeEach(() => {
+  vi.stubEnv("PASEO_CLAUDE_OAUTH_TOKEN_FILE", undefined);
+  vi.stubEnv("CLAUDE_CODE_OAUTH_TOKEN", undefined);
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 function credentialInput(directory: string): UsageInput {
   return { route: { store: "claude", path: join(directory, ".credentials.json") } };
 }
@@ -1340,7 +1350,59 @@ describe("Claude login from CLAUDE_CODE_OAUTH_TOKEN", () => {
     expect(calls).toEqual([]);
   });
 
-  it("prefers a stored login over the token, exactly as before", async () => {
+  it("prefers the daemon's token file login over a leftover stored login", async () => {
+    const home = emptyHome();
+    writeClaudeCredentials(home, "fixture-file-login");
+    const file = join(home, "claude-token");
+    writeFileSync(file, TOKEN);
+    const { calls, api } = recordingFetch();
+    const keychainReads: string[] = [];
+    const keychain = {
+      platform: "darwin" as const,
+      readKeychainCredentials: async (service: string) => {
+        keychainReads.push(service);
+        return { claudeAiOauth: { accessToken: "fixture-keychain-login" } };
+      },
+    };
+    const account = {
+      key: expect.stringMatching(/^[a-f0-9]{64}$/),
+      label: "token",
+      harness: "Claude",
+      input: { route: { store: "env" } },
+    };
+    const host = await discover(
+      { kind: "global" },
+      { ...globalLookup(home, { PASEO_CLAUDE_OAUTH_TOKEN_FILE: file }), ...keychain },
+      api,
+    );
+    // An agent under that daemon inherits the file variable and runs with the file's token.
+    const session = await discover(
+      sessionScope(home, { PASEO_CLAUDE_OAUTH_TOKEN_FILE: file, CLAUDE_CODE_OAUTH_TOKEN: TOKEN }),
+      keychain,
+      api,
+    );
+    expect(host).toEqual([account]);
+    expect(session).toEqual([account]);
+    expect(session[0]?.key).toBe(host[0]?.key);
+    expect(keychainReads).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+
+  it("finds no Claude login under a token file daemon whose file is unusable", async () => {
+    const home = emptyHome();
+    writeClaudeCredentials(home, "fixture-file-login");
+    const { calls, api } = recordingFetch();
+    expect(
+      await discover(
+        { kind: "global" },
+        globalLookup(home, { PASEO_CLAUDE_OAUTH_TOKEN_FILE: join(home, "missing") }),
+        api,
+      ),
+    ).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+
+  it("prefers a stored login over the token without a token file, exactly as before", async () => {
     const home = emptyHome();
     writeClaudeCredentials(home, "fixture-file-login");
     const { calls, api } = recordingFetch();
