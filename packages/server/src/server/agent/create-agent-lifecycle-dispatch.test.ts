@@ -145,6 +145,7 @@ async function createUntrustedWorktreeFixture(slug: string, markerName: string) 
   return {
     dispatch,
     events,
+    repoDir,
     marker: path.join(repoDir, markerName),
     createdWorktree: { worktree, workspace },
     archived,
@@ -191,8 +192,15 @@ test("failed create cleanup skips teardown commands for an unapproved cross-repo
 });
 
 test("first-turn auto-archive skips teardown commands for an unapproved cross-repository checkout", async () => {
-  const { dispatch, events, marker, createdWorktree, archived, assertWorkspaceAutomationAllowed } =
-    await createUntrustedWorktreeFixture("auto-archive-untrusted", "auto-archive-teardown.log");
+  const {
+    dispatch,
+    events,
+    repoDir,
+    marker,
+    createdWorktree,
+    archived,
+    assertWorkspaceAutomationAllowed,
+  } = await createUntrustedWorktreeFixture("auto-archive-untrusted", "auto-archive-teardown.log");
   const agentId = "agent-auto-archive-untrusted";
 
   const registration = dispatch.registerAutoArchiveIfRequested({
@@ -211,7 +219,9 @@ test("first-turn auto-archive skips teardown commands for an unapproved cross-re
       );
       expect(archived.has(createdWorktree.workspace.workspaceId)).toBe(true);
       expect(existsSync(createdWorktree.worktree.worktreePath)).toBe(false);
-      // Windows can hold the directory busy for a while before it goes.
+      // Removal ends with `git worktree prune` in the repository; until it has run, Windows
+      // keeps the repository busy and the cleanup below fails with EBUSY.
+      expect(listedWorktrees(repoDir)).toBe(1);
     },
     { timeout: 15_000 },
   );
@@ -240,3 +250,11 @@ test("a checkout-pr target checks out the PR from its project", async () => {
     projectPath: "acme/app",
   });
 });
+
+function listedWorktrees(repoDir: string): number {
+  const listing = execFileSync("git", ["worktree", "list", "--porcelain"], {
+    cwd: repoDir,
+    encoding: "utf8",
+  });
+  return listing.split("\n").filter((line) => line.startsWith("worktree ")).length;
+}
