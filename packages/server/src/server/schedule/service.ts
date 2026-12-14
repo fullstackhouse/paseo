@@ -366,8 +366,6 @@ export class ScheduleService {
   private readonly releaseCallers = new Map<string, () => void>();
   private readonly heartbeatStops = new Map<string, () => Promise<void>>();
   private recovering = false;
-  // Set once shutdown starts closing agents: the turns that ends belong to the next start.
-  private shuttingDown = false;
   private tickTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(options: ScheduleServiceOptions) {
@@ -415,14 +413,6 @@ export class ScheduleService {
     }, SCHEDULE_TICK_INTERVAL_MS);
     (timer as unknown as { unref?: () => void }).unref?.();
     this.tickTimer = timer;
-  }
-
-  /**
-   * Call before shutdown closes the agents. Closing an agent ends its run's turn, and recording
-   * that would fail a run restart recovery resumes, so runs stay running for the next start.
-   */
-  prepareForShutdown(): void {
-    this.shuttingDown = true;
   }
 
   async stop(): Promise<void> {
@@ -1069,7 +1059,6 @@ export class ScheduleService {
     const { scheduleId, runId, manual } = params;
     try {
       const result = await params.execute();
-      if (this.shuttingDown) return;
       await this.finishRun({
         scheduleId,
         runId,
@@ -1082,7 +1071,6 @@ export class ScheduleService {
         manual,
       });
     } catch (error) {
-      if (this.shuttingDown) return;
       const message = error instanceof Error ? error.message : String(error);
       await this.finishRun({
         scheduleId,
@@ -1562,11 +1550,8 @@ export class ScheduleService {
     } finally {
       stopRevealing();
       await stopTrackingPermissions();
-      // Shutdown closed the agent mid-turn: the workspace stays as it is for the next start.
-      const settling = !this.shuttingDown;
-      if (settling && keepWorkspace) await reveal();
+      if (keepWorkspace) await reveal();
       if (
-        settling &&
         run.workspaceId &&
         !keepWorkspace &&
         shouldArchiveScheduleRunWorkspace({

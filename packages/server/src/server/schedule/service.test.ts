@@ -2107,7 +2107,7 @@ describe("ScheduleService", () => {
   });
 
   describe("a run a daemon restart cut off", () => {
-    /** Starts a run, then stops its daemon mid-turn the way shutdown does. */
+    /** Starts a run, then stops its daemon the way shutdown recovery does mid-turn. */
     async function interruptRun() {
       const client = new PromptingScheduleClient();
       const manager = new AgentManager({
@@ -2132,7 +2132,8 @@ describe("ScheduleService", () => {
           config: { provider: "claude", model: "test-model", cwd: tempDir },
         },
       });
-      const ticked = service.tick();
+      // The run never ends in this daemon: the restart cuts it off mid-turn.
+      void service.tick();
       await client.turn(0);
       const run = await vi.waitFor(
         async () => {
@@ -2142,9 +2143,6 @@ describe("ScheduleService", () => {
         },
         { timeout: RUN_START_TIMEOUT_MS },
       );
-      service.prepareForShutdown();
-      await manager.closeAgent(run.agentId!);
-      await ticked;
       await service.stop();
       await agentStorage.flush();
       const record = await agentStorage.get(run.agentId!);

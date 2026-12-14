@@ -2259,8 +2259,6 @@ export async function createPaseoDaemon(
     await finishSubscriptions.close();
     await wsServer?.agentMessages.close();
     agentManager.prepareForShutdown();
-    // Before agents close, so the scheduled runs they were in stay running for restart recovery.
-    scheduleService.prepareForShutdown();
     unsubscribeLimitResume();
     limitResume.close();
     await restartRecovery.captureRunningAgents();
