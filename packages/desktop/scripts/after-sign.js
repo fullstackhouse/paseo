@@ -15,5 +15,7 @@ exports.default = async function afterSign(context) {
 
   await smokePackagedDesktopApp({
     appPath: path.join(context.appOutDir, `${EXECUTABLE_NAME}.app`),
+    // The flag is checked only on builds that ask for it; FSH's self-signed builds turn it off.
+    hardenedRuntime: context.packager.platformSpecificBuildOptions?.hardenedRuntime !== false,
   });
 };
