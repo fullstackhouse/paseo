@@ -85,10 +85,24 @@ export async function agentsOfWorkspaces(
     if (!workspace || record.internal || (record.background && !workspace.background)) continue;
     agents.get(workspace.workspaceId)!.push(record);
   }
-  for (const list of agents.values()) {
-    list.sort((left, right) => lastUsedAt(right).localeCompare(lastUsedAt(left)));
+  for (const [workspaceId, list] of agents) {
+    const workspace = byId.get(workspaceId)!;
+    list.sort(
+      (left, right) =>
+        Number(closedByArchive(right, workspace)) - Number(closedByArchive(left, workspace)) ||
+        lastUsedAt(right).localeCompare(lastUsedAt(left)),
+    );
   }
   return agents;
+}
+
+/**
+ * FSH: the archive closed this chat, so restoring the workspace brings it back (restore reopens
+ * the agents stamped with the workspace's archive time). Opening an archived workspace lands on
+ * its leading chat, so a chat closed before the archive, which stays closed, never leads.
+ */
+function closedByArchive(agent: StoredAgentRecord, workspace: PersistedWorkspaceRecord): boolean {
+  return agent.archivedAt === workspace.archivedAt;
 }
 
 export function toArchivedWorkspacePayload(input: {
