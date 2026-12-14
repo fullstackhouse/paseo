@@ -34,6 +34,7 @@ test("bridge preserves tool failure messages and classifies invalid requests as 
     createPaseoWorktreeWorkspace: unused,
     archiveWorkspace: unused,
     revealWorkspace: unused,
+    waitForResume: unused,
     runner: async () => ({ agentId: null, output: "done" }),
   });
   const workspaceScripts = createWorkspaceScriptsService({

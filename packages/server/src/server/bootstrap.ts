@@ -1696,6 +1696,7 @@ async function assemblePaseoDaemon({
     revealWorkspace: async (workspaceId) => {
       await setWorkspaceBackground({ workspaceRegistry, agentManager }, workspaceId, false);
     },
+    waitForResume: restartRecovery.waitForResume,
     resolveRunAttention: async (input) => {
       const agent = agentManager.getAgent(input.agentId);
       if (!agent) return input.attention;
@@ -2455,6 +2456,8 @@ async function assemblePaseoDaemon({
       unsubscribeLimitResume();
       limitResume.close();
       await restartRecovery.captureRunningAgents();
+      // After the capture marks the agents restart recovery resumes, before they close.
+      await scheduleService.prepareForShutdown();
       await closeAllAgents(logger, agentManager);
       await withTimeout({
         promise: pluginRuntime.drainEvents(),
