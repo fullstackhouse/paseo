@@ -196,6 +196,21 @@ test("leads with the same chat whatever order its agents were archived in", asyn
   expect(workspaces[0].agents.map((agent) => agent.id)).toEqual([newerId]);
 });
 
+// FSH: opening an archived workspace lands on its leading chat, and restoring it must bring that
+// chat back. A chat closed before the archive stays closed through a restore, so it never leads
+// while one the archive closed is there.
+test("leads with a chat the archive closed, not one closed before it", async () => {
+  const workspace = await createWorkspace("Billing cleanup");
+  const restoredId = await addAgent(workspace, "Audit invoices");
+  const closedBeforeId = await addAgent(workspace, "Fix totals");
+  await ctx.client.archiveAgent(closedBeforeId);
+  await archive(workspace.id);
+
+  const { workspaces } = await ctx.client.listArchivedWorkspaces({ limit: 20 });
+
+  expect(workspaces[0].agents.map((agent) => agent.id)).toEqual([restoredId]);
+});
+
 test("a restored workspace leaves the list", async () => {
   const workspace = await createWorkspace("Billing cleanup");
   await archive(workspace.id);
