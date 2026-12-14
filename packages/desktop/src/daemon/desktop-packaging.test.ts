@@ -556,6 +556,17 @@ describe("desktop packaging", () => {
         }),
       ).toThrow(/Expected Hardened Runtime flag on Paseo Helper\.app/);
 
+      // FSH: a build that turns Hardened Runtime off (self-signed, no Team ID) skips only that check.
+      smoke.assertDarwinSigningAndLibraryValidation(appPath, {
+        platform: "darwin",
+        arch: "arm64",
+        log: () => {},
+        hardenedRuntime: false,
+        spawnSync: createFakeSpawn({
+          missingRuntimeFlagFor: join(appPath, "Contents", "Frameworks", "Paseo Helper.app"),
+        }),
+      });
+
       const badEntitlements = new Map(entitlementsByPath);
       badEntitlements.set(
         appPath,
