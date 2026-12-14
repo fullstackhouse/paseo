@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { copyFile, mkdir, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { type Page } from "@playwright/test";
 import { buildHostWorkspaceRoute } from "../../src/utils/host-routes";
@@ -66,11 +66,11 @@ test("changed images render before/after previews that follow rewrites", async (
   await expect(added.getByRole("img", { name: "Before" })).toHaveCount(0);
 
   await expect(modified.getByText("After · 2.1 KB")).toBeVisible();
-  await copyFile(
-    path.join(IMAGES, "android-icon-foreground.png"),
-    path.join(workspace.repoPath, "screens/home.png"),
-  );
-  await expect(modified.getByText("After · 18.1 KB")).toBeVisible({ timeout: 30_000 });
+  const rewrite = path.join(IMAGES, "android-icon-foreground.png");
+  await copyFile(rewrite, path.join(workspace.repoPath, "screens/home.png"));
+  // The label rounds the rewritten file's size to a tenth of a KB.
+  const rewrittenKb = ((await stat(rewrite)).size / 1024).toFixed(1);
+  await expect(modified.getByText(`After · ${rewrittenKb} KB`)).toBeVisible({ timeout: 30_000 });
   await expect(modified.getByRole("img", { name: "After" })).toBeVisible();
 });
 
