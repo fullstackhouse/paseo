@@ -2107,7 +2107,7 @@ describe("ScheduleService", () => {
   });
 
   describe("a run a daemon restart cut off", () => {
-    /** Starts a run, then stops its daemon the way shutdown recovery does mid-turn. */
+    /** Starts a run, then stops its daemon mid-turn the way shutdown does. */
     async function interruptRun() {
       const client = new PromptingScheduleClient();
       const manager = new AgentManager({
@@ -2132,8 +2132,7 @@ describe("ScheduleService", () => {
           config: { provider: "claude", model: "test-model", cwd: tempDir },
         },
       });
-      // The run never ends in this daemon: the restart cuts it off mid-turn.
-      void service.tick();
+      const ticked = service.tick();
       await client.turn(0);
       const run = await vi.waitFor(
         async () => {
@@ -2143,6 +2142,9 @@ describe("ScheduleService", () => {
         },
         { timeout: RUN_START_TIMEOUT_MS },
       );
+      service.prepareForShutdown();
+      await manager.closeAgent(run.agentId!);
+      await ticked;
       await service.stop();
       await agentStorage.flush();
       const record = await agentStorage.get(run.agentId!);
@@ -2218,6 +2220,35 @@ describe("ScheduleService", () => {
         attention: null,
       });
       expect(daemon.archived).toEqual([run.workspaceId]);
+      await daemon.service.stop();
+    });
+
+    test("fails and keeps its workspace when you stop the resumed turn", async () => {
+      const run = await interruptRun();
+      const daemon = restartDaemon();
+      await daemon.service.start();
+      await ensureAgentLoaded(run.agentId, {
+        agentManager: daemon.manager,
+        agentStorage,
+        logger: createTestLogger(),
+      });
+      await startAgentRun(daemon.manager, run.agentId, "Resume working.", createTestLogger(), {
+        runOptions: { origin: { kind: "system" } },
+      });
+      daemon.sendResume();
+      await daemon.client.turn(0);
+
+      await cancelAgentRunCommand(
+        { agentManager: daemon.manager, logger: createTestLogger() },
+        run.agentId,
+      );
+
+      await waitForFirstRun(daemon.service, run.id, {
+        status: "failed",
+        error: `Scheduled agent ${run.agentId} was canceled`,
+      });
+      expect(daemon.archived).toEqual([]);
+      expect(daemon.revealed).toEqual([run.workspaceId]);
       await daemon.service.stop();
     });
 
