@@ -2150,6 +2150,7 @@ describe("ScheduleService", () => {
         { timeout: RUN_START_TIMEOUT_MS },
       );
       return {
+        client,
         service,
         manager,
         ticked,
@@ -2297,6 +2298,55 @@ describe("ScheduleService", () => {
       expect((await daemon.service.inspect(run.id)).runs[0]).toMatchObject({ status: "failed" });
       expect(daemon.archived).toEqual([]);
       await daemon.service.stop();
+    });
+
+    test("finishes when its turn ends on its own during a clean shutdown", async () => {
+      const run = await startRun();
+      await agentStorage.flush();
+      const record = await agentStorage.get(run.agentId);
+      await agentStorage.upsert({ ...record!, resumeOnStartup: true });
+      await run.service.prepareForShutdown();
+      (await run.client.turn(0)).complete("CI is green");
+      await run.ticked;
+      await run.manager.closeAgent(run.agentId);
+      await run.service.stop();
+
+      expect((await run.service.inspect(run.id)).runs[0]).toMatchObject({
+        status: "succeeded",
+        output: "CI is green",
+      });
+      expect(run.archived).toEqual([run.workspaceId]);
+    });
+
+    test("stays running when a second clean shutdown cuts off the resumed turn", async () => {
+      const run = await interruptRun();
+      const daemon = restartDaemon();
+      await daemon.service.start();
+      await ensureAgentLoaded(run.agentId, {
+        agentManager: daemon.manager,
+        agentStorage,
+        logger: createTestLogger(),
+      });
+      await startAgentRun(daemon.manager, run.agentId, "Resume working.", createTestLogger(), {
+        runOptions: { origin: { kind: "system" } },
+      });
+      daemon.sendResume();
+      await daemon.client.turn(0);
+
+      await agentStorage.flush();
+      const record = await agentStorage.get(run.agentId);
+      await agentStorage.upsert({ ...record!, resumeOnStartup: true });
+      await daemon.service.prepareForShutdown();
+      await daemon.manager.closeAgent(run.agentId);
+      await daemon.service.stop();
+      await agentStorage.flush();
+
+      expect((await daemon.service.inspect(run.id)).runs[0]).toMatchObject({
+        status: "running",
+        endedAt: null,
+      });
+      expect(daemon.archived).toEqual([]);
+      expect(daemon.revealed).toEqual([]);
     });
 
     test("fails and keeps its workspace when you stop the resumed turn", async () => {

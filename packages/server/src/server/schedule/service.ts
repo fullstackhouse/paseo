@@ -52,6 +52,15 @@ class ScheduleRunArchivedError extends Error {
   }
 }
 
+// Shutdown closed the run's agent, which restart recovery resumes, so the run stays running for the
+// next start to follow.
+class ScheduleRunHeldError extends Error {
+  constructor() {
+    super("Held for restart recovery");
+    this.name = "ScheduleRunHeldError";
+  }
+}
+
 export class ScheduleNotFoundError extends Error {
   constructor(id: string) {
     super(`Schedule not found: ${id}`);
@@ -1077,7 +1086,6 @@ export class ScheduleService {
     const { scheduleId, runId, manual } = params;
     try {
       const result = await params.execute();
-      if (this.isHeld(this.liveRuns.agentOf(scheduleId, runId))) return;
       await this.finishRun({
         scheduleId,
         runId,
@@ -1090,7 +1098,7 @@ export class ScheduleService {
         manual,
       });
     } catch (error) {
-      if (this.isHeld(this.liveRuns.agentOf(scheduleId, runId))) return;
+      if (error instanceof ScheduleRunHeldError) return;
       const message = error instanceof Error ? error.message : String(error);
       await this.finishRun({
         scheduleId,
@@ -1364,6 +1372,10 @@ export class ScheduleService {
         throw new Error(INTERRUPTED_RUN_MESSAGE);
       }
       const waitResult = await this.waitForTurnEnd(agentId);
+      // Closing the agent, as a shutdown does, ends the wait without ending the turn.
+      if (waitResult.status === "closed") {
+        throw new Error(`Scheduled agent ${agentId} closed before its turn ended`);
+      }
       return {
         waitResult,
         canceled,
@@ -1531,6 +1543,7 @@ export class ScheduleService {
     };
     let stopRevealing = () => {};
     let personJoined = false;
+    let held = false;
     try {
       const agentId = resumed
         ? resumed.agentId
@@ -1566,15 +1579,18 @@ export class ScheduleService {
     } catch (error) {
       // A failed run whose agent exists keeps its workspace, so you can see what went wrong.
       keepWorkspace = run.agentId !== null;
+      // Only a turn that failed is held: one that finished during shutdown is recorded as usual.
+      if (this.isHeld(run.agentId)) {
+        held = true;
+        throw new ScheduleRunHeldError();
+      }
       throw error;
     } finally {
       stopRevealing();
       await stopTrackingPermissions();
       // Shutdown closed an agent that will resume: its workspace stays as it is for the next start.
-      const held = this.isHeld(run.agentId);
       if (keepWorkspace && !held) await reveal();
       if (
-        !held &&
         run.workspaceId &&
         !keepWorkspace &&
         shouldArchiveScheduleRunWorkspace({
