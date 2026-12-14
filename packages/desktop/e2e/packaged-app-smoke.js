@@ -1217,7 +1217,10 @@ async function stopCliDaemon({ appPath, env }) {
 
 async function expectPageDownKeepsWorkspaceAligned(page) {
   const composer = page.getByRole("textbox", { name: "Message agent..." });
-  const newTab = page.getByRole("button", { name: "New tab", exact: true });
+  // FSH (#147): the Explorer sidebar opens with a New tab button of its own; take the work pane's.
+  const newTab = page
+    .getByTestId("workspace-pane-main")
+    .getByRole("button", { name: "New tab", exact: true });
   await composer.fill("Keep the workspace in place");
   await composer.press("ArrowLeft");
   const before = await newTab.boundingBox();
