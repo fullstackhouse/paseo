@@ -6,7 +6,7 @@ temporary by design: every patch is meant to go upstream and then drop out of `f
 
 ## Patches on `fsh`
 
-- FSH-only: shared hosts can use a daemon-owned OAuth token file to refresh only a safe Claude session, preserving its conversation while unrelated agents keep running. Controllers gate on `features.claudeOAuthTokenFile`; see [rotating credentials](docs/custom-providers.md#rotating-claude-credentials-on-a-shared-host).
+- FSH-only: shared hosts can use a daemon-owned OAuth token file to refresh only a safe Claude session, preserving its conversation while unrelated agents keep running. Controllers gate on `features.claudeOAuthTokenFile`; see [rotating credentials](docs/custom-providers.md#rotating-claude-credentials-on-a-shared-host). The Claude usage source finds that file's login on the host, so the host's Claude (token) card fills in from its agents' readings
 
 - FSH-only (upstreamable, test-only): the project config responsiveness tests in `paseo-config-file.test.ts` allow 40 ms of main-thread work on Windows instead of 20 ms. Windows counts thread CPU time in ~15.6 ms ticks, so the measurement falls back to wall time there and charges runner descheduling; a 7,000-script read measured 22.9 ms on windows-latest
 - FSH-only (upstreamable, CI-only): `.github/ci-paths.yml` runs the server and built-in plugin tests when `packages/app/src/usage/**` changes. `plugins/codex-usage-source` tests import the app's usage pin resolver, so a change there could break them without the plugin tests running
