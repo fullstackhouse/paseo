@@ -110,6 +110,126 @@ test("opt-out consumes pending recovery and excludes archived, private, owned an
   }
 });
 
+// FSH: the schedule service follows a scheduled run through a restart by asking willResume.
+async function withAgents(
+  agents: ReadonlyArray<{ id: string; lastStatus: "running" | "idle"; archivedAt?: string }>,
+  body: (storage: AgentStorage) => Promise<void>,
+) {
+  const root = await mkdtemp(join(tmpdir(), "restart-recovery-"));
+  try {
+    const storage = new AgentStorage(root, createTestLogger());
+    for (const agent of agents) {
+      await storage.upsert(
+        parseStoredAgentRecord({
+          provider: "codex",
+          cwd: root,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          ...agent,
+        }),
+      );
+    }
+    await body(storage);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+test("willResume names the agents startup picked, each until its resume settles", async () => {
+  await withAgents(
+    [
+      { id: "working", lastStatus: "running" },
+      { id: "stuck", lastStatus: "running" },
+      { id: "idle", lastStatus: "idle" },
+      { id: "archived", lastStatus: "running", archivedAt: "today" },
+    ],
+    async (storage) => {
+      const recovery = createRestartRecovery({
+        storage,
+        settings: () => ({ enabled: true, prompt: "Resume working." }),
+        eligible: async () => true,
+        dispatch: async (id) => (id === "stuck" ? new Promise(() => {}) : undefined),
+        report: () => {},
+      });
+      expect(recovery.willResume("working")).toBe(false);
+
+      await recovery.prepareStartup();
+      expect(["working", "stuck", "idle", "archived"].map(recovery.willResume)).toEqual([
+        true,
+        true,
+        false,
+        false,
+      ]);
+
+      recovery.resumePending();
+      await recovery.waitForResume("working", new AbortController().signal);
+      expect(recovery.willResume("working")).toBe(false);
+      expect(recovery.willResume("stuck")).toBe(true);
+    },
+  );
+});
+
+test("willResume names the agents the shutdown capture marked for the next start", async () => {
+  await withAgents(
+    [
+      { id: "running", lastStatus: "running" },
+      { id: "idle", lastStatus: "idle" },
+      { id: "archived", lastStatus: "running", archivedAt: "today" },
+    ],
+    async (storage) => {
+      const recovery = createRestartRecovery({
+        storage,
+        settings: () => ({ enabled: true, prompt: "Resume working." }),
+        eligible: async () => true,
+        dispatch: async () => {},
+        report: () => {},
+      });
+      await recovery.captureRunningAgents();
+      expect(["running", "idle", "archived"].map(recovery.willResume)).toEqual([
+        true,
+        false,
+        false,
+      ]);
+    },
+  );
+});
+
+test("willResume names no agent with resume off", async () => {
+  await withAgents([{ id: "running", lastStatus: "running" }], async (storage) => {
+    const recovery = createRestartRecovery({
+      storage,
+      settings: () => ({ enabled: false, prompt: "Resume working." }),
+      eligible: async () => true,
+      dispatch: async () => {},
+      report: () => {},
+    });
+    await recovery.prepareStartup();
+    expect(recovery.willResume("running")).toBe(false);
+    // prepareStartup closed it; a turn started since makes it running again.
+    await storage.upsert({ ...(await storage.get("running"))!, lastStatus: "running" });
+    await recovery.captureRunningAgents();
+    expect(recovery.willResume("running")).toBe(false);
+  });
+});
+
+test("a startup resume still pending at shutdown is not resumed by the next start", async () => {
+  await withAgents([{ id: "stuck", lastStatus: "running" }], async (storage) => {
+    const recovery = createRestartRecovery({
+      storage,
+      settings: () => ({ enabled: true, prompt: "Resume working." }),
+      eligible: async () => true,
+      dispatch: () => new Promise(() => {}),
+      report: () => {},
+    });
+    await recovery.prepareStartup();
+    recovery.resumePending();
+    await vi.waitFor(async () => expect((await storage.get("stuck"))?.resumeOnStartup).toBe(false));
+
+    await recovery.captureRunningAgents();
+    expect(recovery.willResume("stuck")).toBe(false);
+  });
+});
+
 // FSH: limit-resume owns an agent waiting on a usage limit; resuming it here too would send twice.
 test("an idle agent waiting on a usage limit is left to limit-resume", async () => {
   const root = await mkdtemp(join(tmpdir(), "restart-recovery-"));

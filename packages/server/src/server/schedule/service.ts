@@ -337,6 +337,11 @@ export interface ScheduleServiceOptions {
   /** Settles once restart recovery sent this agent's resume prompt, or gave up on it. */
   waitForResume: (agentId: string, signal: AbortSignal) => Promise<void>;
   /**
+   * Whether restart recovery resumes this agent: at startup, one it chose; at shutdown, one it
+   * marked for the next start.
+   */
+  willResume: (agentId: string) => boolean;
+  /**
    * Lets plugins decide that a finished run needs a human (e.g. it left open asks). Runs once
    * per run that reached its agent; returns the attention to record, or null for none.
    */
@@ -362,6 +367,7 @@ export class ScheduleService {
   private readonly archiveWorkspace: (workspaceId: string) => Promise<void>;
   private readonly revealWorkspace: (workspaceId: string) => Promise<void>;
   private readonly waitForResume: (agentId: string, signal: AbortSignal) => Promise<void>;
+  private readonly willResume: (agentId: string) => boolean;
   private readonly resolveRunAttentionHook: (
     input: ScheduleRunFinishInput,
   ) => Promise<ScheduleRunAttentionInput | null>;
@@ -397,6 +403,7 @@ export class ScheduleService {
     this.archiveWorkspace = options.archiveWorkspace;
     this.revealWorkspace = options.revealWorkspace;
     this.waitForResume = options.waitForResume;
+    this.willResume = options.willResume;
     this.resolveRunAttentionHook =
       options.resolveRunAttention ?? (async (input) => input.attention);
     this.now = options.now ?? (() => new Date());
@@ -431,10 +438,9 @@ export class ScheduleService {
    * an agent ends its run's turn; a run whose agent will resume stays running, with its workspace,
    * and the next start follows it. Other runs end as before.
    */
-  async prepareForShutdown(): Promise<void> {
+  prepareForShutdown(): void {
     for (const agentId of this.liveRuns.agentIds()) {
-      const record = await this.agentStorage.get(agentId);
-      if (record?.resumeOnStartup && !record.archivedAt) this.heldAgents.add(agentId);
+      if (this.willResume(agentId)) this.heldAgents.add(agentId);
     }
   }
 
@@ -958,8 +964,10 @@ export class ScheduleService {
     run: ScheduleRun,
   ): Promise<ResumedRun | null> {
     if (schedule.target.type !== "new-agent" || !run.agentId || !run.workspaceId) return null;
+    if (!this.willResume(run.agentId)) return null;
+    // Startup reconciliation may have archived the agent with its missing workspace since.
     const record = await this.agentStorage.get(run.agentId);
-    if (!record?.resumeOnStartup || record.archivedAt) return null;
+    if (!record || record.archivedAt) return null;
     return {
       runId: run.id,
       agentId: run.agentId,

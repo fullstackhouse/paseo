@@ -33,11 +33,13 @@ holds back only its own agent; a failed reopen is logged. Graceful shutdown reco
 closing runtimes.
 
 A scheduled run whose agent restart recovery resumes stays running across the restart, and ends when
-the resumed turn does. That depends on order, in `bootstrap.ts`. At shutdown,
+the resumed turn does. The schedule service asks restart recovery's `willResume(agentId)`, which
+answers from recovery's last decision, so order matters in `bootstrap.ts`. At shutdown,
 `captureRunningAgents` marks the agents first, then `scheduleService.prepareForShutdown()` holds
 those agents' runs, then the agents close; closing an agent ends its turn, which would otherwise
 fail the run. At startup, `prepareStartup` picks the agents first, then `scheduleService.start()`
-keeps their runs and fails the rest, then `resumePending` sends the prompts. A run whose agent isn't
+keeps their runs and fails the rest, then `resumePending` sends the prompts; an agent drops out
+of `willResume` once its resume settles. A run whose agent isn't
 resumed fails: at shutdown when closing its agent ends its turn, otherwise at startup as `Daemon
 restarted before the scheduled run completed`. Don't archive a resumed
 run's workspace at startup: recovery skips agents in archived workspaces.
