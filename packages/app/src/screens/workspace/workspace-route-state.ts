@@ -141,10 +141,15 @@ export function resolveWorkspaceRouteState(input: {
 export function resolveArchivedPreviewAgentId(
   state: WorkspaceRouteState,
   pendingOpenTarget: WorkspaceTabTarget | null,
+  /** The agent previewed on the last render. */
+  previous: string | null = null,
 ): string | null {
-  if (pendingOpenTarget?.kind !== "agent") return null;
   if (state.kind !== "archived" && state.kind !== "recoveryUnavailable") return null;
-  return pendingOpenTarget.agentId;
+  if (pendingOpenTarget?.kind === "agent") return pendingOpenTarget.agentId;
+  // The restored workspace opens the agent's tab, which takes the pending target, before the
+  // unarchive finishes; the preview stays until then so its Unarchive button keeps its place.
+  if (state.kind === "archived" && state.recovery.phase === "unarchiving") return previous;
+  return null;
 }
 
 /**

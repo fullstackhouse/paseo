@@ -141,7 +141,7 @@ export async function expectCodexReportedWindows(page: Page, shape: "seven-day-o
     await fiveHour.click();
     await expect(fiveHour).toBeChecked();
     await expect(usageItem(page)).toHaveAccessibleName(
-      /Codex Weekly 60% used, runs out .+; Codex GPT-5.3-Codex-Spark · 5-hour 90% used, runs out /,
+      /Codex Weekly 60% used, runs out .+, Codex GPT-5.3-Codex-Spark · 5-hour 90% used, runs out /,
     );
   }
 }

@@ -2933,6 +2933,13 @@ function WorkspaceScreenContent({
 
   const containerStyle = useMemo(() => [styles.container, styles.containerWorkspaceBackground], []);
 
+  const previewAgentIdRef = useRef<string | null>(null);
+  const previewAgentId = resolveArchivedPreviewAgentId(
+    displayedWorkspaceRouteState,
+    pendingOpenTarget,
+    previewAgentIdRef.current,
+  );
+  previewAgentIdRef.current = previewAgentId;
   const workspaceScreenGate = renderWorkspaceGate({
     serverId: normalizedServerId,
     workspaceId: normalizedWorkspaceId,
@@ -2946,7 +2953,7 @@ function WorkspaceScreenContent({
       onRecreateWorkspace: workspaceRecovery.recreate,
       onRetryRecoveryInspection: workspaceRecovery.retryInspection,
     },
-    previewAgentId: resolveArchivedPreviewAgentId(displayedWorkspaceRouteState, pendingOpenTarget),
+    previewAgentId,
   });
   const gatedWorkspaceScreen = renderWorkspaceScreenGateShell({
     gate: workspaceScreenGate,

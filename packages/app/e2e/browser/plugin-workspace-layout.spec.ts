@@ -705,6 +705,9 @@ export default function contribute(client: PluginClientContext) {
 }
 `;
 
+// FSH (#190): the Explorer opens at 420px when the workspace keeps room for its tab row.
+const DEFAULT_EXPLORER_WIDTH = 420;
+
 async function expectExplorerWidth(page: Page, expected: number): Promise<void> {
   await expect
     .poll(async () => (await explorer(page).boundingBox())?.width)
@@ -750,7 +753,7 @@ test("plugin panel minWidth widens desktop Explorer non-destructively, respects 
       await openAgentRoute(page, workspace);
       await approveClientPluginsInUi(page, ["workspace-layout"]);
 
-      await test.step("workspace panel minWidth: 480 widens Explorer and restores 320px on Files", async () => {
+      await test.step("workspace panel minWidth: 480 widens Explorer and restores the default width on Files", async () => {
         await runCommand(page, "Open wide board");
         await expect(
           explorer(page).getByText("Wide workspace panel content", { exact: true }),
@@ -760,10 +763,10 @@ test("plugin panel minWidth widens desktop Explorer non-destructively, respects 
         await explorer(page)
           .getByRole("button", { name: "Browse workspace files", exact: true })
           .click();
-        await expectExplorerWidth(page, 320);
+        await expectExplorerWidth(page, DEFAULT_EXPLORER_WIDTH);
       });
 
-      await test.step("agent panel minWidth: 520 and file panel minWidth: 600 widen Explorer and restore 320px", async () => {
+      await test.step("agent panel minWidth: 520 and file panel minWidth: 600 widen Explorer and restore the default width", async () => {
         await runCommand(page, "Open wide review");
         await expect(
           explorer(page).getByText(`Wide agent panel ${workspace.agentId}`, { exact: true }),
@@ -773,7 +776,7 @@ test("plugin panel minWidth widens desktop Explorer non-destructively, respects 
         await explorer(page)
           .getByRole("button", { name: "Browse workspace files", exact: true })
           .click();
-        await expectExplorerWidth(page, 320);
+        await expectExplorerWidth(page, DEFAULT_EXPLORER_WIDTH);
 
         await runCommand(page, "Open wide spec");
         await page.getByRole("button", { name: "Use", exact: true }).click();
@@ -785,20 +788,20 @@ test("plugin panel minWidth widens desktop Explorer non-destructively, respects 
         await explorer(page)
           .getByRole("button", { name: "Browse workspace files", exact: true })
           .click();
-        await expectExplorerWidth(page, 320);
+        await expectExplorerWidth(page, DEFAULT_EXPLORER_WIDTH);
       });
 
       await test.step("live drag clamps at minWidth and preserves dragged wider width across tabs", async () => {
         await runCommand(page, "Open wide board");
         await expectExplorerWidth(page, 480);
 
-        // Drag narrower -> clamps at 480 and does not overwrite default 320 on Files.
+        // Drag narrower -> clamps at 480 and does not overwrite the default width on Files.
         await dragExplorerHandle(page, 120);
         await expectExplorerWidth(page, 480);
         await explorer(page)
           .getByRole("button", { name: "Browse workspace files", exact: true })
           .click();
-        await expectExplorerWidth(page, 320);
+        await expectExplorerWidth(page, DEFAULT_EXPLORER_WIDTH);
 
         // Drag wider to 560 -> persists 560 across Files, and minWidth: 600 still widens to 600.
         await runCommand(page, "Open wide board");
