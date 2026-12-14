@@ -6,9 +6,11 @@ import { Text, View } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PullRequestPanelActivity, PullRequestPanelData } from "@getpaseo/plugin/client/ui";
+import { ActionRegistryProvider } from "@/actions";
 import * as SheetScope from "@/components/ui/bottom-sheet-scope";
 import * as HostScrollView from "@/components/ui/scroll-view";
 import { ToastApiProvider } from "@/contexts/toast-context";
+import { createCoreRegistries } from "@/core-actions";
 import type { ToastApi } from "@/components/toast-host";
 import { PullRequestPanel } from "./pull-request";
 import { ScrollView } from "./scroll-view";
@@ -76,26 +78,29 @@ function mountScreen(focusUrl: string) {
   container.style.flexDirection = "column";
   document.body.appendChild(container);
   root = createRoot(container);
+  const core = createCoreRegistries();
   act(() =>
     root?.render(
-      <SafeAreaInsetsContext.Provider value={NO_INSETS}>
-        <QueryClientProvider client={new QueryClient()}>
-          <ToastApiProvider api={silentToasts}>
-            <ScrollView stickyHeaderIndices={[1]}>
-              <Text>Screen title</Text>
-              <View testID="tabs" style={TABS_STYLE}>
-                <Text>Tabs</Text>
-              </View>
-              <PullRequestPanel
-                data={data}
-                scrollable={false}
-                showHeader={false}
-                focusUrl={focusUrl}
-              />
-            </ScrollView>
-          </ToastApiProvider>
-        </QueryClientProvider>
-      </SafeAreaInsetsContext.Provider>,
+      <ActionRegistryProvider actions={core.actions} scopes={core.scopes}>
+        <SafeAreaInsetsContext.Provider value={NO_INSETS}>
+          <QueryClientProvider client={new QueryClient()}>
+            <ToastApiProvider api={silentToasts}>
+              <ScrollView stickyHeaderIndices={[1]}>
+                <Text>Screen title</Text>
+                <View testID="tabs" style={TABS_STYLE}>
+                  <Text>Tabs</Text>
+                </View>
+                <PullRequestPanel
+                  data={data}
+                  scrollable={false}
+                  showHeader={false}
+                  focusUrl={focusUrl}
+                />
+              </ScrollView>
+            </ToastApiProvider>
+          </QueryClientProvider>
+        </SafeAreaInsetsContext.Provider>
+      </ActionRegistryProvider>,
     ),
   );
   return container;
