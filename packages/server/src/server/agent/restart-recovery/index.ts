@@ -37,6 +37,8 @@ export function describeInterruptedWork(prompt: string, work: readonly string[])
 export function createRestartRecovery(deps: Dependencies) {
   // Candidates are chosen at startup; each settles once its resume was sent or abandoned.
   const resuming = new Map<string, { promise: Promise<void>; resolve(): void }>();
+  // FSH fork: agents captureRunningAgents marked for the next start.
+  const resumingNextStart = new Set<string>();
   // FSH fork: per agent, when each saved label stopped being live, and the timer for the earliest.
   const missingSince = new Map<string, Map<string, number>>();
   const removals = new Map<string, ReturnType<typeof setTimeout>>();
@@ -192,7 +194,7 @@ export function createRestartRecovery(deps: Dependencies) {
             liveWork: undefined,
             interruptedWork: union(record.interruptedWork ?? [], work),
           });
-        else if ((working || work.length > 0) && (await eligible({ ...record, limitWait })))
+        else if ((working || work.length > 0) && (await eligible({ ...record, limitWait }))) {
           await deps.storage.upsert({
             ...record,
             liveWork: undefined,
@@ -201,6 +203,8 @@ export function createRestartRecovery(deps: Dependencies) {
             ...(work.length > 0 ? { interruptedWork: work } : {}),
             ...(enabled ? {} : { interruptedAt }),
           });
+          if (enabled) resumingNextStart.add(record.id);
+        }
       }
     },
     /** Resume every candidate in the background; a slow provider holds back only its agent. */
@@ -213,6 +217,16 @@ export function createRestartRecovery(deps: Dependencies) {
             settled.resolve();
           });
       }
+    },
+    /**
+     * FSH fork: whether restart recovery resumes this agent, so a scheduled run on it can follow.
+     * Until captureRunningAgents: true for the agents prepareStartup chose, each until its resume
+     * was sent or abandoned (so false before prepareStartup and after resumePending settles it).
+     * From captureRunningAgents on: true for the agents it marked for the next start. A startup
+     * resume that hasn't settled doesn't count: it clears the agent's mark before sending.
+     */
+    willResume(agentId: string): boolean {
+      return capturing ? resumingNextStart.has(agentId) : resuming.has(agentId);
     },
     /** Wait until this agent's resume was sent or abandoned. Others return at once. */
     async waitForResume(agentId: string, signal: AbortSignal) {

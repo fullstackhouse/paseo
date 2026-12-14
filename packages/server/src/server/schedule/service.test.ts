@@ -119,6 +119,7 @@ type TestScheduleServiceOptions = Omit<
   | "archiveWorkspace"
   | "revealWorkspace"
   | "waitForResume"
+  | "willResume"
 > & {
   agentManager: AgentManager;
   providerSnapshotManager: Pick<ProviderSnapshotManager, "resolveCreateConfig">;
@@ -128,6 +129,7 @@ type TestScheduleServiceOptions = Omit<
   archiveWorkspace?: ScheduleServiceOptions["archiveWorkspace"];
   revealWorkspace?: ScheduleServiceOptions["revealWorkspace"];
   waitForResume?: ScheduleServiceOptions["waitForResume"];
+  willResume?: ScheduleServiceOptions["willResume"];
 };
 
 function createScheduleService(options: TestScheduleServiceOptions): ScheduleService {
@@ -229,6 +231,7 @@ function createScheduleService(options: TestScheduleServiceOptions): ScheduleSer
       }),
     archiveWorkspace: options.archiveWorkspace ?? archiveDefaultWorkspace,
     waitForResume: options.waitForResume ?? (async () => {}),
+    willResume: options.willResume ?? (() => false),
     revealWorkspace:
       options.revealWorkspace ??
       (async (workspaceId) => {
@@ -2117,6 +2120,8 @@ describe("ScheduleService", () => {
       });
       const archived: string[] = [];
       const revealed: string[] = [];
+      // Restart recovery's willResume at shutdown: the agents its capture marked.
+      const resumed = new Set<string>();
       const service = createScheduleService({
         paseoHome: tempDir,
         logger: createTestLogger(),
@@ -2129,6 +2134,7 @@ describe("ScheduleService", () => {
         revealWorkspace: async (workspaceId) => {
           revealed.push(workspaceId);
         },
+        willResume: (agentId) => resumed.has(agentId),
         now: () => now,
       });
       const { id } = await service.create({
@@ -2156,6 +2162,7 @@ describe("ScheduleService", () => {
         ticked,
         archived,
         revealed,
+        resumed,
         id,
         runId: run.id,
         agentId: run.agentId!,
@@ -2163,13 +2170,13 @@ describe("ScheduleService", () => {
       };
     }
 
-    /** What a crash leaves: the run still running, its agent marked for resume. */
+    /** What a crash leaves: the run still running, its agent closed. */
     async function interruptRun() {
       const daemon = await startRun();
       await daemon.service.stop();
       await agentStorage.flush();
       const record = await agentStorage.get(daemon.agentId);
-      await agentStorage.upsert({ ...record!, lastStatus: "closed", resumeOnStartup: true });
+      await agentStorage.upsert({ ...record!, lastStatus: "closed" });
       return daemon;
     }
 
@@ -2179,10 +2186,8 @@ describe("ScheduleService", () => {
      */
     async function shutDownCleanly(options: { resume: boolean }) {
       const daemon = await startRun();
-      await agentStorage.flush();
-      const record = await agentStorage.get(daemon.agentId);
-      await agentStorage.upsert({ ...record!, resumeOnStartup: options.resume });
-      await daemon.service.prepareForShutdown();
+      if (options.resume) daemon.resumed.add(daemon.agentId);
+      daemon.service.prepareForShutdown();
       await daemon.manager.closeAgent(daemon.agentId);
       await daemon.ticked;
       await daemon.service.stop();
@@ -2190,18 +2195,28 @@ describe("ScheduleService", () => {
       return daemon;
     }
 
-    /** The restarted daemon; `sendResume` plays restart recovery sending the resume prompt. */
-    function restartDaemon() {
+    /**
+     * The restarted daemon, whose restart recovery chose to resume `agentId`, if given.
+     * `sendResume` plays it sending the resume prompt, which settles that resume.
+     */
+    function restartDaemon(agentId?: string) {
       const client = new PromptingScheduleClient();
       const manager = new AgentManager({
         logger: createTestLogger(),
         clients: { claude: client },
         registry: agentStorage,
       });
-      let sendResume!: () => void;
+      // Restart recovery's willResume: its startup pick until the resume settles, then what a
+      // shutdown capture marks.
+      const resumed = new Set(agentId ? [agentId] : []);
+      let settleResume!: () => void;
       const resumeSent = new Promise<void>((resolve) => {
-        sendResume = resolve;
+        settleResume = resolve;
       });
+      const sendResume = () => {
+        if (agentId) resumed.delete(agentId);
+        settleResume();
+      };
       const archived: string[] = [];
       const revealed: string[] = [];
       const service = createScheduleService({
@@ -2211,6 +2226,7 @@ describe("ScheduleService", () => {
         agentStorage,
         providerSnapshotManager: NO_UNATTENDED_SCHEDULE_POLICY,
         waitForResume: () => resumeSent,
+        willResume: (id) => resumed.has(id),
         archiveWorkspace: async (workspaceId) => {
           archived.push(workspaceId);
         },
@@ -2219,7 +2235,7 @@ describe("ScheduleService", () => {
         },
         now: () => now,
       });
-      return { client, manager, service, sendResume, archived, revealed };
+      return { client, manager, service, sendResume, resumed, archived, revealed };
     }
 
     function waitForFirstRun(service: ScheduleService, scheduleId: string, expected: object) {
@@ -2231,7 +2247,7 @@ describe("ScheduleService", () => {
 
     test("resumes with its agent and finishes when the resumed turn ends", async () => {
       const run = await interruptRun();
-      const daemon = restartDaemon();
+      const daemon = restartDaemon(run.agentId);
       now = new Date("2026-01-01T00:00:30.000Z");
       await daemon.service.start();
 
@@ -2270,7 +2286,7 @@ describe("ScheduleService", () => {
       expect(run.archived).toEqual([]);
       expect(run.revealed).toEqual([]);
 
-      const daemon = restartDaemon();
+      const daemon = restartDaemon(run.agentId);
       await daemon.service.start();
       await ensureAgentLoaded(run.agentId, {
         agentManager: daemon.manager,
@@ -2319,10 +2335,8 @@ describe("ScheduleService", () => {
 
     test("finishes when its turn ends on its own during a clean shutdown", async () => {
       const run = await startRun();
-      await agentStorage.flush();
-      const record = await agentStorage.get(run.agentId);
-      await agentStorage.upsert({ ...record!, resumeOnStartup: true });
-      await run.service.prepareForShutdown();
+      run.resumed.add(run.agentId);
+      run.service.prepareForShutdown();
       (await run.client.turn(0)).complete("CI is green");
       await run.ticked;
       await run.manager.closeAgent(run.agentId);
@@ -2337,7 +2351,7 @@ describe("ScheduleService", () => {
 
     test("stays running when a second clean shutdown cuts off the resumed turn", async () => {
       const run = await interruptRun();
-      const daemon = restartDaemon();
+      const daemon = restartDaemon(run.agentId);
       await daemon.service.start();
       await ensureAgentLoaded(run.agentId, {
         agentManager: daemon.manager,
@@ -2350,10 +2364,8 @@ describe("ScheduleService", () => {
       daemon.sendResume();
       await daemon.client.turn(0);
 
-      await agentStorage.flush();
-      const record = await agentStorage.get(run.agentId);
-      await agentStorage.upsert({ ...record!, resumeOnStartup: true });
-      await daemon.service.prepareForShutdown();
+      daemon.resumed.add(run.agentId);
+      daemon.service.prepareForShutdown();
       await daemon.manager.closeAgent(run.agentId);
       await daemon.service.stop();
       await agentStorage.flush();
@@ -2368,7 +2380,7 @@ describe("ScheduleService", () => {
 
     test("fails and keeps its workspace when you stop the resumed turn", async () => {
       const run = await interruptRun();
-      const daemon = restartDaemon();
+      const daemon = restartDaemon(run.agentId);
       await daemon.service.start();
       await ensureAgentLoaded(run.agentId, {
         agentManager: daemon.manager,
@@ -2397,7 +2409,7 @@ describe("ScheduleService", () => {
 
     test("fails and keeps its workspace when the resume never starts", async () => {
       const run = await interruptRun();
-      const daemon = restartDaemon();
+      const daemon = restartDaemon(run.agentId);
       await daemon.service.start();
       daemon.sendResume();
 
