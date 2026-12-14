@@ -41,8 +41,10 @@ fail the run. At startup, `prepareStartup` picks the agents first, then `schedul
 keeps their runs and fails the rest, then `resumePending` sends the prompts; an agent drops out
 of `willResume` once its resume settles. A run whose agent isn't
 resumed fails: at shutdown when closing its agent ends its turn, otherwise at startup as `Daemon
-restarted before the scheduled run completed`. Don't archive a resumed
-run's workspace at startup: recovery skips agents in archived workspaces.
+restarted before the scheduled run completed`. Like any failed run with an agent, it keeps its
+workspace and moves it into the sidebar, so the agent stays reachable, from **Resume all** too.
+Startup archives only the workspace of a run that had no agent yet. Don't archive a resumed run's
+workspace at startup: recovery skips agents in archived workspaces.
 
 Background work can't wait for shutdown to be recorded. Under systemd's default
 `KillMode=control-group`, a crash or a SIGKILL, the provider process dies before the daemon

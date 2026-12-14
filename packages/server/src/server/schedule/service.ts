@@ -853,11 +853,8 @@ export class ScheduleService {
   }
 
   private async recoverInterruptedSchedule(scheduleId: string, now: Date): Promise<void> {
-    const interruptedWorkspaces: Array<{
-      workspaceId: string;
-      agentId: string | null;
-      runId: string;
-    }> = [];
+    // Workspaces of interrupted runs that had no agent yet.
+    const interruptedWorkspaces: Array<{ workspaceId: string; runId: string }> = [];
     // An interrupted run's kept workspace may have started hidden; it needs you now.
     const keptWorkspaces: Array<{ workspaceId: string; runId: string }> = [];
     // Runs whose agent restart recovery resumes go on, and end when the resumed turn does.
@@ -874,22 +871,12 @@ export class ScheduleService {
         else interruptedRuns.push(run);
       }
       for (const run of interruptedRuns) {
-        if (
-          updated.target.type === "new-agent" &&
-          run.workspaceId &&
-          // A run that stopped on a prompt keeps its workspace, so you can pick its work up.
-          run.attention?.reason !== "permission" &&
-          shouldArchiveScheduleRunWorkspace({
-            agentId: run.agentId,
-            archiveOnFinish: updated.target.config.archiveOnFinish,
-          })
-        ) {
-          interruptedWorkspaces.push({
-            workspaceId: run.workspaceId,
-            agentId: run.agentId,
-            runId: run.id,
-          });
-        } else if (updated.target.type === "new-agent" && run.workspaceId) {
+        if (updated.target.type !== "new-agent" || !run.workspaceId) continue;
+        // As with any failed run, one whose agent exists keeps its workspace, so you can pick its
+        // work up or resume the agent.
+        if (run.agentId === null) {
+          interruptedWorkspaces.push({ workspaceId: run.workspaceId, runId: run.id });
+        } else {
           keptWorkspaces.push({ workspaceId: run.workspaceId, runId: run.id });
         }
       }
@@ -938,7 +925,6 @@ export class ScheduleService {
         this.logger.warn(
           {
             err: error,
-            agentId: interruptedWorkspace.agentId,
             workspaceId: interruptedWorkspace.workspaceId,
             scheduleId,
             runId: interruptedWorkspace.runId,
