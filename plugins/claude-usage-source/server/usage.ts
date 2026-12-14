@@ -418,7 +418,10 @@ const OAUTH_TOKEN_ENV = "CLAUDE_CODE_OAUTH_TOKEN";
 const OAUTH_TOKEN_FILE_ENV = "PASEO_CLAUDE_OAUTH_TOKEN_FILE";
 
 /**
- * The login Claude Code takes from CLAUDE_CODE_OAUTH_TOKEN when no stored login exists. A
+ * The login Claude Code takes from CLAUDE_CODE_OAUTH_TOKEN when no stored login exists: on the
+ * host, the daemon's PASEO_CLAUDE_OAUTH_TOKEN_FILE when one is configured, since the daemon hands
+ * its agents that token and not the one it inherited (docs/custom-providers.md). A session's env
+ * already holds the token its agent runs with, so a session never reads the file. A
  * `claude setup-token` token lacks the `user:profile` scope, so the profile and usage endpoints
  * refuse it: the account is named by a one-way fingerprint of the token, and its report is filled
  * by the readings agents observe. The token itself never leaves this function.
@@ -428,10 +431,9 @@ async function envTokenAccount(
   lookup: ClaudeCredentialLookup,
 ): Promise<UsageAccount | null> {
   const env = lookup.env ?? process.env;
-  // A daemon with a token file hands its agents that token, not the one it inherited (see
-  // docs/custom-providers.md). A session's env already holds the token its agent runs with.
   const file = scope.kind === "global" ? env[OAUTH_TOKEN_FILE_ENV] : undefined;
-  const token = file ? await readOAuthTokenFile(file) : env[OAUTH_TOKEN_ENV]?.trim();
+  const token =
+    file !== undefined ? await readOAuthTokenFile(file, env) : env[OAUTH_TOKEN_ENV]?.trim();
   if (!token || !usesAnthropicApi(env)) return null;
   return {
     key: hashAccountKey(`${OAUTH_TOKEN_ENV}:${token}`),
@@ -441,14 +443,39 @@ async function envTokenAccount(
   };
 }
 
-/** The token in the daemon's token file, read as the Claude provider reads it; null if invalid. */
-async function readOAuthTokenFile(file: string): Promise<string | null> {
-  if (!isAbsolute(file)) return null;
+// Mirrors readClaudeOAuthTokenFile in packages/server/src/server/agent/providers/claude/
+// oauth-token-file.ts, which the plugin cannot import: a file the daemon refuses must find no
+// account, never the inherited token.
+const OAUTH_TOKEN_FILE_CONFLICTS = [
+  "ANTHROPIC_API_KEY",
+  "ANTHROPIC_AUTH_TOKEN",
+  "ANTHROPIC_BASE_URL",
+  "CLAUDE_CODE_USE_BEDROCK",
+  "CLAUDE_CODE_USE_VERTEX",
+  "CLAUDE_CODE_USE_FOUNDRY",
+  "CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR",
+];
+const OAUTH_TOKEN_FILE_MAX_BYTES = 8192;
+
+/** The token in the daemon's token file, or null when the daemon would refuse the file. */
+async function readOAuthTokenFile(
+  file: string,
+  env: Record<string, string | undefined>,
+): Promise<string | null> {
+  if (!isAbsolute(file) || OAUTH_TOKEN_FILE_CONFLICTS.some((key) => Boolean(env[key]))) return null;
   try {
-    const stat = await fs.stat(file);
-    if (!stat.isFile() || stat.size > 8192) return null;
-    const token = (await fs.readFile(file, "utf8")).trim();
-    return /^sk-ant-oat01-[A-Za-z0-9_-]+$/.test(token) ? token : null;
+    const handle = await fs.open(file, "r");
+    try {
+      const stat = await handle.stat();
+      if (!stat.isFile() || stat.size > OAUTH_TOKEN_FILE_MAX_BYTES) return null;
+      const buffer = Buffer.alloc(OAUTH_TOKEN_FILE_MAX_BYTES + 1);
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
+      if (bytesRead > OAUTH_TOKEN_FILE_MAX_BYTES) return null;
+      const token = buffer.subarray(0, bytesRead).toString("utf8").trim();
+      return /^sk-ant-oat01-[A-Za-z0-9_-]+$/.test(token) ? token : null;
+    } finally {
+      await handle.close();
+    }
   } catch {
     return null;
   }

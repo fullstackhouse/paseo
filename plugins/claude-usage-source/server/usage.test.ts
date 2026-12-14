@@ -1225,18 +1225,66 @@ describe("Claude login from CLAUDE_CODE_OAUTH_TOKEN", () => {
     expect(calls).toEqual([]);
   });
 
-  it("finds no token login when the token file is missing, relative or invalid", async () => {
+  it("finds no token login when the token file is unusable, never the inherited token", async () => {
     const home = emptyHome();
     const invalid = join(home, "invalid-token");
     writeFileSync(invalid, "not a token");
-    for (const file of [join(home, "missing"), "relative-token", invalid]) {
+    const oversized = join(home, "oversized-token");
+    writeFileSync(oversized, `${TOKEN}${"a".repeat(8192)}`);
+    // The daemon counts any defined value as configured, so an empty one fails its agents too.
+    for (const file of ["", join(home, "missing"), "relative-token", invalid, oversized, home]) {
       expect(
         await discover(
           { kind: "global" },
-          globalLookup(home, { PASEO_CLAUDE_OAUTH_TOKEN_FILE: file }),
+          globalLookup(home, {
+            PASEO_CLAUDE_OAUTH_TOKEN_FILE: file,
+            CLAUDE_CODE_OAUTH_TOKEN: `${TOKEN}-inherited`,
+          }),
         ),
       ).toEqual([]);
     }
+  });
+
+  it("finds no token file login when the daemon would refuse it for another login", async () => {
+    const home = emptyHome();
+    const file = join(home, "claude-token");
+    writeFileSync(file, TOKEN);
+    for (const key of [
+      "ANTHROPIC_API_KEY",
+      "ANTHROPIC_AUTH_TOKEN",
+      "ANTHROPIC_BASE_URL",
+      "CLAUDE_CODE_USE_BEDROCK",
+      "CLAUDE_CODE_USE_VERTEX",
+      "CLAUDE_CODE_USE_FOUNDRY",
+      "CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR",
+    ]) {
+      // Even the official endpoint conflicts: the daemon refuses any configured base URL.
+      const value = key === "ANTHROPIC_BASE_URL" ? "https://api.anthropic.com" : "1";
+      expect(
+        await discover(
+          { kind: "global" },
+          globalLookup(home, { PASEO_CLAUDE_OAUTH_TOKEN_FILE: file, [key]: value }),
+        ),
+      ).toEqual([]);
+    }
+  });
+
+  it("keeps a session on the token its agent runs with while the file is rotated", async () => {
+    const home = emptyHome();
+    const file = join(home, "claude-token");
+    writeFileSync(file, `${TOKEN}-rotated`);
+    const [running] = await discover(
+      sessionScope(home, { PASEO_CLAUDE_OAUTH_TOKEN_FILE: file, CLAUDE_CODE_OAUTH_TOKEN: TOKEN }),
+      {},
+    );
+    const [plain] = await discover(sessionScope(home, { CLAUDE_CODE_OAUTH_TOKEN: TOKEN }), {});
+    const [host] = await discover(
+      { kind: "global" },
+      globalLookup(home, { PASEO_CLAUDE_OAUTH_TOKEN_FILE: file }),
+    );
+    expect(running?.key).toBe(plain?.key);
+    expect(host?.key).toBeDefined();
+    expect(host?.key).not.toBe(running?.key);
   });
 
   it("gives different tokens different accounts", async () => {
