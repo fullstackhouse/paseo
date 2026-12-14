@@ -30,6 +30,13 @@ export class LiveScheduleRuns {
     if (runs?.size === 0) this.agentsBySchedule.delete(scheduleId);
   }
 
+  /** Every live run's agent that exists. */
+  agentIds(): string[] {
+    return Array.from(this.agentsBySchedule.values()).flatMap((runs) =>
+      Array.from(runs.values()).filter((agentId) => agentId !== null),
+    );
+  }
+
   isLive(scheduleId: string, runId: string): boolean {
     return this.agentsBySchedule.get(scheduleId)?.has(runId) ?? false;
   }
