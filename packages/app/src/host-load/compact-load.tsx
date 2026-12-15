@@ -7,10 +7,10 @@ import { formatPercent, fullestDiskPercent, loadTone, memoryUsedPercent } from "
 import { useHostLoad } from "./queries";
 
 /**
- * "CPU 83% RAM 53% Disk 71%" for a host's row in the Hosts menu and the sidebar's Host load row;
- * a value turns warning or danger with the host's load, and Disk is the fullest volume. Nothing
- * while the host is offline or too old to report. Polls only while mounted, every
- * `pollIntervalMs`.
+ * "CPU 83% RAM 53% Disk 71%" for the sidebar's Host load row; a value turns warning or danger
+ * with the host's load, and Disk is the fullest volume. Nothing while the host is offline or too
+ * old to report. Polls only while mounted, every `pollIntervalMs`. The Hosts menu reads the load
+ * itself and renders `HostLoadValues`.
  */
 export function HostLoadCompact({
   serverId,
