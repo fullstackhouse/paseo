@@ -1,6 +1,8 @@
 # CLAUDE.md
 
 > **FSH fork** of getpaseo/paseo, branch `fsh`. Read [FSH.md](./FSH.md) before working here: which patches are carried, where PRs go, how builds ship.
+>
+> - Before changing CI (workflows, runners, shards, triggers), read [dev-costs](docs/fsh/dev-costs.md); a change adding recurring CI cost states its weekly cost and basis in the PR body.
 
 Paseo is a mobile app for monitoring and controlling your local AI coding agents from anywhere. Your dev environment, in your pocket. Connects directly to your actual development environment — your code stays on your machine.
 
