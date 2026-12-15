@@ -139,10 +139,15 @@ export function HostPickerOption({
             </Text>
           </View>
           <HostConnectionLine serverId={serverId} />
+          {/* Own wrapping line: in the trailing slot the readings crowded out the host name. */}
+          {showLoad ? (
+            <View style={styles.hostReadings}>
+              <HostUsageCompact serverId={serverId} />
+              <HostLoadCompact serverId={serverId} />
+            </View>
+          ) : null}
         </View>
         <View style={styles.hostTrailing}>
-          {showLoad ? <HostUsageCompact serverId={serverId} /> : null}
-          {showLoad ? <HostLoadCompact serverId={serverId} /> : null}
           <HostLatencyLabel serverId={serverId} />
           {selected ? <ThemedCheck size={ICON_SIZE.sm} uniProps={mutedIconMapping} /> : null}
         </View>
@@ -535,6 +540,13 @@ const styles = StyleSheet.create((theme) => ({
   },
   hostNameMuted: {
     color: theme.colors.foregroundMuted,
+  },
+  hostReadings: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: theme.spacing[3],
+    rowGap: theme.spacing[1],
   },
   hostTrailing: {
     flexDirection: "row",
