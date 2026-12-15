@@ -2510,6 +2510,30 @@ describe("Claude login from CLAUDE_CODE_OAUTH_TOKEN", () => {
     expect(calls).toEqual([]);
   });
 
+  it("finds the token file login through the provider launch env the daemon passes", async () => {
+    const home = emptyHome();
+    writeClaudeCredentials(home, "fixture-file-login");
+    const file = join(home, "claude-token");
+    writeFileSync(file, TOKEN);
+    const { calls, api } = recordingFetch();
+    const accounts = await discover(
+      {
+        kind: "global",
+        launch: {
+          command: "claude",
+          args: [],
+          env: { HOME: home, CLAUDE_CONFIG_DIR: home, PASEO_CLAUDE_OAUTH_TOKEN_FILE: file },
+        },
+      },
+      { home, claudeHome: home, platform: "linux", env: { PASEO_CLAUDE_OAUTH_TOKEN_FILE: file } },
+      api,
+    );
+    expect(accounts).toEqual([
+      expect.objectContaining({ label: "token", input: { route: { store: "env" } } }),
+    ]);
+    expect(calls).toEqual([]);
+  });
+
   it("prefers the daemon's token file login over a leftover stored login", async () => {
     const home = emptyHome();
     writeClaudeCredentials(home, "fixture-file-login");
