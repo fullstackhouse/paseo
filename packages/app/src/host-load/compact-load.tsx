@@ -1,3 +1,4 @@
+import type { HostResourceUsage } from "@getpaseo/protocol/messages";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
@@ -18,9 +19,20 @@ export function HostLoadCompact({
   serverId: string;
   pollIntervalMs?: number;
 }) {
-  const { t, i18n } = useTranslation();
   const { usage } = useHostLoad(serverId, true, pollIntervalMs);
   if (!usage) return null;
+  return <HostLoadValues serverId={serverId} usage={usage} />;
+}
+
+/** The values of `HostLoadCompact`, for a caller that already holds the host's reading. */
+export function HostLoadValues({
+  serverId,
+  usage,
+}: {
+  serverId: string;
+  usage: HostResourceUsage;
+}) {
+  const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage;
   const cpu = usage.cpu.usagePercent;
   const ram = memoryUsedPercent(usage);

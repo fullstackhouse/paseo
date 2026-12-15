@@ -9,6 +9,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import Check from "lucide-react-native/icons/check";
+import Cpu from "lucide-react-native/icons/cpu";
 import Plus from "lucide-react-native/icons/plus";
 import Server from "lucide-react-native/icons/server";
 import Settings from "lucide-react-native/icons/settings";
@@ -28,8 +29,9 @@ import {
 import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { useIsCompactFormFactor } from "@/constants/layout";
-import { HostLoadCompact } from "@/host-load/compact-load";
-import { HostUsageCompact } from "@/usage/host-compact";
+import { HostLoadValues } from "@/host-load/compact-load";
+import { useHostLoad } from "@/host-load/queries";
+import { HostUsageCompact, useHostUsageCompactSources } from "@/usage/host-compact";
 import { useLocalDaemonServerId } from "@/hooks/use-is-local-daemon";
 import { defaultHostAppearance, resolveHostIcon, type HostAppearance } from "@/hosts/appearance";
 import { HostConnectionLine, HostIconGlyph, HostLatencyLabel } from "@/hosts/host-icon";
@@ -62,6 +64,7 @@ const HOST_ROW_ICON_SIZE = 14;
 type RenderHostOption = NonNullable<ComboboxProps["renderOption"]>;
 
 const ThemedCheck = withUnistyles(Check);
+const ThemedCpu = withUnistyles(Cpu);
 const ThemedPlus = withUnistyles(Plus);
 const ThemedServer = withUnistyles(Server);
 const ThemedSettings = withUnistyles(Settings);
@@ -139,19 +142,37 @@ export function HostPickerOption({
             </Text>
           </View>
           <HostConnectionLine serverId={serverId} />
-          {/* Own wrapping line: in the trailing slot the readings crowded out the host name. */}
-          {showLoad ? (
-            <View style={styles.hostReadings}>
-              <HostUsageCompact serverId={serverId} />
-              <HostLoadCompact serverId={serverId} />
-            </View>
-          ) : null}
+          {showLoad ? <HostReadings serverId={serverId} /> : null}
         </View>
         <View style={styles.hostTrailing}>
           <HostLatencyLabel serverId={serverId} />
           {selected ? <ThemedCheck size={ICON_SIZE.sm} uniProps={mutedIconMapping} /> : null}
         </View>
       </PressHighlight>
+    </View>
+  );
+}
+
+/**
+ * The host's usage windows and load on their own wrapping line under the address: in the trailing
+ * slot they crowded out the host name. Each group leads with a 14px glyph on the host icon's rail,
+ * so its text starts on the name's rail wherever the line wraps. Nothing until a reading arrives.
+ */
+function HostReadings({ serverId }: { serverId: string }): ReactElement | null {
+  const usageSources = useHostUsageCompactSources(serverId);
+  const { usage: load } = useHostLoad(serverId);
+  if (usageSources.length === 0 && !load) return null;
+  return (
+    <View style={styles.hostReadings}>
+      {usageSources.length > 0 ? (
+        <HostUsageCompact serverId={serverId} sources={usageSources} />
+      ) : null}
+      {load ? (
+        <View style={styles.hostLoadGroup}>
+          <ThemedCpu size={HOST_ROW_ICON_SIZE} uniProps={mutedIconMapping} />
+          <HostLoadValues serverId={serverId} usage={load} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -547,6 +568,12 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     columnGap: theme.spacing[3],
     rowGap: theme.spacing[1],
+  },
+  // 14px glyph + 6px gap: the load values start on the host name's rail.
+  hostLoadGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[1.5],
   },
   hostTrailing: {
     flexDirection: "row",
