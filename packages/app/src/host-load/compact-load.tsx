@@ -1,3 +1,4 @@
+import type { HostResourceUsage } from "@getpaseo/protocol/messages";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
@@ -6,10 +7,10 @@ import { formatPercent, fullestDiskPercent, loadTone, memoryUsedPercent } from "
 import { useHostLoad } from "./queries";
 
 /**
- * "CPU 83% RAM 53% Disk 71%" for a host's row in the Hosts menu and the sidebar's Host load row;
- * a value turns warning or danger with the host's load, and Disk is the fullest volume. Nothing
- * while the host is offline or too old to report. Polls only while mounted, every
- * `pollIntervalMs`.
+ * "CPU 83% RAM 53% Disk 71%" for the sidebar's Host load row; a value turns warning or danger
+ * with the host's load, and Disk is the fullest volume. Nothing while the host is offline or too
+ * old to report. Polls only while mounted, every `pollIntervalMs`. The Hosts menu reads the load
+ * itself and renders `HostLoadValues`.
  */
 export function HostLoadCompact({
   serverId,
@@ -18,9 +19,20 @@ export function HostLoadCompact({
   serverId: string;
   pollIntervalMs?: number;
 }) {
-  const { t, i18n } = useTranslation();
   const { usage } = useHostLoad(serverId, true, pollIntervalMs);
   if (!usage) return null;
+  return <HostLoadValues serverId={serverId} usage={usage} />;
+}
+
+/** The values of `HostLoadCompact`, for a caller that already holds the host's reading. */
+export function HostLoadValues({
+  serverId,
+  usage,
+}: {
+  serverId: string;
+  usage: HostResourceUsage;
+}) {
+  const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage;
   const cpu = usage.cpu.usagePercent;
   const ram = memoryUsedPercent(usage);
