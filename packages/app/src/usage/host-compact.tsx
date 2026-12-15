@@ -8,12 +8,14 @@ import { useHostReportsUsage, useUsageHostReports } from "./queries";
 import { UsageSourceIcon } from "./source-icon";
 import type { UsageTone } from "./types";
 
+export type HostUsageCompactSource = ReturnType<typeof useHostUsageCompactSources>[number];
+
 /**
- * "[Claude] 31% 5h 80% wk" for a host's row in the Hosts menu: every pinned window of the host's
- * own accounts, at risk or not, in the user's used/remaining reading, toned like its card. Nothing while the host is
- * offline, does not report usage, or has no reading yet. Polls only while mounted.
+ * Every pinned window of the host's own accounts, at risk or not, in the user's used/remaining
+ * reading. Empty while the host is offline, does not report usage, or has no reading yet. Polls
+ * only while mounted.
  */
-export function HostUsageCompact({ serverId }: { serverId: string }) {
+export function useHostUsageCompactSources(serverId: string) {
   const { t } = useTranslation();
   const reportsUsage = useHostReportsUsage(serverId);
   const { reports } = useUsageHostReports({
@@ -22,7 +24,7 @@ export function HostUsageCompact({ serverId }: { serverId: string }) {
   });
   const { preferences } = useUsageDisplay(reports);
   // Windows only: balances keep to the Usage modal.
-  const sources = useMemo(
+  return useMemo(
     () =>
       resolvePinnedUsage(reports, preferences, t).flatMap((source) => {
         const values = source.values.filter((value) => value.meter);
@@ -30,7 +32,16 @@ export function HostUsageCompact({ serverId }: { serverId: string }) {
       }),
     [preferences, reports, t],
   );
-  if (sources.length === 0) return null;
+}
+
+/** "[Claude] 31% 5h 80% wk" for a host's row in the Hosts menu, each window toned like its card. */
+export function HostUsageCompact({
+  serverId,
+  sources,
+}: {
+  serverId: string;
+  sources: HostUsageCompactSource[];
+}) {
   return (
     <View style={styles.row} testID={`host-usage-compact-${serverId}`}>
       {sources.map((source) => (
@@ -61,7 +72,10 @@ function percentStyle(tone: UsageTone) {
 }
 
 const styles = StyleSheet.create((theme) => ({
+  // Shrinks so its own wrap applies inside a narrow row; web Views default to flexShrink 0.
   row: {
+    flexShrink: 1,
+    minWidth: 0,
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
