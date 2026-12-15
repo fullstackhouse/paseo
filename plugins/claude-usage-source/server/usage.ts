@@ -517,12 +517,11 @@ const OAUTH_TOKEN_ENV = "CLAUDE_CODE_OAUTH_TOKEN";
 const OAUTH_TOKEN_FILE_ENV = "PASEO_CLAUDE_OAUTH_TOKEN_FILE";
 
 /**
- * The login Claude Code takes from CLAUDE_CODE_OAUTH_TOKEN when no stored login exists, or always
- * under a daemon with a token file (see claudeRoute): on the
- * host, the daemon's PASEO_CLAUDE_OAUTH_TOKEN_FILE when one is configured, since the daemon hands
- * its agents that token and not the one it inherited (docs/custom-providers.md). A session's env
- * already holds the token its agent runs with, so a session never reads the file. A
- * `claude setup-token` token lacks the `user:profile` scope, so the profile and usage endpoints
+ * The login Claude Code takes from CLAUDE_CODE_OAUTH_TOKEN, which overrides a stored login. On the
+ * host it is the token in the daemon's PASEO_CLAUDE_OAUTH_TOKEN_FILE when one is configured, since
+ * the daemon hands its agents that token and not the one it inherited (docs/custom-providers.md).
+ * A session's env already holds the token its agent runs with, so a session never reads the file.
+ * A `claude setup-token` token lacks the `user:profile` scope, so the profile and usage endpoints
  * refuse it: the account is named by a one-way fingerprint of the token, and its report is filled
  * by the readings agents observe. The token itself never leaves this function.
  */
@@ -545,22 +544,15 @@ async function envTokenAccount(
 }
 
 /**
- * FSH: a CLAUDE_CODE_OAUTH_TOKEN login, or the daemon's token file on the host, has no stored
- * credentials to read.
+ * FSH: a token login has no stored credentials to read. Every token login, the daemon's token file
+ * included, arrives on the env route (see claudeRoute and shouldSuppressLocalClaudeAuth).
  */
 async function tokenAccountWithoutStoredLogin(
   route: UsageInput["route"],
   scope: UsageScope,
   lookup: ClaudeCredentialLookup,
 ): Promise<UsageAccount | null> {
-  if (route.store === "env" || (route.store === "claude" && hasOAuthTokenFile(scope, lookup))) {
-    return await envTokenAccount(scope, lookup);
-  }
-  return null;
-}
-
-function hasOAuthTokenFile(scope: UsageScope, lookup: ClaudeCredentialLookup): boolean {
-  return scope.kind === "global" && hasNonEmpty((lookup.env ?? process.env)[OAUTH_TOKEN_FILE_ENV]);
+  return route.store === "env" ? await envTokenAccount(scope, lookup) : null;
 }
 
 // Mirrors readClaudeOAuthTokenFile in packages/server/src/server/agent/providers/claude/
