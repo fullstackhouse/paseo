@@ -4714,6 +4714,156 @@ describe("ScheduleService", () => {
     expect(renamed.name).toBe("again");
   });
 
+  test("create and update keep a trimmed description; null or empty clears it", async () => {
+    const service = createScheduleService({
+      paseoHome: tempDir,
+      logger: createTestLogger(),
+      agentManager: new AgentManager({ logger: createTestLogger() }),
+      agentStorage,
+      providerSnapshotManager: NO_UNATTENDED_SCHEDULE_POLICY,
+      now: () => now,
+      runner: async () => ({ agentId: null, output: "ok" }),
+    });
+    const target = { type: "new-agent" as const, config: { provider: "claude", cwd: tempDir } };
+    const cadence = { type: "every" as const, everyMs: 60_000 };
+
+    const created = await service.create({
+      prompt: "p",
+      description: "  Keeps CI green.  ",
+      cadence,
+      target,
+    });
+    expect(created.description).toBe("Keeps CI green.");
+    expect((await service.inspect(created.id)).description).toBe("Keeps CI green.");
+    expect(
+      (await service.create({ prompt: "p", description: "  ", cadence, target })).description,
+    ).toBeNull();
+
+    const renamed = await service.update({ id: created.id, name: "renamed" });
+    expect(renamed.description).toBe("Keeps CI green.");
+    expect(
+      (await service.update({ id: created.id, description: "Merges fixes." })).description,
+    ).toBe("Merges fixes.");
+    expect((await service.update({ id: created.id, description: null })).description).toBeNull();
+    await service.update({ id: created.id, description: "Again." });
+    expect((await service.update({ id: created.id, description: "" })).description).toBeNull();
+  });
+
+  test("createOrReplace keeps a description the repeated create omits", async () => {
+    const service = createScheduleService({
+      paseoHome: tempDir,
+      logger: createTestLogger(),
+      agentManager: new AgentManager({ logger: createTestLogger() }),
+      agentStorage,
+      providerSnapshotManager: NO_UNATTENDED_SCHEDULE_POLICY,
+      now: () => now,
+      runner: async () => ({ agentId: null, output: "ok" }),
+    });
+    const input = {
+      name: "babysit",
+      prompt: "p",
+      cadence: { type: "every" as const, everyMs: 60_000 },
+      target: { type: "new-agent" as const, config: { provider: "claude", cwd: tempDir } },
+    };
+
+    const first = await service.createOrReplace({ ...input, description: "Watches the PR." });
+    const repeated = await service.createOrReplace(input);
+    expect(repeated.id).toBe(first.id);
+    expect(repeated.description).toBe("Watches the PR.");
+    const replaced = await service.createOrReplace({ ...input, description: "Merges the PR." });
+    expect(replaced.description).toBe("Merges the PR.");
+  });
+
+  test("the next run resolves a failed run that never started an agent, not one that did", async () => {
+    const outcomes: Array<() => ScheduleExecutionResult> = [
+      () => {
+        throw new Error("provider not installed");
+      },
+      () => ({
+        agentId: "00000000-0000-4000-8000-000000000002",
+        output: "left an ask",
+        attention: { reason: "plugin", message: "1 open ask" },
+      }),
+      () => ({ agentId: null, output: "ok" }),
+    ];
+    const service = createScheduleService({
+      paseoHome: tempDir,
+      logger: createTestLogger(),
+      agentManager: new AgentManager({ logger: createTestLogger() }),
+      agentStorage,
+      providerSnapshotManager: NO_UNATTENDED_SCHEDULE_POLICY,
+      now: () => now,
+      runner: async () => outcomes.shift()!(),
+    });
+    const created = await service.create({
+      prompt: "p",
+      cadence: { type: "every", everyMs: 60_000 },
+      target: { type: "new-agent", config: { provider: "claude", cwd: tempDir } },
+      runOnCreate: false,
+    });
+
+    now = new Date("2026-01-01T00:01:00.000Z");
+    await service.tick();
+    const [failed] = (await service.inspect(created.id)).runs;
+    expect(failed).toMatchObject({ status: "failed", agentId: null });
+    expect(failed?.attention).toEqual({
+      reason: "failed",
+      message: "provider not installed",
+      resolvedAt: null,
+    });
+
+    now = new Date("2026-01-01T00:02:00.000Z");
+    await service.tick();
+    const afterSecond = (await service.inspect(created.id)).runs;
+    expect(afterSecond[0]?.attention?.resolvedAt).toBe("2026-01-01T00:02:00.000Z");
+    expect(afterSecond[1]?.attention).toEqual({
+      reason: "plugin",
+      message: "1 open ask",
+      resolvedAt: null,
+    });
+
+    now = new Date("2026-01-01T00:03:00.000Z");
+    await service.tick();
+    const afterThird = (await service.inspect(created.id)).runs;
+    expect(afterThird).toHaveLength(3);
+    expect(afterThird[0]?.attention?.resolvedAt).toBe("2026-01-01T00:02:00.000Z");
+    expect(afterThird[1]?.attention?.resolvedAt).toBeNull();
+  });
+
+  test("a manual run also resolves a failed run that never started an agent", async () => {
+    let calls = 0;
+    const service = createScheduleService({
+      paseoHome: tempDir,
+      logger: createTestLogger(),
+      agentManager: new AgentManager({ logger: createTestLogger() }),
+      agentStorage,
+      providerSnapshotManager: NO_UNATTENDED_SCHEDULE_POLICY,
+      now: () => now,
+      runner: async () => {
+        calls += 1;
+        if (calls === 1) throw new Error("provider not installed");
+        return { agentId: null, output: "ok" };
+      },
+    });
+    await service.start();
+    onTestFinished(() => service.stop());
+    const created = await service.create({
+      prompt: "p",
+      cadence: { type: "cron", expression: "30 9 * * *" },
+      target: { type: "new-agent", config: { provider: "claude", cwd: tempDir } },
+    });
+
+    await service.runOnce(created.id);
+    now = new Date("2026-01-01T00:05:00.000Z");
+    const after = await service.runOnce(created.id);
+
+    expect(after.runs[0]?.attention).toEqual({
+      reason: "failed",
+      message: "provider not installed",
+      resolvedAt: "2026-01-01T00:05:00.000Z",
+    });
+  });
+
   test("update rejects new-agent fields on agent-target schedules", async () => {
     const service = createScheduleService({
       paseoHome: tempDir,
