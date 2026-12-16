@@ -43,26 +43,41 @@ flowchart LR
 3. **Names show as written** (Q3 → a, A3). The project header carries the context; the list,
    the editor and the sidebar keep the same name.
 4. **Desktop rows are one line with columns** (Q4 → a, A4): Name, When, Last run, Next run,
-   host, menu. The phone keeps two-line rows.
+   host, menu. The phone keeps stacked rows.
 5. **Folders with the same name share a group** (Q5 → a, A6). `~/work/casteo` and
    `~/.local/share/fsh-routines/casteo` both list under "casteo"; the folder shows on hover over
    the name.
+6. **Nothing hides behind a cut or a hover** (owner's review of the mockups, A8). Names wrap
+   in full; a Failed reason and the folder of a row outside its group's project folder show in
+   the row. This replaces the hover in decision 5.
 
 ## Open questions
 
-None open.
+- **Q6. Where a schedule's description comes from.** Jacek looks for the schedule that keeps
+  the routines clone's digest going. Its name says "Casteo weekly digest"; its prompt opens with
+  "Scheduled run (Paseo schedule on the work box). Work ONLY in the dedicated clone…".
+  - **(a) A Description field (recommended).** One optional sentence under Name in the editor;
+    an agent that creates a schedule writes it. The row shows it under the name, in full.
+    *Trade-off:* existing schedules show no description until someone fills it in.
+  - **(b) The prompt's first sentence.** Nothing to fill in. *Trade-off:* most prompts open
+    with boilerplate ("Scheduled run…", "Unattended run, every 4h:"), so the line says how it
+    runs, not what it does.
+  - **(c) A summary written by a model when the schedule is saved.** Nothing to fill in, reads
+    well. *Trade-off:* a model call per save, the daemon needs a provider for it, and the
+    summary can be wrong without anyone noticing.
 
 ## A — Schedules (`/schedules`)
 
-Desktop and phone; the same list, with two-line rows on the phone (name, then When · Last run ·
-Next run; no host column). Every host the app is connected to contributes its schedules; the host filter narrows
+Desktop and phone; the same list, with rows of three lines on the phone (name, description, then When ·
+Last run · Next run; no host column). Every host the app is connected to contributes its schedules; the host filter narrows
 to one. A group's header is the project's name, then the count ("casteo · 4"); groups sort A–Z,
 rows by next run, paused and never-scheduled rows last; "No project" comes after every
 project. While you search, a group shows only its matching rows and counts them.
 
 ### A1 Schedules
 
-- **Change.** Changed — the Needs you section goes; schedules are grouped under a header per
+- **Change.** Changed — the Needs you section goes; each row shows the full name, wrapped,
+  with the description under it; schedules are grouped under a header per
   project, sorted by next run within a group; a Search field (name, prompt, project) joins the host filter; each row
   shows When (cadence in words; a one-off reads "Once, Dec 22 09:00"), Last run (Succeeded,
   Failed, Needs you, Running, Never) and Next run; the Active badge and "Created …" leave Active
@@ -75,15 +90,17 @@ project. While you search, a group shows only its matching rows and counts them.
     one's agent; the rest are in the sidebar and in Runs.
   - An older run needs you, the newest succeeded, failed or is running → Last run still reads
     Needs you: what waits on you wins over any other outcome.
-  - The last run failed before its agent started → Last run reads Failed in red, the reason on
-    hover ("Daemon restarted before the scheduled run completed"); it opens that run in A2 and
-    clears at the next run.
+  - The last run failed before its agent started → Last run reads Failed in red, the reason in
+    full under it ("Daemon restarted before the scheduled run completed"); it opens that run in
+    A2 and clears at the next run.
   - A run is going now → Last run reads Running; Next run keeps the following one.
   - Paused → Paused badge in place of Next run; Last run as usual.
   - A heartbeat whose agent is gone → "Agent gone" badge in place of Next run; it stays in its
     project's group, or under "No project" when the agent's folder is unknown.
   - A folder that is not a project → the group is named after the folder, and joins a project
-    of the same name.
+    of the same name; the row shows its folder after the description
+    (`~/.local/share/fsh-routines/ledger`).
+  - No description → the name alone.
   - A cadence the app can't put in words → the expression as is, in mono (`*/7 9-17 * * 1-5`).
   - A schedule in another time zone than the device → "Mon 10:00 Warsaw"; the device's own
     zone is not printed.
@@ -91,7 +108,7 @@ project. While you search, a group shows only its matching rows and counts them.
   - A host still connecting or failing → the banner above the list, as today ("home-mac: Still
     connecting", "home-mac: Could not load schedules"); its rows appear when it loads.
   - One host only → no host column and no host filter.
-  - A long name → cut with "…", the full name on hover.
+  - A long name or description → wraps; nothing is cut.
   - Ended tab → the same groups; Last run, then Finished or Expired in place of Next run.
 - **Permission.** `automation.manage` per host; a host that refuses it shows "home-mac: Could
   not load schedules".
@@ -110,12 +127,16 @@ project. While you search, a group shows only its matching rows and counts them.
 
 ### A3 Edit schedule (sheet)
 
-- **Change.** Unchanged.
+- **Change.** Changed — a Description field under Name, optional, one sentence.
 - **Edge cases.** As today.
 - **Permission.** `automation.manage`
 - **Get here.** A1 row, or New schedule.
 
 ## Implementation notes
+
+- Description: an optional `description` on the stored schedule, on create and update, on the
+  MCP `create_schedule`/`update_schedule` tools (their help asks for one sentence on what the
+  schedule does, not how it runs) and the CLI. Protocol stays backward compatible.
 
 - The row's Last run needs the last run's status on `ScheduleSummary`: an optional
   `lastRun: { status, error, agentId, workspaceId, needsYou }` (protocol stays backward

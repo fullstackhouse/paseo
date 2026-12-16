@@ -16,7 +16,7 @@
 <div class="doc-toolbar">
   <button class="btn btn-outline btn-sm ka-menu" id="ka-menu" type="button" aria-controls="ka-side" aria-expanded="false" aria-label="Views" title="Views"><svg aria-hidden="true"><use href="#ic-menu"/></svg></button>
   <strong style="font-size:0.875rem">Spec 013: schedules list — UI atlas</strong>
-  <span class="muted" style="font-size:0.75rem">schedules · 3 views · 15 states · illustrative only</span>
+  <span class="muted" style="font-size:0.75rem">schedules · 3 views · 15 states · 1 open question · illustrative only</span>
   <span style="flex:1"></span>
   <button class="btn btn-outline btn-sm" id="changes-toggle" type="button" aria-pressed="true" title="Outline what is new, changed or removed against today’s app">Changes</button>
   <button class="btn btn-outline btn-sm" id="theme-toggle" type="button"><svg aria-hidden="true"><use href="#ic-sun"/></svg> Theme</button>
@@ -24,11 +24,12 @@
 <div class="ka-layout">
 <aside class="ka-side" id="ka-side"><nav class="ka-nav" aria-label="Views">
     <div class="ka-group"><a href="#overview" data-view="overview"><span class="ka-id">·</span><span class="ka-name">Overview: proposal and open questions</span></a></div>
-    
+    <div class="ka-group"><h3>Open questions</h3><a href="#Q6" data-view="Q6"><span class="ka-id">Q6</span><span class="ka-name">Where a schedule's description comes from</span><span class="ka-change ka-change-open">open</span></a>
+      <div class="ka-states" data-view="Q6" hidden><a href="#Q6-s1" title="The owner scans the ledger group for the schedule that keeps main CI green."><code>s1</code> The owner scans the ledger group for the schedule that keeps main CI green.</a><a href="#Q6-s2" title="They create a new schedule."><code>s2</code> They create a new schedule.</a></div></div>
     <div class="ka-group"><h3>Schedules</h3><a href="#area-a" data-view="area-a"><span class="ka-id">·</span><span class="ka-name">Area rules</span></a><a href="#A1" data-view="A1"><span class="ka-id">A1</span><span class="ka-name">Schedules</span><span class="ka-change ka-change-changed">changed</span></a>
-      <div class="ka-states" data-view="A1" hidden><a href="#A1-s1" title="Three hosts: groups per project, one-line rows with Last run; the Needs you section is gone"><code>s1</code> Three hosts: groups per project, one-line rows with Last run; the Needs you section is gone</a><a href="#A1-s2" title="Hover on Failed: the reason in a tooltip"><code>s2</code> Hover on Failed: the reason in a tooltip</a><a href="#A1-s3" title="Hover on a cut name: full name and the folder it runs in"><code>s3</code> Hover on a cut name: full name and the folder it runs in</a><a href="#A1-s4" title="Search “flake”: matching rows only, groups without a match hidden"><code>s4</code> Search “flake”: matching rows only, groups without a match hidden</a><a href="#A1-s5" title="Search finds nothing"><code>s5</code> Search finds nothing</a><a href="#A1-s6" title="One host only: no host filter, no Host column"><code>s6</code> One host only: no host filter, no Host column</a><a href="#A1-s7" title="One host still connecting, one failing: the banner above the list"><code>s7</code> One host still connecting, one failing: the banner above the list</a><a href="#A1-s8" title="lab-mini on an older version: its Last run shows the time only"><code>s8</code> lab-mini on an older version: its Last run shows the time only</a><a href="#A1-s9" title="No schedules on any host: the empty state, as today"><code>s9</code> No schedules on any host: the empty state, as today</a><a href="#A1-s10" title="Ended tab: the same groups; Finished or Expired in place of Next run"><code>s10</code> Ended tab: the same groups; Finished or Expired in place of Next run</a><a href="#A1-s11" title="Phone 390: two-line rows, filters wrap"><code>s11</code> Phone 390: two-line rows, filters wrap</a></div><a href="#A2" data-view="A2"><span class="ka-id">A2</span><span class="ka-name">Runs</span><span class="ka-change ka-change-changed">changed</span></a>
-      <div class="ka-states" data-view="A2" hidden><a href="#A2-s1" title="Opened from a row’s Failed: that run’s page, no agent, Back to the run list"><code>s1</code> Opened from a row’s Failed: that run’s page, no agent, Back to the run list</a><a href="#A2-s2" title="The run list, as today"><code>s2</code> The run list, as today</a><a href="#A2-s3" title="No runs yet"><code>s3</code> No runs yet</a></div><a href="#A3" data-view="A3"><span class="ka-id">A3</span><span class="ka-name">Edit schedule</span></a>
-      <div class="ka-states" data-view="A3" hidden><a href="#A3-s1" title="The editor, as today"><code>s1</code> The editor, as today</a></div></div>
+      <div class="ka-states" data-view="A1" hidden><a href="#A1-s1" title="Three hosts: groups per project, full names with descriptions, Last run per row; the Needs you section is gone"><code>s1</code> Three hosts: groups per project, full names with descriptions, Last run per row; the Needs you section is gone</a><a href="#A1-s2" title="A run that failed before its agent started: Failed, with the reason in full under it"><code>s2</code> A run that failed before its agent started: Failed, with the reason in full under it</a><a href="#A1-s3" title="A long name and description wrap; a routines-folder row shows its folder"><code>s3</code> A long name and description wrap; a routines-folder row shows its folder</a><a href="#A1-s4" title="Search “flake”: matching rows only, groups without a match hidden"><code>s4</code> Search “flake”: matching rows only, groups without a match hidden</a><a href="#A1-s5" title="Search finds nothing"><code>s5</code> Search finds nothing</a><a href="#A1-s6" title="One host only: no host filter, no Host column"><code>s6</code> One host only: no host filter, no Host column</a><a href="#A1-s7" title="One host still connecting, one failing: the banner above the list"><code>s7</code> One host still connecting, one failing: the banner above the list</a><a href="#A1-s8" title="lab-mini on an older version: its Last run shows the time only"><code>s8</code> lab-mini on an older version: its Last run shows the time only</a><a href="#A1-s9" title="No schedules on any host: the empty state, as today"><code>s9</code> No schedules on any host: the empty state, as today</a><a href="#A1-s10" title="Ended tab: the same groups; Finished or Expired in place of Next run"><code>s10</code> Ended tab: the same groups; Finished or Expired in place of Next run</a><a href="#A1-s11" title="Phone 390: three-line rows (name, description, When · Last run · Next run), filters wrap"><code>s11</code> Phone 390: three-line rows (name, description, When · Last run · Next run), filters wrap</a></div><a href="#A2" data-view="A2"><span class="ka-id">A2</span><span class="ka-name">Runs</span><span class="ka-change ka-change-changed">changed</span></a>
+      <div class="ka-states" data-view="A2" hidden><a href="#A2-s1" title="Opened from a row’s Failed: that run’s page, no agent, Back to the run list"><code>s1</code> Opened from a row’s Failed: that run’s page, no agent, Back to the run list</a><a href="#A2-s2" title="The run list, as today"><code>s2</code> The run list, as today</a><a href="#A2-s3" title="No runs yet"><code>s3</code> No runs yet</a></div><a href="#A3" data-view="A3"><span class="ka-id">A3</span><span class="ka-name">Edit schedule</span><span class="ka-change ka-change-changed">changed</span></a>
+      <div class="ka-states" data-view="A3" hidden><a href="#A3-s1" title="The editor with a Description field under Name, empty on an existing schedule"><code>s1</code> The editor with a Description field under Name, empty on an existing schedule</a></div></div>
   </nav></aside>
 <main class="doc ka-main">
 <header class="doc-head" hidden><h1>Spec 013: schedules list — UI atlas</h1></header>
@@ -37,13 +38,13 @@
     <p>3 views with 15 states. Drawn: Schedules.</p></div>
   <div class="ka-proposal">
     <p><b>Everything in the views is the proposal:</b> the decided answers plus the recommended option of each open question. Each open question has one page comparing its options side by side.</p>
-    <h3 class="ka-h3">Open questions (0)</h3>
-    <p class="ka-muted">None: every question is decided.</p>
-    <h3 class="ka-h3">Decided (5)</h3><ol class="ka-decided ka-md ka-prose"><li>The Needs you section goes; each row shows its last run.</li><li>Schedules are grouped by project.</li><li>Names show as written.</li><li>Desktop rows are one line with columns.</li><li>Folders with the same name share a group.</li></ol><p class="ka-muted">Full wording in <a href="../../../docs/specs/SPEC-013-2026-12-16-schedules-list.md"><code>SPEC-013-2026-12-16-schedules-list.md</code></a>.</p>
+    <h3 class="ka-h3">Open questions (1)</h3>
+    <ul class="ka-open"><li><a href="#Q6"><code>Q6</code> Where a schedule's description comes from</a> <span class="ka-muted">Recommended: (a) A Description field. 3 options compared.</span></li></ul>
+    <h3 class="ka-h3">Decided (6)</h3><ol class="ka-decided ka-md ka-prose"><li>The Needs you section goes; each row shows its last run.</li><li>Schedules are grouped by project.</li><li>Names show as written.</li><li>Desktop rows are one line with columns.</li><li>Folders with the same name share a group.</li><li>Nothing hides behind a cut or a hover.</li></ol><p class="ka-muted">Full wording in <a href="../../../docs/specs/SPEC-013-2026-12-16-schedules-list.md"><code>SPEC-013-2026-12-16-schedules-list.md</code></a>.</p>
   </div>
   <div class="ka-callout"><b>Illustrative only.</b> Low-fi wireframes on the app’s tokens: they decide anatomy, states and copy intent, not the final look. All names and data are fictional. The view bullets, decisions and questions come from <a href="../../../docs/specs/SPEC-013-2026-12-16-schedules-list.md"><code>SPEC-013-2026-12-16-schedules-list.md</code></a>; view names, state captions and frames from the mockup modules: change them and regenerate. Link to a view or a state by id: <code>#A1</code>, <code>#A1-s2</code>.</div>
   <h3 class="ka-h3">Compared with today’s app</h3>
-  <div class="ka-md ka-prose ka-narrow"><p>The app at <code>fsh</code> ba4cd9cea (2026-12-15): <code>packages/app/src/screens/schedules-screen.tsx</code>, <code>components/schedules/schedules-needs-you.tsx</code>, <code>schedule-row.tsx</code>, <code>schedule-runs-sheet.tsx</code>.</p><p>2 changed, 1 unchanged views. Inside frames, while <b>Changes</b> is on: <span class="ka-change ka-change-new">new</span> <span class="ka-change ka-change-changed">changed</span> <span class="ka-change ka-change-removed">removed</span> (removed parts show only then).</p></div>
+  <div class="ka-md ka-prose ka-narrow"><p>The app at <code>fsh</code> ba4cd9cea (2026-12-15): <code>packages/app/src/screens/schedules-screen.tsx</code>, <code>components/schedules/schedules-needs-you.tsx</code>, <code>schedule-row.tsx</code>, <code>schedule-runs-sheet.tsx</code>.</p><p>3 changed views. Inside frames, while <b>Changes</b> is on: <span class="ka-change ka-change-new">new</span> <span class="ka-change ka-change-changed">changed</span> <span class="ka-change ka-change-removed">removed</span> (removed parts show only then).</p></div>
   <h3 class="ka-h3">Navigation</h3>
   <div class="ka-md ka-prose ka-narrow"><p>Unchanged: the Schedules button in the sidebar footer (phone: the More sheet) opens <code>/schedules</code>. The runs and the editor stay sheets over the list.</p></div>
   <h3 class="ka-h3">Flow</h3>
@@ -54,27 +55,159 @@
     </div><div class="ka-node"><div class="ka-node-head"><a href="#A2"><code>A2</code> Runs</a><span><span class="ka-change ka-change-changed">changed</span></span></div>
       
       <div class="ka-edges"><span class="ka-dir">from</span><span class="ka-edge">← <a href="#A1"><code>A1</code> Schedules</a> <em>last run Failed</em></span><span class="ka-edge">← <a href="#A1"><code>A1</code> Schedules</a> <em>menu: Runs</em></span></div>
-    </div><div class="ka-node"><div class="ka-node-head"><a href="#A3"><code>A3</code> Edit schedule</a><span></span></div>
+    </div><div class="ka-node"><div class="ka-node-head"><a href="#A3"><code>A3</code> Edit schedule</a><span><span class="ka-change ka-change-changed">changed</span></span></div>
       
       <div class="ka-edges"><span class="ka-dir">from</span><span class="ka-edge">← <a href="#A1"><code>A1</code> Schedules</a> <em>row</em></span><span class="ka-edge">← <a href="#A1"><code>A1</code> Schedules</a> <em>New schedule</em></span></div>
     </div></div>
   
 </section>
-
+<section class="screen ka-view ka-decision" id="Q6">
+  <div class="screen-meta ka-view-head">
+    <h2><span class="ka-id">Q6</span> Where a schedule's description comes from</h2>
+    <div class="ka-tags"><span class="ka-change ka-change-open">open question</span><span class="ka-tag">3 options · 2 steps</span><a class="ka-tag" href="../../../docs/specs/SPEC-013-2026-12-16-schedules-list.md#open-questions">question: SPEC-013-2026-12-16-schedules-list.md</a></div>
+  </div>
+  <div class="ka-card ka-decision-card"><div class="ka-md"><p>Jacek looks for the schedule that keeps the routines clone's digest going. Its name says &quot;Casteo weekly digest&quot;; its prompt opens with &quot;Scheduled run (Paseo schedule on the work box). Work ONLY in the dedicated clone…&quot;.</p><p class="ka-muted">Every view draws <b>(a) A Description field</b>, the recommended option. The other options are drawn only here. Once answered, this page goes away and the views keep the winner.</p></div></div>
+  <div class="ka-cmp-grid ka-cmp-head" style="--ka-cols:3"><div class="ka-cmp-option is-recommended"><div class="ka-cmp-name"><b>(a)</b> A Description field <span class="ka-change ka-change-new">Recommended</span></div><div class="ka-md ka-prose"><p>One optional sentence under Name in the editor; an agent that creates a schedule writes it. The row shows it under the name, in full.</p><p class="ka-muted"><b>Trade-off:</b> existing schedules show no description until someone fills it in.</p></div></div><div class="ka-cmp-option"><div class="ka-cmp-name"><b>(b)</b> The prompt's first sentence</div><div class="ka-md ka-prose"><p>Nothing to fill in.</p><p class="ka-muted"><b>Trade-off:</b> most prompts open with boilerplate (&quot;Scheduled run…&quot;, &quot;Unattended run, every 4h:&quot;), so the line says how it runs, not what it does.</p></div></div><div class="ka-cmp-option"><div class="ka-cmp-name"><b>(c)</b> A summary written by a model when the schedule is saved</div><div class="ka-md ka-prose"><p>Nothing to fill in, reads well.</p><p class="ka-muted"><b>Trade-off:</b> a model call per save, the daemon needs a provider for it, and the summary can be wrong without anyone noticing.</p></div></div></div>
+  <nav class="ka-state-index" aria-label="Q6 steps"><a href="#Q6-s1"><code>Q6-s1</code> The owner scans the ledger group for the schedule that keeps main CI green.</a><a href="#Q6-s2"><code>Q6-s2</code> They create a new schedule.</a></nav>
+  <figure class="ka-state ka-cmp-row" id="Q6-s1">
+    <figcaption><a class="ka-sid" href="#Q6-s1">Q6-s1</a><span>The owner scans the ledger group for the schedule that keeps main CI green.</span></figcaption>
+    <div class="ka-cmp-grid" style="--ka-cols:3"><div class="ka-cmp-cell is-recommended"><div class="ka-cmp-label"><b>(a)</b> A Description field <span class="ka-change ka-change-new">Recommended</span><button class="btn btn-outline btn-sm ka-zoom" type="button" title="Open this frame full screen"><svg aria-hidden="true"><use href="#ic-zoom-in"/></svg> Zoom</button></div><div class="frame ka-cell"><div class="frame sl-frame"><div class="sl-pane dark"><div class="sl-scroll"><div class="sl-colhead"><span></span><span>Name</span><span>When</span><span>Last run</span><span>Next run</span><span>Host</span><span></span></div><section class="sl-group"><div class="sl-ghead"><b>ledger</b><span>· 3</span></div><div class="sl-card"><div class="sl-row">
+      <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger main CI keeper</span><span class="sl-desc">Keeps ledger’s main CI green: fixes flaky tests and merges low-risk fixes.</span><span class="sl-folder">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>ledger</span></span>
+      <span class="sl-cell"><span class="sl-when">Every 4 hours</span></span>
+      <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>1h ago</span></span></span>
+      <span class="sl-cell"><span class="sl-next">in 3h</span></span>
+      <span class="sl-cell sl-host">build-box</span>
+      <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
+    </div><div class="sl-row">
+      <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: reconcile yesterday's invoices</span></span>
+      <span class="sl-cell"><span class="sl-when">Daily 06:00</span></span>
+      <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>5h ago</span></span></span>
+      <span class="sl-cell"><span class="sl-next">in 19h</span></span>
+      <span class="sl-cell sl-host">lab-mini</span>
+      <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
+    </div><div class="sl-row">
+      <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger weekly digest</span><span class="sl-desc">Posts a Monday digest of merged PRs, open incidents and failing checks.</span><span class="sl-folder">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>ledger</span></span>
+      <span class="sl-cell"><span class="sl-when">Mon 10:00 Warsaw</span></span>
+      <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>2d ago</span></span></span>
+      <span class="sl-cell"><span class="sl-next">in 5d</span></span>
+      <span class="sl-cell sl-host">build-box</span>
+      <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
+    </div></div></section></div></div></div></div></div><div class="ka-cmp-cell"><div class="ka-cmp-label"><b>(b)</b> The prompt's first sentence<button class="btn btn-outline btn-sm ka-zoom" type="button" title="Open this frame full screen"><svg aria-hidden="true"><use href="#ic-zoom-in"/></svg> Zoom</button></div><div class="frame ka-cell"><div class="frame sl-frame"><div class="sl-pane dark"><div class="sl-scroll"><div class="sl-colhead"><span></span><span>Name</span><span>When</span><span>Last run</span><span>Next run</span><span>Host</span><span></span></div><section class="sl-group"><div class="sl-ghead"><b>ledger</b><span>· 3</span></div><div class="sl-card"><div class="sl-row">
+      <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger main CI keeper</span><span class="sl-desc">Unattended run, every 4h: keep ledger CI on main green.</span><span class="sl-folder">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>ledger</span></span>
+      <span class="sl-cell"><span class="sl-when">Every 4 hours</span></span>
+      <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>1h ago</span></span></span>
+      <span class="sl-cell"><span class="sl-next">in 3h</span></span>
+      <span class="sl-cell sl-host">build-box</span>
+      <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
+    </div><div class="sl-row">
+      <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: reconcile yesterday's invoices</span><span class="sl-desc">You are a careful bookkeeping assistant working in the ledger repository.</span></span>
+      <span class="sl-cell"><span class="sl-when">Daily 06:00</span></span>
+      <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>5h ago</span></span></span>
+      <span class="sl-cell"><span class="sl-next">in 19h</span></span>
+      <span class="sl-cell sl-host">lab-mini</span>
+      <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
+    </div><div class="sl-row">
+      <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger weekly digest</span><span class="sl-desc">Scheduled run (Paseo schedule on build-box). Work ONLY in the dedicated clone at ~/.local/share/routines/ledger.</span><span class="sl-folder">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>ledger</span></span>
+      <span class="sl-cell"><span class="sl-when">Mon 10:00 Warsaw</span></span>
+      <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>2d ago</span></span></span>
+      <span class="sl-cell"><span class="sl-next">in 5d</span></span>
+      <span class="sl-cell sl-host">build-box</span>
+      <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
+    </div></div></section></div></div></div></div></div><div class="ka-cmp-cell"><div class="ka-cmp-label"><b>(c)</b> A summary written by a model when the schedule is saved<button class="btn btn-outline btn-sm ka-zoom" type="button" title="Open this frame full screen"><svg aria-hidden="true"><use href="#ic-zoom-in"/></svg> Zoom</button></div><div class="frame ka-cell"><div class="frame sl-frame"><div class="sl-pane dark"><div class="sl-scroll"><div class="sl-colhead"><span></span><span>Name</span><span>When</span><span>Last run</span><span>Next run</span><span>Host</span><span></span></div><section class="sl-group"><div class="sl-ghead"><b>ledger</b><span>· 3</span></div><div class="sl-card"><div class="sl-row">
+      <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger main CI keeper</span><span class="sl-desc">Keeps ledger’s main CI green: fixes flaky tests and merges low-risk fixes.</span><span class="sl-folder">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>ledger</span></span>
+      <span class="sl-cell"><span class="sl-when">Every 4 hours</span></span>
+      <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>1h ago</span></span></span>
+      <span class="sl-cell"><span class="sl-next">in 3h</span></span>
+      <span class="sl-cell sl-host">build-box</span>
+      <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
+    </div><div class="sl-row">
+      <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: reconcile yesterday's invoices</span><span class="sl-desc">Matches yesterday’s invoices against the bank export and lists mismatches.</span></span>
+      <span class="sl-cell"><span class="sl-when">Daily 06:00</span></span>
+      <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>5h ago</span></span></span>
+      <span class="sl-cell"><span class="sl-next">in 19h</span></span>
+      <span class="sl-cell sl-host">lab-mini</span>
+      <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
+    </div><div class="sl-row">
+      <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger weekly digest</span><span class="sl-desc">Summarises last week’s merged PRs, incidents and failing checks every Monday.</span><span class="sl-folder">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>ledger</span></span>
+      <span class="sl-cell"><span class="sl-when">Mon 10:00 Warsaw</span></span>
+      <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>2d ago</span></span></span>
+      <span class="sl-cell"><span class="sl-next">in 5d</span></span>
+      <span class="sl-cell sl-host">build-box</span>
+      <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
+    </div></div></section></div></div></div></div></div></div>
+    
+  </figure>
+<figure class="ka-state ka-cmp-row" id="Q6-s2">
+    <figcaption><a class="ka-sid" href="#Q6-s2">Q6-s2</a><span>They create a new schedule.</span></figcaption>
+    <div class="ka-cmp-grid" style="--ka-cols:3"><div class="ka-cmp-cell is-recommended"><div class="ka-cmp-label"><b>(a)</b> A Description field <span class="ka-change ka-change-new">Recommended</span><button class="btn btn-outline btn-sm ka-zoom" type="button" title="Open this frame full screen"><svg aria-hidden="true"><use href="#ic-zoom-in"/></svg> Zoom</button></div><div class="frame ka-cell"><div class="frame sl-frame"><div class="sl-pane dark is-narrow"><div class="sl-modal is-inline" role="dialog">
+    <div class="sl-modal-head"><div class="sl-modal-titles"><b>New schedule</b></div><span class="sl-modal-x"><svg aria-hidden="true"><use href="#ic-x"/></svg></span></div>
+    <div class="sl-modal-body"><div class="sl-field"><label>Name</label><div class="sl-input">Ledger main CI keeper</div></div>
+    <div class="sl-field"><label>Description</label><div class="sl-input">Keeps ledger’s main CI green: fixes flaky tests and merges low-risk fixes.</div></div>
+    <div class="sl-field"><label>Prompt</label><div class="sl-input is-multi">Unattended run, every 4h: keep ledger CI on main green. Rerun flaky tests once, fix obvious failures in a branch and merge low-risk fixes.</div></div>
+    <div class="sl-field"><label>Host</label><div class="sl-input sl-sel"><i class="sl-dot"></i><span>build-box</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div></div>
+    <div class="sl-field"><label>Project</label><div class="sl-input sl-sel"><svg aria-hidden="true"><use href="#ic-folder"/></svg><span>ledger</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div></div>
+    <div class="sl-field"><label>Model</label><div class="sl-input sl-sel"><svg aria-hidden="true"><use href="#ic-bot"/></svg><span>Claude Sonnet</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div></div>
+    <div class="sl-field"><label>Thinking</label><div class="sl-input sl-sel"><span>Medium</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div></div>
+    <div class="sl-field"><label>Mode</label><div class="sl-input sl-sel"><span>Default mode</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div></div>
+    <div class="sl-field"><label>Isolation</label><div class="sl-input sl-sel"><svg aria-hidden="true"><use href="#ic-folder"/></svg><span>Local</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div></div>
+    <div class="sl-field sl-field-row"><label>Archive on finish</label><span class="sl-switch is-on"><i></i></span></div>
+    <div class="sl-field"><label>Cadence</label><div class="sl-stack"><div class="sl-input sl-sel"><span>Custom</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div><div class="sl-input is-mono">0 */4 * * *</div><span class="sl-hint">Every 4 hours</span></div></div>
+    <div class="sl-field"><label>Max runs</label><div class="sl-input is-placeholder">Unlimited</div></div></div><div class="sl-modal-foot"><span class="sl-btn is-secondary">Cancel</span><span class="sl-btn is-primary">Create schedule</span></div>
+  </div></div></div></div></div><div class="ka-cmp-cell"><div class="ka-cmp-label"><b>(b)</b> The prompt's first sentence<button class="btn btn-outline btn-sm ka-zoom" type="button" title="Open this frame full screen"><svg aria-hidden="true"><use href="#ic-zoom-in"/></svg> Zoom</button></div><div class="frame ka-cell"><div class="frame sl-frame"><div class="sl-pane dark is-narrow"><div class="sl-modal is-inline" role="dialog">
+    <div class="sl-modal-head"><div class="sl-modal-titles"><b>New schedule</b></div><span class="sl-modal-x"><svg aria-hidden="true"><use href="#ic-x"/></svg></span></div>
+    <div class="sl-modal-body"><div class="sl-field"><label>Name</label><div class="sl-input">Ledger main CI keeper</div></div>
+    
+    <div class="sl-field"><label>Prompt</label><div class="sl-input is-multi">Unattended run, every 4h: keep ledger CI on main green. Rerun flaky tests once, fix obvious failures in a branch and merge low-risk fixes.</div><span class="sl-hint">The list shows the prompt’s first sentence.</span></div>
+    <div class="sl-field"><label>Host</label><div class="sl-input sl-sel"><i class="sl-dot"></i><span>build-box</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div></div>
+    <div class="sl-field"><label>Project</label><div class="sl-input sl-sel"><svg aria-hidden="true"><use href="#ic-folder"/></svg><span>ledger</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div></div>
+    <div class="sl-field"><label>Model</label><div class="sl-input sl-sel"><svg aria-hidden="true"><use href="#ic-bot"/></svg><span>Claude Sonnet</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div></div>
+    <div class="sl-field"><label>Thinking</label><div class="sl-input sl-sel"><span>Medium</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div></div>
+    <div class="sl-field"><label>Mode</label><div class="sl-input sl-sel"><span>Default mode</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div></div>
+    <div class="sl-field"><label>Isolation</label><div class="sl-input sl-sel"><svg aria-hidden="true"><use href="#ic-folder"/></svg><span>Local</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div></div>
+    <div class="sl-field sl-field-row"><label>Archive on finish</label><span class="sl-switch is-on"><i></i></span></div>
+    <div class="sl-field"><label>Cadence</label><div class="sl-stack"><div class="sl-input sl-sel"><span>Custom</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div><div class="sl-input is-mono">0 */4 * * *</div><span class="sl-hint">Every 4 hours</span></div></div>
+    <div class="sl-field"><label>Max runs</label><div class="sl-input is-placeholder">Unlimited</div></div></div><div class="sl-modal-foot"><span class="sl-btn is-secondary">Cancel</span><span class="sl-btn is-primary">Create schedule</span></div>
+  </div></div></div></div></div><div class="ka-cmp-cell"><div class="ka-cmp-label"><b>(c)</b> A summary written by a model when the schedule is saved<button class="btn btn-outline btn-sm ka-zoom" type="button" title="Open this frame full screen"><svg aria-hidden="true"><use href="#ic-zoom-in"/></svg> Zoom</button></div><div class="frame ka-cell"><div class="frame sl-frame"><div class="sl-pane dark is-narrow"><div class="sl-modal is-inline" role="dialog">
+    <div class="sl-modal-head"><div class="sl-modal-titles"><b>New schedule</b></div><span class="sl-modal-x"><svg aria-hidden="true"><use href="#ic-x"/></svg></span></div>
+    <div class="sl-modal-body"><div class="sl-field"><label>Name</label><div class="sl-input">Ledger main CI keeper</div></div>
+    
+    <div class="sl-field"><label>Prompt</label><div class="sl-input is-multi">Unattended run, every 4h: keep ledger CI on main green. Rerun flaky tests once, fix obvious failures in a branch and merge low-risk fixes.</div><span class="sl-hint">Summary is written when you save.</span></div>
+    <div class="sl-field"><label>Host</label><div class="sl-input sl-sel"><i class="sl-dot"></i><span>build-box</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div></div>
+    <div class="sl-field"><label>Project</label><div class="sl-input sl-sel"><svg aria-hidden="true"><use href="#ic-folder"/></svg><span>ledger</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div></div>
+    <div class="sl-field"><label>Model</label><div class="sl-input sl-sel"><svg aria-hidden="true"><use href="#ic-bot"/></svg><span>Claude Sonnet</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div></div>
+    <div class="sl-field"><label>Thinking</label><div class="sl-input sl-sel"><span>Medium</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div></div>
+    <div class="sl-field"><label>Mode</label><div class="sl-input sl-sel"><span>Default mode</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div></div>
+    <div class="sl-field"><label>Isolation</label><div class="sl-input sl-sel"><svg aria-hidden="true"><use href="#ic-folder"/></svg><span>Local</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div></div>
+    <div class="sl-field sl-field-row"><label>Archive on finish</label><span class="sl-switch is-on"><i></i></span></div>
+    <div class="sl-field"><label>Cadence</label><div class="sl-stack"><div class="sl-input sl-sel"><span>Custom</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div><div class="sl-input is-mono">0 */4 * * *</div><span class="sl-hint">Every 4 hours</span></div></div>
+    <div class="sl-field"><label>Max runs</label><div class="sl-input is-placeholder">Unlimited</div></div></div><div class="sl-modal-foot"><span class="sl-btn is-secondary">Cancel</span><span class="sl-btn is-primary">Create schedule</span></div>
+  </div></div></div></div></div></div>
+    
+  </figure>
+</section>
 <section class="screen ka-view" id="area-a">
   <div class="screen-meta ka-view-head"><h2>Schedules — area rules</h2>
     <div class="ka-tags"><a class="ka-tag" href="../../../docs/specs/SPEC-013-2026-12-16-schedules-list.md#a--schedules">spec: SPEC-013-2026-12-16-schedules-list.md</a></div></div>
-  <div class="ka-md ka-prose ka-narrow"><p>Desktop and phone; the same list, with two-line rows on the phone (name, then When · Last run · Next run; no host column). Every host the app is connected to contributes its schedules; the host filter narrows to one. A group's header is the project's name, then the count (&quot;casteo · 4&quot;); groups sort A–Z, rows by next run, paused and never-scheduled rows last; &quot;No project&quot; comes after every project. While you search, a group shows only its matching rows and counts them.</p></div>
+  <div class="ka-md ka-prose ka-narrow"><p>Desktop and phone; the same list, with rows of three lines on the phone (name, description, then When · Last run · Next run; no host column). Every host the app is connected to contributes its schedules; the host filter narrows to one. A group's header is the project's name, then the count (&quot;casteo · 4&quot;); groups sort A–Z, rows by next run, paused and never-scheduled rows last; &quot;No project&quot; comes after every project. While you search, a group shows only its matching rows and counts them.</p></div>
 </section>
 <section class="screen ka-view" id="A1">
   <div class="screen-meta ka-view-head">
     <h2><span class="ka-id">A1</span> Schedules</h2>
     <div class="ka-tags"><span class="ka-change ka-change-changed">changed</span><span class="ka-tag">11 states · Desktop window · 1200 (phone · 390)</span><a class="ka-tag" href="../../../docs/specs/SPEC-013-2026-12-16-schedules-list.md#a1-schedules">spec: SPEC-013-2026-12-16-schedules-list.md</a></div>
   </div>
-  <div class="ka-card"><div class="ka-col"><div class="ka-field"><h4>Change</h4><div class="ka-md"><p>Changed — the Needs you section goes; schedules are grouped under a header per project, sorted by next run within a group; a Search field (name, prompt, project) joins the host filter; each row shows When (cadence in words; a one-off reads &quot;Once, Dec 22 09:00&quot;), Last run (Succeeded, Failed, Needs you, Running, Never) and Next run; the Active badge and &quot;Created …&quot; leave Active rows (Paused keeps its badge); &quot;Target gone&quot; reads &quot;Agent gone&quot;.</p></div></div><div class="ka-field"><h4>Permission</h4><div class="ka-md"><p><code>automation.manage</code> per host; a host that refuses it shows &quot;home-mac: Could not load schedules&quot;.</p></div></div><div class="ka-field"><h4>Get here</h4><div class="ka-md"><p>Sidebar footer → Schedules; phone: More → Schedules.</p></div></div></div><div class="ka-col"><div class="ka-field"><h4>Edge cases</h4><div class="ka-md"><ul><li>No schedules on any host → &quot;No active schedules. Schedules run agents on a cadence.&quot; with See docs and New schedule, as today.</li><li>Search finds nothing → &quot;No schedules match &quot;zebra&quot;.&quot; and Clear search.</li><li>Several runs of one schedule need you → Last run reads &quot;Needs you · 3&quot; and opens the newest one's agent; the rest are in the sidebar and in Runs.</li><li>An older run needs you, the newest succeeded, failed or is running → Last run still reads Needs you: what waits on you wins over any other outcome.</li><li>The last run failed before its agent started → Last run reads Failed in red, the reason on hover (&quot;Daemon restarted before the scheduled run completed&quot;); it opens that run in A2 and clears at the next run.</li><li>A run is going now → Last run reads Running; Next run keeps the following one.</li><li>Paused → Paused badge in place of Next run; Last run as usual.</li><li>A heartbeat whose agent is gone → &quot;Agent gone&quot; badge in place of Next run; it stays in its project's group, or under &quot;No project&quot; when the agent's folder is unknown.</li><li>A folder that is not a project → the group is named after the folder, and joins a project of the same name.</li><li>A cadence the app can't put in words → the expression as is, in mono (<code>*/7 9-17 * * 1-5</code>).</li><li>A schedule in another time zone than the device → &quot;Mon 10:00 Warsaw&quot;; the device's own zone is not printed.</li><li>A host on an older version → Last run shows the time only (&quot;2h ago&quot;), no outcome.</li><li>A host still connecting or failing → the banner above the list, as today (&quot;home-mac: Still connecting&quot;, &quot;home-mac: Could not load schedules&quot;); its rows appear when it loads.</li><li>One host only → no host column and no host filter.</li><li>A long name → cut with &quot;…&quot;, the full name on hover.</li><li>Ended tab → the same groups; Last run, then Finished or Expired in place of Next run.</li></ul></div></div></div></div>
-  <nav class="ka-state-index" aria-label="A1 states"><a href="#A1-s1"><code>A1-s1</code> Three hosts: groups per project, one-line rows with Last run; the Needs you section is gone</a><a href="#A1-s2"><code>A1-s2</code> Hover on Failed: the reason in a tooltip</a><a href="#A1-s3"><code>A1-s3</code> Hover on a cut name: full name and the folder it runs in</a><a href="#A1-s4"><code>A1-s4</code> Search “flake”: matching rows only, groups without a match hidden</a><a href="#A1-s5"><code>A1-s5</code> Search finds nothing</a><a href="#A1-s6"><code>A1-s6</code> One host only: no host filter, no Host column</a><a href="#A1-s7"><code>A1-s7</code> One host still connecting, one failing: the banner above the list</a><a href="#A1-s8"><code>A1-s8</code> lab-mini on an older version: its Last run shows the time only</a><a href="#A1-s9"><code>A1-s9</code> No schedules on any host: the empty state, as today</a><a href="#A1-s10"><code>A1-s10</code> Ended tab: the same groups; Finished or Expired in place of Next run</a><a href="#A1-s11"><code>A1-s11</code> Phone 390: two-line rows, filters wrap</a></nav>
+  <div class="ka-card"><div class="ka-col"><div class="ka-field"><h4>Change</h4><div class="ka-md"><p>Changed — the Needs you section goes; each row shows the full name, wrapped, with the description under it; schedules are grouped under a header per project, sorted by next run within a group; a Search field (name, prompt, project) joins the host filter; each row shows When (cadence in words; a one-off reads &quot;Once, Dec 22 09:00&quot;), Last run (Succeeded, Failed, Needs you, Running, Never) and Next run; the Active badge and &quot;Created …&quot; leave Active rows (Paused keeps its badge); &quot;Target gone&quot; reads &quot;Agent gone&quot;.</p></div></div><div class="ka-field"><h4>Permission</h4><div class="ka-md"><p><code>automation.manage</code> per host; a host that refuses it shows &quot;home-mac: Could not load schedules&quot;.</p></div></div><div class="ka-field"><h4>Get here</h4><div class="ka-md"><p>Sidebar footer → Schedules; phone: More → Schedules.</p></div></div></div><div class="ka-col"><div class="ka-field"><h4>Edge cases</h4><div class="ka-md"><ul><li>No schedules on any host → &quot;No active schedules. Schedules run agents on a cadence.&quot; with See docs and New schedule, as today.</li><li>Search finds nothing → &quot;No schedules match &quot;zebra&quot;.&quot; and Clear search.</li><li>Several runs of one schedule need you → Last run reads &quot;Needs you · 3&quot; and opens the newest one's agent; the rest are in the sidebar and in Runs.</li><li>An older run needs you, the newest succeeded, failed or is running → Last run still reads Needs you: what waits on you wins over any other outcome.</li><li>The last run failed before its agent started → Last run reads Failed in red, the reason in full under it (&quot;Daemon restarted before the scheduled run completed&quot;); it opens that run in A2 and clears at the next run.</li><li>A run is going now → Last run reads Running; Next run keeps the following one.</li><li>Paused → Paused badge in place of Next run; Last run as usual.</li><li>A heartbeat whose agent is gone → &quot;Agent gone&quot; badge in place of Next run; it stays in its project's group, or under &quot;No project&quot; when the agent's folder is unknown.</li><li>A folder that is not a project → the group is named after the folder, and joins a project of the same name; the row shows its folder after the description (<code>~/.local/share/fsh-routines/ledger</code>).</li><li>No description → the name alone.</li><li>A cadence the app can't put in words → the expression as is, in mono (<code>*/7 9-17 * * 1-5</code>).</li><li>A schedule in another time zone than the device → &quot;Mon 10:00 Warsaw&quot;; the device's own zone is not printed.</li><li>A host on an older version → Last run shows the time only (&quot;2h ago&quot;), no outcome.</li><li>A host still connecting or failing → the banner above the list, as today (&quot;home-mac: Still connecting&quot;, &quot;home-mac: Could not load schedules&quot;); its rows appear when it loads.</li><li>One host only → no host column and no host filter.</li><li>A long name or description → wraps; nothing is cut.</li><li>Ended tab → the same groups; Last run, then Finished or Expired in place of Next run.</li></ul></div></div></div></div>
+  <nav class="ka-state-index" aria-label="A1 states"><a href="#A1-s1"><code>A1-s1</code> Three hosts: groups per project, full names with descriptions, Last run per row; the Needs you section is gone</a><a href="#A1-s2"><code>A1-s2</code> A run that failed before its agent started: Failed, with the reason in full under it</a><a href="#A1-s3"><code>A1-s3</code> A long name and description wrap; a routines-folder row shows its folder</a><a href="#A1-s4"><code>A1-s4</code> Search “flake”: matching rows only, groups without a match hidden</a><a href="#A1-s5"><code>A1-s5</code> Search finds nothing</a><a href="#A1-s6"><code>A1-s6</code> One host only: no host filter, no Host column</a><a href="#A1-s7"><code>A1-s7</code> One host still connecting, one failing: the banner above the list</a><a href="#A1-s8"><code>A1-s8</code> lab-mini on an older version: its Last run shows the time only</a><a href="#A1-s9"><code>A1-s9</code> No schedules on any host: the empty state, as today</a><a href="#A1-s10"><code>A1-s10</code> Ended tab: the same groups; Finished or Expired in place of Next run</a><a href="#A1-s11"><code>A1-s11</code> Phone 390: three-line rows (name, description, When · Last run · Next run), filters wrap</a></nav>
   <figure class="ka-state" id="A1-s1">
-    <figcaption><a class="ka-sid" href="#A1-s1">A1-s1</a><span>Three hosts: groups per project, one-line rows with Last run; the Needs you section is gone</span><button class="btn btn-outline btn-sm ka-zoom" type="button" title="Open this frame full screen"><svg aria-hidden="true"><use href="#ic-zoom-in"/></svg> Zoom</button></figcaption>
+    <figcaption><a class="ka-sid" href="#A1-s1">A1-s1</a><span>Three hosts: groups per project, full names with descriptions, Last run per row; the Needs you section is gone</span><button class="btn btn-outline btn-sm ka-zoom" type="button" title="Open this frame full screen"><svg aria-hidden="true"><use href="#ic-zoom-in"/></svg> Zoom</button></figcaption>
     <div class="frame sl-frame"><div class="sl-win dark">
     <aside class="sl-side">
     <div class="sl-chrome"><i></i><i></i><i></i><span><svg aria-hidden="true"><use href="#ic-panel-left"/></svg></span></div>
@@ -96,7 +229,7 @@
     <div class="sl-nrow-text"><div class="sl-nrow-title"><span>Ledger: reconcile yesterday's invoices</span><span class="sl-badge is-warn">Failed</span></div><span class="sl-hint">Daemon restarted before the scheduled run completed</span><span class="sl-hint">6:00 AM · lab-mini</span></div>
     <span class="sl-btn sl-btn-sm is-ghost">Dismiss</span></div></div></section><div class="sl-colhead" data-change="new"><span></span><span>Name</span><span>When</span><span>Last run</span><span>Next run</span><span>Host</span><span></span></div><section class="sl-group"><div class="sl-ghead" data-change="new"><b>atlas-web</b><span>· 3</span></div><div class="sl-card"><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Atlas web: visual regression pass</span><span class="sl-oldmeta" data-change="removed">atlas-web · build-box · Created 2d ago · Last run 2h ago</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Atlas web: visual regression pass</span><span class="sl-desc" data-change="new">Screenshots every page against main and opens a PR when a diff is intended.</span><span class="sl-oldmeta" data-change="removed">atlas-web · build-box · Created 2d ago · Last run 2h ago</span></span>
       <span class="sl-cell"><span class="sl-when">Weekdays 09:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>2h ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 22h</span><span class="sl-badge is-ok" data-change="removed">Active</span></span>
@@ -112,7 +245,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-activity"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Check on the checkout PR</span><span class="sl-oldmeta" data-change="removed">atlas-web · studio-mac · Created 2d ago · Last run 25m ago</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Check on the checkout PR</span><span class="sl-desc" data-change="new">Nudges the checkout agent until its PR is green.</span><span class="sl-oldmeta" data-change="removed">atlas-web · studio-mac · Created 2d ago · Last run 25m ago</span></span>
       <span class="sl-cell"><span class="sl-when">Every 30 min</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>25m ago</span></span></span>
       <span class="sl-cell"><span class="sl-badge is-danger">Agent gone</span></span>
@@ -120,15 +253,15 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead" data-change="new"><b>ledger</b><span>· 3</span></div><div class="sl-card"><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: reconcile yesterday's invoices</span><span class="sl-oldmeta" data-change="removed">ledger · lab-mini · Created 2d ago · Last run 5h ago</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: reconcile yesterday's invoices</span><span class="sl-desc" data-change="new">Matches yesterday’s invoices against the bank export and lists every mismatch.</span><span class="sl-oldmeta" data-change="removed">ledger · lab-mini · Created 2d ago · Last run 5h ago</span></span>
       <span class="sl-cell"><span class="sl-when">Daily 06:00</span></span>
-      <span class="sl-cell"><span class="sl-last is-fail"><svg aria-hidden="true"><use href="#ic-x-circle"/></svg><span>Failed</span><small>5h ago</small></span></span>
+      <span class="sl-cell"><span class="sl-last is-fail"><svg aria-hidden="true"><use href="#ic-x-circle"/></svg><span>Failed</span><small>5h ago</small></span><span class="sl-reason" data-change="new">Daemon restarted before the scheduled run completed</span></span>
       <span class="sl-cell"><span class="sl-next">in 19h</span><span class="sl-badge is-ok" data-change="removed">Active</span></span>
       <span class="sl-cell sl-host">lab-mini</span>
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger weekly digest</span><span class="sl-oldmeta" data-change="removed">ledger · build-box · Created 2d ago · Last run never</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger weekly digest</span><span class="sl-desc" data-change="new">Posts a Monday digest of merged PRs, open incidents and failing checks.</span><span class="sl-folder" data-change="new">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>ledger</span><span class="sl-oldmeta" data-change="removed">ledger · build-box · Created 2d ago · Last run never</span></span>
       <span class="sl-cell"><span class="sl-when">Mon 10:00 Warsaw</span></span>
       <span class="sl-cell"><span class="sl-last is-needs">Needs you · 3<svg aria-hidden="true"><use href="#ic-arrow-up-right"/></svg></span></span>
       <span class="sl-cell"><span class="sl-next">in 5d</span><span class="sl-badge is-ok" data-change="removed">Active</span></span>
@@ -136,7 +269,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: archive old exports</span><span class="sl-oldmeta" data-change="removed">ledger · build-box · Created 2d ago · Last run 15d ago</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: archive old exports</span><span class="sl-desc" data-change="new">Moves exports older than a year to cold storage.</span><span class="sl-oldmeta" data-change="removed">ledger · build-box · Created 2d ago · Last run 15d ago</span></span>
       <span class="sl-cell"><span class="sl-when">Monthly, 1st 03:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>15d ago</span></span></span>
       <span class="sl-cell"><span class="sl-badge is-muted">Paused</span></span>
@@ -144,7 +277,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead" data-change="new"><b>orbit</b><span>· 4</span></div><div class="sl-card"><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit main CI: auto-fix flakes and red main on every push to the release branches</span><span class="sl-oldmeta" data-change="removed">orbit · build-box · Created 2d ago · Last run never</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit main CI: auto-fix flakes and red main on every push to the release branches</span><span class="sl-desc" data-change="new">Keeps main and the release branches green: reruns flaky tests, fixes the obvious failures and merges low-risk fixes.</span><span class="sl-folder" data-change="new">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>orbit</span><span class="sl-oldmeta" data-change="removed">orbit · build-box · Created 2d ago · Last run never</span></span>
       <span class="sl-cell"><span class="sl-when is-mono">*/7 9-17 * * 1-5</span></span>
       <span class="sl-cell"><span class="sl-last is-running"><i></i><span>Running</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 7m</span><span class="sl-badge is-ok" data-change="removed">Active</span></span>
@@ -152,7 +285,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit flake triage</span><span class="sl-oldmeta" data-change="removed">orbit · studio-mac · Created 2d ago · Last run 40m ago</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit flake triage</span><span class="sl-desc" data-change="new">Files one issue per new flaky test with its last three failures.</span><span class="sl-oldmeta" data-change="removed">orbit · studio-mac · Created 2d ago · Last run 40m ago</span></span>
       <span class="sl-cell"><span class="sl-when">Every hour</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>40m ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 20m</span><span class="sl-badge is-ok" data-change="removed">Active</span></span>
@@ -160,7 +293,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Nightly dependency audit</span><span class="sl-oldmeta" data-change="removed">orbit · lab-mini · Created 2d ago · Last run 10h ago</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Nightly dependency audit</span><span class="sl-desc" data-change="new">Checks every lockfile for advisories and opens one PR per safe upgrade.</span><span class="sl-oldmeta" data-change="removed">orbit · lab-mini · Created 2d ago · Last run 10h ago</span></span>
       <span class="sl-cell"><span class="sl-when">Daily 01:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>10h ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 14h</span><span class="sl-badge is-ok" data-change="removed">Active</span></span>
@@ -176,7 +309,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead" data-change="new"><b>pantry</b><span>· 2</span></div><div class="sl-card"><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry receipt OCR check</span><span class="sl-oldmeta" data-change="removed">pantry · lab-mini · Created 2d ago · Last run never</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry receipt OCR check</span><span class="sl-desc" data-change="new">Runs the receipt samples through OCR and flags any total that changed.</span><span class="sl-oldmeta" data-change="removed">pantry · lab-mini · Created 2d ago · Last run never</span></span>
       <span class="sl-cell"><span class="sl-when">Every 6 hours</span></span>
       <span class="sl-cell"><span class="sl-last is-never">Never</span></span>
       <span class="sl-cell"><span class="sl-next">in 1h</span><span class="sl-badge is-ok" data-change="removed">Active</span></span>
@@ -184,7 +317,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry: refresh seed data</span><span class="sl-oldmeta" data-change="removed">pantry · studio-mac · Created 2d ago · Last run 3h ago</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry: refresh seed data</span><span class="sl-desc" data-change="new">Rebuilds the demo database from the latest product catalogue.</span><span class="sl-oldmeta" data-change="removed">pantry · studio-mac · Created 2d ago · Last run 3h ago</span></span>
       <span class="sl-cell"><span class="sl-when">Weekdays 07:30</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>3h ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 20h</span><span class="sl-badge is-ok" data-change="removed">Active</span></span>
@@ -195,7 +328,7 @@
     <div class="notes"><div class="note"><b>1</b><span>Needs you · 3 opens the newest waiting run’s agent; the other two stay in the sidebar and in Runs.</span></div><div class="note"><b>2</b><span>Failed opens that run in Runs (A2). A row opens the editor (A3); ⋮ keeps Edit, Runs, Pause, Run now and Delete, as today.</span></div><div class="note"><b>3</b><span>Groups sort A–Z; rows by next run, then Paused and Agent gone last. Search matches name, prompt and project.</span></div></div>
   </figure>
 <figure class="ka-state" id="A1-s2">
-    <figcaption><a class="ka-sid" href="#A1-s2">A1-s2</a><span>Hover on Failed: the reason in a tooltip</span><button class="btn btn-outline btn-sm ka-zoom" type="button" title="Open this frame full screen"><svg aria-hidden="true"><use href="#ic-zoom-in"/></svg> Zoom</button></figcaption>
+    <figcaption><a class="ka-sid" href="#A1-s2">A1-s2</a><span>A run that failed before its agent started: Failed, with the reason in full under it</span><button class="btn btn-outline btn-sm ka-zoom" type="button" title="Open this frame full screen"><svg aria-hidden="true"><use href="#ic-zoom-in"/></svg> Zoom</button></figcaption>
     <div class="frame sl-frame"><div class="sl-win dark">
     <aside class="sl-side">
     <div class="sl-chrome"><i></i><i></i><i></i><span><svg aria-hidden="true"><use href="#ic-panel-left"/></svg></span></div>
@@ -211,7 +344,7 @@
     <div class="sl-foot-icons"><span><svg aria-hidden="true"><use href="#ic-folder-plus"/></svg><b class="is-on"><svg aria-hidden="true"><use href="#ic-calendar-clock"/></svg></b><svg aria-hidden="true"><use href="#ic-server"/></svg></span><span><svg aria-hidden="true"><use href="#ic-help"/></svg><svg aria-hidden="true"><use href="#ic-settings"/></svg></span></div>
   </aside><main class="sl-main"><header class="sl-head">Schedules</header><div class="sl-filters"><div class="sl-filter-controls"><span class="sl-select"><svg aria-hidden="true"><use href="#ic-server"/></svg><span>All hosts</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></span><span class="sl-search" data-change="new"><svg aria-hidden="true"><use href="#ic-search"/></svg><span>Search schedules</span></span><span class="sl-seg"><span class="is-active">Active</span><span class="">Ended</span></span></div><span class="sl-btn"><svg aria-hidden="true"><use href="#ic-plus"/></svg>New schedule</span></div><div class="sl-scroll"><div class="sl-colhead" data-change="new"><span></span><span>Name</span><span>When</span><span>Last run</span><span>Next run</span><span>Host</span><span></span></div><section class="sl-group"><div class="sl-ghead" data-change="new"><b>atlas-web</b><span>· 3</span></div><div class="sl-card"><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Atlas web: visual regression pass</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Atlas web: visual regression pass</span><span class="sl-desc" data-change="new">Screenshots every page against main and opens a PR when a diff is intended.</span></span>
       <span class="sl-cell"><span class="sl-when">Weekdays 09:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>2h ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 22h</span></span>
@@ -227,7 +360,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-activity"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Check on the checkout PR</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Check on the checkout PR</span><span class="sl-desc" data-change="new">Nudges the checkout agent until its PR is green.</span></span>
       <span class="sl-cell"><span class="sl-when">Every 30 min</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>25m ago</span></span></span>
       <span class="sl-cell"><span class="sl-badge is-danger">Agent gone</span></span>
@@ -235,15 +368,15 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead" data-change="new"><b>ledger</b><span>· 3</span></div><div class="sl-card"><div class="sl-row is-hover" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: reconcile yesterday's invoices</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: reconcile yesterday's invoices</span><span class="sl-desc" data-change="new">Matches yesterday’s invoices against the bank export and lists every mismatch.</span></span>
       <span class="sl-cell"><span class="sl-when">Daily 06:00</span></span>
-      <span class="sl-cell is-pressable-hover"><span class="sl-last is-fail"><svg aria-hidden="true"><use href="#ic-x-circle"/></svg><span>Failed</span><small>5h ago</small></span><span class="sl-tip is-last">Daemon restarted before the scheduled run completed</span></span>
+      <span class="sl-cell is-pressable-hover"><span class="sl-last is-fail"><svg aria-hidden="true"><use href="#ic-x-circle"/></svg><span>Failed</span><small>5h ago</small></span><span class="sl-reason" data-change="new">Daemon restarted before the scheduled run completed</span></span>
       <span class="sl-cell"><span class="sl-next">in 19h</span></span>
       <span class="sl-cell sl-host">lab-mini</span>
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger weekly digest</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger weekly digest</span><span class="sl-desc" data-change="new">Posts a Monday digest of merged PRs, open incidents and failing checks.</span><span class="sl-folder" data-change="new">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>ledger</span></span>
       <span class="sl-cell"><span class="sl-when">Mon 10:00 Warsaw</span></span>
       <span class="sl-cell"><span class="sl-last is-needs">Needs you · 3<svg aria-hidden="true"><use href="#ic-arrow-up-right"/></svg></span></span>
       <span class="sl-cell"><span class="sl-next">in 5d</span></span>
@@ -251,7 +384,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: archive old exports</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: archive old exports</span><span class="sl-desc" data-change="new">Moves exports older than a year to cold storage.</span></span>
       <span class="sl-cell"><span class="sl-when">Monthly, 1st 03:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>15d ago</span></span></span>
       <span class="sl-cell"><span class="sl-badge is-muted">Paused</span></span>
@@ -259,7 +392,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead" data-change="new"><b>orbit</b><span>· 4</span></div><div class="sl-card"><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit main CI: auto-fix flakes and red main on every push to the release branches</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit main CI: auto-fix flakes and red main on every push to the release branches</span><span class="sl-desc" data-change="new">Keeps main and the release branches green: reruns flaky tests, fixes the obvious failures and merges low-risk fixes.</span><span class="sl-folder" data-change="new">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>orbit</span></span>
       <span class="sl-cell"><span class="sl-when is-mono">*/7 9-17 * * 1-5</span></span>
       <span class="sl-cell"><span class="sl-last is-running"><i></i><span>Running</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 7m</span></span>
@@ -267,7 +400,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit flake triage</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit flake triage</span><span class="sl-desc" data-change="new">Files one issue per new flaky test with its last three failures.</span></span>
       <span class="sl-cell"><span class="sl-when">Every hour</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>40m ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 20m</span></span>
@@ -275,7 +408,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Nightly dependency audit</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Nightly dependency audit</span><span class="sl-desc" data-change="new">Checks every lockfile for advisories and opens one PR per safe upgrade.</span></span>
       <span class="sl-cell"><span class="sl-when">Daily 01:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>10h ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 14h</span></span>
@@ -291,7 +424,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead" data-change="new"><b>pantry</b><span>· 2</span></div><div class="sl-card"><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry receipt OCR check</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry receipt OCR check</span><span class="sl-desc" data-change="new">Runs the receipt samples through OCR and flags any total that changed.</span></span>
       <span class="sl-cell"><span class="sl-when">Every 6 hours</span></span>
       <span class="sl-cell"><span class="sl-last is-never">Never</span></span>
       <span class="sl-cell"><span class="sl-next">in 1h</span></span>
@@ -299,7 +432,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry: refresh seed data</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry: refresh seed data</span><span class="sl-desc" data-change="new">Rebuilds the demo database from the latest product catalogue.</span></span>
       <span class="sl-cell"><span class="sl-when">Weekdays 07:30</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>3h ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 20h</span></span>
@@ -307,10 +440,10 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section></div></main>
   </div></div>
-    <div class="notes"><div class="note"><b>1</b><span>Failed clears at the next run.</span></div></div>
+    <div class="notes"><div class="note"><b>1</b><span>Pressing Failed opens that run in Runs (A2-s1). Failed clears at the next run.</span></div></div>
   </figure>
 <figure class="ka-state" id="A1-s3">
-    <figcaption><a class="ka-sid" href="#A1-s3">A1-s3</a><span>Hover on a cut name: full name and the folder it runs in</span><button class="btn btn-outline btn-sm ka-zoom" type="button" title="Open this frame full screen"><svg aria-hidden="true"><use href="#ic-zoom-in"/></svg> Zoom</button></figcaption>
+    <figcaption><a class="ka-sid" href="#A1-s3">A1-s3</a><span>A long name and description wrap; a routines-folder row shows its folder</span><button class="btn btn-outline btn-sm ka-zoom" type="button" title="Open this frame full screen"><svg aria-hidden="true"><use href="#ic-zoom-in"/></svg> Zoom</button></figcaption>
     <div class="frame sl-frame"><div class="sl-win dark">
     <aside class="sl-side">
     <div class="sl-chrome"><i></i><i></i><i></i><span><svg aria-hidden="true"><use href="#ic-panel-left"/></svg></span></div>
@@ -324,41 +457,17 @@
     <div class="sl-ws"><i class="sl-wsdot"></i><span class="sl-ws-title">fix-login-timeout</span><span class="sl-ws-time">1h</span></div>
     <div class="sl-spacer"></div>
     <div class="sl-foot-icons"><span><svg aria-hidden="true"><use href="#ic-folder-plus"/></svg><b class="is-on"><svg aria-hidden="true"><use href="#ic-calendar-clock"/></svg></b><svg aria-hidden="true"><use href="#ic-server"/></svg></span><span><svg aria-hidden="true"><use href="#ic-help"/></svg><svg aria-hidden="true"><use href="#ic-settings"/></svg></span></div>
-  </aside><main class="sl-main"><header class="sl-head">Schedules</header><div class="sl-filters"><div class="sl-filter-controls"><span class="sl-select"><svg aria-hidden="true"><use href="#ic-server"/></svg><span>All hosts</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></span><span class="sl-search" data-change="new"><svg aria-hidden="true"><use href="#ic-search"/></svg><span>Search schedules</span></span><span class="sl-seg"><span class="is-active">Active</span><span class="">Ended</span></span></div><span class="sl-btn"><svg aria-hidden="true"><use href="#ic-plus"/></svg>New schedule</span></div><div class="sl-scroll"><div class="sl-colhead" data-change="new"><span></span><span>Name</span><span>When</span><span>Last run</span><span>Next run</span><span>Host</span><span></span></div><section class="sl-group"><div class="sl-ghead" data-change="new"><b>atlas-web</b><span>· 3</span></div><div class="sl-card"><div class="sl-row" data-change="changed">
+  </aside><main class="sl-main"><header class="sl-head">Schedules</header><div class="sl-filters"><div class="sl-filter-controls"><span class="sl-select"><svg aria-hidden="true"><use href="#ic-server"/></svg><span>All hosts</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></span><span class="sl-search" data-change="new"><svg aria-hidden="true"><use href="#ic-search"/></svg><span>Search schedules</span></span><span class="sl-seg"><span class="is-active">Active</span><span class="">Ended</span></span></div><span class="sl-btn"><svg aria-hidden="true"><use href="#ic-plus"/></svg>New schedule</span></div><div class="sl-scroll"><div class="sl-colhead" data-change="new"><span></span><span>Name</span><span>When</span><span>Last run</span><span>Next run</span><span>Host</span><span></span></div><section class="sl-group"><div class="sl-ghead" data-change="new"><b>ledger</b><span>· 3</span></div><div class="sl-card"><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Atlas web: visual regression pass</span></span>
-      <span class="sl-cell"><span class="sl-when">Weekdays 09:00</span></span>
-      <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>2h ago</span></span></span>
-      <span class="sl-cell"><span class="sl-next">in 22h</span></span>
-      <span class="sl-cell sl-host">build-box</span>
-      <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
-    </div><div class="sl-row" data-change="changed">
-      <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Release notes draft</span></span>
-      <span class="sl-cell"><span class="sl-when">Once, Dec 22 09:00</span></span>
-      <span class="sl-cell"><span class="sl-last is-never">Never</span></span>
-      <span class="sl-cell"><span class="sl-next">in 6d</span></span>
-      <span class="sl-cell sl-host">studio-mac</span>
-      <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
-    </div><div class="sl-row" data-change="changed">
-      <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-activity"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Check on the checkout PR</span></span>
-      <span class="sl-cell"><span class="sl-when">Every 30 min</span></span>
-      <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>25m ago</span></span></span>
-      <span class="sl-cell"><span class="sl-badge is-danger">Agent gone</span></span>
-      <span class="sl-cell sl-host">studio-mac</span>
-      <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
-    </div></div></section><section class="sl-group"><div class="sl-ghead" data-change="new"><b>ledger</b><span>· 3</span></div><div class="sl-card"><div class="sl-row" data-change="changed">
-      <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: reconcile yesterday's invoices</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: reconcile yesterday's invoices</span><span class="sl-desc" data-change="new">Matches yesterday’s invoices against the bank export and lists every mismatch.</span></span>
       <span class="sl-cell"><span class="sl-when">Daily 06:00</span></span>
-      <span class="sl-cell"><span class="sl-last is-fail"><svg aria-hidden="true"><use href="#ic-x-circle"/></svg><span>Failed</span><small>5h ago</small></span></span>
+      <span class="sl-cell"><span class="sl-last is-fail"><svg aria-hidden="true"><use href="#ic-x-circle"/></svg><span>Failed</span><small>5h ago</small></span><span class="sl-reason" data-change="new">Daemon restarted before the scheduled run completed</span></span>
       <span class="sl-cell"><span class="sl-next">in 19h</span></span>
       <span class="sl-cell sl-host">lab-mini</span>
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger weekly digest</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger weekly digest</span><span class="sl-desc" data-change="new">Posts a Monday digest of merged PRs, open incidents and failing checks.</span><span class="sl-folder" data-change="new">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>ledger</span></span>
       <span class="sl-cell"><span class="sl-when">Mon 10:00 Warsaw</span></span>
       <span class="sl-cell"><span class="sl-last is-needs">Needs you · 3<svg aria-hidden="true"><use href="#ic-arrow-up-right"/></svg></span></span>
       <span class="sl-cell"><span class="sl-next">in 5d</span></span>
@@ -366,15 +475,15 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: archive old exports</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: archive old exports</span><span class="sl-desc" data-change="new">Moves exports older than a year to cold storage.</span></span>
       <span class="sl-cell"><span class="sl-when">Monthly, 1st 03:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>15d ago</span></span></span>
       <span class="sl-cell"><span class="sl-badge is-muted">Paused</span></span>
       <span class="sl-cell sl-host">build-box</span>
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
-    </div></div></section><section class="sl-group"><div class="sl-ghead" data-change="new"><b>orbit</b><span>· 4</span></div><div class="sl-card"><div class="sl-row is-hover" data-change="changed">
+    </div></div></section><section class="sl-group"><div class="sl-ghead" data-change="new"><b>orbit</b><span>· 4</span></div><div class="sl-card"><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit main CI: auto-fix flakes and red main on every push to the release branches</span><span class="sl-tip is-name"><b>Orbit main CI: auto-fix flakes and red main on every push to the release branches</b><span>~/.local/share/routines/orbit</span></span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit main CI: auto-fix flakes and red main on every push to the release branches</span><span class="sl-desc" data-change="new">Keeps main and the release branches green: reruns flaky tests, fixes the obvious failures and merges low-risk fixes.</span><span class="sl-folder" data-change="new">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>orbit</span></span>
       <span class="sl-cell"><span class="sl-when is-mono">*/7 9-17 * * 1-5</span></span>
       <span class="sl-cell"><span class="sl-last is-running"><i></i><span>Running</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 7m</span></span>
@@ -382,7 +491,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit flake triage</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit flake triage</span><span class="sl-desc" data-change="new">Files one issue per new flaky test with its last three failures.</span></span>
       <span class="sl-cell"><span class="sl-when">Every hour</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>40m ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 20m</span></span>
@@ -390,7 +499,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Nightly dependency audit</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Nightly dependency audit</span><span class="sl-desc" data-change="new">Checks every lockfile for advisories and opens one PR per safe upgrade.</span></span>
       <span class="sl-cell"><span class="sl-when">Daily 01:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>10h ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 14h</span></span>
@@ -404,25 +513,9 @@
       <span class="sl-cell"><span class="sl-next">in 2d</span></span>
       <span class="sl-cell sl-host">lab-mini</span>
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
-    </div></div></section><section class="sl-group"><div class="sl-ghead" data-change="new"><b>pantry</b><span>· 2</span></div><div class="sl-card"><div class="sl-row" data-change="changed">
-      <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry receipt OCR check</span></span>
-      <span class="sl-cell"><span class="sl-when">Every 6 hours</span></span>
-      <span class="sl-cell"><span class="sl-last is-never">Never</span></span>
-      <span class="sl-cell"><span class="sl-next">in 1h</span></span>
-      <span class="sl-cell sl-host">lab-mini</span>
-      <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
-    </div><div class="sl-row" data-change="changed">
-      <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry: refresh seed data</span></span>
-      <span class="sl-cell"><span class="sl-when">Weekdays 07:30</span></span>
-      <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>3h ago</span></span></span>
-      <span class="sl-cell"><span class="sl-next">in 20h</span></span>
-      <span class="sl-cell sl-host">studio-mac</span>
-      <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section></div></main>
   </div></div>
-    <div class="notes"><div class="note"><b>1</b><span>Orbit main CI runs in ~/.local/share/routines/orbit, Orbit flake triage in ~/work/orbit: same folder name, one "orbit" group.</span></div></div>
+    <div class="notes"><div class="note"><b>1</b><span>Orbit main CI runs in ~/.local/share/routines/orbit, Orbit flake triage in ~/work/orbit: same folder name, one “orbit” group. Rows in the project folder show no folder.</span></div></div>
   </figure>
 <figure class="ka-state" id="A1-s4">
     <figcaption><a class="ka-sid" href="#A1-s4">A1-s4</a><span>Search “flake”: matching rows only, groups without a match hidden</span><button class="btn btn-outline btn-sm ka-zoom" type="button" title="Open this frame full screen"><svg aria-hidden="true"><use href="#ic-zoom-in"/></svg> Zoom</button></figcaption>
@@ -441,7 +534,7 @@
     <div class="sl-foot-icons"><span><svg aria-hidden="true"><use href="#ic-folder-plus"/></svg><b class="is-on"><svg aria-hidden="true"><use href="#ic-calendar-clock"/></svg></b><svg aria-hidden="true"><use href="#ic-server"/></svg></span><span><svg aria-hidden="true"><use href="#ic-help"/></svg><svg aria-hidden="true"><use href="#ic-settings"/></svg></span></div>
   </aside><main class="sl-main"><header class="sl-head">Schedules</header><div class="sl-filters"><div class="sl-filter-controls"><span class="sl-select"><svg aria-hidden="true"><use href="#ic-server"/></svg><span>All hosts</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></span><span class="sl-search has-value" data-change="new"><svg aria-hidden="true"><use href="#ic-search"/></svg><span>flake</span><i class="sl-clear"><svg aria-hidden="true"><use href="#ic-x"/></svg></i></span><span class="sl-seg"><span class="is-active">Active</span><span class="">Ended</span></span></div><span class="sl-btn"><svg aria-hidden="true"><use href="#ic-plus"/></svg>New schedule</span></div><div class="sl-scroll"><div class="sl-colhead" data-change="new"><span></span><span>Name</span><span>When</span><span>Last run</span><span>Next run</span><span>Host</span><span></span></div><section class="sl-group"><div class="sl-ghead" data-change="new"><b>orbit</b><span>· 2</span></div><div class="sl-card"><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit main CI: auto-fix <mark>flake</mark>s and red main on every push to the release branches</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit main CI: auto-fix <mark>flake</mark>s and red main on every push to the release branches</span><span class="sl-desc" data-change="new">Keeps main and the release branches green: reruns flaky tests, fixes the obvious failures and merges low-risk fixes.</span><span class="sl-folder" data-change="new">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>orbit</span></span>
       <span class="sl-cell"><span class="sl-when is-mono">*/7 9-17 * * 1-5</span></span>
       <span class="sl-cell"><span class="sl-last is-running"><i></i><span>Running</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 7m</span></span>
@@ -449,7 +542,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit <mark>flake</mark> triage</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit <mark>flake</mark> triage</span><span class="sl-desc" data-change="new">Files one issue per new flaky test with its last three failures.</span></span>
       <span class="sl-cell"><span class="sl-when">Every hour</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>40m ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 20m</span></span>
@@ -457,7 +550,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead" data-change="new"><b>pantry</b><span>· 1</span></div><div class="sl-card"><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry: refresh seed data</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry: refresh seed data</span><span class="sl-desc" data-change="new">Rebuilds the demo database from the latest product catalogue.</span></span>
       <span class="sl-cell"><span class="sl-when">Weekdays 07:30</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>3h ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 20h</span></span>
@@ -503,7 +596,7 @@
     <div class="sl-foot-icons"><span><svg aria-hidden="true"><use href="#ic-folder-plus"/></svg><b class="is-on"><svg aria-hidden="true"><use href="#ic-calendar-clock"/></svg></b><svg aria-hidden="true"><use href="#ic-server"/></svg></span><span><svg aria-hidden="true"><use href="#ic-help"/></svg><svg aria-hidden="true"><use href="#ic-settings"/></svg></span></div>
   </aside><main class="sl-main"><header class="sl-head">Schedules</header><div class="sl-filters"><div class="sl-filter-controls"><span class="sl-search" data-change="new"><svg aria-hidden="true"><use href="#ic-search"/></svg><span>Search schedules</span></span><span class="sl-seg"><span class="is-active">Active</span><span class="">Ended</span></span></div><span class="sl-btn"><svg aria-hidden="true"><use href="#ic-plus"/></svg>New schedule</span></div><div class="sl-scroll"><div class="sl-colhead no-host" data-change="new"><span></span><span>Name</span><span>When</span><span>Last run</span><span>Next run</span><span></span></div><section class="sl-group"><div class="sl-ghead" data-change="new"><b>atlas-web</b><span>· 1</span></div><div class="sl-card no-host"><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Atlas web: visual regression pass</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Atlas web: visual regression pass</span><span class="sl-desc" data-change="new">Screenshots every page against main and opens a PR when a diff is intended.</span></span>
       <span class="sl-cell"><span class="sl-when">Weekdays 09:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>2h ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 22h</span></span>
@@ -511,7 +604,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead" data-change="new"><b>ledger</b><span>· 2</span></div><div class="sl-card no-host"><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger weekly digest</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger weekly digest</span><span class="sl-desc" data-change="new">Posts a Monday digest of merged PRs, open incidents and failing checks.</span><span class="sl-folder" data-change="new">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>ledger</span></span>
       <span class="sl-cell"><span class="sl-when">Mon 10:00 Warsaw</span></span>
       <span class="sl-cell"><span class="sl-last is-needs">Needs you · 3<svg aria-hidden="true"><use href="#ic-arrow-up-right"/></svg></span></span>
       <span class="sl-cell"><span class="sl-next">in 5d</span></span>
@@ -519,7 +612,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: archive old exports</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: archive old exports</span><span class="sl-desc" data-change="new">Moves exports older than a year to cold storage.</span></span>
       <span class="sl-cell"><span class="sl-when">Monthly, 1st 03:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>15d ago</span></span></span>
       <span class="sl-cell"><span class="sl-badge is-muted">Paused</span></span>
@@ -527,7 +620,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead" data-change="new"><b>orbit</b><span>· 1</span></div><div class="sl-card no-host"><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit main CI: auto-fix flakes and red main on every push to the release branches</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit main CI: auto-fix flakes and red main on every push to the release branches</span><span class="sl-desc" data-change="new">Keeps main and the release branches green: reruns flaky tests, fixes the obvious failures and merges low-risk fixes.</span><span class="sl-folder" data-change="new">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>orbit</span></span>
       <span class="sl-cell"><span class="sl-when is-mono">*/7 9-17 * * 1-5</span></span>
       <span class="sl-cell"><span class="sl-last is-running"><i></i><span>Running</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 7m</span></span>
@@ -554,7 +647,7 @@
     <div class="sl-foot-icons"><span><svg aria-hidden="true"><use href="#ic-folder-plus"/></svg><b class="is-on"><svg aria-hidden="true"><use href="#ic-calendar-clock"/></svg></b><svg aria-hidden="true"><use href="#ic-server"/></svg></span><span><svg aria-hidden="true"><use href="#ic-help"/></svg><svg aria-hidden="true"><use href="#ic-settings"/></svg></span></div>
   </aside><main class="sl-main"><header class="sl-head">Schedules</header><div class="sl-filters"><div class="sl-filter-controls"><span class="sl-select"><svg aria-hidden="true"><use href="#ic-server"/></svg><span>All hosts</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></span><span class="sl-search" data-change="new"><svg aria-hidden="true"><use href="#ic-search"/></svg><span>Search schedules</span></span><span class="sl-seg"><span class="is-active">Active</span><span class="">Ended</span></span></div><span class="sl-btn"><svg aria-hidden="true"><use href="#ic-plus"/></svg>New schedule</span></div><div class="sl-scroll"><div class="sl-banner"><span>studio-mac: Still connecting</span><span>lab-mini: Could not load schedules</span></div><div class="sl-colhead" data-change="new"><span></span><span>Name</span><span>When</span><span>Last run</span><span>Next run</span><span>Host</span><span></span></div><section class="sl-group"><div class="sl-ghead" data-change="new"><b>atlas-web</b><span>· 1</span></div><div class="sl-card"><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Atlas web: visual regression pass</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Atlas web: visual regression pass</span><span class="sl-desc" data-change="new">Screenshots every page against main and opens a PR when a diff is intended.</span></span>
       <span class="sl-cell"><span class="sl-when">Weekdays 09:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>2h ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 22h</span></span>
@@ -562,7 +655,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead" data-change="new"><b>ledger</b><span>· 2</span></div><div class="sl-card"><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger weekly digest</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger weekly digest</span><span class="sl-desc" data-change="new">Posts a Monday digest of merged PRs, open incidents and failing checks.</span><span class="sl-folder" data-change="new">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>ledger</span></span>
       <span class="sl-cell"><span class="sl-when">Mon 10:00 Warsaw</span></span>
       <span class="sl-cell"><span class="sl-last is-needs">Needs you · 3<svg aria-hidden="true"><use href="#ic-arrow-up-right"/></svg></span></span>
       <span class="sl-cell"><span class="sl-next">in 5d</span></span>
@@ -570,7 +663,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: archive old exports</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: archive old exports</span><span class="sl-desc" data-change="new">Moves exports older than a year to cold storage.</span></span>
       <span class="sl-cell"><span class="sl-when">Monthly, 1st 03:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>15d ago</span></span></span>
       <span class="sl-cell"><span class="sl-badge is-muted">Paused</span></span>
@@ -578,7 +671,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead" data-change="new"><b>orbit</b><span>· 1</span></div><div class="sl-card"><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit main CI: auto-fix flakes and red main on every push to the release branches</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit main CI: auto-fix flakes and red main on every push to the release branches</span><span class="sl-desc" data-change="new">Keeps main and the release branches green: reruns flaky tests, fixes the obvious failures and merges low-risk fixes.</span><span class="sl-folder" data-change="new">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>orbit</span></span>
       <span class="sl-cell"><span class="sl-when is-mono">*/7 9-17 * * 1-5</span></span>
       <span class="sl-cell"><span class="sl-last is-running"><i></i><span>Running</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 7m</span></span>
@@ -605,7 +698,7 @@
     <div class="sl-foot-icons"><span><svg aria-hidden="true"><use href="#ic-folder-plus"/></svg><b class="is-on"><svg aria-hidden="true"><use href="#ic-calendar-clock"/></svg></b><svg aria-hidden="true"><use href="#ic-server"/></svg></span><span><svg aria-hidden="true"><use href="#ic-help"/></svg><svg aria-hidden="true"><use href="#ic-settings"/></svg></span></div>
   </aside><main class="sl-main"><header class="sl-head">Schedules</header><div class="sl-filters"><div class="sl-filter-controls"><span class="sl-select"><svg aria-hidden="true"><use href="#ic-server"/></svg><span>All hosts</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></span><span class="sl-search" data-change="new"><svg aria-hidden="true"><use href="#ic-search"/></svg><span>Search schedules</span></span><span class="sl-seg"><span class="is-active">Active</span><span class="">Ended</span></span></div><span class="sl-btn"><svg aria-hidden="true"><use href="#ic-plus"/></svg>New schedule</span></div><div class="sl-scroll"><div class="sl-colhead" data-change="new"><span></span><span>Name</span><span>When</span><span>Last run</span><span>Next run</span><span>Host</span><span></span></div><section class="sl-group"><div class="sl-ghead" data-change="new"><b>atlas-web</b><span>· 3</span></div><div class="sl-card"><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Atlas web: visual regression pass</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Atlas web: visual regression pass</span><span class="sl-desc" data-change="new">Screenshots every page against main and opens a PR when a diff is intended.</span></span>
       <span class="sl-cell"><span class="sl-when">Weekdays 09:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>2h ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 22h</span></span>
@@ -621,7 +714,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-activity"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Check on the checkout PR</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Check on the checkout PR</span><span class="sl-desc" data-change="new">Nudges the checkout agent until its PR is green.</span></span>
       <span class="sl-cell"><span class="sl-when">Every 30 min</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>25m ago</span></span></span>
       <span class="sl-cell"><span class="sl-badge is-danger">Agent gone</span></span>
@@ -629,7 +722,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead" data-change="new"><b>ledger</b><span>· 3</span></div><div class="sl-card"><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: reconcile yesterday's invoices</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: reconcile yesterday's invoices</span><span class="sl-desc" data-change="new">Matches yesterday’s invoices against the bank export and lists every mismatch.</span></span>
       <span class="sl-cell"><span class="sl-when">Daily 06:00</span></span>
       <span class="sl-cell"><span class="sl-last is-time">5h ago</span></span>
       <span class="sl-cell"><span class="sl-next">in 19h</span></span>
@@ -637,7 +730,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger weekly digest</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger weekly digest</span><span class="sl-desc" data-change="new">Posts a Monday digest of merged PRs, open incidents and failing checks.</span><span class="sl-folder" data-change="new">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>ledger</span></span>
       <span class="sl-cell"><span class="sl-when">Mon 10:00 Warsaw</span></span>
       <span class="sl-cell"><span class="sl-last is-needs">Needs you · 3<svg aria-hidden="true"><use href="#ic-arrow-up-right"/></svg></span></span>
       <span class="sl-cell"><span class="sl-next">in 5d</span></span>
@@ -645,7 +738,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: archive old exports</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: archive old exports</span><span class="sl-desc" data-change="new">Moves exports older than a year to cold storage.</span></span>
       <span class="sl-cell"><span class="sl-when">Monthly, 1st 03:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>15d ago</span></span></span>
       <span class="sl-cell"><span class="sl-badge is-muted">Paused</span></span>
@@ -653,7 +746,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead" data-change="new"><b>orbit</b><span>· 4</span></div><div class="sl-card"><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit main CI: auto-fix flakes and red main on every push to the release branches</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit main CI: auto-fix flakes and red main on every push to the release branches</span><span class="sl-desc" data-change="new">Keeps main and the release branches green: reruns flaky tests, fixes the obvious failures and merges low-risk fixes.</span><span class="sl-folder" data-change="new">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>orbit</span></span>
       <span class="sl-cell"><span class="sl-when is-mono">*/7 9-17 * * 1-5</span></span>
       <span class="sl-cell"><span class="sl-last is-running"><i></i><span>Running</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 7m</span></span>
@@ -661,7 +754,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit flake triage</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit flake triage</span><span class="sl-desc" data-change="new">Files one issue per new flaky test with its last three failures.</span></span>
       <span class="sl-cell"><span class="sl-when">Every hour</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>40m ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 20m</span></span>
@@ -669,7 +762,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Nightly dependency audit</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Nightly dependency audit</span><span class="sl-desc" data-change="new">Checks every lockfile for advisories and opens one PR per safe upgrade.</span></span>
       <span class="sl-cell"><span class="sl-when">Daily 01:00</span></span>
       <span class="sl-cell"><span class="sl-last is-time">10h ago</span></span>
       <span class="sl-cell"><span class="sl-next">in 14h</span></span>
@@ -685,7 +778,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead" data-change="new"><b>pantry</b><span>· 2</span></div><div class="sl-card"><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry receipt OCR check</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry receipt OCR check</span><span class="sl-desc" data-change="new">Runs the receipt samples through OCR and flags any total that changed.</span></span>
       <span class="sl-cell"><span class="sl-when">Every 6 hours</span></span>
       <span class="sl-cell"><span class="sl-last is-never">Never</span></span>
       <span class="sl-cell"><span class="sl-next">in 1h</span></span>
@@ -693,7 +786,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry: refresh seed data</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry: refresh seed data</span><span class="sl-desc" data-change="new">Rebuilds the demo database from the latest product catalogue.</span></span>
       <span class="sl-cell"><span class="sl-when">Weekdays 07:30</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>3h ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 20h</span></span>
@@ -739,7 +832,7 @@
     <div class="sl-foot-icons"><span><svg aria-hidden="true"><use href="#ic-folder-plus"/></svg><b class="is-on"><svg aria-hidden="true"><use href="#ic-calendar-clock"/></svg></b><svg aria-hidden="true"><use href="#ic-server"/></svg></span><span><svg aria-hidden="true"><use href="#ic-help"/></svg><svg aria-hidden="true"><use href="#ic-settings"/></svg></span></div>
   </aside><main class="sl-main"><header class="sl-head">Schedules</header><div class="sl-filters"><div class="sl-filter-controls"><span class="sl-select"><svg aria-hidden="true"><use href="#ic-server"/></svg><span>All hosts</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></span><span class="sl-search" data-change="new"><svg aria-hidden="true"><use href="#ic-search"/></svg><span>Search schedules</span></span><span class="sl-seg"><span class="">Active</span><span class="is-active">Ended</span></span></div><span class="sl-btn"><svg aria-hidden="true"><use href="#ic-plus"/></svg>New schedule</span></div><div class="sl-scroll"><div class="sl-colhead" data-change="new"><span></span><span>Name</span><span>When</span><span>Last run</span><span>Next run</span><span>Host</span><span></span></div><section class="sl-group"><div class="sl-ghead" data-change="new"><b>atlas-web</b><span>· 1</span></div><div class="sl-card"><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Launch checklist sweep</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Launch checklist sweep</span><span class="sl-desc" data-change="new">Walked the launch checklist once and reported what was still open.</span></span>
       <span class="sl-cell"><span class="sl-when">Once, Dec 2 09:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>14d ago</span></span></span>
       <span class="sl-cell"><span class="sl-badge is-muted">Finished</span></span>
@@ -747,7 +840,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead" data-change="new"><b>ledger</b><span>· 2</span></div><div class="sl-card"><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger Q3 close helper</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger Q3 close helper</span><span class="sl-desc" data-change="new">Prepared the quarter-close checklist each evening.</span></span>
       <span class="sl-cell"><span class="sl-when">Daily 18:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>1mo ago</span></span></span>
       <span class="sl-cell"><span class="sl-badge is-muted">Expired</span></span>
@@ -757,13 +850,13 @@
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
       <span class="sl-cell sl-name"><span class="sl-name-text">Ledger migration dry runs</span></span>
       <span class="sl-cell"><span class="sl-when">Every 2 hours</span></span>
-      <span class="sl-cell"><span class="sl-last is-fail"><svg aria-hidden="true"><use href="#ic-x-circle"/></svg><span>Failed</span><small>9d ago</small></span></span>
+      <span class="sl-cell"><span class="sl-last is-fail"><svg aria-hidden="true"><use href="#ic-x-circle"/></svg><span>Failed</span><small>9d ago</small></span><span class="sl-reason" data-change="new">Agent exited with code 1</span></span>
       <span class="sl-cell"><span class="sl-badge is-muted">Finished</span></span>
       <span class="sl-cell sl-host">lab-mini</span>
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead" data-change="new"><b>orbit</b><span>· 1</span></div><div class="sl-card"><div class="sl-row" data-change="changed">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit beta feedback digest</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit beta feedback digest</span><span class="sl-desc" data-change="new">Summarised new beta feedback for the morning stand-up.</span></span>
       <span class="sl-cell"><span class="sl-when">Weekdays 08:00</span></span>
       <span class="sl-cell"><span class="sl-last is-needs">Needs you<svg aria-hidden="true"><use href="#ic-arrow-up-right"/></svg></span></span>
       <span class="sl-cell"><span class="sl-badge is-muted">Expired</span></span>
@@ -774,45 +867,57 @@
     
   </figure>
 <figure class="ka-state" id="A1-s11">
-    <figcaption><a class="ka-sid" href="#A1-s11">A1-s11</a><span>Phone 390: two-line rows, filters wrap</span><button class="btn btn-outline btn-sm ka-zoom" type="button" title="Open this frame full screen"><svg aria-hidden="true"><use href="#ic-zoom-in"/></svg> Zoom</button></figcaption>
+    <figcaption><a class="ka-sid" href="#A1-s11">A1-s11</a><span>Phone 390: three-line rows (name, description, When · Last run · Next run), filters wrap</span><button class="btn btn-outline btn-sm ka-zoom" type="button" title="Open this frame full screen"><svg aria-hidden="true"><use href="#ic-zoom-in"/></svg> Zoom</button></figcaption>
     <div class="frame sl-frame sl-frame-phone"><div class="sl-phone dark">
     <div class="sl-status"><span>9:41</span><span>●●● ▮</span></div>
     <header class="sl-phead"><svg aria-hidden="true"><use href="#ic-menu"/></svg><span>Schedules</span></header><div class="sl-filters is-phone"><span class="sl-select"><svg aria-hidden="true"><use href="#ic-server"/></svg><span>All hosts</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></span><span class="sl-seg"><span class="is-active">Active</span><span class="">Ended</span></span><span class="sl-btn"><svg aria-hidden="true"><use href="#ic-plus"/></svg>New schedule</span><span class="sl-search" data-change="new"><svg aria-hidden="true"><use href="#ic-search"/></svg><span>Search schedules</span></span></div><div class="sl-pscroll"><section class="sl-group"><div class="sl-ghead" data-change="new"><b>atlas-web</b><span>· 3</span></div><div class="sl-card"><div class="sl-prow" data-change="changed">
-    <div class="sl-prow-top"><span class="sl-name-text">Atlas web: visual regression pass</span><span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span></div>
+    <div class="sl-prow-top"><span class="sl-prow-text"><span class="sl-name-text">Atlas web: visual regression pass</span><span class="sl-desc" data-change="new">Screenshots every page against main and opens a PR when a diff is intended.</span></span><span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span></div>
     <div class="sl-prow-meta"><span class="sl-when">Weekdays 09:00</span><i>·</i><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>2h ago</span></span><i>·</i><span class="sl-next">in 22h</span></div>
+    
   </div><div class="sl-prow" data-change="changed">
-    <div class="sl-prow-top"><span class="sl-name-text">Release notes draft</span><span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span></div>
+    <div class="sl-prow-top"><span class="sl-prow-text"><span class="sl-name-text">Release notes draft</span></span><span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span></div>
     <div class="sl-prow-meta"><span class="sl-when">Once, Dec 22 09:00</span><i>·</i><span class="sl-last is-never">Never</span><i>·</i><span class="sl-next">in 6d</span></div>
+    
   </div><div class="sl-prow" data-change="changed">
-    <div class="sl-prow-top"><span class="sl-name-text">Check on the checkout PR</span><span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span></div>
+    <div class="sl-prow-top"><span class="sl-prow-text"><span class="sl-name-text">Check on the checkout PR</span><span class="sl-desc" data-change="new">Nudges the checkout agent until its PR is green.</span></span><span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span></div>
     <div class="sl-prow-meta"><span class="sl-when">Every 30 min</span><i>·</i><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>25m ago</span></span><i>·</i><span class="sl-badge is-danger">Agent gone</span></div>
+    
   </div></div></section><section class="sl-group"><div class="sl-ghead" data-change="new"><b>ledger</b><span>· 3</span></div><div class="sl-card"><div class="sl-prow" data-change="changed">
-    <div class="sl-prow-top"><span class="sl-name-text">Ledger: reconcile yesterday's invoices</span><span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span></div>
+    <div class="sl-prow-top"><span class="sl-prow-text"><span class="sl-name-text">Ledger: reconcile yesterday's invoices</span><span class="sl-desc" data-change="new">Matches yesterday’s invoices against the bank export and lists every mismatch.</span></span><span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span></div>
     <div class="sl-prow-meta"><span class="sl-when">Daily 06:00</span><i>·</i><span class="sl-last is-fail"><svg aria-hidden="true"><use href="#ic-x-circle"/></svg><span>Failed</span><small>5h ago</small></span><i>·</i><span class="sl-next">in 19h</span></div>
+    <span class="sl-reason" data-change="new">Daemon restarted before the scheduled run completed</span>
   </div><div class="sl-prow" data-change="changed">
-    <div class="sl-prow-top"><span class="sl-name-text">Ledger weekly digest</span><span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span></div>
+    <div class="sl-prow-top"><span class="sl-prow-text"><span class="sl-name-text">Ledger weekly digest</span><span class="sl-desc" data-change="new">Posts a Monday digest of merged PRs, open incidents and failing checks.</span><span class="sl-folder" data-change="new">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>ledger</span></span><span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span></div>
     <div class="sl-prow-meta"><span class="sl-when">Mon 10:00 Warsaw</span><i>·</i><span class="sl-last is-needs">Needs you · 3<svg aria-hidden="true"><use href="#ic-arrow-up-right"/></svg></span><i>·</i><span class="sl-next">in 5d</span></div>
+    
   </div><div class="sl-prow" data-change="changed">
-    <div class="sl-prow-top"><span class="sl-name-text">Ledger: archive old exports</span><span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span></div>
+    <div class="sl-prow-top"><span class="sl-prow-text"><span class="sl-name-text">Ledger: archive old exports</span><span class="sl-desc" data-change="new">Moves exports older than a year to cold storage.</span></span><span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span></div>
     <div class="sl-prow-meta"><span class="sl-when">Monthly, 1st 03:00</span><i>·</i><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>15d ago</span></span><i>·</i><span class="sl-badge is-muted">Paused</span></div>
+    
   </div></div></section><section class="sl-group"><div class="sl-ghead" data-change="new"><b>orbit</b><span>· 4</span></div><div class="sl-card"><div class="sl-prow" data-change="changed">
-    <div class="sl-prow-top"><span class="sl-name-text">Orbit main CI: auto-fix flakes and red main on every push to the release branches</span><span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span></div>
+    <div class="sl-prow-top"><span class="sl-prow-text"><span class="sl-name-text">Orbit main CI: auto-fix flakes and red main on every push to the release branches</span><span class="sl-desc" data-change="new">Keeps main and the release branches green: reruns flaky tests, fixes the obvious failures and merges low-risk fixes.</span><span class="sl-folder" data-change="new">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>orbit</span></span><span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span></div>
     <div class="sl-prow-meta"><span class="sl-when is-mono">*/7 9-17 * * 1-5</span><i>·</i><span class="sl-last is-running"><i></i><span>Running</span></span><i>·</i><span class="sl-next">in 7m</span></div>
+    
   </div><div class="sl-prow" data-change="changed">
-    <div class="sl-prow-top"><span class="sl-name-text">Orbit flake triage</span><span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span></div>
+    <div class="sl-prow-top"><span class="sl-prow-text"><span class="sl-name-text">Orbit flake triage</span><span class="sl-desc" data-change="new">Files one issue per new flaky test with its last three failures.</span></span><span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span></div>
     <div class="sl-prow-meta"><span class="sl-when">Every hour</span><i>·</i><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>40m ago</span></span><i>·</i><span class="sl-next">in 20m</span></div>
+    
   </div><div class="sl-prow" data-change="changed">
-    <div class="sl-prow-top"><span class="sl-name-text">Nightly dependency audit</span><span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span></div>
+    <div class="sl-prow-top"><span class="sl-prow-text"><span class="sl-name-text">Nightly dependency audit</span><span class="sl-desc" data-change="new">Checks every lockfile for advisories and opens one PR per safe upgrade.</span></span><span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span></div>
     <div class="sl-prow-meta"><span class="sl-when">Daily 01:00</span><i>·</i><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>10h ago</span></span><i>·</i><span class="sl-next">in 14h</span></div>
+    
   </div><div class="sl-prow" data-change="changed">
-    <div class="sl-prow-top"><span class="sl-name-text">Orbit: weekly bundle size report</span><span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span></div>
+    <div class="sl-prow-top"><span class="sl-prow-text"><span class="sl-name-text">Orbit: weekly bundle size report</span></span><span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span></div>
     <div class="sl-prow-meta"><span class="sl-when">Fri 17:00</span><i>·</i><span class="sl-last is-never">Never</span><i>·</i><span class="sl-next">in 2d</span></div>
+    
   </div></div></section><section class="sl-group"><div class="sl-ghead" data-change="new"><b>pantry</b><span>· 2</span></div><div class="sl-card"><div class="sl-prow" data-change="changed">
-    <div class="sl-prow-top"><span class="sl-name-text">Pantry receipt OCR check</span><span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span></div>
+    <div class="sl-prow-top"><span class="sl-prow-text"><span class="sl-name-text">Pantry receipt OCR check</span><span class="sl-desc" data-change="new">Runs the receipt samples through OCR and flags any total that changed.</span></span><span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span></div>
     <div class="sl-prow-meta"><span class="sl-when">Every 6 hours</span><i>·</i><span class="sl-last is-never">Never</span><i>·</i><span class="sl-next">in 1h</span></div>
+    
   </div><div class="sl-prow" data-change="changed">
-    <div class="sl-prow-top"><span class="sl-name-text">Pantry: refresh seed data</span><span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span></div>
+    <div class="sl-prow-top"><span class="sl-prow-text"><span class="sl-name-text">Pantry: refresh seed data</span><span class="sl-desc" data-change="new">Rebuilds the demo database from the latest product catalogue.</span></span><span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span></div>
     <div class="sl-prow-meta"><span class="sl-when">Weekdays 07:30</span><i>·</i><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>3h ago</span></span><i>·</i><span class="sl-next">in 20h</span></div>
+    
   </div></div></section></div>
   </div></div>
     <div class="notes"><div class="note"><b>1</b><span>The phone row leaves out the host; the host filter narrows to one.</span></div></div>
@@ -842,7 +947,7 @@
     <div class="sl-foot-icons"><span><svg aria-hidden="true"><use href="#ic-folder-plus"/></svg><b class="is-on"><svg aria-hidden="true"><use href="#ic-calendar-clock"/></svg></b><svg aria-hidden="true"><use href="#ic-server"/></svg></span><span><svg aria-hidden="true"><use href="#ic-help"/></svg><svg aria-hidden="true"><use href="#ic-settings"/></svg></span></div>
   </aside><main class="sl-main"><header class="sl-head">Schedules</header><div class="sl-filters"><div class="sl-filter-controls"><span class="sl-select"><svg aria-hidden="true"><use href="#ic-server"/></svg><span>All hosts</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></span><span class="sl-search"><svg aria-hidden="true"><use href="#ic-search"/></svg><span>Search schedules</span></span><span class="sl-seg"><span class="is-active">Active</span><span class="">Ended</span></span></div><span class="sl-btn"><svg aria-hidden="true"><use href="#ic-plus"/></svg>New schedule</span></div><div class="sl-scroll"><div class="sl-colhead"><span></span><span>Name</span><span>When</span><span>Last run</span><span>Next run</span><span>Host</span><span></span></div><section class="sl-group"><div class="sl-ghead"><b>atlas-web</b><span>· 3</span></div><div class="sl-card"><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Atlas web: visual regression pass</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Atlas web: visual regression pass</span><span class="sl-desc">Screenshots every page against main and opens a PR when a diff is intended.</span></span>
       <span class="sl-cell"><span class="sl-when">Weekdays 09:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>2h ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 22h</span></span>
@@ -858,7 +963,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-activity"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Check on the checkout PR</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Check on the checkout PR</span><span class="sl-desc">Nudges the checkout agent until its PR is green.</span></span>
       <span class="sl-cell"><span class="sl-when">Every 30 min</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>25m ago</span></span></span>
       <span class="sl-cell"><span class="sl-badge is-danger">Agent gone</span></span>
@@ -866,15 +971,15 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead"><b>ledger</b><span>· 3</span></div><div class="sl-card"><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: reconcile yesterday's invoices</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: reconcile yesterday's invoices</span><span class="sl-desc">Matches yesterday’s invoices against the bank export and lists every mismatch.</span></span>
       <span class="sl-cell"><span class="sl-when">Daily 06:00</span></span>
-      <span class="sl-cell"><span class="sl-last is-fail"><svg aria-hidden="true"><use href="#ic-x-circle"/></svg><span>Failed</span><small>5h ago</small></span></span>
+      <span class="sl-cell"><span class="sl-last is-fail"><svg aria-hidden="true"><use href="#ic-x-circle"/></svg><span>Failed</span><small>5h ago</small></span><span class="sl-reason">Daemon restarted before the scheduled run completed</span></span>
       <span class="sl-cell"><span class="sl-next">in 19h</span></span>
       <span class="sl-cell sl-host">lab-mini</span>
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger weekly digest</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger weekly digest</span><span class="sl-desc">Posts a Monday digest of merged PRs, open incidents and failing checks.</span><span class="sl-folder">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>ledger</span></span>
       <span class="sl-cell"><span class="sl-when">Mon 10:00 Warsaw</span></span>
       <span class="sl-cell"><span class="sl-last is-needs">Needs you · 3<svg aria-hidden="true"><use href="#ic-arrow-up-right"/></svg></span></span>
       <span class="sl-cell"><span class="sl-next">in 5d</span></span>
@@ -882,7 +987,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: archive old exports</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: archive old exports</span><span class="sl-desc">Moves exports older than a year to cold storage.</span></span>
       <span class="sl-cell"><span class="sl-when">Monthly, 1st 03:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>15d ago</span></span></span>
       <span class="sl-cell"><span class="sl-badge is-muted">Paused</span></span>
@@ -890,7 +995,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead"><b>orbit</b><span>· 4</span></div><div class="sl-card"><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit main CI: auto-fix flakes and red main on every push to the release branches</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit main CI: auto-fix flakes and red main on every push to the release branches</span><span class="sl-desc">Keeps main and the release branches green: reruns flaky tests, fixes the obvious failures and merges low-risk fixes.</span><span class="sl-folder">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>orbit</span></span>
       <span class="sl-cell"><span class="sl-when is-mono">*/7 9-17 * * 1-5</span></span>
       <span class="sl-cell"><span class="sl-last is-running"><i></i><span>Running</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 7m</span></span>
@@ -898,7 +1003,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit flake triage</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit flake triage</span><span class="sl-desc">Files one issue per new flaky test with its last three failures.</span></span>
       <span class="sl-cell"><span class="sl-when">Every hour</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>40m ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 20m</span></span>
@@ -906,7 +1011,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Nightly dependency audit</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Nightly dependency audit</span><span class="sl-desc">Checks every lockfile for advisories and opens one PR per safe upgrade.</span></span>
       <span class="sl-cell"><span class="sl-when">Daily 01:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>10h ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 14h</span></span>
@@ -922,7 +1027,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead"><b>pantry</b><span>· 2</span></div><div class="sl-card"><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry receipt OCR check</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry receipt OCR check</span><span class="sl-desc">Runs the receipt samples through OCR and flags any total that changed.</span></span>
       <span class="sl-cell"><span class="sl-when">Every 6 hours</span></span>
       <span class="sl-cell"><span class="sl-last is-never">Never</span></span>
       <span class="sl-cell"><span class="sl-next">in 1h</span></span>
@@ -930,7 +1035,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry: refresh seed data</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry: refresh seed data</span><span class="sl-desc">Rebuilds the demo database from the latest product catalogue.</span></span>
       <span class="sl-cell"><span class="sl-when">Weekdays 07:30</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>3h ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 20h</span></span>
@@ -960,7 +1065,7 @@
     <div class="sl-foot-icons"><span><svg aria-hidden="true"><use href="#ic-folder-plus"/></svg><b class="is-on"><svg aria-hidden="true"><use href="#ic-calendar-clock"/></svg></b><svg aria-hidden="true"><use href="#ic-server"/></svg></span><span><svg aria-hidden="true"><use href="#ic-help"/></svg><svg aria-hidden="true"><use href="#ic-settings"/></svg></span></div>
   </aside><main class="sl-main"><header class="sl-head">Schedules</header><div class="sl-filters"><div class="sl-filter-controls"><span class="sl-select"><svg aria-hidden="true"><use href="#ic-server"/></svg><span>All hosts</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></span><span class="sl-search"><svg aria-hidden="true"><use href="#ic-search"/></svg><span>Search schedules</span></span><span class="sl-seg"><span class="is-active">Active</span><span class="">Ended</span></span></div><span class="sl-btn"><svg aria-hidden="true"><use href="#ic-plus"/></svg>New schedule</span></div><div class="sl-scroll"><div class="sl-colhead"><span></span><span>Name</span><span>When</span><span>Last run</span><span>Next run</span><span>Host</span><span></span></div><section class="sl-group"><div class="sl-ghead"><b>atlas-web</b><span>· 3</span></div><div class="sl-card"><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Atlas web: visual regression pass</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Atlas web: visual regression pass</span><span class="sl-desc">Screenshots every page against main and opens a PR when a diff is intended.</span></span>
       <span class="sl-cell"><span class="sl-when">Weekdays 09:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>2h ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 22h</span></span>
@@ -976,7 +1081,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-activity"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Check on the checkout PR</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Check on the checkout PR</span><span class="sl-desc">Nudges the checkout agent until its PR is green.</span></span>
       <span class="sl-cell"><span class="sl-when">Every 30 min</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>25m ago</span></span></span>
       <span class="sl-cell"><span class="sl-badge is-danger">Agent gone</span></span>
@@ -984,15 +1089,15 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead"><b>ledger</b><span>· 3</span></div><div class="sl-card"><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: reconcile yesterday's invoices</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: reconcile yesterday's invoices</span><span class="sl-desc">Matches yesterday’s invoices against the bank export and lists every mismatch.</span></span>
       <span class="sl-cell"><span class="sl-when">Daily 06:00</span></span>
-      <span class="sl-cell"><span class="sl-last is-fail"><svg aria-hidden="true"><use href="#ic-x-circle"/></svg><span>Failed</span><small>5h ago</small></span></span>
+      <span class="sl-cell"><span class="sl-last is-fail"><svg aria-hidden="true"><use href="#ic-x-circle"/></svg><span>Failed</span><small>5h ago</small></span><span class="sl-reason">Daemon restarted before the scheduled run completed</span></span>
       <span class="sl-cell"><span class="sl-next">in 19h</span></span>
       <span class="sl-cell sl-host">lab-mini</span>
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger weekly digest</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger weekly digest</span><span class="sl-desc">Posts a Monday digest of merged PRs, open incidents and failing checks.</span><span class="sl-folder">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>ledger</span></span>
       <span class="sl-cell"><span class="sl-when">Mon 10:00 Warsaw</span></span>
       <span class="sl-cell"><span class="sl-last is-needs">Needs you · 3<svg aria-hidden="true"><use href="#ic-arrow-up-right"/></svg></span></span>
       <span class="sl-cell"><span class="sl-next">in 5d</span></span>
@@ -1000,7 +1105,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: archive old exports</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: archive old exports</span><span class="sl-desc">Moves exports older than a year to cold storage.</span></span>
       <span class="sl-cell"><span class="sl-when">Monthly, 1st 03:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>15d ago</span></span></span>
       <span class="sl-cell"><span class="sl-badge is-muted">Paused</span></span>
@@ -1008,7 +1113,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead"><b>orbit</b><span>· 4</span></div><div class="sl-card"><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit main CI: auto-fix flakes and red main on every push to the release branches</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit main CI: auto-fix flakes and red main on every push to the release branches</span><span class="sl-desc">Keeps main and the release branches green: reruns flaky tests, fixes the obvious failures and merges low-risk fixes.</span><span class="sl-folder">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>orbit</span></span>
       <span class="sl-cell"><span class="sl-when is-mono">*/7 9-17 * * 1-5</span></span>
       <span class="sl-cell"><span class="sl-last is-running"><i></i><span>Running</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 7m</span></span>
@@ -1016,7 +1121,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit flake triage</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit flake triage</span><span class="sl-desc">Files one issue per new flaky test with its last three failures.</span></span>
       <span class="sl-cell"><span class="sl-when">Every hour</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>40m ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 20m</span></span>
@@ -1024,7 +1129,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Nightly dependency audit</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Nightly dependency audit</span><span class="sl-desc">Checks every lockfile for advisories and opens one PR per safe upgrade.</span></span>
       <span class="sl-cell"><span class="sl-when">Daily 01:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>10h ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 14h</span></span>
@@ -1040,7 +1145,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead"><b>pantry</b><span>· 2</span></div><div class="sl-card"><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry receipt OCR check</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry receipt OCR check</span><span class="sl-desc">Runs the receipt samples through OCR and flags any total that changed.</span></span>
       <span class="sl-cell"><span class="sl-when">Every 6 hours</span></span>
       <span class="sl-cell"><span class="sl-last is-never">Never</span></span>
       <span class="sl-cell"><span class="sl-next">in 1h</span></span>
@@ -1048,7 +1153,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry: refresh seed data</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry: refresh seed data</span><span class="sl-desc">Rebuilds the demo database from the latest product catalogue.</span></span>
       <span class="sl-cell"><span class="sl-when">Weekdays 07:30</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>3h ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 20h</span></span>
@@ -1078,7 +1183,7 @@
     <div class="sl-foot-icons"><span><svg aria-hidden="true"><use href="#ic-folder-plus"/></svg><b class="is-on"><svg aria-hidden="true"><use href="#ic-calendar-clock"/></svg></b><svg aria-hidden="true"><use href="#ic-server"/></svg></span><span><svg aria-hidden="true"><use href="#ic-help"/></svg><svg aria-hidden="true"><use href="#ic-settings"/></svg></span></div>
   </aside><main class="sl-main"><header class="sl-head">Schedules</header><div class="sl-filters"><div class="sl-filter-controls"><span class="sl-select"><svg aria-hidden="true"><use href="#ic-server"/></svg><span>All hosts</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></span><span class="sl-search"><svg aria-hidden="true"><use href="#ic-search"/></svg><span>Search schedules</span></span><span class="sl-seg"><span class="is-active">Active</span><span class="">Ended</span></span></div><span class="sl-btn"><svg aria-hidden="true"><use href="#ic-plus"/></svg>New schedule</span></div><div class="sl-scroll"><div class="sl-colhead"><span></span><span>Name</span><span>When</span><span>Last run</span><span>Next run</span><span>Host</span><span></span></div><section class="sl-group"><div class="sl-ghead"><b>atlas-web</b><span>· 3</span></div><div class="sl-card"><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Atlas web: visual regression pass</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Atlas web: visual regression pass</span><span class="sl-desc">Screenshots every page against main and opens a PR when a diff is intended.</span></span>
       <span class="sl-cell"><span class="sl-when">Weekdays 09:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>2h ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 22h</span></span>
@@ -1094,7 +1199,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-activity"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Check on the checkout PR</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Check on the checkout PR</span><span class="sl-desc">Nudges the checkout agent until its PR is green.</span></span>
       <span class="sl-cell"><span class="sl-when">Every 30 min</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>25m ago</span></span></span>
       <span class="sl-cell"><span class="sl-badge is-danger">Agent gone</span></span>
@@ -1102,15 +1207,15 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead"><b>ledger</b><span>· 3</span></div><div class="sl-card"><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: reconcile yesterday's invoices</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: reconcile yesterday's invoices</span><span class="sl-desc">Matches yesterday’s invoices against the bank export and lists every mismatch.</span></span>
       <span class="sl-cell"><span class="sl-when">Daily 06:00</span></span>
-      <span class="sl-cell"><span class="sl-last is-fail"><svg aria-hidden="true"><use href="#ic-x-circle"/></svg><span>Failed</span><small>5h ago</small></span></span>
+      <span class="sl-cell"><span class="sl-last is-fail"><svg aria-hidden="true"><use href="#ic-x-circle"/></svg><span>Failed</span><small>5h ago</small></span><span class="sl-reason">Daemon restarted before the scheduled run completed</span></span>
       <span class="sl-cell"><span class="sl-next">in 19h</span></span>
       <span class="sl-cell sl-host">lab-mini</span>
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger weekly digest</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger weekly digest</span><span class="sl-desc">Posts a Monday digest of merged PRs, open incidents and failing checks.</span><span class="sl-folder">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>ledger</span></span>
       <span class="sl-cell"><span class="sl-when">Mon 10:00 Warsaw</span></span>
       <span class="sl-cell"><span class="sl-last is-needs">Needs you · 3<svg aria-hidden="true"><use href="#ic-arrow-up-right"/></svg></span></span>
       <span class="sl-cell"><span class="sl-next">in 5d</span></span>
@@ -1118,7 +1223,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: archive old exports</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: archive old exports</span><span class="sl-desc">Moves exports older than a year to cold storage.</span></span>
       <span class="sl-cell"><span class="sl-when">Monthly, 1st 03:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>15d ago</span></span></span>
       <span class="sl-cell"><span class="sl-badge is-muted">Paused</span></span>
@@ -1126,7 +1231,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead"><b>orbit</b><span>· 4</span></div><div class="sl-card"><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit main CI: auto-fix flakes and red main on every push to the release branches</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit main CI: auto-fix flakes and red main on every push to the release branches</span><span class="sl-desc">Keeps main and the release branches green: reruns flaky tests, fixes the obvious failures and merges low-risk fixes.</span><span class="sl-folder">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>orbit</span></span>
       <span class="sl-cell"><span class="sl-when is-mono">*/7 9-17 * * 1-5</span></span>
       <span class="sl-cell"><span class="sl-last is-running"><i></i><span>Running</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 7m</span></span>
@@ -1134,7 +1239,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit flake triage</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit flake triage</span><span class="sl-desc">Files one issue per new flaky test with its last three failures.</span></span>
       <span class="sl-cell"><span class="sl-when">Every hour</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>40m ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 20m</span></span>
@@ -1142,7 +1247,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Nightly dependency audit</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Nightly dependency audit</span><span class="sl-desc">Checks every lockfile for advisories and opens one PR per safe upgrade.</span></span>
       <span class="sl-cell"><span class="sl-when">Daily 01:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>10h ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 14h</span></span>
@@ -1158,7 +1263,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead"><b>pantry</b><span>· 2</span></div><div class="sl-card"><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry receipt OCR check</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry receipt OCR check</span><span class="sl-desc">Runs the receipt samples through OCR and flags any total that changed.</span></span>
       <span class="sl-cell"><span class="sl-when">Every 6 hours</span></span>
       <span class="sl-cell"><span class="sl-last is-never">Never</span></span>
       <span class="sl-cell"><span class="sl-next">in 1h</span></span>
@@ -1166,7 +1271,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry: refresh seed data</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry: refresh seed data</span><span class="sl-desc">Rebuilds the demo database from the latest product catalogue.</span></span>
       <span class="sl-cell"><span class="sl-when">Weekdays 07:30</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>3h ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 20h</span></span>
@@ -1183,12 +1288,12 @@
 <section class="screen ka-view" id="A3">
   <div class="screen-meta ka-view-head">
     <h2><span class="ka-id">A3</span> Edit schedule</h2>
-    <div class="ka-tags"><span class="ka-tag">sheet</span><span class="ka-tag">1 states · Desktop window · 1200 (phone · 390)</span><a class="ka-tag" href="../../../docs/specs/SPEC-013-2026-12-16-schedules-list.md#a3-edit-schedule-sheet">spec: SPEC-013-2026-12-16-schedules-list.md</a></div>
+    <div class="ka-tags"><span class="ka-change ka-change-changed">changed</span><span class="ka-tag">sheet</span><span class="ka-tag">1 states · Desktop window · 1200 (phone · 390)</span><a class="ka-tag" href="../../../docs/specs/SPEC-013-2026-12-16-schedules-list.md#a3-edit-schedule-sheet">spec: SPEC-013-2026-12-16-schedules-list.md</a></div>
   </div>
-  <div class="ka-card"><div class="ka-col"><div class="ka-field"><h4>Change</h4><div class="ka-md"><p>Unchanged.</p></div></div><div class="ka-field"><h4>Permission</h4><div class="ka-md"><p><code>automation.manage</code></p></div></div><div class="ka-field"><h4>Get here</h4><div class="ka-md"><p>A1 row, or New schedule.</p></div></div></div><div class="ka-col"><div class="ka-field"><h4>Edge cases</h4><div class="ka-md"><p>As today.</p></div></div></div></div>
-  <nav class="ka-state-index" aria-label="A3 states"><a href="#A3-s1"><code>A3-s1</code> The editor, as today</a></nav>
+  <div class="ka-card"><div class="ka-col"><div class="ka-field"><h4>Change</h4><div class="ka-md"><p>Changed — a Description field under Name, optional, one sentence.</p></div></div><div class="ka-field"><h4>Permission</h4><div class="ka-md"><p><code>automation.manage</code></p></div></div><div class="ka-field"><h4>Get here</h4><div class="ka-md"><p>A1 row, or New schedule.</p></div></div></div><div class="ka-col"><div class="ka-field"><h4>Edge cases</h4><div class="ka-md"><p>As today.</p></div></div></div></div>
+  <nav class="ka-state-index" aria-label="A3 states"><a href="#A3-s1"><code>A3-s1</code> The editor with a Description field under Name, empty on an existing schedule</a></nav>
   <figure class="ka-state" id="A3-s1">
-    <figcaption><a class="ka-sid" href="#A3-s1">A3-s1</a><span>The editor, as today</span><button class="btn btn-outline btn-sm ka-zoom" type="button" title="Open this frame full screen"><svg aria-hidden="true"><use href="#ic-zoom-in"/></svg> Zoom</button></figcaption>
+    <figcaption><a class="ka-sid" href="#A3-s1">A3-s1</a><span>The editor with a Description field under Name, empty on an existing schedule</span><button class="btn btn-outline btn-sm ka-zoom" type="button" title="Open this frame full screen"><svg aria-hidden="true"><use href="#ic-zoom-in"/></svg> Zoom</button></figcaption>
     <div class="frame sl-frame"><div class="sl-win dark sl-win-tall">
     <aside class="sl-side">
     <div class="sl-chrome"><i></i><i></i><i></i><span><svg aria-hidden="true"><use href="#ic-panel-left"/></svg></span></div>
@@ -1204,7 +1309,7 @@
     <div class="sl-foot-icons"><span><svg aria-hidden="true"><use href="#ic-folder-plus"/></svg><b class="is-on"><svg aria-hidden="true"><use href="#ic-calendar-clock"/></svg></b><svg aria-hidden="true"><use href="#ic-server"/></svg></span><span><svg aria-hidden="true"><use href="#ic-help"/></svg><svg aria-hidden="true"><use href="#ic-settings"/></svg></span></div>
   </aside><main class="sl-main"><header class="sl-head">Schedules</header><div class="sl-filters"><div class="sl-filter-controls"><span class="sl-select"><svg aria-hidden="true"><use href="#ic-server"/></svg><span>All hosts</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></span><span class="sl-search"><svg aria-hidden="true"><use href="#ic-search"/></svg><span>Search schedules</span></span><span class="sl-seg"><span class="is-active">Active</span><span class="">Ended</span></span></div><span class="sl-btn"><svg aria-hidden="true"><use href="#ic-plus"/></svg>New schedule</span></div><div class="sl-scroll"><div class="sl-colhead"><span></span><span>Name</span><span>When</span><span>Last run</span><span>Next run</span><span>Host</span><span></span></div><section class="sl-group"><div class="sl-ghead"><b>atlas-web</b><span>· 3</span></div><div class="sl-card"><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Atlas web: visual regression pass</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Atlas web: visual regression pass</span><span class="sl-desc">Screenshots every page against main and opens a PR when a diff is intended.</span></span>
       <span class="sl-cell"><span class="sl-when">Weekdays 09:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>2h ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 22h</span></span>
@@ -1220,7 +1325,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-activity"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Check on the checkout PR</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Check on the checkout PR</span><span class="sl-desc">Nudges the checkout agent until its PR is green.</span></span>
       <span class="sl-cell"><span class="sl-when">Every 30 min</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>25m ago</span></span></span>
       <span class="sl-cell"><span class="sl-badge is-danger">Agent gone</span></span>
@@ -1228,15 +1333,15 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead"><b>ledger</b><span>· 3</span></div><div class="sl-card"><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: reconcile yesterday's invoices</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: reconcile yesterday's invoices</span><span class="sl-desc">Matches yesterday’s invoices against the bank export and lists every mismatch.</span></span>
       <span class="sl-cell"><span class="sl-when">Daily 06:00</span></span>
-      <span class="sl-cell"><span class="sl-last is-fail"><svg aria-hidden="true"><use href="#ic-x-circle"/></svg><span>Failed</span><small>5h ago</small></span></span>
+      <span class="sl-cell"><span class="sl-last is-fail"><svg aria-hidden="true"><use href="#ic-x-circle"/></svg><span>Failed</span><small>5h ago</small></span><span class="sl-reason">Daemon restarted before the scheduled run completed</span></span>
       <span class="sl-cell"><span class="sl-next">in 19h</span></span>
       <span class="sl-cell sl-host">lab-mini</span>
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger weekly digest</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger weekly digest</span><span class="sl-desc">Posts a Monday digest of merged PRs, open incidents and failing checks.</span><span class="sl-folder">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>ledger</span></span>
       <span class="sl-cell"><span class="sl-when">Mon 10:00 Warsaw</span></span>
       <span class="sl-cell"><span class="sl-last is-needs">Needs you · 3<svg aria-hidden="true"><use href="#ic-arrow-up-right"/></svg></span></span>
       <span class="sl-cell"><span class="sl-next">in 5d</span></span>
@@ -1244,7 +1349,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: archive old exports</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Ledger: archive old exports</span><span class="sl-desc">Moves exports older than a year to cold storage.</span></span>
       <span class="sl-cell"><span class="sl-when">Monthly, 1st 03:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>15d ago</span></span></span>
       <span class="sl-cell"><span class="sl-badge is-muted">Paused</span></span>
@@ -1252,7 +1357,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead"><b>orbit</b><span>· 4</span></div><div class="sl-card"><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit main CI: auto-fix flakes and red main on every push to the release branches</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit main CI: auto-fix flakes and red main on every push to the release branches</span><span class="sl-desc">Keeps main and the release branches green: reruns flaky tests, fixes the obvious failures and merges low-risk fixes.</span><span class="sl-folder">~/<wbr>.local/<wbr>share/<wbr>routines/<wbr>orbit</span></span>
       <span class="sl-cell"><span class="sl-when is-mono">*/7 9-17 * * 1-5</span></span>
       <span class="sl-cell"><span class="sl-last is-running"><i></i><span>Running</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 7m</span></span>
@@ -1260,7 +1365,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit flake triage</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Orbit flake triage</span><span class="sl-desc">Files one issue per new flaky test with its last three failures.</span></span>
       <span class="sl-cell"><span class="sl-when">Every hour</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>40m ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 20m</span></span>
@@ -1268,7 +1373,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Nightly dependency audit</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Nightly dependency audit</span><span class="sl-desc">Checks every lockfile for advisories and opens one PR per safe upgrade.</span></span>
       <span class="sl-cell"><span class="sl-when">Daily 01:00</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>10h ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 14h</span></span>
@@ -1284,7 +1389,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section><section class="sl-group"><div class="sl-ghead"><b>pantry</b><span>· 2</span></div><div class="sl-card"><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry receipt OCR check</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry receipt OCR check</span><span class="sl-desc">Runs the receipt samples through OCR and flags any total that changed.</span></span>
       <span class="sl-cell"><span class="sl-when">Every 6 hours</span></span>
       <span class="sl-cell"><span class="sl-last is-never">Never</span></span>
       <span class="sl-cell"><span class="sl-next">in 1h</span></span>
@@ -1292,7 +1397,7 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div><div class="sl-row">
       <span class="sl-glyph"><svg aria-hidden="true"><use href="#ic-bot"/></svg></span>
-      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry: refresh seed data</span></span>
+      <span class="sl-cell sl-name"><span class="sl-name-text">Pantry: refresh seed data</span><span class="sl-desc">Rebuilds the demo database from the latest product catalogue.</span></span>
       <span class="sl-cell"><span class="sl-when">Weekdays 07:30</span></span>
       <span class="sl-cell"><span class="sl-last is-ok"><svg aria-hidden="true"><use href="#ic-check"/></svg><span>3h ago</span></span></span>
       <span class="sl-cell"><span class="sl-next">in 20h</span></span>
@@ -1300,20 +1405,21 @@
       <span class="sl-kebab"><svg aria-hidden="true"><use href="#ic-more-vertical"/></svg></span>
     </div></div></section></div></main><div class="sl-scrim"></div><div class="sl-modal" role="dialog">
     <div class="sl-modal-head"><div class="sl-modal-titles"><b>Edit schedule</b></div><span class="sl-modal-x"><svg aria-hidden="true"><use href="#ic-x"/></svg></span></div>
-    <div class="sl-modal-body"><div class="sl-field"><label>Name</label><div class="sl-input">Ledger weekly digest</div></div>
-    <div class="sl-field"><label>Prompt</label><div class="sl-input is-multi">Summarise last week's merged PRs, open incidents and failing checks in ledger. Post the digest as a markdown report and flag anything that needs a reviewer.</div></div>
-    <div class="sl-field"><label>Host</label><div class="sl-input sl-sel is-disabled"><i class="sl-dot"></i><span>build-box</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div></div>
-    <div class="sl-field"><label>Project</label><div class="sl-input sl-sel"><svg aria-hidden="true"><use href="#ic-folder"/></svg><span>ledger</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div></div>
+    <div class="sl-modal-body"><div class="sl-field"><label>Name</label><div class="sl-input">Orbit: weekly bundle size report</div></div>
+    <div class="sl-field" data-change="new"><label>Description</label><div class="sl-input is-placeholder">One sentence on what it does</div></div>
+    <div class="sl-field"><label>Prompt</label><div class="sl-input is-multi">Build the production bundle, compare each chunk with last week’s numbers and post a table of the ten biggest changes.</div></div>
+    <div class="sl-field"><label>Host</label><div class="sl-input sl-sel is-disabled"><i class="sl-dot"></i><span>lab-mini</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div></div>
+    <div class="sl-field"><label>Project</label><div class="sl-input sl-sel"><svg aria-hidden="true"><use href="#ic-folder"/></svg><span>orbit</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div></div>
     <div class="sl-field"><label>Model</label><div class="sl-input sl-sel"><svg aria-hidden="true"><use href="#ic-bot"/></svg><span>Claude Sonnet</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div></div>
     <div class="sl-field"><label>Thinking</label><div class="sl-input sl-sel"><span>Medium</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div></div>
     <div class="sl-field"><label>Mode</label><div class="sl-input sl-sel"><span>Default mode</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div></div>
     <div class="sl-field"><label>Isolation</label><div class="sl-input sl-sel"><svg aria-hidden="true"><use href="#ic-folder"/></svg><span>Local</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div></div>
     <div class="sl-field sl-field-row"><label>Archive on finish</label><span class="sl-switch is-on"><i></i></span></div>
-    <div class="sl-field"><label>Cadence</label><div class="sl-stack"><div class="sl-input sl-sel"><span>Custom</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div><div class="sl-input is-mono">0 10 * * 1</div><span class="sl-hint">Mondays at 10:00 Europe/Warsaw</span></div></div>
+    <div class="sl-field"><label>Cadence</label><div class="sl-stack"><div class="sl-input sl-sel"><span>Custom</span><svg aria-hidden="true"><use href="#ic-chevron-down"/></svg></div><div class="sl-input is-mono">0 17 * * 5</div><span class="sl-hint">Fridays at 17:00</span></div></div>
     <div class="sl-field"><label>Max runs</label><div class="sl-input is-placeholder">Unlimited</div></div></div><div class="sl-modal-foot"><span class="sl-btn is-secondary">Cancel</span><span class="sl-btn is-primary">Save changes</span></div>
   </div>
   </div></div>
-    
+    <div class="notes"><div class="note"><b>1</b><span>An agent that creates a schedule through MCP or the CLI writes the description.</span></div></div>
   </figure>
 </section>
 </main>
