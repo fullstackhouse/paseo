@@ -1,9 +1,8 @@
-// Mockup states for area A (Schedules): A1 Schedules, A2 Runs (sheet), A3 Edit schedule (sheet),
-// and the comparison rows of open question Q6 (where a schedule's description comes from).
+// Mockup states for area A (Schedules): A1 Schedules, A2 Runs (sheet), A3 Edit schedule (sheet).
 // Anatomy follows packages/app/src/screens/schedules-screen.tsx and components/schedules/
 // (schedules-needs-you, schedule-row, schedule-runs-sheet, schedule-form-sheet, cadence-editor);
 // the sidebar shell is copied from the host-load atlas. Dark theme, tokens only, fictional data.
-// A1, A2 and A3 are Changed: kit.change marks what differs from today. Q6 cells use kit.unmarked.
+// A1, A2 and A3 are Changed: kit.change marks what differs from today.
 // Nothing is cut or hover-only (decision 6): names and descriptions wrap, a Failed reason and an
 // out-of-project folder show in the row.
 
@@ -31,7 +30,7 @@ export const SL_ICONS = {
 // ── fixtures (fictional) ─────────────────────────────────────────────
 // Now is Wed Dec 16, 11:00 on the device (Europe/Lisbon). Groups sort A–Z; rows by next run,
 // paused / agent-gone rows last. last.kind: ok | fail | needs | running | never.
-// desc: the schedule's one-sentence description (Q6 (a), recommended); absent → the name alone.
+// desc: the schedule's one-sentence description (decision 7); absent → the name alone.
 // folder: shown in the row when it is not the group's project folder (~/work/<group>).
 const ACTIVE = [
   { group: 'atlas-web', rows: [
@@ -68,25 +67,6 @@ const ENDED = [
     { name: 'Orbit beta feedback digest', desc: 'Summarised new beta feedback for the morning stand-up.', folder: '~/work/orbit', when: 'Weekdays 08:00', last: { kind: 'needs', count: 1 }, badge: ['Expired', 'muted'], host: 'build-box' },
   ] },
 ]
-
-// Q6: the ledger group as each option would describe it (step 1).
-const Q6_LEDGER = {
-  a: [
-    { name: 'Ledger main CI keeper', desc: 'Keeps ledger’s main CI green: fixes flaky tests and merges low-risk fixes.', folder: '~/.local/share/routines/ledger', when: 'Every 4 hours', last: { kind: 'ok', ago: '1h ago' }, next: 'in 3h', host: 'build-box' },
-    { name: "Ledger: reconcile yesterday's invoices", folder: '~/work/ledger', when: 'Daily 06:00', last: { kind: 'ok', ago: '5h ago' }, next: 'in 19h', host: 'lab-mini' },
-    { name: 'Ledger weekly digest', desc: 'Posts a Monday digest of merged PRs, open incidents and failing checks.', folder: '~/.local/share/routines/ledger', when: 'Mon 10:00 Warsaw', last: { kind: 'ok', ago: '2d ago' }, next: 'in 5d', host: 'build-box' },
-  ],
-  b: [
-    'Unattended run, every 4h: keep ledger CI on main green.',
-    'You are a careful bookkeeping assistant working in the ledger repository.',
-    'Scheduled run (Paseo schedule on build-box). Work ONLY in the dedicated clone at ~/.local/share/routines/ledger.',
-  ],
-  c: [
-    'Keeps ledger’s main CI green: fixes flaky tests and merges low-risk fixes.',
-    'Matches yesterday’s invoices against the bank export and lists mismatches.',
-    'Summarises last week’s merged PRs, incidents and failing checks every Monday.',
-  ],
-}
 
 const pick = (groups, keep) => groups
   .map((g) => ({ ...g, rows: g.rows.filter(keep) }))
@@ -212,17 +192,13 @@ function pieces(kit) {
   </div>`
 
   // ── editor (A3) ─────────────────────────────────────────────────────
-  // description: 'field' (a Description field under Name), 'prompt-hint' or 'summary-hint' (no field).
   const field = (label, control, { attr = '', hint = '' } = {}) => `<div class="sl-field"${attr}><label>${esc(label)}</label>${control}${hint}</div>`
   const input = (value, { placeholder = false, mono = false, multi = false } = {}) => `<div class="sl-input${placeholder ? ' is-placeholder' : ''}${mono ? ' is-mono' : ''}${multi ? ' is-multi' : ''}">${esc(value)}</div>`
   const select = (value, { lead = '', disabled = false } = {}) => `<div class="sl-input sl-sel${disabled ? ' is-disabled' : ''}">${lead}<span>${esc(value)}</span>${ic('chevron-down')}</div>`
-  const editor = (s, { description = 'field' } = {}) => {
-    const hint = description === 'prompt-hint'
-      ? '<span class="sl-hint">The list shows the prompt’s first sentence.</span>'
-      : description === 'summary-hint' ? '<span class="sl-hint">Summary is written when you save.</span>' : ''
+  const editor = (s) => {
     return `${field('Name', input(s.name || 'Optional', { placeholder: !s.name }))}
-    ${description === 'field' ? field('Description', input(s.desc || 'One sentence on what it does', { placeholder: !s.desc }), { attr: change('new') }) : ''}
-    ${field('Prompt', input(s.prompt, { multi: true }), { hint })}
+    ${field('Description', input(s.desc || 'One sentence on what it does', { placeholder: !s.desc }), { attr: change('new') })}
+    ${field('Prompt', input(s.prompt, { multi: true }))}
     ${field('Host', select(s.host, { lead: '<i class="sl-dot"></i>', disabled: s.mode !== 'create' }))}
     ${field('Project', select(s.project, { lead: ic('folder') }))}
     ${field('Model', select('Claude Sonnet', { lead: ic('bot') }))}
@@ -267,17 +243,8 @@ export function schedulesMockups(kit) {
   ]
   const back = `<span class="sl-modal-back"${change('changed')}>${ic('arrow-left')}<span>Runs</span></span>`
 
-  // ── A3 / Q6 editor fixtures ─────────────────────────────────────────
+  // ── A3 editor fixtures ─────────────────────────────────────────
   const BUNDLE = { name: 'Orbit: weekly bundle size report', prompt: 'Build the production bundle, compare each chunk with last week’s numbers and post a table of the ten biggest changes.', host: 'lab-mini', project: 'orbit', preset: 'Custom', cron: '0 17 * * 5', preview: 'Fridays at 17:00' }
-  const NEW_CI = { mode: 'create', name: 'Ledger main CI keeper', prompt: 'Unattended run, every 4h: keep ledger CI on main green. Rerun flaky tests once, fix obvious failures in a branch and merge low-risk fixes.', host: 'build-box', project: 'ledger', preset: 'Custom', cron: '0 */4 * * *', preview: 'Every 4 hours' }
-
-  // ── Q6 comparison: one cell per option, kit.unmarked ────────────────
-  const u = pieces(kit.unmarked)
-  const ledgerAs = (letter) => {
-    const rows = Q6_LEDGER.a.map((r, i) => (letter === 'a' ? r : { ...r, desc: Q6_LEDGER[letter][i] }))
-    return u.pane(`<div class="sl-scroll">${u.list([{ group: 'ledger', rows }])}</div>`)
-  }
-  const creating = (description, desc) => u.pane(u.sheet({ title: 'New schedule', inline: true, body: u.editor({ ...NEW_CI, desc }, { description }), footer: u.editorFooter('create') }), { narrow: true })
 
   return {
     A1: {
@@ -388,21 +355,5 @@ export function schedulesMockups(kit) {
         },
       ],
     },
-    Q6: [
-      {
-        id: 's1',
-        step: 'The owner scans the ledger group for the schedule that keeps main CI green.',
-        cells: { a: ledgerAs('a'), b: ledgerAs('b'), c: ledgerAs('c') },
-      },
-      {
-        id: 's2',
-        step: 'They create a new schedule.',
-        cells: {
-          a: creating('field', 'Keeps ledger’s main CI green: fixes flaky tests and merges low-risk fixes.'),
-          b: creating('prompt-hint'),
-          c: creating('summary-hint'),
-        },
-      },
-    ],
   }
 }

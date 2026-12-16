@@ -1,6 +1,6 @@
 # Spec: schedules list
 
-Status: design (atlas stage 3, mockups). Stages 1–2 approved (A5, A7). Source: owner feedback on the Schedules screen,
+Status: design approved (A5, A7, A8); not built. Source: owner feedback on the Schedules screen,
 2026-12-16.
 
 ## Problem
@@ -50,21 +50,13 @@ flowchart LR
 6. **Nothing hides behind a cut or a hover** (owner's review of the mockups, A8). Names wrap
    in full; a Failed reason and the folder of a row outside its group's project folder show in
    the row. This replaces the hover in decision 5.
+7. **A schedule has a Description field** (Q6 → a, A9). One optional sentence under Name,
+   written by the agent that creates the schedule; the row shows it under the name, in full.
+   Existing schedules show none until filled in.
 
 ## Open questions
 
-- **Q6. Where a schedule's description comes from.** Jacek looks for the schedule that keeps
-  the routines clone's digest going. Its name says "Casteo weekly digest"; its prompt opens with
-  "Scheduled run (Paseo schedule on the work box). Work ONLY in the dedicated clone…".
-  - **(a) A Description field (recommended).** One optional sentence under Name in the editor;
-    an agent that creates a schedule writes it. The row shows it under the name, in full.
-    *Trade-off:* existing schedules show no description until someone fills it in.
-  - **(b) The prompt's first sentence.** Nothing to fill in. *Trade-off:* most prompts open
-    with boilerplate ("Scheduled run…", "Unattended run, every 4h:"), so the line says how it
-    runs, not what it does.
-  - **(c) A summary written by a model when the schedule is saved.** Nothing to fill in, reads
-    well. *Trade-off:* a model call per save, the daemon needs a provider for it, and the
-    summary can be wrong without anyone noticing.
+None open.
 
 ## A — Schedules (`/schedules`)
 
@@ -77,7 +69,7 @@ project. While you search, a group shows only its matching rows and counts them.
 ### A1 Schedules
 
 - **Change.** Changed — the Needs you section goes; each row shows the full name, wrapped,
-  with the description under it; schedules are grouped under a header per
+  with its description under it; schedules are grouped under a header per
   project, sorted by next run within a group; a Search field (name, prompt, project) joins the host filter; each row
   shows When (cadence in words; a one-off reads "Once, Dec 22 09:00"), Last run (Succeeded,
   Failed, Needs you, Running, Never) and Next run; the Active badge and "Created …" leave Active
