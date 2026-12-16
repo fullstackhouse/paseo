@@ -78,7 +78,7 @@ function resolveProject(input: ResolveScheduleInput): ScheduleProjectPlacement {
   }
   const agent = agentsByKey.get(agentKey(serverId, schedule.target.agentId));
   if (agent?.projectName) {
-    return { name: agent.projectName, folder: null };
+    return { name: agent.projectName, path: null, isProjectRoot: true };
   }
   if (agent?.cwd) {
     return placeScheduleFolder({ serverId, cwd: agent.cwd, projectNameByCwd });

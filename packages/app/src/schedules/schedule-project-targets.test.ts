@@ -72,24 +72,24 @@ describe("placeScheduleFolder", () => {
     ]),
   );
 
-  it("names a project root by the host's project, without a folder", () => {
+  it("names a project root by the host's project", () => {
     expect(
       placeScheduleFolder({ serverId: "host-1", cwd: " /tmp/alpha ", projectNameByCwd: byCwd }),
-    ).toEqual({ name: "Alpha on Host 1", folder: null });
+    ).toEqual({ name: "Alpha on Host 1", path: "/tmp/alpha", isProjectRoot: true });
   });
 
-  it("names any other folder after itself and shows it shortened", () => {
+  it("names any other folder after itself, shortened", () => {
     expect(
       placeScheduleFolder({ serverId: "host-1", cwd: "/Users/sam/api", projectNameByCwd: byCwd }),
-    ).toEqual({ name: "api", folder: "~/api" });
+    ).toEqual({ name: "api", path: "~/api", isProjectRoot: false });
     expect(
       placeScheduleFolder({ serverId: "host-2", cwd: "/tmp/alpha", projectNameByCwd: byCwd }),
-    ).toEqual({ name: "alpha", folder: "/tmp/alpha" });
+    ).toEqual({ name: "alpha", path: "/tmp/alpha", isProjectRoot: false });
   });
 
   it("knows no project for a blank folder", () => {
     expect(placeScheduleFolder({ serverId: "host-1", cwd: "  ", projectNameByCwd: byCwd })).toEqual(
-      { name: null, folder: null },
+      { name: null, path: null, isProjectRoot: false },
     );
   });
 });

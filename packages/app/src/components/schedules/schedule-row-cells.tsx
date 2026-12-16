@@ -6,6 +6,7 @@ import { Text, View, type PressableStateCallbackType } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { StatusBadge, type StatusBadgeVariant } from "@/components/ui/status-badge";
+import { isNative } from "@/constants/platform";
 import { useTimeAgo } from "@/hooks/use-time-ago";
 import type { ScheduleDerivedState } from "@/schedules/schedule-derivation";
 import type { ScheduleLastRun, ScheduleLastRunTarget } from "@/schedules/schedule-list-model";
@@ -126,7 +127,8 @@ function LastRunPressable({
   const handlePress = useCallback(() => onOpen(target), [onOpen, target]);
   return (
     <PressHighlight
-      accessibilityRole="button"
+      // Inside the row's own button: a nested <button> is invalid on the web.
+      accessibilityRole={isNative ? "button" : undefined}
       accessibilityLabel={label}
       onPress={handlePress}
       hitSlop={4}

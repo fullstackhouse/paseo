@@ -91,6 +91,8 @@ export interface ScheduleListRow {
   state: ScheduleDerivedState;
   provider: string | null;
   project: ScheduleProjectPlacement;
+  /** The folder, shown when it is not its group's project folder. Set by grouping. */
+  folder: string | null;
   lastRun: ScheduleLastRun;
 }
 
@@ -106,6 +108,7 @@ export function toScheduleListRow(
     state: resolved.state,
     provider: resolved.provider,
     project: resolved.project,
+    folder: null,
     lastRun: deriveScheduleLastRun(schedule),
   };
 }
@@ -164,29 +167,59 @@ function compareGroups(left: ScheduleListGroup, right: ScheduleListGroup): numbe
 }
 
 /**
+ * The group's project folder: the project root most of its rows run in, the shortest on a tie.
+ * Null when no row runs in a project root.
+ */
+function groupProjectFolder(rows: readonly ScheduleListRow[]): string | null {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    if (row.project.isProjectRoot && row.project.path) {
+      counts.set(row.project.path, (counts.get(row.project.path) ?? 0) + 1);
+    }
+  }
+  const [best] = [...counts].sort(
+    ([leftPath, leftCount], [rightPath, rightCount]) =>
+      rightCount - leftCount ||
+      leftPath.length - rightPath.length ||
+      leftPath.localeCompare(rightPath),
+  );
+  return best?.[0] ?? null;
+}
+
+/** A row outside its group's project folder shows its folder, so same-named folders stay apart. */
+function withFolders(rows: ScheduleListRow[]): ScheduleListRow[] {
+  const projectFolder = groupProjectFolder(rows);
+  return rows.map((row) => {
+    const path = row.project.path;
+    return { ...row, folder: path && path !== projectFolder ? path : null };
+  });
+}
+
+/**
  * The rows that match `query`, grouped by project name: folders of one name share a group. Groups
- * sort A–Z with No project last; a group with no match is left out.
+ * sort A–Z with No project last; a group with no match is left out. Folders are decided over the
+ * whole group, so a search doesn't change which rows show one.
  */
 export function groupScheduleRows(
   rows: readonly ScheduleListRow[],
   query: string,
 ): ScheduleListGroup[] {
-  const groups = new Map<string, ScheduleListGroup>();
+  const byName = new Map<string, ScheduleListGroup>();
   for (const row of rows) {
-    if (!matchesScheduleSearch(row, query)) {
-      continue;
-    }
     const key = row.project.name ?? NO_PROJECT_KEY;
-    const group = groups.get(key);
+    const group = byName.get(key);
     if (group) {
       group.rows.push(row);
     } else {
-      groups.set(key, { key, name: row.project.name, rows: [row] });
+      byName.set(key, { key, name: row.project.name, rows: [row] });
     }
   }
-  const sorted = [...groups.values()].sort(compareGroups);
-  for (const group of sorted) {
-    group.rows.sort(compareRows);
+  const groups: ScheduleListGroup[] = [];
+  for (const group of byName.values()) {
+    const matching = withFolders(group.rows).filter((row) => matchesScheduleSearch(row, query));
+    if (matching.length > 0) {
+      groups.push({ ...group, rows: matching.sort(compareRows) });
+    }
   }
-  return sorted;
+  return groups.sort(compareGroups);
 }

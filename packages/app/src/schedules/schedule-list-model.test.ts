@@ -211,7 +211,7 @@ const ACTIVE: ResolvedSchedule = {
   state: "active",
   bucket: "runnable",
   provider: "codex",
-  project: { name: "orbit", folder: null },
+  project: { name: "orbit", path: "~/work/orbit", isProjectRoot: true },
 };
 
 function row(
@@ -221,7 +221,8 @@ function row(
     description?: string | null;
     prompt?: string;
     project?: string | null;
-    folder?: string | null;
+    path?: string | null;
+    isProjectRoot?: boolean;
     nextRunAt?: string | null;
     state?: ResolvedSchedule["state"];
   } = {},
@@ -239,7 +240,8 @@ function row(
       state: options.state ?? "active",
       project: {
         name: options.project === undefined ? "orbit" : options.project,
-        folder: options.folder ?? null,
+        path: options.path === undefined ? "~/work/orbit" : options.path,
+        isProjectRoot: options.isProjectRoot ?? true,
       },
     },
   );
@@ -283,19 +285,65 @@ describe("groupScheduleRows", () => {
     ]);
   });
 
-  it("puts folders of one name in one group, keeping each row's folder", () => {
+  it("puts folders of one name in one group, showing those outside its project folder", () => {
     const groups = groupScheduleRows(
       [
-        row("project-root", { project: "orbit" }),
-        row("routines", { project: "orbit", folder: "~/.local/share/routines/orbit" }),
+        row("root-a", { project: "orbit" }),
+        row("root-b", { name: "b", project: "orbit" }),
+        row("routines", { project: "orbit", path: "~/.local/share/routines/orbit" }),
+        row("loose", { project: "orbit", path: "/srv/orbit", isProjectRoot: false }),
       ],
       "",
     );
     expect(groups).toHaveLength(1);
-    expect(groups[0]?.rows.map((entry) => entry.project.folder)).toEqual([
-      null,
+    expect(
+      Object.fromEntries(groups[0]?.rows.map((entry) => [entry.schedule.id, entry.folder]) ?? []),
+    ).toEqual({
+      "root-a": null,
+      "root-b": null,
+      routines: "~/.local/share/routines/orbit",
+      loose: "/srv/orbit",
+    });
+  });
+
+  it("shows the folder of a group named after a folder that is no project", () => {
+    const groups = groupScheduleRows(
+      [row("loose", { project: "ledger", path: "~/scratch/ledger", isProjectRoot: false })],
+      "",
+    );
+    expect(groups[0]?.rows[0]?.folder).toBe("~/scratch/ledger");
+  });
+
+  it("takes the shorter project root as the group's folder on a tie", () => {
+    const groups = groupScheduleRows(
+      [
+        row("long", { path: "~/.local/share/routines/orbit" }),
+        row("short", { path: "~/work/orbit" }),
+      ],
+      "",
+    );
+    expect(groups[0]?.rows.map((entry) => entry.folder)).toEqual([
       "~/.local/share/routines/orbit",
+      null,
     ]);
+  });
+
+  it("shows no folder for a heartbeat placed by its agent's project", () => {
+    const groups = groupScheduleRows(
+      [row("hb", { path: null }), row("other", { path: "~/work/orbit" })],
+      "",
+    );
+    expect(groups[0]?.rows.map((entry) => entry.folder)).toEqual([null, null]);
+  });
+
+  it("keeps a row's folder while a search narrows its group", () => {
+    const rows = [
+      row("a", { name: "Alpha" }),
+      row("b", { name: "Beta" }),
+      row("routines", { name: "Routine", path: "~/.local/share/routines/orbit" }),
+    ];
+    const groups = groupScheduleRows(rows, "routine");
+    expect(groups[0]?.rows.map((entry) => entry.folder)).toEqual(["~/.local/share/routines/orbit"]);
   });
 
   it("sorts rows by next run soonest, then those with none by name", () => {

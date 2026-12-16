@@ -106,7 +106,7 @@ function ScheduleNameBlock({ row }: { row: ScheduleListRow }): ReactElement {
     <>
       <Text style={styles.title}>{row.title}</Text>
       {row.description ? <Text style={styles.description}>{row.description}</Text> : null}
-      {row.project.folder ? <Text style={styles.folder}>{row.project.folder}</Text> : null}
+      {row.folder ? <Text style={styles.folder}>{row.folder}</Text> : null}
     </>
   );
 }

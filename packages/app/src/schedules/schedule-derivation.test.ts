@@ -107,7 +107,7 @@ describe("resolveSchedule provider and project", () => {
       agents: [[`host-1:${AGENT_ID}`, agent({ cwd: "/wt/fix-build", projectName: "orbit" })]],
     });
     expect(result.provider).toBe("claude");
-    expect(result.project).toEqual({ name: "orbit", folder: null });
+    expect(result.project).toEqual({ name: "orbit", path: null, isProjectRoot: true });
   });
 
   it("places an unplaced heartbeat by its agent's folder", () => {
@@ -115,22 +115,30 @@ describe("resolveSchedule provider and project", () => {
       agents: [[`host-1:${AGENT_ID}`, agent({ cwd: "/tmp/project" })]],
       projects: [["host-1:/tmp/project", "My Project"]],
     });
-    expect(result.project).toEqual({ name: "My Project", folder: null });
+    expect(result.project).toEqual({
+      name: "My Project",
+      path: "/tmp/project",
+      isProjectRoot: true,
+    });
   });
 
   it("lists a heartbeat whose agent is gone under no project, with no glyph", () => {
     const result = resolve(heartbeat());
     expect(result.provider).toBeNull();
-    expect(result.project).toEqual({ name: null, folder: null });
+    expect(result.project).toEqual({ name: null, path: null, isProjectRoot: false });
   });
 
-  it("names a new-agent cwd by matched project, else by its folder, shown", () => {
+  it("names a new-agent cwd by matched project, else by its folder", () => {
     const matched = makeSchedule({
       target: { type: "new-agent", config: { provider: "codex", cwd: "/tmp/project" } },
     });
     const placed = resolve(matched, { projects: [["host-1:/tmp/project", "My Project"]] });
     expect(placed.provider).toBe("codex");
-    expect(placed.project).toEqual({ name: "My Project", folder: null });
+    expect(placed.project).toEqual({
+      name: "My Project",
+      path: "/tmp/project",
+      isProjectRoot: true,
+    });
 
     const unmatched = makeSchedule({
       target: {
@@ -140,7 +148,8 @@ describe("resolveSchedule provider and project", () => {
     });
     expect(resolve(unmatched).project).toEqual({
       name: "ledger",
-      folder: "~/.local/share/routines/ledger/",
+      path: "~/.local/share/routines/ledger/",
+      isProjectRoot: false,
     });
   });
 });

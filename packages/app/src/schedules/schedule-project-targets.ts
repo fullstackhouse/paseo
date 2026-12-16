@@ -65,16 +65,21 @@ export function buildProjectNameByCwd(
 export interface ScheduleProjectPlacement {
   /** The project's name, else the folder's own name; null when the folder is unknown. */
   name: string | null;
-  /** The shortened folder, when it is not a project's own folder. */
-  folder: string | null;
+  /** The shortened folder; null when only the project is known (a heartbeat's agent). */
+  path: string | null;
+  /** The folder is a project's own folder on its host. */
+  isProjectRoot: boolean;
 }
 
-export const UNKNOWN_PROJECT_PLACEMENT: ScheduleProjectPlacement = { name: null, folder: null };
+export const UNKNOWN_PROJECT_PLACEMENT: ScheduleProjectPlacement = {
+  name: null,
+  path: null,
+  isProjectRoot: false,
+};
 
 /**
  * Place a stored cwd: a project root this client knows on this host is that project; any other
- * folder is named after itself and shown, so two folders of one name share a group but stay
- * tellable apart.
+ * folder is named after itself, so it joins a project of the same name.
  */
 export function placeScheduleFolder(input: {
   serverId: string;
@@ -86,9 +91,10 @@ export function placeScheduleFolder(input: {
     return UNKNOWN_PROJECT_PLACEMENT;
   }
   const projectName = input.projectNameByCwd.get(projectNameKey(input.serverId, cwd));
+  const path = shortenPath(cwd);
   if (projectName) {
-    return { name: projectName, folder: null };
+    return { name: projectName, path, isProjectRoot: true };
   }
   const segments = cwd.split(/[\\/]/).filter((segment) => segment.length > 0);
-  return { name: segments.at(-1) ?? cwd, folder: shortenPath(cwd) };
+  return { name: segments.at(-1) ?? cwd, path, isProjectRoot: false };
 }
