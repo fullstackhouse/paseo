@@ -1,6 +1,6 @@
 # Spec: schedules list
 
-Status: design (atlas stage 2, edge cases). Stage 1 approved (A5). Source: owner feedback on the Schedules screen,
+Status: design (atlas stage 3, mockups). Stages 1–2 approved (A5, A7). Source: owner feedback on the Schedules screen,
 2026-12-16.
 
 ## Problem
@@ -55,9 +55,10 @@ None open.
 ## A — Schedules (`/schedules`)
 
 Desktop and phone; the same list, with two-line rows on the phone (name, then When · Last run ·
-Next run). Every host the app is connected to contributes its schedules; the host filter narrows
+Next run; no host, the host filter narrows). Every host the app is connected to contributes its schedules; the host filter narrows
 to one. A group's header is the project's name, then the count ("casteo · 4"); groups sort A–Z,
-rows by next run, paused and never-scheduled rows last.
+rows by next run, paused and never-scheduled rows last; "No project" comes after every
+project. While you search, a group shows only its matching rows and counts them.
 
 ### A1 Schedules
 
@@ -65,15 +66,15 @@ rows by next run, paused and never-scheduled rows last.
   project, sorted by next run within a group; a Search field (name, prompt, project) joins the host filter; each row
   shows When (cadence in words; a one-off reads "Once, Dec 22 09:00"), Last run (Succeeded,
   Failed, Needs you, Running, Never) and Next run; the Active badge and "Created …" leave Active
-  rows (Paused keeps its badge).
+  rows (Paused keeps its badge); "Target gone" reads "Agent gone".
 - **Edge cases.**
   - No schedules on any host → "No active schedules. Schedules run agents on a cadence." with
     See docs and New schedule, as today.
-  - Search finds nothing → "No schedules match "flake"." and Clear search.
+  - Search finds nothing → "No schedules match "zebra"." and Clear search.
   - Several runs of one schedule need you → Last run reads "Needs you · 3" and opens the newest
     one's agent; the rest are in the sidebar and in Runs.
-  - An older run needs you, the newest succeeded → Last run still reads Needs you: what waits on
-    you wins over the newest outcome.
+  - An older run needs you, the newest succeeded, failed or is running → Last run still reads
+    Needs you: what waits on you wins over any other outcome.
   - The last run failed before its agent started → Last run reads Failed in red, the reason on
     hover ("Daemon restarted before the scheduled run completed"); it opens that run in A2 and
     clears at the next run.
