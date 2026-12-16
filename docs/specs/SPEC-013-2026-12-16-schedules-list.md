@@ -44,17 +44,13 @@ flowchart LR
    the editor and the sidebar keep the same name.
 4. **Desktop rows are one line with columns** (Q4 → a, A4): Name, When, Last run, Next run,
    host, menu. The phone keeps two-line rows.
+5. **Folders with the same name share a group** (Q5 → a, A6). `~/work/casteo` and
+   `~/.local/share/fsh-routines/casteo` both list under "casteo"; the folder shows on hover over
+   the name.
 
 ## Open questions
 
-- **Q5. Folders with the same name.** Jacek's casteo schedules run in `~/work/casteo`, and two
-  digests run in `~/.local/share/fsh-routines/casteo`. Neither routines folder is a project.
-  - **(a) One group per name (recommended).** Both folders read "casteo", so they share one
-    group; the folder shows on hover over the name. *Trade-off:* two unrelated repos that happen
-    to share a name are listed together.
-  - **(b) One group per folder.** "casteo" and "fsh-routines/casteo" are separate groups.
-    *Trade-off:* the casteo digests sit apart from the casteo fixers, under a name that only
-    says where they live.
+None open.
 
 ## A — Schedules (`/schedules`)
 
@@ -85,7 +81,8 @@ rows by next run, paused and never-scheduled rows last.
   - Paused → Paused badge in place of Next run; Last run as usual.
   - A heartbeat whose agent is gone → "Agent gone" badge in place of Next run; it stays in its
     project's group, or under "No project" when the agent's folder is unknown.
-  - A folder that is not a project → the group is named after the folder.
+  - A folder that is not a project → the group is named after the folder, and joins a project
+    of the same name.
   - A cadence the app can't put in words → the expression as is, in mono (`*/7 9-17 * * 1-5`).
   - A schedule in another time zone than the device → "Mon 10:00 Warsaw"; the device's own
     zone is not printed.
