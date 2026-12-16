@@ -1,3 +1,5 @@
+import type { ServerInfoStatusPayload } from "@getpaseo/protocol/messages";
+
 export type ScheduleStatus = "active" | "paused" | "completed";
 
 export type ScheduleIsolation = "local" | "worktree";
@@ -177,5 +179,6 @@ export interface ScheduleDaemonClient {
   scheduleDelete(input: { id: string }): Promise<ScheduleDeletePayload>;
   scheduleRunOnce(input: { id: string }): Promise<ScheduleRunOncePayload>;
   scheduleUpdate(input: UpdateScheduleInput): Promise<ScheduleUpdatePayload>;
+  getLastServerInfoMessage(): ServerInfoStatusPayload | null;
   close(): Promise<void>;
 }

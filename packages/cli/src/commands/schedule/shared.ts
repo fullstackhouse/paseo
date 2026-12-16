@@ -40,6 +40,23 @@ export async function connectScheduleClient(
   }
 }
 
+/**
+ * `--description` needs a host that stores it: an older one would drop it and report success.
+ * COMPAT(scheduleDescription): FSH-only, added after v0.21.2, remove gate after 2027-06-16.
+ */
+export function requireScheduleDescriptionSupport(
+  client: ScheduleDaemonClient,
+  input: { description?: string | null },
+): void {
+  if (input.description === undefined) return;
+  if (client.getLastServerInfoMessage()?.features?.scheduleDescription === true) return;
+  throw {
+    code: "UNSUPPORTED_BY_HOST",
+    message: "This daemon does not support schedule descriptions.",
+    details: "Update the host to a newer Paseo version.",
+  } satisfies CommandError;
+}
+
 export function toScheduleCommandError(code: string, action: string, error: unknown): CommandError {
   if (error && typeof error === "object" && "code" in error) {
     return error as CommandError;

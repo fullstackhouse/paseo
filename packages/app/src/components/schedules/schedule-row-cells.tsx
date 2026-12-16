@@ -7,11 +7,11 @@ import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { StatusBadge, type StatusBadgeVariant } from "@/components/ui/status-badge";
 import { isNative } from "@/constants/platform";
-import { useTimeAgo } from "@/hooks/use-time-ago";
+import { useRelativeTimeLabel, useTimeAgo } from "@/hooks/use-time-ago";
 import type { ScheduleDerivedState } from "@/schedules/schedule-derivation";
 import type { ScheduleLastRun, ScheduleLastRunTarget } from "@/schedules/schedule-list-model";
 import { ICON_SIZE, type Theme } from "@/styles/theme";
-import { formatNextRun, type ScheduleWhenLabel } from "@/utils/schedule-format";
+import { describeNextRun, type ScheduleWhenLabel } from "@/utils/schedule-format";
 
 const ThemedArrowUpRight = withUnistyles(ArrowUpRight);
 const ThemedCheck = withUnistyles(Check);
@@ -38,8 +38,8 @@ function TimeAgo({ startedAt }: { startedAt: string }): ReactElement {
 }
 
 /**
- * How the last run went. Needs you opens the waiting run's agent (or that run); Failed opens the
- * failed run.
+ * How the last run went. Needs you opens the waiting run's agent (or that run, when it has none);
+ * Failed always opens the failed run, whose page has Open agent.
  */
 export function ScheduleLastRunCell({
   lastRun,
@@ -182,7 +182,18 @@ export function ScheduleNextRunCell({
       </View>
     );
   }
-  return <Text style={styles.cellText}>{formatNextRun(nextRunAt) || "—"}</Text>;
+  return <NextRunText nextRunAt={nextRunAt} />;
+}
+
+function parseNextRunAt(nextRunAt: string | null): Date | null {
+  const date = nextRunAt ? new Date(nextRunAt) : null;
+  return date && Number.isFinite(date.getTime()) ? date : null;
+}
+
+/** "in 5m" that keeps itself current, as the Last run's time does. */
+function NextRunText({ nextRunAt }: { nextRunAt: string | null }): ReactElement {
+  const label = useRelativeTimeLabel(parseNextRunAt(nextRunAt), describeNextRun);
+  return <Text style={styles.cellText}>{label || "—"}</Text>;
 }
 
 const styles = StyleSheet.create((theme) => ({

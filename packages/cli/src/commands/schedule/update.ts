@@ -9,6 +9,7 @@ import {
   connectScheduleClient,
   parseScheduleUpdateInput,
   requireNewAgentSchedule,
+  requireScheduleDescriptionSupport,
   toScheduleCommandError,
   type ScheduleCommandOptions,
 } from "./shared.js";
@@ -56,6 +57,7 @@ export async function runUpdateCommand(
   });
   const { client } = await connectScheduleClient(options.daemonTarget);
   try {
+    requireScheduleDescriptionSupport(client, input);
     await requireNewAgentSchedule(client, id);
     const payload = await client.scheduleUpdate(input);
     if (payload.error || !payload.schedule) {

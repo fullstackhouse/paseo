@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useState, type ReactElement } from "react";
-import { Text, View } from "react-native";
+import { Text, View, type LayoutChangeEvent } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import {
+  hasRoomForColumns,
   ScheduleColumnHeader,
   ScheduleRow,
   type ScheduleRowPending,
@@ -16,6 +17,7 @@ import {
   type ScheduleListRow,
 } from "@/schedules/schedule-list-model";
 import { settingsStyles } from "@/styles/settings";
+import { SPACING } from "@/styles/theme";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import { getDeviceTimeZone } from "@/utils/device-timezone";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
@@ -35,9 +37,14 @@ interface SchedulesTableProps {
   onViewRuns: (schedule: AggregatedSchedule, runId?: string) => void;
 }
 
+/** The list's side padding; the rows get what is left. */
+const LIST_GUTTER = { compact: SPACING[3], wide: SPACING[6] } as const;
+
 /**
  * The schedules list: a card of rows per project, under the project's name and count, across
- * every connected host. The wide layout puts column titles above the first group. Rows own their
+ * every connected host. Rows are one line of columns when the list's measured width leaves Name
+ * room, with column titles above the first group; otherwise stacked, as they are until the first
+ * measurement, so a wide list never flashes squeezed columns. Rows own their
  * host-scoped mutations (pause/resume/run/delete via the mutations hook + a destructive confirm)
  * and delegate editing upward.
  */
@@ -49,12 +56,19 @@ export function SchedulesTable({
 }: SchedulesTableProps): ReactElement {
   const isCompact = useIsCompactFormFactor();
   const deviceTimeZone = useMemo(getDeviceTimeZone, []);
+  const [listWidth, setListWidth] = useState<number | null>(null);
+  const handleLayout = useCallback((event: LayoutChangeEvent) => {
+    setListWidth(event.nativeEvent.layout.width);
+  }, []);
+  const gutter = isCompact ? LIST_GUTTER.compact : LIST_GUTTER.wide;
+  const wide = listWidth !== null && hasRoomForColumns(listWidth - 2 * gutter, showHost);
   return (
     <View
       style={isCompact ? styles.listContentCompact : styles.listContentWide}
+      onLayout={handleLayout}
       testID="schedules-table"
     >
-      {isCompact ? null : <ScheduleColumnHeader showHost={showHost} />}
+      {wide ? <ScheduleColumnHeader showHost={showHost} /> : null}
       {groups.map((group) => (
         <View key={group.key} style={styles.group} testID="schedules-group">
           <View style={styles.groupHeader}>
@@ -67,6 +81,7 @@ export function SchedulesTable({
                 key={row.key}
                 row={row}
                 isFirst={index === 0}
+                wide={wide}
                 showHost={showHost}
                 deviceTimeZone={deviceTimeZone}
                 onEditSchedule={onEditSchedule}
@@ -92,6 +107,7 @@ const NO_PENDING: ScheduleRowPending = {};
 function SchedulesTableRow({
   row,
   isFirst,
+  wide,
   showHost,
   deviceTimeZone,
   onEditSchedule,
@@ -99,6 +115,7 @@ function SchedulesTableRow({
 }: {
   row: ScheduleListRow;
   isFirst: boolean;
+  wide: boolean;
   showHost: boolean;
   deviceTimeZone: string;
   onEditSchedule: (schedule: AggregatedSchedule) => void;
@@ -136,7 +153,8 @@ function SchedulesTableRow({
     onViewRuns(schedule);
   }, [onViewRuns, schedule]);
 
-  // Needs you goes to the waiting run's agent, kept for you; a run without one opens in Runs.
+  // Needs you goes to the waiting run's agent, kept for you; Failed, or a run without an agent,
+  // opens in Runs.
   const handleOpenLastRun = useCallback(
     (target: ScheduleLastRunTarget) => {
       if (target.kind === "run") {
@@ -190,6 +208,7 @@ function SchedulesTableRow({
     <ScheduleRow
       row={row}
       when={when}
+      wide={wide}
       showHost={showHost}
       isFirst={isFirst}
       pending={pending}
@@ -207,11 +226,11 @@ function SchedulesTableRow({
 const styles = StyleSheet.create((theme) => ({
   // Full-width list padding matching the History screen.
   listContentCompact: {
-    paddingHorizontal: theme.spacing[3],
+    paddingHorizontal: LIST_GUTTER.compact,
     gap: theme.spacing[4],
   },
   listContentWide: {
-    paddingHorizontal: theme.spacing[6],
+    paddingHorizontal: LIST_GUTTER.wide,
     gap: theme.spacing[4],
   },
   group: {

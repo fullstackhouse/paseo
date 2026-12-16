@@ -33,8 +33,9 @@ function trimToNull(value: string | null | undefined): string | null {
 }
 
 /**
- * The row's Last run. A run waiting on you wins over any other outcome, the newest one naming it;
- * without one, the newest run says how it ended.
+ * The row's Last run. A run waiting on you wins over any other outcome, failures included, the
+ * newest one naming it; when every waiting run is a failure, the row reads Failed and opens the
+ * newest one's run. Without one, the newest run says how it ended.
  */
 export function deriveScheduleLastRun(
   schedule: Pick<ScheduleSummary, "attentionRuns" | "lastRun" | "lastRunAt">,
@@ -42,24 +43,31 @@ export function deriveScheduleLastRun(
   const waiting = (schedule.attentionRuns ?? [])
     .filter(isScheduleRunAwaitingAttention)
     .sort((left, right) => left.startedAt.localeCompare(right.startedAt));
-  const newest = waiting.at(-1);
-  if (newest) {
-    const target: ScheduleLastRunTarget = newest.agentId
-      ? { kind: "agent", agentId: newest.agentId, workspaceId: newest.workspaceId ?? null }
-      : { kind: "run", runId: newest.id };
-    if (newest.attention?.reason === "failed") {
-      return {
-        kind: "failed",
-        count: waiting.length,
-        reason: trimToNull(newest.attention.message) ?? trimToNull(newest.error),
-        startedAt: newest.startedAt,
-        target,
-      };
-    }
-    return { kind: "needs-you", count: waiting.length, target };
+  const needsYou = waiting.filter((run) => run.attention?.reason !== "failed");
+  const newestNeedingYou = needsYou.at(-1);
+  if (newestNeedingYou) {
+    const target: ScheduleLastRunTarget = newestNeedingYou.agentId
+      ? {
+          kind: "agent",
+          agentId: newestNeedingYou.agentId,
+          workspaceId: newestNeedingYou.workspaceId ?? null,
+        }
+      : { kind: "run", runId: newestNeedingYou.id };
+    return { kind: "needs-you", count: needsYou.length, target };
+  }
+  const newestFailed = waiting.at(-1);
+  if (newestFailed) {
+    return {
+      kind: "failed",
+      count: waiting.length,
+      reason: trimToNull(newestFailed.attention?.message) ?? trimToNull(newestFailed.error),
+      startedAt: newestFailed.startedAt,
+      target: { kind: "run", runId: newestFailed.id },
+    };
   }
 
   const { lastRun } = schedule;
+  // COMPAT(scheduleDescription): FSH-only, added after v0.21.2, remove gate after 2027-06-16.
   if (lastRun === undefined) {
     return schedule.lastRunAt ? { kind: "time", startedAt: schedule.lastRunAt } : { kind: "never" };
   }

@@ -4830,6 +4830,90 @@ describe("ScheduleService", () => {
     expect(afterThird[1]?.attention?.resolvedAt).toBeNull();
   });
 
+  test.each([
+    { label: "a heartbeat's run", heartbeat: true },
+    { label: "not a new-agent run that started an agent", heartbeat: false },
+  ])("the next run resolves the attention of $label", async ({ heartbeat }) => {
+    const agentId = "00000000-0000-4000-8000-000000000003";
+    const outcomes: Array<() => ScheduleExecutionResult> = [
+      () => ({
+        agentId,
+        output: "waiting",
+        attention: { reason: "permission", message: "Waiting for permission: Bash" },
+      }),
+      () => ({ agentId, output: "ok" }),
+    ];
+    const service = createScheduleService({
+      paseoHome: tempDir,
+      logger: createTestLogger(),
+      agentManager: new AgentManager({ logger: createTestLogger() }),
+      agentStorage,
+      providerSnapshotManager: NO_UNATTENDED_SCHEDULE_POLICY,
+      now: () => now,
+      runner: async () => outcomes.shift()!(),
+    });
+    const created = await service.create({
+      prompt: "p",
+      cadence: { type: "every", everyMs: 60_000 },
+      target: heartbeat
+        ? { type: "agent", agentId }
+        : { type: "new-agent", config: { provider: "claude", cwd: tempDir } },
+      runOnCreate: false,
+    });
+
+    now = new Date("2026-01-01T00:01:00.000Z");
+    await service.tick();
+    expect((await service.inspect(created.id)).runs[0]?.attention).toMatchObject({
+      reason: "permission",
+      resolvedAt: null,
+    });
+
+    now = new Date("2026-01-01T00:02:00.000Z");
+    await service.tick();
+    const runs = (await service.inspect(created.id)).runs;
+    expect(runs).toHaveLength(2);
+    expect(runs[0]?.attention?.resolvedAt).toBe(heartbeat ? "2026-01-01T00:02:00.000Z" : null);
+  });
+
+  test("a manual run resolves a heartbeat run's attention", async () => {
+    let calls = 0;
+    const service = createScheduleService({
+      paseoHome: tempDir,
+      logger: createTestLogger(),
+      agentManager: new AgentManager({ logger: createTestLogger() }),
+      agentStorage,
+      providerSnapshotManager: NO_UNATTENDED_SCHEDULE_POLICY,
+      now: () => now,
+      runner: async () => {
+        calls += 1;
+        return calls === 1
+          ? {
+              agentId: "00000000-0000-4000-8000-000000000003",
+              output: "left an ask",
+              attention: { reason: "plugin", message: "1 open ask" },
+            }
+          : { agentId: "00000000-0000-4000-8000-000000000003", output: "ok" };
+      },
+    });
+    await service.start();
+    onTestFinished(() => service.stop());
+    const created = await service.create({
+      prompt: "p",
+      cadence: { type: "cron", expression: "30 9 * * *" },
+      target: { type: "agent", agentId: "00000000-0000-4000-8000-000000000003" },
+    });
+
+    await service.runOnce(created.id);
+    now = new Date("2026-01-01T00:05:00.000Z");
+    const after = await service.runOnce(created.id);
+
+    expect(after.runs[0]?.attention).toEqual({
+      reason: "plugin",
+      message: "1 open ask",
+      resolvedAt: "2026-01-01T00:05:00.000Z",
+    });
+  });
+
   test("a manual run also resolves a failed run that never started an agent", async () => {
     let calls = 0;
     const service = createScheduleService({

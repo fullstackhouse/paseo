@@ -99,12 +99,15 @@ function trimOptionalText(value: string | null | undefined): string | null {
 }
 
 /**
- * A run that failed before its agent started has no workspace to archive, so the schedule's next
- * run resolves its attention. Runs with an agent keep theirs until you archive the workspace.
+ * What a new run supersedes. A heartbeat's run lands in the same agent as the one before, so the
+ * new turn resolves every earlier run's attention. A run that failed before its agent started has
+ * no workspace to archive, so the next run resolves its attention too. Other runs with an agent
+ * keep theirs until you archive the workspace.
  */
-function resolveAgentlessAttention(runs: ScheduleRun[], nowIso: string): ScheduleRun[] {
-  return runs.map((run) =>
-    run.agentId === null && run.attention && run.attention.resolvedAt === null
+function resolveSupersededAttention(schedule: StoredSchedule, nowIso: string): ScheduleRun[] {
+  const heartbeat = schedule.target.type === "agent";
+  return schedule.runs.map((run) =>
+    (heartbeat || run.agentId === null) && run.attention && run.attention.resolvedAt === null
       ? { ...run, attention: { ...run.attention, resolvedAt: nowIso } }
       : run,
   );
@@ -1238,7 +1241,7 @@ export class ScheduleService {
         ...schedule,
         nextRunAt,
         updatedAt: now.toISOString(),
-        runs: [...resolveAgentlessAttention(schedule.runs, now.toISOString()), runningRun],
+        runs: [...resolveSupersededAttention(schedule, now.toISOString()), runningRun],
       };
       claimed = updated;
       return updated;
@@ -1253,7 +1256,7 @@ export class ScheduleService {
     const updated = await this.store.update(scheduleId, (schedule) => ({
       ...schedule,
       updatedAt: runningRun.startedAt,
-      runs: [...resolveAgentlessAttention(schedule.runs, runningRun.startedAt), runningRun],
+      runs: [...resolveSupersededAttention(schedule, runningRun.startedAt), runningRun],
     }));
     return requireSchedule(updated, scheduleId);
   }

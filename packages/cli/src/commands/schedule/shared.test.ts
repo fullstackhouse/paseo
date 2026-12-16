@@ -1,6 +1,9 @@
+import { Command } from "commander";
 import { describe, expect, test, vi } from "vitest";
 
 import { selectDaemonTarget } from "../../utils/daemon-target.js";
+import { runCreateCommand } from "./create.js";
+import { runUpdateCommand } from "./update.js";
 
 import {
   compileEveryPresetToCron,
@@ -8,6 +11,22 @@ import {
   parseScheduleUpdateInput,
 } from "./shared.js";
 import { createScheduleInspectRows } from "./schema.js";
+
+const scheduleCreate = vi.fn();
+const scheduleUpdate = vi.fn();
+const scheduleInspect = vi.fn();
+let hostFeatures: Record<string, boolean> = {};
+
+vi.mock("../../utils/client.js", () => ({
+  connectToDaemon: vi.fn(async () => ({
+    scheduleCreate,
+    scheduleUpdate,
+    scheduleInspect,
+    getLastServerInfoMessage: () => ({ features: hostFeatures }),
+    close: async () => {},
+  })),
+  getDaemonHost: vi.fn(() => "ws://127.0.0.1:6767"),
+}));
 
 const baseOptions = {
   daemonTarget: selectDaemonTarget({ home: process.cwd() }, {}),
@@ -149,6 +168,59 @@ describe("parseScheduleCreateInput description", () => {
     expect(parseScheduleCreateInput({ ...baseOptions, description: "   " })).not.toHaveProperty(
       "description",
     );
+  });
+});
+
+describe("--description on a host without schedule descriptions", () => {
+  const daemonTarget = selectDaemonTarget({ home: process.cwd() }, {});
+
+  test("create and update fail asking to update the host, sending nothing", async () => {
+    hostFeatures = {};
+    scheduleCreate.mockClear();
+    scheduleUpdate.mockClear();
+    scheduleInspect.mockResolvedValue({
+      requestId: "r",
+      schedule: { target: { type: "new-agent" } },
+      error: null,
+    });
+    const updateTheHost = expect.objectContaining({
+      code: "UNSUPPORTED_BY_HOST",
+      details: "Update the host to a newer Paseo version.",
+    });
+
+    await expect(
+      runCreateCommand(
+        "p",
+        { daemonTarget, every: "5m", provider: "claude", description: "Keeps CI green." },
+        new Command(),
+      ),
+    ).rejects.toEqual(updateTheHost);
+    await expect(
+      runUpdateCommand("s1", { daemonTarget, description: "" }, new Command()),
+    ).rejects.toEqual(updateTheHost);
+    expect(scheduleCreate).not.toHaveBeenCalled();
+    expect(scheduleUpdate).not.toHaveBeenCalled();
+  });
+
+  test("create without --description still works there", async () => {
+    hostFeatures = {};
+    scheduleCreate.mockResolvedValueOnce({
+      requestId: "r",
+      schedule: {
+        id: "s1",
+        name: null,
+        cadence: { type: "cron", expression: "*/5 * * * *" },
+        target: { type: "new-agent", config: { provider: "claude", cwd: "/w" } },
+        status: "active",
+        nextRunAt: null,
+        lastRunAt: null,
+      },
+      error: null,
+    });
+
+    await expect(
+      runCreateCommand("p", { daemonTarget, every: "5m", provider: "claude" }, new Command()),
+    ).resolves.toMatchObject({ type: "single", data: { id: "s1" } });
   });
 });
 

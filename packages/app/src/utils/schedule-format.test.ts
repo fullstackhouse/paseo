@@ -5,7 +5,7 @@ import {
   describeScheduleWhen,
   everyMsToParts,
   formatCadence,
-  formatNextRun,
+  describeNextRun,
   isNewAgentSchedule,
   scheduleProductName,
   partsToEveryMs,
@@ -204,6 +204,16 @@ describe("describeScheduleWhen", () => {
     expect(cron("0 9 1-7 * 1")).toEqual({ text: "0 9 1-7 * 1", mono: true });
     expect(cron(" not a cron ")).toEqual({ text: "not a cron", mono: true });
   });
+
+  it("shows a step that leaves an uneven gap as written, in mono", () => {
+    expect(cron("*/45 * * * *")).toEqual({ text: "*/45 * * * *", mono: true });
+    expect(cron("*/7 * * * *")).toEqual({ text: "*/7 * * * *", mono: true });
+    expect(cron("0 */5 * * *")).toEqual({ text: "0 */5 * * *", mono: true });
+    expect(cron("30 */7 * * *")).toEqual({ text: "30 */7 * * *", mono: true });
+    expect(cron("*/20 * * * *").text).toBe("Every 20 min");
+    expect(cron("0 */6 * * *").text).toBe("Every 6 hours");
+    expect(cron("30 */12 * * *").text).toBe("Every 12 hours at :30");
+  });
 });
 
 describe("validateCron", () => {
@@ -226,16 +236,24 @@ describe("validateCron", () => {
   });
 });
 
-describe("formatNextRun", () => {
-  it("formats next-run distance from the current clock", () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-01-01T00:00:00.000Z"));
+describe("describeNextRun", () => {
+  const now = new Date("2026-01-01T00:00:00.000Z");
+  const next = (iso: string) => describeNextRun(new Date(iso), now);
 
-    expect(formatNextRun(null)).toBe("");
-    expect(formatNextRun("not-a-date")).toBe("");
-    expect(formatNextRun("2026-01-01T00:00:15.000Z")).toBe("soon");
-    expect(formatNextRun("2026-01-01T00:30:00.000Z")).toBe("in 30m");
-    expect(formatNextRun("2026-01-01T03:00:00.000Z")).toBe("in 3h");
-    expect(formatNextRun("2026-01-03T00:00:00.000Z")).toBe("in 2d");
+  it("words the distance to the next run", () => {
+    expect(next("2025-12-31T23:00:00.000Z").label).toBe("soon");
+    expect(next("2026-01-01T00:00:15.000Z").label).toBe("soon");
+    expect(next("2026-01-01T00:30:00.000Z").label).toBe("in 30m");
+    expect(next("2026-01-01T03:00:00.000Z").label).toBe("in 3h");
+    expect(next("2026-01-03T00:00:00.000Z").label).toBe("in 2d");
+  });
+
+  it("wakes at the finer tier before the label switches to it", () => {
+    expect(next("2026-01-01T00:00:15.000Z").resolution).toBe("static");
+    expect(next("2026-01-01T00:30:00.000Z").resolution).toBe("minute");
+    expect(next("2026-01-01T01:30:00.000Z").resolution).toBe("minute");
+    expect(next("2026-01-01T03:00:00.000Z").resolution).toBe("hour");
+    expect(next("2026-01-02T12:00:00.000Z").resolution).toBe("hour");
+    expect(next("2026-01-05T00:00:00.000Z").resolution).toBe("day");
   });
 });

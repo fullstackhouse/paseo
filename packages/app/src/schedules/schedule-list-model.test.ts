@@ -121,15 +121,50 @@ describe("deriveScheduleLastRun", () => {
     });
   });
 
-  it("keeps Needs you over a newer run that succeeded, failed or is running", () => {
+  it("keeps Needs you over a newer run that succeeded or is running", () => {
     const older = waiting({ id: "run-1", agentId: AGENT_ID, startedAt: "2026-12-01T10:00:00Z" });
-    for (const status of ["succeeded", "failed", "running"] as const) {
+    for (const status of ["succeeded", "running"] as const) {
       const newest = makeRun({ id: "run-2", status, startedAt: "2026-12-16T10:00:00Z" });
       expect(
         deriveScheduleLastRun(makeSchedule({ lastRun: lastRunOf(newest), attentionRuns: [older] }))
           .kind,
       ).toBe("needs-you");
     }
+  });
+
+  it("keeps Needs you over newer failed runs, counting and opening only what needs you", () => {
+    const older = waiting({
+      id: "run-1",
+      agentId: AGENT_ID,
+      workspaceId: "ws-1",
+      reason: "permission",
+      startedAt: "2026-12-01T10:00:00Z",
+    });
+    const failed = waiting({
+      id: "run-2",
+      status: "failed",
+      reason: "failed",
+      message: "Agent exited with code 1",
+      startedAt: "2026-12-16T10:00:00Z",
+    });
+    const failedAgain = waiting({
+      id: "run-3",
+      status: "failed",
+      reason: "failed",
+      startedAt: "2026-12-16T11:00:00Z",
+    });
+    expect(
+      deriveScheduleLastRun(
+        makeSchedule({
+          lastRun: lastRunOf(failedAgain),
+          attentionRuns: [older, failed, failedAgain],
+        }),
+      ),
+    ).toEqual({
+      kind: "needs-you",
+      count: 1,
+      target: { kind: "agent", agentId: AGENT_ID, workspaceId: "ws-1" },
+    });
   });
 
   it("reads Needs you on an older host too, which reports waiting runs but no last run", () => {
@@ -179,7 +214,7 @@ describe("deriveScheduleLastRun", () => {
     expect(lastRun.kind === "failed" && lastRun.reason).toBe("Exited with 2");
   });
 
-  it("opens the agent of a failed waiting run that started one, and counts", () => {
+  it("opens the run of a failed waiting run, even one that started an agent, and counts", () => {
     const schedule = makeSchedule({
       attentionRuns: [
         waiting({ id: "run-1", reason: "failed", startedAt: "2026-12-15T10:00:00Z" }),
@@ -194,7 +229,7 @@ describe("deriveScheduleLastRun", () => {
     expect(deriveScheduleLastRun(schedule)).toMatchObject({
       kind: "failed",
       count: 2,
-      target: { kind: "agent", agentId: AGENT_ID, workspaceId: null },
+      target: { kind: "run", runId: "run-2" },
     });
   });
 

@@ -85,6 +85,7 @@ project. While you search, a group shows only its matching rows and counts them.
   - The last run failed before its agent started → Last run reads Failed in red, the reason in
     full under it ("Daemon restarted before the scheduled run completed"); it opens that run in
     A2 and clears at the next run.
+  - A heartbeat's run needs you → its next run clears it: the new turn lands in the same agent.
   - A run is going now → Last run reads Running; Next run keeps the following one.
   - Paused → Paused badge in place of Next run; Last run as usual.
   - A heartbeat whose agent is gone → "Agent gone" badge in place of Next run; it stays in its
@@ -134,9 +135,11 @@ project. While you search, a group shows only its matching rows and counts them.
   MCP `create_schedule`/`update_schedule` tools (their help asks for one sentence on what the
   schedule does, not how it runs) and the CLI. Protocol stays backward compatible.
 
-- The row's Last run needs the last run's status on `ScheduleSummary`: an optional
-  `lastRun: { status, error, agentId, workspaceId, needsYou }` (protocol stays backward
-  compatible; an old host shows Last run as the time only).
+- The row's Last run needs the last run's status on `ScheduleSummary`: an optional `lastRun`,
+  the newest run without its `output` (protocol stays backward compatible; an old host shows
+  Last run as the time only).
 - A failed run whose agent never started has no workspace, so today it lives only in Needs you.
   After decision 1 it shows as Failed on its row until the next run; its attention record is resolved
-  by the next run.
+  by the next run. A heartbeat's next run resolves every earlier run's attention too, since the
+  new turn lands in the same agent; other runs with an agent clear when you archive their
+  workspace.

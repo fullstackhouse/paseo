@@ -23,9 +23,8 @@ import {
   ScheduleWhenText,
 } from "@/components/schedules/schedule-row-cells";
 import { isNative } from "@/constants/platform";
-import { useIsCompactFormFactor } from "@/constants/layout";
 import { settingsStyles } from "@/styles/settings";
-import type { Theme } from "@/styles/theme";
+import { SPACING, type Theme } from "@/styles/theme";
 import type { ScheduleListRow, ScheduleLastRunTarget } from "@/schedules/schedule-list-model";
 import { scheduleProductName, type ScheduleWhenLabel } from "@/utils/schedule-format";
 import type { ScheduleSummary } from "@getpaseo/protocol/schedule/types";
@@ -70,6 +69,8 @@ export interface ScheduleRowActions {
 interface ScheduleRowProps extends ScheduleRowActions {
   row: ScheduleListRow;
   when: ScheduleWhenLabel;
+  /** One line of columns; otherwise stacked. See `hasRoomForColumns`. */
+  wide: boolean;
   /** The Host column, shown when the list spans more than one host. */
   showHost: boolean;
   pending?: ScheduleRowPending;
@@ -83,6 +84,33 @@ const COLUMN_WIDTH = {
   nextRun: 96,
   host: 104,
 } as const;
+
+const ROW_GAP = SPACING[3];
+const ROW_PADDING = SPACING[4];
+const KEBAB_WIDTH = MENU_ICON_SIZE + SPACING[1] * 2;
+/** The card's border, on each side of the row. */
+const CARD_BORDER = 1;
+/** The narrowest Name column that keeps names readable; narrower, the rows stack. */
+const MIN_NAME_WIDTH = 280;
+
+/**
+ * Whether the wide row fits a list `contentWidth` wide with Name at least `MIN_NAME_WIDTH`.
+ * Decided by the list's measured width, not the window's: a pinned sidebar takes 320px of it.
+ */
+export function hasRoomForColumns(contentWidth: number, showHost: boolean): boolean {
+  const fixed = [
+    PROVIDER_ICON_SIZE,
+    COLUMN_WIDTH.when,
+    COLUMN_WIDTH.lastRun,
+    COLUMN_WIDTH.nextRun,
+    KEBAB_WIDTH,
+    ...(showHost ? [COLUMN_WIDTH.host] : []),
+  ];
+  // A gap between each pair of neighbours: Name and the fixed columns, less one.
+  const rowChrome = fixed.length * ROW_GAP + 2 * ROW_PADDING + 2 * CARD_BORDER;
+  const fixedWidth = fixed.reduce((total, width) => total + width, 0) + rowChrome;
+  return contentWidth >= fixedWidth + MIN_NAME_WIDTH;
+}
 
 /** Small provider glyph. Reads the icon color off a StyleSheet object so the
  * dynamic component (useProviderIcon) stays compliant without useUnistyles. */
@@ -113,7 +141,7 @@ function ScheduleNameBlock({ row }: { row: ScheduleListRow }): ReactElement {
 
 /**
  * One schedule. Wide: one line of columns (Name, When, Last run, Next run, Host, menu) aligned
- * to the name's first line. Compact: name, description, then When · Last run · Next run. Tapping
+ * to the name's first line. Stacked: name, description, then When · Last run · Next run. Tapping
  * the row opens the editor; Last run's Needs you and Failed open what they name.
  *
  * Hover lives on the outer plain View (docs/hover.md): the inner Pressable owns
@@ -123,6 +151,7 @@ function ScheduleNameBlock({ row }: { row: ScheduleListRow }): ReactElement {
 export function ScheduleRow({
   row,
   when,
+  wide,
   showHost,
   pending,
   isFirst,
@@ -134,7 +163,6 @@ export function ScheduleRow({
   onDelete,
   onOpenLastRun,
 }: ScheduleRowProps): ReactElement {
-  const isCompact = useIsCompactFormFactor();
   const [isHovered, setIsHovered] = useState(false);
   const handlePointerEnter = useCallback(() => setIsHovered(true), []);
   const handlePointerLeave = useCallback(() => setIsHovered(false), []);
@@ -145,12 +173,12 @@ export function ScheduleRow({
 
   const rowStyle = useCallback(
     ({ pressed }: PressableStateCallbackType) => [
-      isCompact ? styles.rowCompact : styles.row,
+      wide ? styles.row : styles.rowCompact,
       !isFirst && settingsStyles.rowBorder,
-      isHovered && !isCompact && styles.rowHovered,
+      isHovered && wide && styles.rowHovered,
       pressed && styles.rowPressed,
     ],
-    [isFirst, isHovered, isCompact],
+    [isFirst, isHovered, wide],
   );
 
   const kebab = (
@@ -188,7 +216,7 @@ export function ScheduleRow({
         accessibilityLabel={`Edit ${productName.toLowerCase()} ${row.title}`}
         testID={`schedule-row-${schedule.id}`}
       >
-        {isCompact ? (
+        {!wide ? (
           <>
             <View style={styles.compactTop}>
               <View style={styles.nameColumn}>
@@ -412,9 +440,9 @@ const styles = StyleSheet.create((theme) => ({
   row: {
     flexDirection: "row",
     alignItems: "flex-start",
-    gap: theme.spacing[3],
+    gap: ROW_GAP,
     paddingVertical: theme.spacing[3],
-    paddingHorizontal: theme.spacing[4],
+    paddingHorizontal: ROW_PADDING,
   },
   rowCompact: {
     gap: theme.spacing[1],
@@ -431,9 +459,9 @@ const styles = StyleSheet.create((theme) => ({
   columnHeader: {
     flexDirection: "row",
     alignItems: "center",
-    gap: theme.spacing[3],
-    paddingHorizontal: theme.spacing[4],
-    borderWidth: 1,
+    gap: ROW_GAP,
+    paddingHorizontal: ROW_PADDING,
+    borderWidth: CARD_BORDER,
     borderColor: "transparent",
   },
   columnTitle: {
@@ -469,7 +497,7 @@ const styles = StyleSheet.create((theme) => ({
     paddingTop: 2,
   },
   kebabColumn: {
-    width: MENU_ICON_SIZE + theme.spacing[1] * 2,
+    width: KEBAB_WIDTH,
   },
   title: {
     color: theme.colors.foreground,

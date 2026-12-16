@@ -4,6 +4,7 @@ import { scheduleSchema } from "./schema.js";
 import {
   connectScheduleClient,
   parseScheduleCreateInput,
+  requireScheduleDescriptionSupport,
   toScheduleCommandError,
   toScheduleRow,
   type ScheduleCommandOptions,
@@ -56,6 +57,7 @@ export async function runCreateCommand(
   });
   const { client } = await connectScheduleClient(options.daemonTarget);
   try {
+    requireScheduleDescriptionSupport(client, input);
     const payload = await client.scheduleCreate(input);
     if (payload.error || !payload.schedule) {
       throw new Error(payload.error ?? "Schedule creation failed");

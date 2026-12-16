@@ -123,6 +123,7 @@ function selectScheduleHosts(
       label: host.label,
       supportsWorkspaceMultiplicity:
         state.sessions[host.serverId]?.serverInfo?.features?.workspaceMultiplicity === true,
+      // COMPAT(scheduleDescription): FSH-only, added after v0.21.2, remove gate after 2027-06-16.
       supportsScheduleDescription:
         state.sessions[host.serverId]?.serverInfo?.features?.scheduleDescription === true,
     }));

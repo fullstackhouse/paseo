@@ -1,5 +1,6 @@
 import type { ScheduleCadence, ScheduleSummary } from "@getpaseo/protocol/schedule/types";
 import { validateCronExpression } from "@getpaseo/protocol/schedule/cron-expression";
+import type { RelativeTimeLabel } from "./time";
 
 export type IntervalUnit = "minutes" | "hours" | "days";
 type CronCadence = Extract<ScheduleCadence, { type: "cron" }>;
@@ -216,6 +217,14 @@ function formatShortEvery(everyMs: number): string {
 }
 
 const STEP_PATTERN = /^\*\/(\d+)$/;
+
+/** A `*\/n` step that repeats evenly through `span` (60 minutes, 24 hours), else null. */
+function evenStep(field: string, span: number): number | null {
+  const step = STEP_PATTERN.exec(field);
+  if (!step) return null;
+  const value = Number(step[1]);
+  return span % value === 0 ? value : null;
+}
 const NUMBER_PATTERN = /^\d+$/;
 
 type ShortCron = { text: string; fixedTime: boolean } | null;
@@ -227,9 +236,11 @@ function describeShortCron(fields: string[], maxRuns: number | null): ShortCron 
     return describeHourlyCron(minute);
   }
   if (!NUMBER_PATTERN.test(minute)) return null;
-  const hourStep = STEP_PATTERN.exec(hour);
-  if (hourStep && datesFree) {
-    const every = formatShortEvery(Number(hourStep[1]) * MS_PER_HOUR);
+  if (STEP_PATTERN.test(hour) && datesFree) {
+    // */5 runs at 0, 5, … 20, then 0 again: a 4h gap "Every 5 hours" would hide.
+    const hourStep = evenStep(hour, 24);
+    if (hourStep === null) return null;
+    const every = formatShortEvery(hourStep * MS_PER_HOUR);
     const at = Number(minute);
     return { text: at === 0 ? every : `${every} at :${pad2(at)}`, fixedTime: false };
   }
@@ -246,9 +257,12 @@ function describeShortCron(fields: string[], maxRuns: number | null): ShortCron 
 /** Minute-level crons that run every hour or more often. */
 function describeHourlyCron(minute: string): ShortCron {
   if (minute === "*") return { text: "Every minute", fixedTime: false };
-  const minuteStep = STEP_PATTERN.exec(minute);
-  if (minuteStep) {
-    return { text: formatShortEvery(Number(minuteStep[1]) * MS_PER_MINUTE), fixedTime: false };
+  if (STEP_PATTERN.test(minute)) {
+    // */45 runs at :00 and :45, so only a step that divides the hour is "Every n min".
+    const minuteStep = evenStep(minute, 60);
+    return minuteStep === null
+      ? null
+      : { text: formatShortEvery(minuteStep * MS_PER_MINUTE), fixedTime: false };
   }
   if (!NUMBER_PATTERN.test(minute)) return null;
   const at = Number(minute);
@@ -317,30 +331,26 @@ function pad2(value: number): string {
 }
 
 /**
- * Forward-relative description of the next run, e.g. "in 3h", "in 2d", "soon".
- * Returns "" when there is no scheduled next run.
+ * Forward-relative description of the next run, e.g. "in 3h", "in 2d", "soon", with the
+ * resolution it changes at. A label wakes at the finer tier for two units before it switches to
+ * it, so "in 1h" is never half an hour stale when it turns into minutes. "soon" stays until the
+ * schedule's next run time changes.
  */
-export function formatNextRun(iso: string | null): string {
-  if (!iso) {
-    return "";
-  }
-  const target = new Date(iso).getTime();
-  if (Number.isNaN(target)) {
-    return "";
-  }
-
-  const diffMs = target - Date.now();
-  if (diffMs <= 0) {
-    return "soon";
-  }
+export function describeNextRun(date: Date, now: Date = new Date()): RelativeTimeLabel {
+  const diffMs = date.getTime() - now.getTime();
   if (diffMs < MS_PER_MINUTE) {
-    return "soon";
+    return { label: "soon", resolution: "static" };
   }
-  if (diffMs < MS_PER_HOUR) {
-    return `in ${Math.round(diffMs / MS_PER_MINUTE)}m`;
+  if (diffMs < 2 * MS_PER_HOUR) {
+    const label =
+      diffMs < MS_PER_HOUR
+        ? `in ${Math.round(diffMs / MS_PER_MINUTE)}m`
+        : `in ${Math.round(diffMs / MS_PER_HOUR)}h`;
+    return { label, resolution: "minute" };
   }
   if (diffMs < MS_PER_DAY) {
-    return `in ${Math.round(diffMs / MS_PER_HOUR)}h`;
+    return { label: `in ${Math.round(diffMs / MS_PER_HOUR)}h`, resolution: "hour" };
   }
-  return `in ${Math.round(diffMs / MS_PER_DAY)}d`;
+  const resolution = diffMs < 2 * MS_PER_DAY ? "hour" : "day";
+  return { label: `in ${Math.round(diffMs / MS_PER_DAY)}d`, resolution };
 }
