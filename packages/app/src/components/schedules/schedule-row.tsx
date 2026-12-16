@@ -15,21 +15,19 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { StatusBadge } from "@/components/ui/status-badge";
 import { useProviderIcon } from "@/components/provider-icons";
-import { createCardRowGeometry } from "@/components/ui/control-geometry";
+import {
+  ScheduleFailedReason,
+  ScheduleLastRunCell,
+  ScheduleNextRunCell,
+  ScheduleWhenText,
+} from "@/components/schedules/schedule-row-cells";
 import { isNative } from "@/constants/platform";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { settingsStyles } from "@/styles/settings";
 import type { Theme } from "@/styles/theme";
-import type { ScheduleDerivedState } from "@/schedules/schedule-derivation";
-import {
-  formatCadence,
-  formatNextRun,
-  resolveScheduleTitle,
-  scheduleProductName,
-} from "@/utils/schedule-format";
-import { useTimeAgo } from "@/hooks/use-time-ago";
+import type { ScheduleListRow, ScheduleLastRunTarget } from "@/schedules/schedule-list-model";
+import { scheduleProductName, type ScheduleWhenLabel } from "@/utils/schedule-format";
 import type { ScheduleSummary } from "@getpaseo/protocol/schedule/types";
 
 // Themed lucide wrappers — module-scope so only the icon re-renders on theme
@@ -65,92 +63,26 @@ export interface ScheduleRowActions {
   onResume: () => void;
   onRunNow: () => void;
   onDelete: () => void;
+  /** Needs you or Failed in the Last run cell was pressed. */
+  onOpenLastRun: (target: ScheduleLastRunTarget) => void;
 }
 
 interface ScheduleRowProps extends ScheduleRowActions {
-  serverId: string;
-  schedule: ScheduleSummary;
-  /** Client-derived target line (agent title / project / shortened path). */
-  targetLabel: string;
-  /** Provider glyph, resolved from the schedule config or the target agent. */
-  provider: string | null;
-  /** Client-derived state — the single source for the badge and next-run copy. */
-  state: ScheduleDerivedState;
-  /** Host name, rendered when the list spans more than one host. */
-  serverName?: string;
-  /** True when only one host exists and the host name would be redundant. */
-  singleHost?: boolean;
+  row: ScheduleListRow;
+  when: ScheduleWhenLabel;
+  /** The Host column, shown when the list spans more than one host. */
+  showHost: boolean;
   pending?: ScheduleRowPending;
   isFirst: boolean;
 }
 
-function stateBadge(state: ScheduleDerivedState): {
-  label: string;
-  variant: "success" | "error" | "muted";
-} {
-  switch (state) {
-    case "active":
-      return { label: "Active", variant: "success" };
-    case "paused":
-      return { label: "Paused", variant: "muted" };
-    case "expired":
-      return { label: "Expired", variant: "muted" };
-    case "finished":
-      return { label: "Finished", variant: "muted" };
-    case "targetGone":
-      return { label: "Target gone", variant: "error" };
-  }
-}
-
-// Meta reads left-to-right as identity → history → future: how often, when it
-// was created, when it last ran, and (only while it can still run) when it runs
-// next. Status lives on the badge, never repeated here.
-function buildMeta(input: {
-  schedule: ScheduleSummary;
-  state: ScheduleDerivedState;
-  createdAgo: string;
-  lastRunAgo: string;
-  serverName: string | undefined;
-  singleHost: boolean;
-}): string {
-  const { schedule, state, serverName, singleHost } = input;
-  const parts = [
-    formatCadence(schedule.cadence),
-    `Created ${input.createdAgo}`,
-    schedule.lastRunAt ? `Last run ${input.lastRunAgo}` : "Never run",
-  ];
-  if (state === "active") {
-    const next = formatNextRun(schedule.nextRunAt);
-    if (next) {
-      parts.push(`Next run ${next}`);
-    }
-  }
-  if (serverName && !singleHost) {
-    parts.unshift(serverName);
-  }
-  return parts.join(" · ");
-}
-
-function ScheduleMeta({
-  schedule,
-  state,
-  serverName,
-  singleHost,
-}: {
-  schedule: ScheduleSummary;
-  state: ScheduleDerivedState;
-  serverName: string | undefined;
-  singleHost: boolean;
-}) {
-  const createdAgo = useTimeAgo(new Date(schedule.createdAt));
-  const lastRunAgo = useTimeAgo(schedule.lastRunAt ? new Date(schedule.lastRunAt) : null);
-  const meta = buildMeta({ schedule, state, createdAgo, lastRunAgo, serverName, singleHost });
-  return (
-    <Text style={styles.meta} numberOfLines={1}>
-      {meta}
-    </Text>
-  );
-}
+/** Fixed widths of the wide layout's columns; Name takes the rest. Shared with the header. */
+const COLUMN_WIDTH = {
+  when: 150,
+  lastRun: 170,
+  nextRun: 96,
+  host: 104,
+} as const;
 
 /** Small provider glyph. Reads the icon color off a StyleSheet object so the
  * dynamic component (useProviderIcon) stays compliant without useUnistyles. */
@@ -168,23 +100,30 @@ function ProviderGlyph({
   return <Icon size={PROVIDER_ICON_SIZE} color={styles.providerIcon.color} />;
 }
 
+/** Name, then the description and, outside its project's folder, the folder. Nothing is cut. */
+function ScheduleNameBlock({ row }: { row: ScheduleListRow }): ReactElement {
+  return (
+    <>
+      <Text style={styles.title}>{row.title}</Text>
+      {row.description ? <Text style={styles.description}>{row.description}</Text> : null}
+      {row.project.folder ? <Text style={styles.folder}>{row.project.folder}</Text> : null}
+    </>
+  );
+}
+
 /**
- * One schedule, rendered as a settings-style card row: provider glyph + title,
- * a muted secondary line (model · cadence · next run), a StatusBadge, and the
- * kebab menu that owns every row action. Tapping the row opens the editor.
+ * One schedule. Wide: one line of columns (Name, When, Last run, Next run, Host, menu) aligned
+ * to the name's first line. Compact: name, description, then When · Last run · Next run. Tapping
+ * the row opens the editor; Last run's Needs you and Failed open what they name.
  *
  * Hover lives on the outer plain View (docs/hover.md): the inner Pressable owns
- * press, the nested kebab Pressable never fights it, and the row background
+ * press, the nested Last run and kebab Pressables never fight it, and the row background
  * highlights without reflow.
  */
 export function ScheduleRow({
-  serverId,
-  schedule,
-  targetLabel,
-  provider,
-  state,
-  serverName,
-  singleHost,
+  row,
+  when,
+  showHost,
   pending,
   isFirst,
   onEdit,
@@ -193,26 +132,48 @@ export function ScheduleRow({
   onResume,
   onRunNow,
   onDelete,
+  onOpenLastRun,
 }: ScheduleRowProps): ReactElement {
   const isCompact = useIsCompactFormFactor();
   const [isHovered, setIsHovered] = useState(false);
   const handlePointerEnter = useCallback(() => setIsHovered(true), []);
   const handlePointerLeave = useCallback(() => setIsHovered(false), []);
 
-  const title = resolveScheduleTitle(schedule);
+  const { schedule, state } = row;
   const productName = scheduleProductName(schedule);
-  const badge = stateBadge(state);
   const canRun = schedule.target.type === "new-agent" && (state === "active" || state === "paused");
 
   const rowStyle = useCallback(
     ({ pressed }: PressableStateCallbackType) => [
-      styles.row,
+      isCompact ? styles.rowCompact : styles.row,
       !isFirst && settingsStyles.rowBorder,
       isHovered && !isCompact && styles.rowHovered,
       pressed && styles.rowPressed,
     ],
     [isFirst, isHovered, isCompact],
   );
+
+  const kebab = (
+    <ScheduleKebabMenu
+      schedule={schedule}
+      canRun={canRun}
+      pending={pending}
+      onEdit={onEdit}
+      onViewRuns={onViewRuns}
+      onPause={onPause}
+      onResume={onResume}
+      onRunNow={onRunNow}
+      onDelete={onDelete}
+    />
+  );
+  const lastRun = (
+    <ScheduleLastRunCell
+      lastRun={row.lastRun}
+      onOpen={onOpenLastRun}
+      testID={`schedule-last-run-${schedule.id}`}
+    />
+  );
+  const nextRun = <ScheduleNextRunCell state={state} nextRunAt={schedule.nextRunAt} />;
 
   return (
     <View
@@ -224,44 +185,66 @@ export function ScheduleRow({
         style={rowStyle}
         onPress={onEdit}
         accessibilityRole="button"
-        accessibilityLabel={`Edit ${productName.toLowerCase()} ${title}`}
+        accessibilityLabel={`Edit ${productName.toLowerCase()} ${row.title}`}
         testID={`schedule-row-${schedule.id}`}
       >
-        <View style={styles.main}>
-          <View style={styles.leading}>
-            <ProviderGlyph provider={provider} serverId={serverId} />
-          </View>
-          <View style={styles.textGroup}>
-            <Text style={styles.title} numberOfLines={1}>
-              {title}
-            </Text>
-            <Text style={styles.target} numberOfLines={1}>
-              {targetLabel}
-            </Text>
-            <ScheduleMeta
-              schedule={schedule}
-              state={state}
-              serverName={serverName}
-              singleHost={singleHost ?? false}
-            />
-          </View>
-        </View>
-
-        <View style={styles.trailing}>
-          <StatusBadge label={badge.label} variant={badge.variant} />
-          <ScheduleKebabMenu
-            schedule={schedule}
-            canRun={canRun}
-            pending={pending}
-            onEdit={onEdit}
-            onViewRuns={onViewRuns}
-            onPause={onPause}
-            onResume={onResume}
-            onRunNow={onRunNow}
-            onDelete={onDelete}
-          />
-        </View>
+        {isCompact ? (
+          <>
+            <View style={styles.compactTop}>
+              <View style={styles.nameColumn}>
+                <ScheduleNameBlock row={row} />
+              </View>
+              {kebab}
+            </View>
+            <View style={styles.compactMeta}>
+              <ScheduleWhenText when={when} />
+              <Text style={styles.separator}>·</Text>
+              {lastRun}
+              <Text style={styles.separator}>·</Text>
+              {nextRun}
+            </View>
+            <ScheduleFailedReason lastRun={row.lastRun} />
+          </>
+        ) : (
+          <>
+            <View style={styles.leading}>
+              <ProviderGlyph provider={row.provider} serverId={schedule.serverId} />
+            </View>
+            <View style={styles.nameColumn}>
+              <ScheduleNameBlock row={row} />
+            </View>
+            <View style={styles.whenColumn}>
+              <ScheduleWhenText when={when} />
+            </View>
+            <View style={styles.lastRunColumn}>
+              {lastRun}
+              <ScheduleFailedReason lastRun={row.lastRun} />
+            </View>
+            <View style={styles.nextRunColumn}>{nextRun}</View>
+            {showHost ? (
+              <View style={styles.hostColumn}>
+                <Text style={styles.cellText}>{schedule.serverName}</Text>
+              </View>
+            ) : null}
+            <View style={styles.kebabColumn}>{kebab}</View>
+          </>
+        )}
       </Pressable>
+    </View>
+  );
+}
+
+/** The wide layout's column titles, on the rows' rails. */
+export function ScheduleColumnHeader({ showHost }: { showHost: boolean }): ReactElement {
+  return (
+    <View style={styles.columnHeader} testID="schedules-column-header">
+      <View style={styles.leading} />
+      <Text style={[styles.columnTitle, styles.nameColumn]}>Name</Text>
+      <Text style={[styles.columnTitle, styles.whenColumn]}>When</Text>
+      <Text style={[styles.columnTitle, styles.lastRunColumn]}>Last run</Text>
+      <Text style={[styles.columnTitle, styles.nextRunColumn]}>Next run</Text>
+      {showHost ? <Text style={[styles.columnTitle, styles.hostColumn]}>Host</Text> : null}
+      <View style={styles.kebabColumn} />
     </View>
   );
 }
@@ -273,6 +256,12 @@ const resumeLeading = <ThemedPlay size={MENU_ICON_SIZE} uniProps={mutedColorMapp
 const runLeading = <ThemedRotateCw size={MENU_ICON_SIZE} uniProps={mutedColorMapping} />;
 const deleteLeading = <ThemedTrash2 size={MENU_ICON_SIZE} uniProps={destructiveColorMapping} />;
 
+type KebabMenuProps = Omit<ScheduleRowActions, "onOpenLastRun"> & {
+  schedule: ScheduleSummary;
+  pending?: ScheduleRowPending;
+  canRun: boolean;
+};
+
 function ScheduleExecutionMenuItems({
   schedule,
   canRun,
@@ -280,9 +269,10 @@ function ScheduleExecutionMenuItems({
   onPause,
   onResume,
   onRunNow,
-}: Pick<ScheduleRowProps, "schedule" | "pending" | "onPause" | "onResume" | "onRunNow"> & {
-  canRun: boolean;
-}): ReactElement | null {
+}: Pick<
+  KebabMenuProps,
+  "schedule" | "pending" | "canRun" | "onPause" | "onResume" | "onRunNow"
+>): ReactElement | null {
   if (schedule.target.type === "agent") {
     return null;
   }
@@ -352,19 +342,7 @@ function ScheduleKebabMenu({
   onResume,
   onRunNow,
   onDelete,
-}: Pick<
-  ScheduleRowProps,
-  | "schedule"
-  | "pending"
-  | "onEdit"
-  | "onViewRuns"
-  | "onPause"
-  | "onResume"
-  | "onRunNow"
-  | "onDelete"
-> & {
-  canRun: boolean;
-}): ReactElement {
+}: KebabMenuProps): ReactElement {
   const productName = scheduleProductName(schedule);
   const productNameLower = productName.toLowerCase();
   return (
@@ -432,17 +410,16 @@ const styles = StyleSheet.create((theme) => ({
     position: "relative",
   },
   row: {
-    ...createCardRowGeometry(theme),
+    flexDirection: "row",
+    alignItems: "flex-start",
     gap: theme.spacing[3],
+    paddingVertical: theme.spacing[3],
+    paddingHorizontal: theme.spacing[4],
   },
-  title: {
-    color: theme.colors.foreground,
-    fontSize: theme.fontSize.base,
-  },
-  meta: {
-    color: theme.colors.foregroundMuted,
-    fontSize: theme.fontSize.sm,
-    marginTop: theme.spacing[1],
+  rowCompact: {
+    gap: theme.spacing[1],
+    paddingVertical: theme.spacing[3],
+    paddingHorizontal: theme.spacing[4],
   },
   rowHovered: {
     backgroundColor: theme.colors.surface2,
@@ -450,12 +427,18 @@ const styles = StyleSheet.create((theme) => ({
   rowPressed: {
     backgroundColor: theme.colors.surface3,
   },
-  main: {
-    flex: 1,
-    minWidth: 0,
+  // On the rows' rails: the card's border, then the row's padding.
+  columnHeader: {
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
     gap: theme.spacing[3],
+    paddingHorizontal: theme.spacing[4],
+    borderWidth: 1,
+    borderColor: "transparent",
+  },
+  columnTitle: {
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.sm,
   },
   leading: {
     width: PROVIDER_ICON_SIZE,
@@ -463,19 +446,64 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     justifyContent: "center",
   },
-  textGroup: {
+  nameColumn: {
     flex: 1,
     minWidth: 0,
+    gap: theme.spacing[1],
   },
-  target: {
-    marginTop: theme.spacing[1],
-    color: theme.colors.foregroundMuted,
+  whenColumn: {
+    width: COLUMN_WIDTH.when,
+    paddingTop: 2,
+  },
+  lastRunColumn: {
+    width: COLUMN_WIDTH.lastRun,
+    paddingTop: 2,
+    gap: theme.spacing[1],
+  },
+  nextRunColumn: {
+    width: COLUMN_WIDTH.nextRun,
+    paddingTop: 2,
+  },
+  hostColumn: {
+    width: COLUMN_WIDTH.host,
+    paddingTop: 2,
+  },
+  kebabColumn: {
+    width: MENU_ICON_SIZE + theme.spacing[1] * 2,
+  },
+  title: {
+    color: theme.colors.foreground,
     fontSize: theme.fontSize.base,
   },
-  trailing: {
+  description: {
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.sm,
+  },
+  folder: {
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.sm,
+    fontFamily: theme.fontFamily.mono,
+  },
+  cellText: {
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.sm,
+  },
+  compactTop: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: theme.spacing[3],
+  },
+  compactMeta: {
     flexDirection: "row",
     alignItems: "center",
-    gap: theme.spacing[2],
+    flexWrap: "wrap",
+    columnGap: theme.spacing[1.5],
+    rowGap: theme.spacing[1],
+    marginTop: theme.spacing[1],
+  },
+  separator: {
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.sm,
   },
   kebabTrigger: {
     padding: theme.spacing[1],

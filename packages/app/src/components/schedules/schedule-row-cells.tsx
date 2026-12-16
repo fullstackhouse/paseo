@@ -1,0 +1,229 @@
+import ArrowUpRight from "lucide-react-native/icons/arrow-up-right";
+import Check from "lucide-react-native/icons/check";
+import CircleX from "lucide-react-native/icons/circle-x";
+import { useCallback, type ReactElement } from "react";
+import { Text, View, type PressableStateCallbackType } from "react-native";
+import { StyleSheet, withUnistyles } from "react-native-unistyles";
+import { PressHighlight } from "@/components/ui/press-highlight";
+import { StatusBadge, type StatusBadgeVariant } from "@/components/ui/status-badge";
+import { useTimeAgo } from "@/hooks/use-time-ago";
+import type { ScheduleDerivedState } from "@/schedules/schedule-derivation";
+import type { ScheduleLastRun, ScheduleLastRunTarget } from "@/schedules/schedule-list-model";
+import { ICON_SIZE, type Theme } from "@/styles/theme";
+import { formatNextRun, type ScheduleWhenLabel } from "@/utils/schedule-format";
+
+const ThemedArrowUpRight = withUnistyles(ArrowUpRight);
+const ThemedCheck = withUnistyles(Check);
+const ThemedCircleX = withUnistyles(CircleX);
+
+const successColorMapping = (theme: Theme) => ({ color: theme.colors.statusSuccess });
+const dangerColorMapping = (theme: Theme) => ({ color: theme.colors.statusDanger });
+const warningColorMapping = (theme: Theme) => ({ color: theme.colors.statusWarning });
+
+const needsYouArrow = <ThemedArrowUpRight size={ICON_SIZE.xs} uniProps={warningColorMapping} />;
+
+function countSuffix(count: number): string {
+  return count > 1 ? ` · ${count}` : "";
+}
+
+/** The cadence in words, or the raw cron in mono. */
+export function ScheduleWhenText({ when }: { when: ScheduleWhenLabel }): ReactElement {
+  return <Text style={when.mono ? styles.whenMono : styles.cellText}>{when.text}</Text>;
+}
+
+function TimeAgo({ startedAt }: { startedAt: string }): ReactElement {
+  const label = useTimeAgo(new Date(startedAt));
+  return <Text style={styles.cellText}>{label}</Text>;
+}
+
+/**
+ * How the last run went. Needs you opens the waiting run's agent (or that run); Failed opens the
+ * failed run.
+ */
+export function ScheduleLastRunCell({
+  lastRun,
+  onOpen,
+  testID,
+}: {
+  lastRun: ScheduleLastRun;
+  onOpen: (target: ScheduleLastRunTarget) => void;
+  testID?: string;
+}): ReactElement {
+  switch (lastRun.kind) {
+    case "needs-you":
+      return (
+        <LastRunPressable
+          target={lastRun.target}
+          onOpen={onOpen}
+          label={`Open run that needs you${countSuffix(lastRun.count)}`}
+          testID={testID}
+        >
+          <StatusBadge
+            label={`Needs you${countSuffix(lastRun.count)}`}
+            variant="warning"
+            size="xs"
+            trailing={needsYouArrow}
+          />
+        </LastRunPressable>
+      );
+    case "failed":
+      return (
+        <LastRunPressable
+          target={lastRun.target}
+          onOpen={onOpen}
+          label="Open failed run"
+          testID={testID}
+        >
+          <View style={styles.inline}>
+            <ThemedCircleX size={ICON_SIZE.sm} uniProps={dangerColorMapping} />
+            <Text style={styles.failedText}>{`Failed${countSuffix(lastRun.count)}`}</Text>
+            <TimeAgo startedAt={lastRun.startedAt} />
+          </View>
+        </LastRunPressable>
+      );
+    case "succeeded":
+      return (
+        <View style={styles.inline} testID={testID}>
+          <ThemedCheck size={ICON_SIZE.sm} uniProps={successColorMapping} />
+          <TimeAgo startedAt={lastRun.startedAt} />
+        </View>
+      );
+    case "running":
+      return (
+        <View style={styles.inline} testID={testID}>
+          <View style={styles.runningDot} />
+          <Text style={styles.runningText}>Running</Text>
+        </View>
+      );
+    case "time":
+      return (
+        <View style={styles.inline} testID={testID}>
+          <TimeAgo startedAt={lastRun.startedAt} />
+        </View>
+      );
+    case "never":
+      return (
+        <View style={styles.inline} testID={testID}>
+          <Text style={styles.cellText}>Never</Text>
+        </View>
+      );
+  }
+}
+
+function LastRunPressable({
+  target,
+  onOpen,
+  label,
+  testID,
+  children,
+}: {
+  target: ScheduleLastRunTarget;
+  onOpen: (target: ScheduleLastRunTarget) => void;
+  label: string;
+  testID?: string;
+  children: ReactElement;
+}): ReactElement {
+  const handlePress = useCallback(() => onOpen(target), [onOpen, target]);
+  return (
+    <PressHighlight
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={handlePress}
+      hitSlop={4}
+      style={lastRunPressableStyle}
+      highlightStyle={styles.pressablePressed}
+      testID={testID}
+    >
+      {children}
+    </PressHighlight>
+  );
+}
+
+function lastRunPressableStyle({ pressed }: PressableStateCallbackType) {
+  return [styles.pressable, pressed && styles.pressablePressed];
+}
+
+/** A failed run's reason, in full, under its row. */
+export function ScheduleFailedReason({
+  lastRun,
+}: {
+  lastRun: ScheduleLastRun;
+}): ReactElement | null {
+  if (lastRun.kind !== "failed" || !lastRun.reason) {
+    return null;
+  }
+  return <Text style={styles.reason}>{lastRun.reason}</Text>;
+}
+
+const STATE_BADGES: Partial<
+  Record<ScheduleDerivedState, { label: string; variant: StatusBadgeVariant }>
+> = {
+  paused: { label: "Paused", variant: "muted" },
+  targetGone: { label: "Agent gone", variant: "error" },
+  finished: { label: "Finished", variant: "muted" },
+  expired: { label: "Expired", variant: "muted" },
+};
+
+/** When it runs next, or why it won't: Paused, Agent gone, Finished, Expired. */
+export function ScheduleNextRunCell({
+  state,
+  nextRunAt,
+}: {
+  state: ScheduleDerivedState;
+  nextRunAt: string | null;
+}): ReactElement {
+  const badge = STATE_BADGES[state];
+  if (badge) {
+    return (
+      <View style={styles.inline}>
+        <StatusBadge label={badge.label} variant={badge.variant} size="xs" />
+      </View>
+    );
+  }
+  return <Text style={styles.cellText}>{formatNextRun(nextRunAt) || "—"}</Text>;
+}
+
+const styles = StyleSheet.create((theme) => ({
+  cellText: {
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.sm,
+  },
+  whenMono: {
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.sm,
+    fontFamily: theme.fontFamily.mono,
+  },
+  inline: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: theme.spacing[1],
+  },
+  failedText: {
+    color: theme.colors.statusDanger,
+    fontSize: theme.fontSize.sm,
+    textDecorationLine: "underline",
+    textDecorationStyle: "dotted",
+  },
+  runningDot: {
+    width: 6,
+    height: 6,
+    borderRadius: theme.borderRadius.full,
+    backgroundColor: theme.colors.statusDotRunning,
+  },
+  runningText: {
+    color: theme.colors.foreground,
+    fontSize: theme.fontSize.sm,
+  },
+  pressable: {
+    alignSelf: "flex-start",
+    borderRadius: theme.borderRadius.base,
+  },
+  pressablePressed: {
+    opacity: theme.opacity[50],
+  },
+  reason: {
+    color: theme.colors.statusDanger,
+    fontSize: theme.fontSize.sm,
+  },
+}));

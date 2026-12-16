@@ -61,17 +61,34 @@ export function buildProjectNameByCwd(
   return byCwd;
 }
 
+/** Where a schedule runs, as the list groups it. */
+export interface ScheduleProjectPlacement {
+  /** The project's name, else the folder's own name; null when the folder is unknown. */
+  name: string | null;
+  /** The shortened folder, when it is not a project's own folder. */
+  folder: string | null;
+}
+
+export const UNKNOWN_PROJECT_PLACEMENT: ScheduleProjectPlacement = { name: null, folder: null };
+
 /**
- * Name a stored cwd for display: the matching project name when the client
- * knows this root on this host, otherwise the shortened path itself. Never
- * blank, never a claim the client cannot back up.
+ * Place a stored cwd: a project root this client knows on this host is that project; any other
+ * folder is named after itself and shown, so two folders of one name share a group but stay
+ * tellable apart.
  */
-export function describeScheduleCwd(input: {
+export function placeScheduleFolder(input: {
   serverId: string;
   cwd: string;
   projectNameByCwd: ReadonlyMap<string, string>;
-}): string {
-  return (
-    input.projectNameByCwd.get(projectNameKey(input.serverId, input.cwd)) ?? shortenPath(input.cwd)
-  );
+}): ScheduleProjectPlacement {
+  const cwd = input.cwd.trim();
+  if (!cwd) {
+    return UNKNOWN_PROJECT_PLACEMENT;
+  }
+  const projectName = input.projectNameByCwd.get(projectNameKey(input.serverId, cwd));
+  if (projectName) {
+    return { name: projectName, folder: null };
+  }
+  const segments = cwd.split(/[\\/]/).filter((segment) => segment.length > 0);
+  return { name: segments.at(-1) ?? cwd, folder: shortenPath(cwd) };
 }

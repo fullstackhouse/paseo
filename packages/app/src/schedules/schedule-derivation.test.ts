@@ -72,7 +72,7 @@ describe("resolveSchedule state", () => {
   it("marks an agent target gone when the client has no such agent", () => {
     const schedule = makeSchedule({ target: { type: "agent", agentId: AGENT_ID } });
     expect(resolve(schedule).state).toBe("targetGone");
-    expect(resolve(schedule).bucket).toBe("ended");
+    expect(resolve(schedule).bucket).toBe("runnable");
   });
 
   it("does not claim gone before the agent directory has loaded", () => {
@@ -93,41 +93,54 @@ describe("resolveSchedule state", () => {
   });
 });
 
-describe("resolveSchedule target line", () => {
-  it("names an agent target by its client title and provider", () => {
-    const schedule = makeSchedule({ target: { type: "agent", agentId: AGENT_ID } });
-    const result = resolve(schedule, {
-      agents: [[`host-1:${AGENT_ID}`, { title: "Fix build", provider: "claude" }]],
+describe("resolveSchedule provider and project", () => {
+  const agent = (overrides: Partial<ScheduleTargetAgent> = {}): ScheduleTargetAgent => ({
+    provider: "claude",
+    cwd: null,
+    projectName: null,
+    ...overrides,
+  });
+  const heartbeat = () => makeSchedule({ target: { type: "agent", agentId: AGENT_ID } });
+
+  it("puts a heartbeat under the project its agent was placed in", () => {
+    const result = resolve(heartbeat(), {
+      agents: [[`host-1:${AGENT_ID}`, agent({ cwd: "/wt/fix-build", projectName: "orbit" })]],
     });
-    expect(result.target).toEqual({ label: "Fix build", provider: "claude" });
-    expect(result.state).toBe("active");
+    expect(result.provider).toBe("claude");
+    expect(result.project).toEqual({ name: "orbit", folder: null });
   });
 
-  it("falls back to Untitled agent when the agent has no title", () => {
-    const schedule = makeSchedule({ target: { type: "agent", agentId: AGENT_ID } });
-    const result = resolve(schedule, {
-      agents: [[`host-1:${AGENT_ID}`, { title: "  ", provider: "codex" }]],
+  it("places an unplaced heartbeat by its agent's folder", () => {
+    const result = resolve(heartbeat(), {
+      agents: [[`host-1:${AGENT_ID}`, agent({ cwd: "/tmp/project" })]],
+      projects: [["host-1:/tmp/project", "My Project"]],
     });
-    expect(result.target.label).toBe("Untitled agent");
+    expect(result.project).toEqual({ name: "My Project", folder: null });
   });
 
-  it("labels a gone agent target as unavailable with no glyph", () => {
-    const schedule = makeSchedule({ target: { type: "agent", agentId: AGENT_ID } });
-    expect(resolve(schedule).target).toEqual({ label: "Agent unavailable", provider: null });
+  it("lists a heartbeat whose agent is gone under no project, with no glyph", () => {
+    const result = resolve(heartbeat());
+    expect(result.provider).toBeNull();
+    expect(result.project).toEqual({ name: null, folder: null });
   });
 
-  it("names a new-agent cwd by matched project, else the shortened path", () => {
+  it("names a new-agent cwd by matched project, else by its folder, shown", () => {
     const matched = makeSchedule({
       target: { type: "new-agent", config: { provider: "codex", cwd: "/tmp/project" } },
     });
-    expect(resolve(matched, { projects: [["host-1:/tmp/project", "My Project"]] }).target).toEqual({
-      label: "My Project",
-      provider: "codex",
-    });
+    const placed = resolve(matched, { projects: [["host-1:/tmp/project", "My Project"]] });
+    expect(placed.provider).toBe("codex");
+    expect(placed.project).toEqual({ name: "My Project", folder: null });
 
     const unmatched = makeSchedule({
-      target: { type: "new-agent", config: { provider: "codex", cwd: "/Users/alex/work/api" } },
+      target: {
+        type: "new-agent",
+        config: { provider: "codex", cwd: "/Users/alex/.local/share/routines/ledger/" },
+      },
     });
-    expect(resolve(unmatched).target).toEqual({ label: "~/work/api", provider: "codex" });
+    expect(resolve(unmatched).project).toEqual({
+      name: "ledger",
+      folder: "~/.local/share/routines/ledger/",
+    });
   });
 });

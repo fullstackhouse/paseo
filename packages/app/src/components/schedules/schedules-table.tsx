@@ -1,28 +1,30 @@
-import { useCallback, useState, type ReactElement } from "react";
-import { View } from "react-native";
+import { useCallback, useMemo, useState, type ReactElement } from "react";
+import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
-import { ScheduleRow, type ScheduleRowPending } from "@/components/schedules/schedule-row";
+import {
+  ScheduleColumnHeader,
+  ScheduleRow,
+  type ScheduleRowPending,
+} from "@/components/schedules/schedule-row";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useScheduleMutations } from "@/hooks/use-schedule-mutations";
 import type { AggregatedSchedule } from "@/hooks/use-schedules";
-import type { ScheduleDerivedState } from "@/schedules/schedule-derivation";
+import {
+  NO_PROJECT_LABEL,
+  type ScheduleLastRunTarget,
+  type ScheduleListGroup,
+  type ScheduleListRow,
+} from "@/schedules/schedule-list-model";
 import { settingsStyles } from "@/styles/settings";
 import { confirmDialog } from "@/utils/confirm-dialog";
-import { resolveScheduleTitle, scheduleProductName } from "@/utils/schedule-format";
-
-/** A schedule plus the client-derived fields the row renders. */
-export interface ScheduleRowView {
-  schedule: AggregatedSchedule;
-  targetLabel: string;
-  provider: string | null;
-  state: ScheduleDerivedState;
-  serverName: string;
-  /** True when only one host exists, so the host name is redundant in rows. */
-  singleHost: boolean;
-}
+import { getDeviceTimeZone } from "@/utils/device-timezone";
+import { navigateToAgent } from "@/utils/navigate-to-agent";
+import { describeScheduleWhen, scheduleProductName } from "@/utils/schedule-format";
 
 interface SchedulesTableProps {
-  rows: ScheduleRowView[];
+  groups: ScheduleListGroup[];
+  /** The Host column, when the list spans more than one host. */
+  showHost: boolean;
   /**
    * The form sheet is owned by the screen (it serves both create and edit and
    * shares the screen's "New schedule" button), so the table delegates edit
@@ -30,37 +32,50 @@ interface SchedulesTableProps {
    */
   onEditSchedule: (schedule: AggregatedSchedule) => void;
   /** The runs sheet is owned by the screen too, so one sheet serves every row. */
-  onViewRuns: (schedule: AggregatedSchedule) => void;
+  onViewRuns: (schedule: AggregatedSchedule, runId?: string) => void;
 }
 
 /**
- * The schedules list: a single settings-style card of rows across every
- * connected host, in a full-width list matching the History screen. Rows own
- * their host-scoped mutations (pause/resume/run/delete via the mutations hook +
- * a destructive confirm) and delegate editing upward.
+ * The schedules list: a card of rows per project, under the project's name and count, across
+ * every connected host. The wide layout puts column titles above the first group. Rows own their
+ * host-scoped mutations (pause/resume/run/delete via the mutations hook + a destructive confirm)
+ * and delegate editing upward.
  */
 export function SchedulesTable({
-  rows,
+  groups,
+  showHost,
   onEditSchedule,
   onViewRuns,
 }: SchedulesTableProps): ReactElement {
   const isCompact = useIsCompactFormFactor();
+  const deviceTimeZone = useMemo(getDeviceTimeZone, []);
   return (
     <View
       style={isCompact ? styles.listContentCompact : styles.listContentWide}
       testID="schedules-table"
     >
-      <View style={settingsStyles.card}>
-        {rows.map((row, index) => (
-          <SchedulesTableRow
-            key={`${row.schedule.serverId}:${row.schedule.id}`}
-            row={row}
-            isFirst={index === 0}
-            onEditSchedule={onEditSchedule}
-            onViewRuns={onViewRuns}
-          />
-        ))}
-      </View>
+      {isCompact ? null : <ScheduleColumnHeader showHost={showHost} />}
+      {groups.map((group) => (
+        <View key={group.key} style={styles.group} testID="schedules-group">
+          <View style={styles.groupHeader}>
+            <Text style={styles.groupName}>{group.name ?? NO_PROJECT_LABEL}</Text>
+            <Text style={styles.groupCount}>{`· ${group.rows.length}`}</Text>
+          </View>
+          <View style={settingsStyles.card}>
+            {group.rows.map((row, index) => (
+              <SchedulesTableRow
+                key={row.key}
+                row={row}
+                isFirst={index === 0}
+                showHost={showHost}
+                deviceTimeZone={deviceTimeZone}
+                onEditSchedule={onEditSchedule}
+                onViewRuns={onViewRuns}
+              />
+            ))}
+          </View>
+        </View>
+      ))}
     </View>
   );
 }
@@ -77,13 +92,17 @@ const NO_PENDING: ScheduleRowPending = {};
 function SchedulesTableRow({
   row,
   isFirst,
+  showHost,
+  deviceTimeZone,
   onEditSchedule,
   onViewRuns,
 }: {
-  row: ScheduleRowView;
+  row: ScheduleListRow;
   isFirst: boolean;
+  showHost: boolean;
+  deviceTimeZone: string;
   onEditSchedule: (schedule: AggregatedSchedule) => void;
-  onViewRuns: (schedule: AggregatedSchedule) => void;
+  onViewRuns: (schedule: AggregatedSchedule, runId?: string) => void;
 }): ReactElement {
   const { schedule } = row;
   const { id, serverId } = schedule;
@@ -117,6 +136,28 @@ function SchedulesTableRow({
     onViewRuns(schedule);
   }, [onViewRuns, schedule]);
 
+  // Needs you goes to the waiting run's agent, kept for you; a run without one opens in Runs.
+  const handleOpenLastRun = useCallback(
+    (target: ScheduleLastRunTarget) => {
+      if (target.kind === "run") {
+        onViewRuns(schedule, target.runId);
+        return;
+      }
+      navigateToAgent({
+        serverId,
+        agentId: target.agentId,
+        workspaceId: target.workspaceId,
+        pin: true,
+      });
+    },
+    [onViewRuns, schedule, serverId],
+  );
+
+  const when = useMemo(
+    () => describeScheduleWhen(schedule, deviceTimeZone),
+    [schedule, deviceTimeZone],
+  );
+
   const handlePause = useCallback(() => {
     void runAction("pause", () => mutations.pauseSchedule(id));
   }, [runAction, mutations, id]);
@@ -134,7 +175,7 @@ function SchedulesTableRow({
       const productName = scheduleProductName(schedule);
       const confirmed = await confirmDialog({
         title: `Delete ${productName.toLowerCase()}`,
-        message: `Delete "${resolveScheduleTitle(schedule)}"? This cannot be undone.`,
+        message: `Delete "${row.title}"? This cannot be undone.`,
         confirmLabel: "Delete",
         destructive: true,
       });
@@ -143,17 +184,13 @@ function SchedulesTableRow({
       }
       await runAction("delete", () => mutations.deleteSchedule(id));
     })();
-  }, [runAction, mutations, id, schedule]);
+  }, [runAction, mutations, id, schedule, row.title]);
 
   return (
     <ScheduleRow
-      serverId={row.schedule.serverId}
-      schedule={schedule}
-      targetLabel={row.targetLabel}
-      provider={row.provider}
-      state={row.state}
-      serverName={row.serverName}
-      singleHost={row.singleHost}
+      row={row}
+      when={when}
+      showHost={showHost}
       isFirst={isFirst}
       pending={pending}
       onEdit={handleEdit}
@@ -162,6 +199,7 @@ function SchedulesTableRow({
       onResume={handleResume}
       onRunNow={handleRunNow}
       onDelete={handleDelete}
+      onOpenLastRun={handleOpenLastRun}
     />
   );
 }
@@ -170,8 +208,28 @@ const styles = StyleSheet.create((theme) => ({
   // Full-width list padding matching the History screen.
   listContentCompact: {
     paddingHorizontal: theme.spacing[3],
+    gap: theme.spacing[4],
   },
   listContentWide: {
     paddingHorizontal: theme.spacing[6],
+    gap: theme.spacing[4],
+  },
+  group: {
+    gap: theme.spacing[2],
+  },
+  groupHeader: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: theme.spacing[1],
+    marginLeft: theme.spacing[1],
+  },
+  groupName: {
+    color: theme.colors.foreground,
+    fontSize: theme.fontSize.sm,
+    fontWeight: theme.fontWeight.medium,
+  },
+  groupCount: {
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.sm,
   },
 }));
