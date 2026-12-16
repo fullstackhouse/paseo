@@ -29,6 +29,8 @@ export const ScheduleCreateRequestSchema = z.object({
   requestId: z.string(),
   prompt: z.string().min(1),
   name: z.string().optional(),
+  // COMPAT(scheduleDescription): FSH-only, added after v0.21.2; gated on features.scheduleDescription.
+  description: z.string().optional(),
   cadence: ScheduleCadenceSchema,
   target: ScheduleCreateTargetSchema,
   maxRuns: z.number().int().positive().optional(),
@@ -92,6 +94,8 @@ export const ScheduleUpdateRequestSchema = z.object({
   requestId: z.string(),
   scheduleId: z.string(),
   name: z.string().nullable().optional(),
+  // COMPAT(scheduleDescription): FSH-only, added after v0.21.2; gated on features.scheduleDescription.
+  description: z.string().nullable().optional(),
   prompt: z.string().min(1).optional(),
   cadence: ScheduleCadenceSchema.optional(),
   newAgentConfig: ScheduleUpdateNewAgentConfigSchema.optional(),

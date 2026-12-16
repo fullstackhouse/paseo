@@ -80,6 +80,9 @@ export function isScheduleRunAwaitingAttention(run: ScheduleRun): boolean {
 export const StoredScheduleSchema = z.object({
   id: z.string(),
   name: z.string().nullable(),
+  // COMPAT(scheduleDescription): FSH-only, added after v0.21.2, remove gate after 2027-06-16.
+  // One sentence on what the schedule does, shown under its name in the list.
+  description: z.string().nullable().optional(),
   prompt: z.string().min(1),
   cadence: ScheduleCadenceSchema,
   target: ScheduleTargetSchema,
@@ -100,11 +103,15 @@ export const ScheduleSummarySchema = StoredScheduleSchema.omit({
 }).extend({
   // COMPAT(scheduleRunAttention): runs whose attention is unresolved, newest last.
   attentionRuns: z.array(ScheduleRunSchema).optional(),
+  // COMPAT(scheduleDescription): FSH-only, added after v0.21.2. The newest run without its
+  // output, so the list can say how it ended; absent from older hosts.
+  lastRun: ScheduleRunSchema.omit({ output: true }).nullable().optional(),
 });
 export type ScheduleSummary = z.infer<typeof ScheduleSummarySchema>;
 
 export interface CreateScheduleInput {
   name?: string | null;
+  description?: string | null;
   prompt: string;
   cadence: ScheduleCadence;
   target: ScheduleTarget;
@@ -126,6 +133,7 @@ export interface UpdateScheduleNewAgentConfig {
 export interface UpdateScheduleInput {
   id: string;
   name?: string | null;
+  description?: string | null;
   prompt?: string;
   cadence?: ScheduleCadence;
   newAgentConfig?: UpdateScheduleNewAgentConfig;
