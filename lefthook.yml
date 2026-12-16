@@ -8,6 +8,7 @@ pre-commit:
         - "**/package-lock.json"
         - ".ai/prototypes/**"
         - "docs/specs/*-ui-map.md"
+        - "docs/specs/SPEC-013-*.md"
       run: npm run format:check:files -- {staged_files}
     - name: lint
       glob: "*.{js,jsx,ts,tsx}"
