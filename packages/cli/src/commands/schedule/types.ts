@@ -51,6 +51,7 @@ export interface ScheduleRunRecord {
 export interface ScheduleRecord {
   id: string;
   name: string | null;
+  description?: string | null;
   prompt: string;
   cadence: ScheduleCadence;
   target: Exclude<ScheduleTarget, { type: "self" }>;
@@ -68,6 +69,7 @@ export interface ScheduleRecord {
 export interface ScheduleListItem {
   id: string;
   name: string | null;
+  description?: string | null;
   cadence: ScheduleCadence;
   target: Exclude<ScheduleTarget, { type: "self" }>;
   status: ScheduleStatus;
@@ -83,6 +85,7 @@ export interface ScheduleListItem {
 export interface CreateScheduleInput {
   prompt: string;
   name?: string;
+  description?: string;
   cadence: ScheduleCadence;
   target: ScheduleTarget;
   maxRuns?: number;
@@ -150,6 +153,7 @@ export interface UpdateScheduleNewAgentConfig {
 export interface UpdateScheduleInput {
   id: string;
   name?: string | null;
+  description?: string | null;
   prompt?: string;
   cadence?: ScheduleCadence;
   newAgentConfig?: UpdateScheduleNewAgentConfig;

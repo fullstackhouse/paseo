@@ -15,6 +15,7 @@ export interface ScheduleCreateOptions extends ScheduleCommandOptions {
   cron?: string;
   timezone?: string;
   name?: string;
+  description?: string;
   target?: string;
   provider?: string;
   mode?: string;
@@ -40,6 +41,7 @@ export async function runCreateCommand(
     cron: options.cron,
     timezone: options.timezone,
     name: options.name,
+    description: options.description,
     target: options.target,
     provider: options.provider,
     mode: options.mode,

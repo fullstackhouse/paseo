@@ -23,6 +23,10 @@ export function createScheduleCommand(): Command {
       .option("--cron <expr>", "Cron cadence expression")
       .option("--timezone <iana>", "IANA time zone for cron cadence (default: UTC)")
       .option("--name <name>", "Optional schedule name")
+      .option(
+        "--description <text>",
+        "One sentence on what the schedule does, shown under its name",
+      )
       .addOption(new Option("--target <target>", "Legacy schedule target").hideHelp())
       .option(
         "--provider <provider>",
@@ -91,6 +95,10 @@ export function createScheduleCommand(): Command {
       .option("--cron <expr>", "Switch to cron cadence expression")
       .option("--timezone <iana>", "IANA time zone for cron cadence (requires --cron)")
       .option("--name <name>", "Rename the schedule (empty string clears the name)")
+      .option(
+        "--description <text>",
+        "Replace the description (empty string clears the description)",
+      )
       .option("--prompt <text>", "Replace the schedule prompt")
       .option(
         "--provider <provider>",

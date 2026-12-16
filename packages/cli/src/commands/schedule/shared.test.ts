@@ -7,6 +7,7 @@ import {
   parseScheduleCreateInput,
   parseScheduleUpdateInput,
 } from "./shared.js";
+import { createScheduleInspectRows } from "./schema.js";
 
 const baseOptions = {
   daemonTarget: selectDaemonTarget({ home: process.cwd() }, {}),
@@ -140,6 +141,49 @@ describe("parseScheduleCreateInput first-run timing", () => {
   });
 });
 
+describe("parseScheduleCreateInput description", () => {
+  test("trims the description and drops an empty one", () => {
+    expect(
+      parseScheduleCreateInput({ ...baseOptions, description: "  Keeps CI green.  " }),
+    ).toMatchObject({ description: "Keeps CI green." });
+    expect(parseScheduleCreateInput({ ...baseOptions, description: "   " })).not.toHaveProperty(
+      "description",
+    );
+  });
+});
+
+describe("createScheduleInspectRows", () => {
+  test("shows the description under the name, null when the schedule has none", () => {
+    const schedule = {
+      id: "abc",
+      name: "orbit-ci",
+      description: "Keeps CI green.",
+      prompt: "check CI",
+      cadence: { type: "cron" as const, expression: "0 9 * * *" },
+      target: { type: "agent" as const, agentId: "agent-1" },
+      status: "active" as const,
+      createdAt: "2026-12-16T00:00:00.000Z",
+      updatedAt: "2026-12-16T00:00:00.000Z",
+      nextRunAt: null,
+      lastRunAt: null,
+      pausedAt: null,
+      expiresAt: null,
+      maxRuns: null,
+      runs: [],
+    };
+    const rows = createScheduleInspectRows(schedule);
+    expect(rows.slice(1, 3)).toEqual([
+      { key: "Name", value: "orbit-ci" },
+      { key: "Description", value: "Keeps CI green." },
+    ]);
+    const { description: _description, ...withoutDescription } = schedule;
+    expect(createScheduleInspectRows(withoutDescription)[2]).toEqual({
+      key: "Description",
+      value: "null",
+    });
+  });
+});
+
 describe("parseScheduleCreateInput thinking", () => {
   test("sets the thinking option for each scheduled new-agent run", () => {
     const input = parseScheduleCreateInput({
@@ -204,6 +248,17 @@ describe("parseScheduleUpdateInput", () => {
         prompt: "hello",
       },
     );
+  });
+
+  test("parses a description update; an empty string clears it", () => {
+    expect(parseScheduleUpdateInput({ id: "abc", description: "  Keeps CI green.  " })).toEqual({
+      id: "abc",
+      description: "Keeps CI green.",
+    });
+    expect(parseScheduleUpdateInput({ id: "abc", description: "" })).toEqual({
+      id: "abc",
+      description: null,
+    });
   });
 
   test("name set to empty string clears the name", () => {

@@ -145,6 +145,7 @@ export function parseScheduleCreateInput(options: {
   cron?: string;
   timezone?: string;
   name?: string;
+  description?: string;
   target?: string;
   provider?: string;
   mode?: string;
@@ -234,10 +235,20 @@ export function parseScheduleCreateInput(options: {
     cadence,
     target,
     runOnCreate,
-    ...(options.name?.trim() ? { name: options.name.trim() } : {}),
+    ...parseCreateLabels(options),
     ...(maxRuns !== undefined ? { maxRuns } : {}),
     ...(expiresAt ? { expiresAt } : {}),
   };
+}
+
+/** The name and description flags, trimmed; an empty one is left out. */
+function parseCreateLabels(options: {
+  name?: string;
+  description?: string;
+}): Pick<CreateScheduleInput, "name" | "description"> {
+  const name = options.name?.trim();
+  const description = options.description?.trim();
+  return { ...(name ? { name } : {}), ...(description ? { description } : {}) };
 }
 
 function resolveRunOnCreate(
@@ -253,6 +264,7 @@ export interface ScheduleUpdateOptionsInput {
   cron?: string;
   timezone?: string;
   name?: string;
+  description?: string;
   prompt?: string;
   provider?: string;
   model?: string;
@@ -279,11 +291,13 @@ export function parseScheduleUpdateInput(options: ScheduleUpdateOptionsInput): U
   const newAgentConfig = buildNewAgentConfigPatch(options);
   const maxRuns = parseUpdateMaxRuns(options);
   const expiresAt = parseUpdateExpiresAt(options);
-  const name = parseUpdateName(options);
+  const name = parseUpdateName(options.name);
+  const description = parseUpdateName(options.description);
   const prompt = parseUpdatePrompt(options);
 
   if (
     name === undefined &&
+    description === undefined &&
     prompt === undefined &&
     cadence === undefined &&
     newAgentConfig === undefined &&
@@ -299,6 +313,7 @@ export function parseScheduleUpdateInput(options: ScheduleUpdateOptionsInput): U
   return {
     id,
     ...(name !== undefined ? { name } : {}),
+    ...(description !== undefined ? { description } : {}),
     ...(prompt !== undefined ? { prompt } : {}),
     ...(cadence !== undefined ? { cadence } : {}),
     ...(newAgentConfig !== undefined ? { newAgentConfig } : {}),
@@ -398,11 +413,12 @@ function parseUpdateExpiresAt(options: ScheduleUpdateOptionsInput): string | nul
   return undefined;
 }
 
-function parseUpdateName(options: ScheduleUpdateOptionsInput): string | null | undefined {
-  if (options.name === undefined) {
+/** A name or description flag: absent leaves it, an empty string clears it. */
+function parseUpdateName(value: string | undefined): string | null | undefined {
+  if (value === undefined) {
     return undefined;
   }
-  const trimmed = options.name.trim();
+  const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
 }
 

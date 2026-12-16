@@ -18,6 +18,7 @@ export interface ScheduleUpdateOptions extends ScheduleCommandOptions {
   cron?: string;
   timezone?: string;
   name?: string;
+  description?: string;
   prompt?: string;
   provider?: string;
   model?: string;
@@ -40,6 +41,7 @@ export async function runUpdateCommand(
     cron: options.cron,
     timezone: options.timezone,
     name: options.name,
+    description: options.description,
     prompt: options.prompt,
     provider: options.provider,
     model: options.model,
