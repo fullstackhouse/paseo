@@ -655,10 +655,10 @@
 .sl-phead { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 14px; border-bottom: 1px solid var(--app-line); font-size: 16px; font-weight: 500; }
 .sl-phead svg { color: var(--app-fg-muted); width: 20px; height: 20px; }
 .sl-filters.is-phone { flex-wrap: wrap; justify-content: flex-start; gap: 8px; padding: 12px 12px 0; font-size: 13px; }
-.sl-filters.is-phone .sl-btn { margin-left: auto; padding: 0 9px; }
+.sl-filters.is-phone .sl-btn { order: 4; padding: 0 9px; }
 .sl-filters.is-phone .sl-select { padding: 0 9px; }
 .sl-filters.is-phone .sl-seg span { padding: 5px 9px; }
-.sl-filters.is-phone .sl-search { width: 100%; order: 4; }
+.sl-filters.is-phone .sl-search { order: 3; width: auto; flex: 1 1 180px; }
 .sl-pscroll { padding: 14px 12px; display: flex; flex-direction: column; gap: 12px; }
 .sl-prow { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px 10px 14px; }
 .sl-prow-top { display: flex; align-items: center; gap: 8px; }

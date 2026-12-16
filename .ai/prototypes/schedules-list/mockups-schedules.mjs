@@ -38,7 +38,7 @@ const ACTIVE = [
   { group: 'ledger', rows: [
     { name: "Ledger: reconcile yesterday's invoices", folder: '~/work/ledger', when: 'Daily 06:00', last: { kind: 'fail', ago: '5h ago' }, next: 'in 19h', host: 'lab-mini' },
     { name: 'Ledger weekly digest', folder: '~/work/ledger', when: 'Mon 10:00 Warsaw', last: { kind: 'needs', count: 3 }, next: 'in 5d', host: 'build-box' },
-    { name: 'Ledger: archive old exports', folder: '~/work/ledger', when: '1st of the month 03:00', last: { kind: 'ok', ago: '15d ago' }, badge: ['Paused', 'muted'], host: 'build-box' },
+    { name: 'Ledger: archive old exports', folder: '~/work/ledger', when: 'Monthly, 1st 03:00', last: { kind: 'ok', ago: '15d ago' }, badge: ['Paused', 'muted'], host: 'build-box' },
   ] },
   { group: 'orbit', rows: [
     { name: 'Orbit main CI: auto-fix flakes and red main on every push to the release branches', folder: '~/.local/share/routines/orbit', when: '*/7 9-17 * * 1-5', mono: true, last: { kind: 'running' }, next: 'in 7m', host: 'build-box' },
