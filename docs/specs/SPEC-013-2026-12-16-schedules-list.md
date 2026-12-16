@@ -43,7 +43,9 @@ flowchart LR
 3. **Names show as written** (Q3 → a, A3). The project header carries the context; the list,
    the editor and the sidebar keep the same name.
 4. **Desktop rows are one line with columns** (Q4 → a, A4): Name, When, Last run, Next run,
-   host, menu. The phone keeps stacked rows.
+   host, menu. The phone keeps stacked rows. Below about 950px of list width the Host column
+   moves to the line under the name; below about 830px rows stack, the host in their meta line
+   (owner, A13).
 5. **Folders with the same name share a group** (Q5 → a, A6). `~/work/casteo` and
    `~/.local/share/fsh-routines/casteo` both list under "casteo"; the folder shows on hover over
    the name.
@@ -62,8 +64,8 @@ None open.
 
 ## A — Schedules (`/schedules`)
 
-Desktop and phone; the same list, with rows of three lines on the phone (name, description, then When ·
-Last run · Next run; no host column). Every host the app is connected to contributes its schedules; the host filter narrows
+Desktop and phone; the same list, with rows of three lines on the phone and on narrow desktop
+lists (name, description, then When · Last run · Next run · host; no host column). Every host the app is connected to contributes its schedules; the host filter narrows
 to one. A group's header is the project's name, then the count ("casteo · 4"); groups sort A–Z,
 rows by next run, paused and never-scheduled rows last; "No project" comes after every
 project. While you search, a group shows only its matching rows and counts them.
@@ -107,7 +109,7 @@ project. While you search, a group shows only its matching rows and counts them.
   - A host on an older version → Last run shows the time only ("2h ago"), no outcome.
   - A host still connecting or failing → the banner above the list, as today ("home-mac: Still
     connecting", "home-mac: Could not load schedules"); its rows appear when it loads.
-  - One host only → no host column and no host filter.
+  - One host only → no host on the rows and no host filter.
   - A long name or description → wraps; nothing is cut.
   - Ended tab → the same groups; Last run, then Finished or Expired in place of Next run.
 - **Permission.** `automation.manage` per host; a host that refuses it shows "home-mac: Could

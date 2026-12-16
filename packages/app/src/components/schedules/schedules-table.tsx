@@ -1,9 +1,11 @@
 import { useCallback, useMemo, useState, type ReactElement } from "react";
-import { Text, View } from "react-native";
+import { Text, View, type LayoutChangeEvent } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import {
+  resolveRowLayout,
   ScheduleColumnHeader,
   ScheduleRow,
+  type ScheduleRowLayout,
   type ScheduleRowPending,
 } from "@/components/schedules/schedule-row";
 import { useIsCompactFormFactor } from "@/constants/layout";
@@ -15,15 +17,19 @@ import {
   type ScheduleListGroup,
   type ScheduleListRow,
 } from "@/schedules/schedule-list-model";
+import { useCenterRegionLayout } from "@/shell-layout/provider";
 import { settingsStyles } from "@/styles/settings";
+import { SPACING } from "@/styles/theme";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import { getDeviceTimeZone } from "@/utils/device-timezone";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { describeScheduleWhen, scheduleProductName } from "@/utils/schedule-format";
 
+const LIST_PADDING_X_WIDE = SPACING[6];
+
 interface SchedulesTableProps {
   groups: ScheduleListGroup[];
-  /** The Host column, when the list spans more than one host. */
+  /** Each row names its host, when the list spans more than one host. */
   showHost: boolean;
   /**
    * The form sheet is owned by the screen (it serves both create and edit and
@@ -37,7 +43,8 @@ interface SchedulesTableProps {
 
 /**
  * The schedules list: a card of rows per project, under the project's name and count, across
- * every connected host. The wide layout puts column titles above the first group. Rows own their
+ * every connected host. On desktop the list's width picks the row layout (`resolveRowLayout`);
+ * column layouts put titles above the first group. The phone always stacks. Rows own their
  * host-scoped mutations (pause/resume/run/delete via the mutations hook + a destructive confirm)
  * and delegate editing upward.
  */
@@ -48,13 +55,20 @@ export function SchedulesTable({
   onViewRuns,
 }: SchedulesTableProps): ReactElement {
   const isCompact = useIsCompactFormFactor();
+  const listWidth = useListWidth();
+  const layout: ScheduleRowLayout = isCompact
+    ? "stacked"
+    : resolveRowLayout(listWidth.width, showHost);
   const deviceTimeZone = useMemo(getDeviceTimeZone, []);
   return (
     <View
       style={isCompact ? styles.listContentCompact : styles.listContentWide}
+      onLayout={listWidth.onLayout}
       testID="schedules-table"
     >
-      {isCompact ? null : <ScheduleColumnHeader showHost={showHost} />}
+      {layout === "stacked" ? null : (
+        <ScheduleColumnHeader showHost={showHost && layout === "columns"} />
+      )}
       {groups.map((group) => (
         <View key={group.key} style={styles.group} testID="schedules-group">
           <View style={styles.groupHeader}>
@@ -67,6 +81,7 @@ export function SchedulesTable({
                 key={row.key}
                 row={row}
                 isFirst={index === 0}
+                layout={layout}
                 showHost={showHost}
                 deviceTimeZone={deviceTimeZone}
                 onEditSchedule={onEditSchedule}
@@ -78,6 +93,20 @@ export function SchedulesTable({
       ))}
     </View>
   );
+}
+
+/**
+ * The desktop list's width inside its side padding. The center region's allocated width seeds it,
+ * so the first frame already has the right layout; the list's own layout then corrects it.
+ */
+function useListWidth(): { width: number; onLayout: (event: LayoutChangeEvent) => void } {
+  const center = useCenterRegionLayout();
+  const [measured, setMeasured] = useState<number | null>(null);
+  const onLayout = useCallback((event: LayoutChangeEvent) => {
+    setMeasured(event.nativeEvent.layout.width - 2 * LIST_PADDING_X_WIDE);
+  }, []);
+  const seeded = center.width - center.insets.left - center.insets.right - 2 * LIST_PADDING_X_WIDE;
+  return { width: measured ?? seeded, onLayout };
 }
 
 // ---------------------------------------------------------------------------
@@ -92,6 +121,7 @@ const NO_PENDING: ScheduleRowPending = {};
 function SchedulesTableRow({
   row,
   isFirst,
+  layout,
   showHost,
   deviceTimeZone,
   onEditSchedule,
@@ -99,6 +129,7 @@ function SchedulesTableRow({
 }: {
   row: ScheduleListRow;
   isFirst: boolean;
+  layout: ScheduleRowLayout;
   showHost: boolean;
   deviceTimeZone: string;
   onEditSchedule: (schedule: AggregatedSchedule) => void;
@@ -191,6 +222,7 @@ function SchedulesTableRow({
     <ScheduleRow
       row={row}
       when={when}
+      layout={layout}
       showHost={showHost}
       isFirst={isFirst}
       pending={pending}
@@ -212,7 +244,7 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[4],
   },
   listContentWide: {
-    paddingHorizontal: theme.spacing[6],
+    paddingHorizontal: LIST_PADDING_X_WIDE,
     gap: theme.spacing[4],
   },
   group: {

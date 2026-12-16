@@ -25,7 +25,7 @@ import {
 import { isNative } from "@/constants/platform";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { settingsStyles } from "@/styles/settings";
-import type { Theme } from "@/styles/theme";
+import { SPACING, type Theme } from "@/styles/theme";
 import type { ScheduleListRow, ScheduleLastRunTarget } from "@/schedules/schedule-list-model";
 import { scheduleProductName, type ScheduleWhenLabel } from "@/utils/schedule-format";
 import type { ScheduleSummary } from "@getpaseo/protocol/schedule/types";
@@ -70,7 +70,8 @@ export interface ScheduleRowActions {
 interface ScheduleRowProps extends ScheduleRowActions {
   row: ScheduleListRow;
   when: ScheduleWhenLabel;
-  /** The Host column, shown when the list spans more than one host. */
+  layout: ScheduleRowLayout;
+  /** The list spans more than one host, so each row names its host. */
   showHost: boolean;
   pending?: ScheduleRowPending;
   isFirst: boolean;
@@ -83,6 +84,39 @@ const COLUMN_WIDTH = {
   nextRun: 96,
   host: 104,
 } as const;
+const NAME_MIN_WIDTH = 280;
+const ROW_PADDING_X = SPACING[4];
+const ROW_GAP = SPACING[3];
+const KEBAB_WIDTH = MENU_ICON_SIZE + SPACING[1] * 2;
+/** The card around each group's rows draws a 1px border on both sides. */
+const CARD_BORDER_WIDTH = 1;
+
+/**
+ * Columns, Host included; columns with the host under the name; or stacked rows with the host in
+ * their meta line.
+ */
+export type ScheduleRowLayout = "columns" | "columns-no-host" | "stacked";
+
+function columnsWidth(withHost: boolean): number {
+  const fixed = [
+    PROVIDER_ICON_SIZE,
+    NAME_MIN_WIDTH,
+    COLUMN_WIDTH.when,
+    COLUMN_WIDTH.lastRun,
+    COLUMN_WIDTH.nextRun,
+    ...(withHost ? [COLUMN_WIDTH.host] : []),
+    KEBAB_WIDTH,
+  ];
+  const content = fixed.reduce((sum, width) => sum + width, 0);
+  return content + ROW_GAP * (fixed.length - 1) + 2 * (ROW_PADDING_X + CARD_BORDER_WIDTH);
+}
+
+/** Picks a desktop row layout from the list's width inside its side padding. */
+export function resolveRowLayout(width: number, showHost: boolean): ScheduleRowLayout {
+  if (width >= columnsWidth(showHost)) return "columns";
+  if (showHost && width >= columnsWidth(false)) return "columns-no-host";
+  return "stacked";
+}
 
 /** Small provider glyph. Reads the icon color off a StyleSheet object so the
  * dynamic component (useProviderIcon) stays compliant without useUnistyles. */
@@ -100,21 +134,32 @@ function ProviderGlyph({
   return <Icon size={PROVIDER_ICON_SIZE} color={styles.providerIcon.color} />;
 }
 
-/** Name, then the description and, outside its project's folder, the folder. Nothing is cut. */
-function ScheduleNameBlock({ row }: { row: ScheduleListRow }): ReactElement {
+/**
+ * Name, then the description and, outside its project's folder, the folder. Nothing is cut. A
+ * `host` joins the description line, or stands as that line without one.
+ */
+function ScheduleNameBlock({
+  row,
+  host,
+}: {
+  row: ScheduleListRow;
+  host: string | null;
+}): ReactElement {
+  const subtitle = [row.description, host].filter(Boolean).join(" · ");
   return (
     <>
       <Text style={styles.title}>{row.title}</Text>
-      {row.description ? <Text style={styles.description}>{row.description}</Text> : null}
+      {subtitle ? <Text style={styles.description}>{subtitle}</Text> : null}
       {row.folder ? <Text style={styles.folder}>{row.folder}</Text> : null}
     </>
   );
 }
 
 /**
- * One schedule. Wide: one line of columns (Name, When, Last run, Next run, Host, menu) aligned
- * to the name's first line. Compact: name, description, then When · Last run · Next run. Tapping
- * the row opens the editor; Last run's Needs you and Failed open what they name.
+ * One schedule. Columns: one line (Name, When, Last run, Next run, Host, menu) aligned to the
+ * name's first line; without room for Host, the host joins the line under the name. Stacked:
+ * name, description, then When · Last run · Next run · host. Tapping the row opens the editor;
+ * Last run's Needs you and Failed open what they name.
  *
  * Hover lives on the outer plain View (docs/hover.md): the inner Pressable owns
  * press, the nested Last run and kebab Pressables never fight it, and the row background
@@ -123,6 +168,7 @@ function ScheduleNameBlock({ row }: { row: ScheduleListRow }): ReactElement {
 export function ScheduleRow({
   row,
   when,
+  layout,
   showHost,
   pending,
   isFirst,
@@ -135,6 +181,7 @@ export function ScheduleRow({
   onOpenLastRun,
 }: ScheduleRowProps): ReactElement {
   const isCompact = useIsCompactFormFactor();
+  const isStacked = layout === "stacked";
   const [isHovered, setIsHovered] = useState(false);
   const handlePointerEnter = useCallback(() => setIsHovered(true), []);
   const handlePointerLeave = useCallback(() => setIsHovered(false), []);
@@ -145,12 +192,13 @@ export function ScheduleRow({
 
   const rowStyle = useCallback(
     ({ pressed }: PressableStateCallbackType) => [
-      isCompact ? styles.rowCompact : styles.row,
+      isStacked ? styles.rowStacked : styles.row,
       !isFirst && settingsStyles.rowBorder,
+      // Every desktop layout highlights on hover; the phone has no pointer to hover with.
       isHovered && !isCompact && styles.rowHovered,
       pressed && styles.rowPressed,
     ],
-    [isFirst, isHovered, isCompact],
+    [isFirst, isHovered, isCompact, isStacked],
   );
 
   const kebab = (
@@ -174,6 +222,7 @@ export function ScheduleRow({
     />
   );
   const nextRun = <ScheduleNextRunCell state={state} nextRunAt={schedule.nextRunAt} />;
+  const host = showHost ? schedule.serverName : null;
 
   return (
     <View
@@ -188,20 +237,26 @@ export function ScheduleRow({
         accessibilityLabel={`Edit ${productName.toLowerCase()} ${row.title}`}
         testID={`schedule-row-${schedule.id}`}
       >
-        {isCompact ? (
+        {isStacked ? (
           <>
-            <View style={styles.compactTop}>
+            <View style={styles.stackedTop}>
               <View style={styles.nameColumn}>
-                <ScheduleNameBlock row={row} />
+                <ScheduleNameBlock row={row} host={null} />
               </View>
               {kebab}
             </View>
-            <View style={styles.compactMeta}>
+            <View style={styles.stackedMeta}>
               <ScheduleWhenText when={when} />
               <Text style={styles.separator}>·</Text>
               {lastRun}
               <Text style={styles.separator}>·</Text>
               {nextRun}
+              {host ? (
+                <>
+                  <Text style={styles.separator}>·</Text>
+                  <Text style={styles.cellText}>{host}</Text>
+                </>
+              ) : null}
             </View>
             <ScheduleFailedReason lastRun={row.lastRun} />
           </>
@@ -211,7 +266,7 @@ export function ScheduleRow({
               <ProviderGlyph provider={row.provider} serverId={schedule.serverId} />
             </View>
             <View style={styles.nameColumn}>
-              <ScheduleNameBlock row={row} />
+              <ScheduleNameBlock row={row} host={layout === "columns-no-host" ? host : null} />
             </View>
             <View style={styles.whenColumn}>
               <ScheduleWhenText when={when} />
@@ -221,9 +276,9 @@ export function ScheduleRow({
               <ScheduleFailedReason lastRun={row.lastRun} />
             </View>
             <View style={styles.nextRunColumn}>{nextRun}</View>
-            {showHost ? (
+            {host && layout === "columns" ? (
               <View style={styles.hostColumn}>
-                <Text style={styles.cellText}>{schedule.serverName}</Text>
+                <Text style={styles.cellText}>{host}</Text>
               </View>
             ) : null}
             <View style={styles.kebabColumn}>{kebab}</View>
@@ -234,7 +289,7 @@ export function ScheduleRow({
   );
 }
 
-/** The wide layout's column titles, on the rows' rails. */
+/** The column layouts' titles, on the rows' rails. Host shows only with its column. */
 export function ScheduleColumnHeader({ showHost }: { showHost: boolean }): ReactElement {
   return (
     <View style={styles.columnHeader} testID="schedules-column-header">
@@ -412,14 +467,14 @@ const styles = StyleSheet.create((theme) => ({
   row: {
     flexDirection: "row",
     alignItems: "flex-start",
-    gap: theme.spacing[3],
+    gap: ROW_GAP,
     paddingVertical: theme.spacing[3],
-    paddingHorizontal: theme.spacing[4],
+    paddingHorizontal: ROW_PADDING_X,
   },
-  rowCompact: {
+  rowStacked: {
     gap: theme.spacing[1],
     paddingVertical: theme.spacing[3],
-    paddingHorizontal: theme.spacing[4],
+    paddingHorizontal: ROW_PADDING_X,
   },
   rowHovered: {
     backgroundColor: theme.colors.surface2,
@@ -431,9 +486,9 @@ const styles = StyleSheet.create((theme) => ({
   columnHeader: {
     flexDirection: "row",
     alignItems: "center",
-    gap: theme.spacing[3],
-    paddingHorizontal: theme.spacing[4],
-    borderWidth: 1,
+    gap: ROW_GAP,
+    paddingHorizontal: ROW_PADDING_X,
+    borderWidth: CARD_BORDER_WIDTH,
     borderColor: "transparent",
   },
   columnTitle: {
@@ -469,7 +524,7 @@ const styles = StyleSheet.create((theme) => ({
     paddingTop: 2,
   },
   kebabColumn: {
-    width: MENU_ICON_SIZE + theme.spacing[1] * 2,
+    width: KEBAB_WIDTH,
   },
   title: {
     color: theme.colors.foreground,
@@ -488,12 +543,12 @@ const styles = StyleSheet.create((theme) => ({
     color: theme.colors.foregroundMuted,
     fontSize: theme.fontSize.sm,
   },
-  compactTop: {
+  stackedTop: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: theme.spacing[3],
   },
-  compactMeta: {
+  stackedMeta: {
     flexDirection: "row",
     alignItems: "center",
     flexWrap: "wrap",
