@@ -13,7 +13,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runAtlas } from './atlas.mjs'
-// import { EXAMPLE_ICONS, exampleComparisons, exampleStates } from './mockups-example.mjs'
+import { SL_ICONS, schedulesMockups } from './mockups-schedules.mjs'
 
 const OUT = path.dirname(fileURLToPath(import.meta.url))
 
@@ -26,10 +26,11 @@ runAtlas({
   title: 'Spec 013: schedules list — UI atlas',
   // Areas whose views are drawn: each of their views needs a mockup module entry, and each entry
   // a view in the spec. The other areas show their bullets with "mockups pending".
-  mockupAreas: [],
-  frameLabel: '1440 desktop',
+  mockupAreas: ['A'],
+  frameLabel: 'Desktop window · 1200 (phone · 390)',
   // CSS variable → frame width it must fit; the atlas sets it to scale frames to the column.
-  frameScales: { '--ka-scale': 1444 },
-  icons: {},
-  states: [],
+  // Desktop windows scale by --sl-scale; the phone frame (A1-s11) by its own --sl-phone-scale.
+  frameScales: { '--sl-scale': 1204, '--sl-phone-scale': 394 },
+  icons: SL_ICONS,
+  states: [schedulesMockups],
 })
