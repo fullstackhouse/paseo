@@ -2,6 +2,7 @@ import type { ScheduleSummary } from "@getpaseo/protocol/schedule/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   describeCron,
+  describeScheduleWhen,
   everyMsToParts,
   formatCadence,
   formatNextRun,
@@ -125,6 +126,83 @@ describe("describeCron", () => {
     expect(describeCron({ type: "cron", expression: "not a cron" })).toBeNull();
     expect(describeCron({ type: "cron", expression: "*/5 * * * *" })).toBeNull();
     expect(formatCadence({ type: "cron", expression: "0 9 * * *" })).toBe("Daily at 09:00 UTC");
+  });
+});
+
+describe("describeScheduleWhen", () => {
+  const DEVICE = "Europe/Lisbon";
+  const cron = (expression: string, extra: { timezone?: string; maxRuns?: number | null } = {}) =>
+    describeScheduleWhen(
+      {
+        cadence: { type: "cron", expression, timezone: extra.timezone ?? DEVICE },
+        maxRuns: extra.maxRuns ?? null,
+      },
+      DEVICE,
+    );
+  const every = (everyMs: number) =>
+    describeScheduleWhen({ cadence: { type: "every", everyMs }, maxRuns: null }, DEVICE);
+
+  it("reads intervals short", () => {
+    expect(every(30 * 60_000)).toEqual({ text: "Every 30 min", mono: false });
+    expect(every(60_000)).toEqual({ text: "Every minute", mono: false });
+    expect(every(60 * 60_000)).toEqual({ text: "Every hour", mono: false });
+    expect(every(6 * 60 * 60_000)).toEqual({ text: "Every 6 hours", mono: false });
+    expect(every(24 * 60 * 60_000)).toEqual({ text: "Every day", mono: false });
+    expect(every(2 * 24 * 60 * 60_000)).toEqual({ text: "Every 2 days", mono: false });
+  });
+
+  it("reads fixed-time crons short, without the device's own zone", () => {
+    expect(cron("0 6 * * *").text).toBe("Daily 06:00");
+    expect(cron("0 9 * * 1-5").text).toBe("Weekdays 09:00");
+    expect(cron("30 7 * * 1-5").text).toBe("Weekdays 07:30");
+    expect(cron("0 10 * * 0,6").text).toBe("Weekends 10:00");
+    expect(cron("0 10 * * 1").text).toBe("Mon 10:00");
+    expect(cron("0 17 * * 5").text).toBe("Fri 17:00");
+    expect(cron("0 10 * * 1,3,5").text).toBe("Mon, Wed, Fri 10:00");
+    expect(cron("0 3 1 * *").text).toBe("Monthly, 1st 03:00");
+    expect(cron("0 3 22 * *").text).toBe("Monthly, 22nd 03:00");
+    expect(cron("0 3 13 * *").text).toBe("Monthly, 13th 03:00");
+  });
+
+  it("reads repeating crons without a fixed time", () => {
+    expect(cron("* * * * *").text).toBe("Every minute");
+    expect(cron("0 * * * *").text).toBe("Every hour");
+    expect(cron("15 * * * *").text).toBe("Every hour at :15");
+    expect(cron("*/15 * * * *").text).toBe("Every 15 min");
+    expect(cron("0 */4 * * *").text).toBe("Every 4 hours");
+    expect(cron("0 */4 * * *", { timezone: "Europe/Warsaw" }).text).toBe("Every 4 hours");
+  });
+
+  it("reads a dated cron as once when it runs once, else yearly", () => {
+    expect(cron("0 9 22 12 *", { maxRuns: 1 })).toEqual({
+      text: "Once, Dec 22 09:00",
+      mono: false,
+    });
+    expect(cron("0 9 22 12 *").text).toBe("Every year, Dec 22 09:00");
+    expect(cron("0 9 22 12 *", { maxRuns: 3 }).text).toBe("Every year, Dec 22 09:00");
+  });
+
+  it("names the city of a zone other than the device's", () => {
+    expect(cron("0 10 * * 1", { timezone: "Europe/Warsaw" }).text).toBe("Mon 10:00 Warsaw");
+    expect(cron("0 9 * * *", { timezone: "America/New_York" }).text).toBe("Daily 09:00 New York");
+    expect(
+      describeScheduleWhen(
+        { cadence: { type: "cron", expression: "0 9 * * *" }, maxRuns: null },
+        DEVICE,
+      ).text,
+    ).toBe("Daily 09:00 UTC");
+    expect(
+      describeScheduleWhen(
+        { cadence: { type: "cron", expression: "0 9 * * *", timezone: "UTC" }, maxRuns: null },
+        "Etc/UTC",
+      ).text,
+    ).toBe("Daily 09:00");
+  });
+
+  it("shows a cron it can't put in words as written, in mono", () => {
+    expect(cron("*/7 9-17 * * 1-5")).toEqual({ text: "*/7 9-17 * * 1-5", mono: true });
+    expect(cron("0 9 1-7 * 1")).toEqual({ text: "0 9 1-7 * 1", mono: true });
+    expect(cron(" not a cron ")).toEqual({ text: "not a cron", mono: true });
   });
 });
 

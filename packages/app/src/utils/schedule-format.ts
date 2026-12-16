@@ -152,6 +152,156 @@ function describeCronDay(dayOfWeek: string): string | null {
   return null;
 }
 
+const SHORT_DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+
+const SHORT_MONTH_NAMES = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
+/** The list's When cell: the cadence in a few words, or the raw cron in mono. */
+export interface ScheduleWhenLabel {
+  text: string;
+  mono: boolean;
+}
+
+/**
+ * The list's short cadence ("Weekdays 09:00", "Every 30 min", "Once, Dec 22 09:00"). A fixed-time
+ * cron names its zone's city only when it differs from the device's. A cron with no short form
+ * reads as written, in mono.
+ */
+export function describeScheduleWhen(
+  schedule: Pick<ScheduleSummary, "cadence" | "maxRuns">,
+  deviceTimeZone: string,
+): ScheduleWhenLabel {
+  const { cadence } = schedule;
+  if (cadence.type === "every") {
+    return { text: formatShortEvery(cadence.everyMs), mono: false };
+  }
+  const expression = cadence.expression.trim();
+  const words =
+    validateCron(expression) === null
+      ? describeShortCron(expression.split(/\s+/), schedule.maxRuns)
+      : null;
+  if (!words) {
+    return { text: expression, mono: true };
+  }
+  if (!words.fixedTime) {
+    return { text: words.text, mono: false };
+  }
+  const zone = cadence.timezone ?? "UTC";
+  const city = sameTimeZone(zone, deviceTimeZone) ? null : timeZoneCity(zone);
+  return { text: city ? `${words.text} ${city}` : words.text, mono: false };
+}
+
+function formatShortEvery(everyMs: number): string {
+  const { value, unit } = everyMsToParts(everyMs);
+  if (unit === "minutes") {
+    return value === 1 ? "Every minute" : `Every ${value} min`;
+  }
+  if (value === 1) {
+    return unit === "hours" ? "Every hour" : "Every day";
+  }
+  return `Every ${value} ${unit}`;
+}
+
+const STEP_PATTERN = /^\*\/(\d+)$/;
+const NUMBER_PATTERN = /^\d+$/;
+
+type ShortCron = { text: string; fixedTime: boolean } | null;
+
+function describeShortCron(fields: string[], maxRuns: number | null): ShortCron {
+  const [minute, hour, dayOfMonth, month, dayOfWeek] = fields;
+  const datesFree = dayOfMonth === "*" && month === "*" && dayOfWeek === "*";
+  if (datesFree && hour === "*") {
+    return describeHourlyCron(minute);
+  }
+  if (!NUMBER_PATTERN.test(minute)) return null;
+  const hourStep = STEP_PATTERN.exec(hour);
+  if (hourStep && datesFree) {
+    const every = formatShortEvery(Number(hourStep[1]) * MS_PER_HOUR);
+    const at = Number(minute);
+    return { text: at === 0 ? every : `${every} at :${pad2(at)}`, fixedTime: false };
+  }
+  if (!NUMBER_PATTERN.test(hour)) return null;
+  const time = `${pad2(Number(hour))}:${pad2(Number(minute))}`;
+  if (dayOfWeek !== "*" || dayOfMonth === "*") {
+    if (dayOfMonth !== "*" || month !== "*") return null;
+    const days = describeShortDays(dayOfWeek);
+    return days ? { text: `${days} ${time}`, fixedTime: true } : null;
+  }
+  return describeDatedCron({ dayOfMonth, month, time, maxRuns });
+}
+
+/** Minute-level crons that run every hour or more often. */
+function describeHourlyCron(minute: string): ShortCron {
+  if (minute === "*") return { text: "Every minute", fixedTime: false };
+  const minuteStep = STEP_PATTERN.exec(minute);
+  if (minuteStep) {
+    return { text: formatShortEvery(Number(minuteStep[1]) * MS_PER_MINUTE), fixedTime: false };
+  }
+  if (!NUMBER_PATTERN.test(minute)) return null;
+  const at = Number(minute);
+  return { text: at === 0 ? "Every hour" : `Every hour at :${pad2(at)}`, fixedTime: false };
+}
+
+/** A day of the month, every month or in one month: once with one run, else every year. */
+function describeDatedCron(input: {
+  dayOfMonth: string;
+  month: string;
+  time: string;
+  maxRuns: number | null;
+}): ShortCron {
+  if (!NUMBER_PATTERN.test(input.dayOfMonth)) return null;
+  const day = Number(input.dayOfMonth);
+  if (input.month === "*")
+    return { text: `Monthly, ${ordinal(day)} ${input.time}`, fixedTime: true };
+  if (!NUMBER_PATTERN.test(input.month)) return null;
+  const date = `${SHORT_MONTH_NAMES[Number(input.month) - 1]} ${day} ${input.time}`;
+  return { text: input.maxRuns === 1 ? `Once, ${date}` : `Every year, ${date}`, fixedTime: true };
+}
+
+function describeShortDays(dayOfWeek: string): string | null {
+  if (dayOfWeek === "*") return "Daily";
+  if (dayOfWeek === "1-5") return "Weekdays";
+  if (dayOfWeek === "0,6" || dayOfWeek === "6,0") return "Weekends";
+  const days = dayOfWeek.split(",");
+  if (!days.every((day) => /^[0-6]$/.test(day))) return null;
+  return days.map((day) => SHORT_DAY_NAMES[Number(day)]).join(", ");
+}
+
+function ordinal(day: number): string {
+  const lastTwo = day % 100;
+  if (lastTwo >= 11 && lastTwo <= 13) return `${day}th`;
+  const suffix = ["th", "st", "nd", "rd"][day % 10] ?? "th";
+  return `${day}${suffix}`;
+}
+
+const UTC_ALIASES = new Set(["utc", "etc/utc", "etc/gmt", "gmt", "etc/universal", "universal"]);
+
+function sameTimeZone(left: string, right: string): boolean {
+  const a = left.trim().toLowerCase();
+  const b = right.trim().toLowerCase();
+  return a === b || (UTC_ALIASES.has(a) && UTC_ALIASES.has(b));
+}
+
+/** "Europe/Warsaw" → "Warsaw", "America/New_York" → "New York", "UTC" → "UTC". */
+function timeZoneCity(zone: string): string {
+  if (UTC_ALIASES.has(zone.trim().toLowerCase())) return "UTC";
+  const city = zone.split("/").pop() ?? zone;
+  return city.replace(/_/g, " ");
+}
+
 export function validateCron(expr: string): string | null {
   const trimmed = expr.trim();
   if (!trimmed) {
