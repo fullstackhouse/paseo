@@ -16,7 +16,7 @@
 <div class="doc-toolbar">
   <button class="btn btn-outline btn-sm ka-menu" id="ka-menu" type="button" aria-controls="ka-side" aria-expanded="false" aria-label="Views" title="Views"><svg aria-hidden="true"><use href="#ic-menu"/></svg></button>
   <strong style="font-size:0.875rem">Spec 013: schedules list — UI atlas</strong>
-  <span class="muted" style="font-size:0.75rem">3 views · 0 states · 4 open questions · illustrative only</span>
+  <span class="muted" style="font-size:0.75rem">3 views · 0 states · illustrative only</span>
   <span style="flex:1"></span>
   <button class="btn btn-outline btn-sm" id="changes-toggle" type="button" aria-pressed="true" title="Outline what is new, changed or removed against today’s app">Changes</button>
   <button class="btn btn-outline btn-sm" id="theme-toggle" type="button"><svg aria-hidden="true"><use href="#ic-sun"/></svg> Theme</button>
@@ -24,11 +24,7 @@
 <div class="ka-layout">
 <aside class="ka-side" id="ka-side"><nav class="ka-nav" aria-label="Views">
     <div class="ka-group"><a href="#overview" data-view="overview"><span class="ka-id">·</span><span class="ka-name">Overview: proposal and open questions</span></a></div>
-    <div class="ka-group"><h3>Open questions</h3><a href="#Q1" data-view="Q1"><span class="ka-id">Q1</span><span class="ka-name">What happens to the Needs you section</span><span class="ka-change ka-change-open">open</span></a>
-      <div class="ka-states" data-view="Q1" hidden></div><a href="#Q2" data-view="Q2"><span class="ka-id">Q2</span><span class="ka-name">How schedules are grouped</span><span class="ka-change ka-change-open">open</span></a>
-      <div class="ka-states" data-view="Q2" hidden></div><a href="#Q3" data-view="Q3"><span class="ka-id">Q3</span><span class="ka-name">Schedule names</span><span class="ka-change ka-change-open">open</span></a>
-      <div class="ka-states" data-view="Q3" hidden></div><a href="#Q4" data-view="Q4"><span class="ka-id">Q4</span><span class="ka-name">How a row reads on desktop</span><span class="ka-change ka-change-open">open</span></a>
-      <div class="ka-states" data-view="Q4" hidden></div></div>
+    
     <div class="ka-group"><h3>Schedules</h3><a href="#area-a" data-view="area-a"><span class="ka-id">·</span><span class="ka-name">Area rules</span></a><a href="#A1" data-view="A1" class="is-cards-only"><span class="ka-id">A1</span><span class="ka-name">Schedules<em>mockups pending</em></span><span class="ka-change ka-change-changed">changed</span></a><a href="#A2" data-view="A2" class="is-cards-only"><span class="ka-id">A2</span><span class="ka-name">Runs<em>mockups pending</em></span><span class="ka-change ka-change-changed">changed</span></a><a href="#A3" data-view="A3" class="is-cards-only"><span class="ka-id">A3</span><span class="ka-name">Edit schedule<em>mockups pending</em></span></a></div>
   </nav></aside>
 <main class="doc ka-main">
@@ -38,9 +34,9 @@
     <p>3 views with 0 states. Mockups pending: Schedules.</p></div>
   <div class="ka-proposal">
     <p><b>Everything in the views is the proposal:</b> the decided answers plus the recommended option of each open question. Each open question has one page comparing its options side by side.</p>
-    <h3 class="ka-h3">Open questions (4)</h3>
-    <ul class="ka-open"><li><a href="#Q1"><code>Q1</code> What happens to the Needs you section</a> <span class="ka-muted">Recommended: (a) Remove it; the row shows its last run. 3 options compared.</span></li><li><a href="#Q2"><code>Q2</code> How schedules are grouped</a> <span class="ka-muted">Recommended: (a) By project. 3 options compared.</span></li><li><a href="#Q3"><code>Q3</code> Schedule names</a> <span class="ka-muted">Recommended: (a) Show names as written. 2 options compared.</span></li><li><a href="#Q4"><code>Q4</code> How a row reads on desktop</a> <span class="ka-muted">Recommended: (a) One line with columns. 2 options compared.</span></li></ul>
-    
+    <h3 class="ka-h3">Open questions (0)</h3>
+    <p class="ka-muted">None: every question is decided.</p>
+    <h3 class="ka-h3">Decided (4)</h3><ol class="ka-decided ka-md ka-prose"><li>The Needs you section goes; each row shows its last run.</li><li>Schedules are grouped by project.</li><li>Names show as written.</li><li>Desktop rows are one line with columns.</li></ol><p class="ka-muted">Full wording in <a href="../../../docs/specs/SPEC-013-2026-12-16-schedules-list.md"><code>SPEC-013-2026-12-16-schedules-list.md</code></a>.</p>
   </div>
   <div class="ka-callout"><b>Illustrative only.</b> Low-fi wireframes on the app’s tokens: they decide anatomy, states and copy intent, not the final look. All names and data are fictional. The view bullets, decisions and questions come from <a href="../../../docs/specs/SPEC-013-2026-12-16-schedules-list.md"><code>SPEC-013-2026-12-16-schedules-list.md</code></a>; view names, state captions and frames from the mockup modules: change them and regenerate. Link to a view or a state by id: <code>#A1</code>, <code>#A1-s2</code>.</div>
   <h3 class="ka-h3">Compared with today’s app</h3>
@@ -61,46 +57,7 @@
     </div></div>
   
 </section>
-<section class="screen ka-view ka-decision" id="Q1">
-  <div class="screen-meta ka-view-head">
-    <h2><span class="ka-id">Q1</span> What happens to the Needs you section</h2>
-    <div class="ka-tags"><span class="ka-change ka-change-open">open question</span><span class="ka-tag">3 options</span><a class="ka-tag" href="../../../docs/specs/SPEC-013-2026-12-16-schedules-list.md#open-questions">question: SPEC-013-2026-12-16-schedules-list.md</a></div>
-  </div>
-  <div class="ka-card ka-decision-card"><div class="ka-md"><p>Jacek opens Schedules on Monday. Three runs of &quot;Casteo main CI&quot; and one of &quot;Nightly session review&quot; need him; all four are already in the sidebar under Ready to review.</p><p class="ka-muted">Every view draws <b>(a) Remove it; the row shows its last run</b>, the recommended option. The other options are drawn only here. Once answered, this page goes away and the views keep the winner.</p></div></div>
-  <div class="ka-cmp-grid ka-cmp-head" style="--ka-cols:3"><div class="ka-cmp-option is-recommended"><div class="ka-cmp-name"><b>(a)</b> Remove it; the row shows its last run <span class="ka-change ka-change-new">Recommended</span></div><div class="ka-md ka-prose"><p>Each schedule's row says how its last run ended: Needs you opens that run's agent, Failed opens the run. No Dismiss: a workspace leaves the sidebar when you archive it, as today.</p><p class="ka-muted"><b>Trade-off:</b> a run that needs you is no longer listed above everything else on this screen; the sidebar is where you see it.</p></div></div><div class="ka-cmp-option"><div class="ka-cmp-name"><b>(b)</b> Keep it, one row per schedule</div><div class="ka-md ka-prose"><p>Runs of the same schedule fold into one row (&quot;3 runs need you&quot;).</p><p class="ka-muted"><b>Trade-off:</b> still a second list of what the sidebar shows, with its own Dismiss.</p></div></div><div class="ka-cmp-option"><div class="ka-cmp-name"><b>(c)</b> Keep it as it is</div><div class="ka-md ka-prose"><p>One card per run, with Open and Dismiss.</p><p class="ka-muted"><b>Trade-off:</b> the duplication and the triple rows stay.</p></div></div></div>
-  
-  
-</section>
-<section class="screen ka-view ka-decision" id="Q2">
-  <div class="screen-meta ka-view-head">
-    <h2><span class="ka-id">Q2</span> How schedules are grouped</h2>
-    <div class="ka-tags"><span class="ka-change ka-change-open">open question</span><span class="ka-tag">3 options</span><a class="ka-tag" href="../../../docs/specs/SPEC-013-2026-12-16-schedules-list.md#open-questions">question: SPEC-013-2026-12-16-schedules-list.md</a></div>
-  </div>
-  <div class="ka-card ka-decision-card"><div class="ka-md"><p>Jacek has 30 schedules on three hosts and looks for the casteo CI fixer.</p><p class="ka-muted">Every view draws <b>(a) By project</b>, the recommended option. The other options are drawn only here. Once answered, this page goes away and the views keep the winner.</p></div></div>
-  <div class="ka-cmp-grid ka-cmp-head" style="--ka-cols:3"><div class="ka-cmp-option is-recommended"><div class="ka-cmp-name"><b>(a)</b> By project <span class="ka-change ka-change-new">Recommended</span></div><div class="ka-md ka-prose"><p>A header per project, from the folder the schedule runs in; a heartbeat goes under its agent's project. Nothing to set up.</p><p class="ka-muted"><b>Trade-off:</b> two schedules that do related work in different folders land in different groups.</p></div></div><div class="ka-cmp-option"><div class="ka-cmp-name"><b>(b)</b> By host</div><div class="ka-md ka-prose"><p class="ka-muted"><b>Trade-off:</b> the host filter already does this, and a host says where a schedule runs, not what it is for.</p></div></div><div class="ka-cmp-option"><div class="ka-cmp-name"><b>(c)</b> A group you type per schedule</div><div class="ka-md ka-prose"><p>A new Group field in the editor.</p><p class="ka-muted"><b>Trade-off:</b> a field to keep up; every existing schedule starts ungrouped.</p></div></div></div>
-  
-  
-</section>
-<section class="screen ka-view ka-decision" id="Q3">
-  <div class="screen-meta ka-view-head">
-    <h2><span class="ka-id">Q3</span> Schedule names</h2>
-    <div class="ka-tags"><span class="ka-change ka-change-open">open question</span><span class="ka-tag">2 options</span><a class="ka-tag" href="../../../docs/specs/SPEC-013-2026-12-16-schedules-list.md#open-questions">question: SPEC-013-2026-12-16-schedules-list.md</a></div>
-  </div>
-  <div class="ka-card ka-decision-card"><div class="ka-md"><p>&quot;Casteo main CI: auto-fix flakes and red main&quot; sits under the casteo header.</p><p class="ka-muted">Every view draws <b>(a) Show names as written</b>, the recommended option. The other options are drawn only here. Once answered, this page goes away and the views keep the winner.</p></div></div>
-  <div class="ka-cmp-grid ka-cmp-head" style="--ka-cols:2"><div class="ka-cmp-option is-recommended"><div class="ka-cmp-name"><b>(a)</b> Show names as written <span class="ka-change ka-change-new">Recommended</span></div><div class="ka-md ka-prose"><p>The header carries the project; names stay what you or the agent typed, so the editor and the sidebar match.</p><p class="ka-muted"><b>Trade-off:</b> some names repeat their project.</p></div></div><div class="ka-cmp-option"><div class="ka-cmp-name"><b>(b)</b> Drop a leading project word under its header</div><div class="ka-md ka-prose"><p>&quot;Main CI: auto-fix flakes and red main&quot;.</p><p class="ka-muted"><b>Trade-off:</b> the app rewrites names by guess; a name that starts with the project word for another reason gets cut.</p></div></div></div>
-  
-  
-</section>
-<section class="screen ka-view ka-decision" id="Q4">
-  <div class="screen-meta ka-view-head">
-    <h2><span class="ka-id">Q4</span> How a row reads on desktop</h2>
-    <div class="ka-tags"><span class="ka-change ka-change-open">open question</span><span class="ka-tag">2 options</span><a class="ka-tag" href="../../../docs/specs/SPEC-013-2026-12-16-schedules-list.md#open-questions">question: SPEC-013-2026-12-16-schedules-list.md</a></div>
-  </div>
-  <div class="ka-card ka-decision-card"><div class="ka-md"><p>Jacek scans for what runs next and what failed.</p><p class="ka-muted">Every view draws <b>(a) One line with columns</b>, the recommended option. The other options are drawn only here. Once answered, this page goes away and the views keep the winner.</p></div></div>
-  <div class="ka-cmp-grid ka-cmp-head" style="--ka-cols:2"><div class="ka-cmp-option is-recommended"><div class="ka-cmp-name"><b>(a)</b> One line with columns <span class="ka-change ka-change-new">Recommended</span></div><div class="ka-md ka-prose"><p>Name, When, Last run, Next run, host, menu; the columns line up down the page.</p><p class="ka-muted"><b>Trade-off:</b> the prompt-derived target line goes; the group header replaces it.</p></div></div><div class="ka-cmp-option"><div class="ka-cmp-name"><b>(b)</b> The current card, trimmed</div><div class="ka-md ka-prose"><p>Name over a muted line (when · last run · next run).</p><p class="ka-muted"><b>Trade-off:</b> nothing lines up, so comparing next runs means reading each row.</p></div></div></div>
-  
-  
-</section>
+
 <section class="screen ka-view" id="area-a">
   <div class="screen-meta ka-view-head"><h2>Schedules — area rules</h2>
     <div class="ka-tags"><span class="ka-tag ka-tag-pending">mockups pending</span><a class="ka-tag" href="../../../docs/specs/SPEC-013-2026-12-16-schedules-list.md#a--schedules">spec: SPEC-013-2026-12-16-schedules-list.md</a></div></div>

@@ -1,6 +1,6 @@
 # Spec: schedules list
 
-Status: design (atlas stage 1, scope). Source: owner feedback on the Schedules screen,
+Status: design (atlas stage 2, edge cases). Stage 1 approved (A5). Source: owner feedback on the Schedules screen,
 2026-12-16.
 
 ## Problem
@@ -35,43 +35,19 @@ flowchart LR
 
 ## Decisions
 
-None yet.
+1. **The Needs you section goes; each row shows its last run** (Q1 → a, A1). Every run that
+   needs you already has its workspace in the sidebar; the row's Needs you opens that run's
+   agent, Failed opens the run. No Dismiss: archiving the workspace clears it, as today.
+2. **Schedules are grouped by project** (Q2 → a, A2). The header comes from the folder the
+   schedule runs in; a heartbeat goes under its agent's project. No new field to keep up.
+3. **Names show as written** (Q3 → a, A3). The project header carries the context; the list,
+   the editor and the sidebar keep the same name.
+4. **Desktop rows are one line with columns** (Q4 → a, A4): Name, When, Last run, Next run,
+   host, menu. The phone keeps two-line rows.
 
 ## Open questions
 
-- **Q1. What happens to the Needs you section.** Jacek opens Schedules on Monday. Three runs of
-  "Casteo main CI" and one of "Nightly session review" need him; all four are already in the
-  sidebar under Ready to review.
-  - **(a) Remove it; the row shows its last run (recommended).** Each schedule's row says how
-    its last run ended: Needs you opens that run's agent, Failed opens the run. No Dismiss: a
-    workspace leaves the sidebar when you archive it, as today. *Trade-off:* a run that needs you
-    is no longer listed above everything else on this screen; the sidebar is where you see it.
-  - **(b) Keep it, one row per schedule.** Runs of the same schedule fold into one row ("3 runs
-    need you"). *Trade-off:* still a second list of what the sidebar shows, with its own Dismiss.
-  - **(c) Keep it as it is.** One card per run, with Open and Dismiss. *Trade-off:* the duplication and the triple rows stay.
-- **Q2. How schedules are grouped.** Jacek has 30 schedules on three hosts and looks for the
-  casteo CI fixer.
-  - **(a) By project (recommended).** A header per project, from the folder the schedule runs
-    in; a heartbeat goes under its agent's project. Nothing to set up. *Trade-off:* two
-    schedules that do related work in different folders land in different groups.
-  - **(b) By host.** *Trade-off:* the host filter already does this, and a host says where a
-    schedule runs, not what it is for.
-  - **(c) A group you type per schedule.** A new Group field in the editor. *Trade-off:* a
-    field to keep up; every existing schedule starts ungrouped.
-- **Q3. Schedule names.** "Casteo main CI: auto-fix flakes and red main" sits under the casteo
-  header.
-  - **(a) Show names as written (recommended).** The header carries the project; names stay
-    what you or the agent typed, so the editor and the sidebar match. *Trade-off:* some names
-    repeat their project.
-  - **(b) Drop a leading project word under its header.** "Main CI: auto-fix flakes and red
-    main". *Trade-off:* the app rewrites names by guess; a name that starts with the project word
-    for another reason gets cut.
-- **Q4. How a row reads on desktop.** Jacek scans for what runs next and what failed.
-  - **(a) One line with columns (recommended).** Name, When, Last run, Next run, host, menu;
-    the columns line up down the page. *Trade-off:* the prompt-derived target line goes; the
-    group header replaces it.
-  - **(b) The current card, trimmed.** Name over a muted line (when · last run · next run).
-    *Trade-off:* nothing lines up, so comparing next runs means reading each row.
+None open.
 
 ## A — Schedules (`/schedules`)
 
@@ -103,6 +79,6 @@ Desktop and phone. On the phone the same list, with two-line rows.
   `lastRun: { status, error, agentId, workspaceId, needsYou }` (protocol stays backward
   compatible; an old host shows Last run as the time only).
 - A failed run whose agent never started has no workspace, so today it lives only in Needs you.
-  With Q1 (a) it shows as Failed on its row until the next run; its attention record is resolved
+  After decision 1 it shows as Failed on its row until the next run; its attention record is resolved
   by the next run.
 - `useScheduleAttention` (`hooks/use-schedules.ts`) has no callers; remove it with the section.
