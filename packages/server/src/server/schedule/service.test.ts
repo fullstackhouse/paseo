@@ -4864,6 +4864,82 @@ describe("ScheduleService", () => {
     });
   });
 
+  describe("a heartbeat's Needs you", () => {
+    const heartbeatAgentId = "00000000-0000-4000-8000-000000000009";
+    const blocked = (): ScheduleExecutionResult => ({
+      agentId: heartbeatAgentId,
+      output: null,
+      attention: { reason: "permission", message: "Waiting for permission: Bash" },
+    });
+
+    async function runHeartbeat(input: {
+      outcomes: Array<() => ScheduleExecutionResult>;
+      target?: "agent" | "new-agent";
+    }) {
+      const service = createScheduleService({
+        paseoHome: tempDir,
+        logger: createTestLogger(),
+        agentManager: new AgentManager({ logger: createTestLogger() }),
+        agentStorage,
+        providerSnapshotManager: NO_UNATTENDED_SCHEDULE_POLICY,
+        now: () => now,
+        runner: async () => input.outcomes.shift()!(),
+      });
+      const created = await service.create({
+        prompt: "p",
+        cadence: { type: "every", everyMs: 60_000 },
+        target:
+          input.target === "new-agent"
+            ? { type: "new-agent", config: { provider: "claude", cwd: tempDir } }
+            : { type: "agent", agentId: heartbeatAgentId },
+        runOnCreate: false,
+      });
+      const count = input.outcomes.length;
+      for (let minute = 1; minute <= count; minute += 1) {
+        now = new Date(`2026-01-01T00:0${minute}:00.000Z`);
+        await service.tick();
+      }
+      return (await service.inspect(created.id)).runs;
+    }
+
+    test("clears once a later heartbeat turn finishes normally", async () => {
+      const runs = await runHeartbeat({
+        outcomes: [blocked, () => ({ agentId: heartbeatAgentId, output: "ok" })],
+      });
+
+      expect(runs).toHaveLength(2);
+      expect(runs[0]?.attention).toEqual({
+        reason: "permission",
+        message: "Waiting for permission: Bash",
+        resolvedAt: "2026-01-01T00:02:00.000Z",
+      });
+      expect(runs[1]).toMatchObject({ status: "succeeded", attention: null });
+    });
+
+    test("stays while the agent is still blocked", async () => {
+      const busy = (): ScheduleExecutionResult => {
+        throw new Error(`Agent ${heartbeatAgentId} already has an active run`);
+      };
+      const runs = await runHeartbeat({ outcomes: [blocked, busy, blocked] });
+
+      expect(runs).toHaveLength(3);
+      expect(runs[0]?.attention?.resolvedAt).toBeNull();
+      expect(runs[1]).toMatchObject({ status: "failed" });
+      expect(runs[2]?.attention).toMatchObject({ reason: "permission", resolvedAt: null });
+    });
+
+    test("a new-agent schedule's run with an agent stays after a later successful run", async () => {
+      const runs = await runHeartbeat({
+        target: "new-agent",
+        outcomes: [blocked, () => ({ agentId: heartbeatAgentId, output: "ok" })],
+      });
+
+      expect(runs).toHaveLength(2);
+      expect(runs[0]?.attention).toMatchObject({ reason: "permission", resolvedAt: null });
+      expect(runs[1]).toMatchObject({ status: "succeeded", attention: null });
+    });
+  });
+
   test("update rejects new-agent fields on agent-target schedules", async () => {
     const service = createScheduleService({
       paseoHome: tempDir,

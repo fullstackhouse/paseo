@@ -1272,24 +1272,34 @@ export class ScheduleService {
     // A Stop can delete the schedule while its already launched turn is still running.
     await this.store.update(params.scheduleId, (schedule) => {
       const now = this.now();
-      const completedRuns = schedule.runs.map((run) =>
-        run.id === params.runId
-          ? {
-              ...run,
-              status: params.status,
-              endedAt: now.toISOString(),
-              agentId: params.agentId ?? run.agentId,
-              output: params.output,
-              error: params.error,
-              attention: params.attention ? { ...params.attention, resolvedAt: null } : null,
-            }
-          : run,
-      );
+      const nowIso = now.toISOString();
+      // A heartbeat turn that ended normally means its agent is no longer blocked on anything.
+      const clearsHeartbeat =
+        schedule.target.type === "agent" &&
+        params.status === "succeeded" &&
+        params.attention === null;
+      const completedRuns = schedule.runs.map((run): ScheduleRun => {
+        if (run.id === params.runId) {
+          return {
+            ...run,
+            status: params.status,
+            endedAt: nowIso,
+            agentId: params.agentId ?? run.agentId,
+            output: params.output,
+            error: params.error,
+            attention: params.attention ? { ...params.attention, resolvedAt: null } : null,
+          };
+        }
+        if (clearsHeartbeat && run.attention && run.attention.resolvedAt === null) {
+          return { ...run, attention: { ...run.attention, resolvedAt: nowIso } };
+        }
+        return run;
+      });
       let updated: StoredSchedule = {
         ...schedule,
         runs: completedRuns,
-        lastRunAt: now.toISOString(),
-        updatedAt: now.toISOString(),
+        lastRunAt: nowIso,
+        updatedAt: nowIso,
       };
 
       if (params.targetGone) {

@@ -53,6 +53,8 @@ flowchart LR
 7. **A schedule has a Description field** (Q6 → a, A9). One optional sentence under Name,
    written by the agent that creates the schedule; the row shows it under the name, in full.
    Existing schedules show none until filled in.
+8. **A heartbeat's Needs you clears once a later turn finishes normally** (owner, A12). A
+   still-blocked agent keeps it; there is no Dismiss.
 
 ## Open questions
 
@@ -82,6 +84,8 @@ project. While you search, a group shows only its matching rows and counts them.
     one's agent; the rest are in the sidebar and in Runs.
   - An older run needs you, the newest succeeded, failed or is running → Last run still reads
     Needs you: what waits on you wins over any other outcome.
+  - A heartbeat's run needs you, then a later heartbeat turn finishes normally → it clears; while
+    the agent is still blocked, its next runs fail or stop on the prompt and it keeps Needs you.
   - The last run failed before its agent started → Last run reads Failed in red, the reason in
     full under it ("Daemon restarted before the scheduled run completed"); it opens that run in
     A2 and clears at the next run.
@@ -140,3 +144,6 @@ project. While you search, a group shows only its matching rows and counts them.
 - A failed run whose agent never started has no workspace, so today it lives only in Needs you.
   After decision 1 it shows as Failed on its row until the next run; its attention record is resolved
   by the next run. Runs with an agent clear when you archive their workspace.
+- A heartbeat run that succeeds with no attention of its own resolves every open attention on
+  its schedule's runs, in the same store update that records it (`finishRun`); resolving at the
+  claim would hide a prompt the agent is still blocked on.
