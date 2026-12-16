@@ -1,6 +1,6 @@
 # Spec: schedules list
 
-Status: design approved (A5, A7, A8); not built. Source: owner feedback on the Schedules screen,
+Status: design approved (A5, A7, A8); built on `feat/schedules-list-redesign`. Source: owner feedback on the Schedules screen,
 2026-12-16.
 
 ## Problem
@@ -88,10 +88,14 @@ project. While you search, a group shows only its matching rows and counts them.
   - A run is going now → Last run reads Running; Next run keeps the following one.
   - Paused → Paused badge in place of Next run; Last run as usual.
   - A heartbeat whose agent is gone → "Agent gone" badge in place of Next run; it stays in its
-    project's group, or under "No project" when the agent's folder is unknown.
+    project's group, or under "No project" when the agent's folder is unknown. It stays on the
+    Active tab.
   - A folder that is not a project → the group is named after the folder, and joins a project
-    of the same name; the row shows its folder after the description
-    (`~/.local/share/fsh-routines/ledger`).
+    of the same name.
+  - A row whose folder differs from its group's project folder (the folder most of the group's
+    rows run in) → its folder after the description (`~/.local/share/fsh-routines/ledger`). A
+    run opens a workspace in its folder, which makes the folder a project, so "is it a project"
+    can't decide this.
   - No description → the name alone.
   - A cadence the app can't put in words → the expression as is, in mono (`*/7 9-17 * * 1-5`).
   - A schedule in another time zone than the device → "Mon 10:00 Warsaw"; the device's own
@@ -136,4 +140,3 @@ project. While you search, a group shows only its matching rows and counts them.
 - A failed run whose agent never started has no workspace, so today it lives only in Needs you.
   After decision 1 it shows as Failed on its row until the next run; its attention record is resolved
   by the next run.
-- `useScheduleAttention` (`hooks/use-schedules.ts`) has no callers; remove it with the section.
