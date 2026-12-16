@@ -55,7 +55,7 @@ None open.
 ## A — Schedules (`/schedules`)
 
 Desktop and phone; the same list, with two-line rows on the phone (name, then When · Last run ·
-Next run; no host, the host filter narrows). Every host the app is connected to contributes its schedules; the host filter narrows
+Next run; no host column). Every host the app is connected to contributes its schedules; the host filter narrows
 to one. A group's header is the project's name, then the count ("casteo · 4"); groups sort A–Z,
 rows by next run, paused and never-scheduled rows last; "No project" comes after every
 project. While you search, a group shows only its matching rows and counts them.
