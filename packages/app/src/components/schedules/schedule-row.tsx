@@ -218,6 +218,7 @@ export function ScheduleRow({
     <ScheduleLastRunCell
       lastRun={row.lastRun}
       onOpen={onOpenLastRun}
+      showReason={!isStacked}
       testID={`schedule-last-run-${schedule.id}`}
     />
   );
@@ -245,7 +246,7 @@ export function ScheduleRow({
               </View>
               {kebab}
             </View>
-            <View style={styles.stackedMeta}>
+            <View style={styles.stackedMeta} testID={`schedule-row-meta-${schedule.id}`}>
               <ScheduleWhenText when={when} />
               <Text style={styles.separator}>·</Text>
               {lastRun}
@@ -258,7 +259,7 @@ export function ScheduleRow({
                 </>
               ) : null}
             </View>
-            <ScheduleFailedReason lastRun={row.lastRun} />
+            <ScheduleFailedReason lastRun={row.lastRun} onOpen={onOpenLastRun} />
           </>
         ) : (
           <>
@@ -271,10 +272,7 @@ export function ScheduleRow({
             <View style={styles.whenColumn}>
               <ScheduleWhenText when={when} />
             </View>
-            <View style={styles.lastRunColumn}>
-              {lastRun}
-              <ScheduleFailedReason lastRun={row.lastRun} />
-            </View>
+            <View style={styles.lastRunColumn}>{lastRun}</View>
             <View style={styles.nextRunColumn}>{nextRun}</View>
             {host && layout === "columns" ? (
               <View style={styles.hostColumn}>
@@ -513,7 +511,6 @@ const styles = StyleSheet.create((theme) => ({
   lastRunColumn: {
     width: COLUMN_WIDTH.lastRun,
     paddingTop: 2,
-    gap: theme.spacing[1],
   },
   nextRunColumn: {
     width: COLUMN_WIDTH.nextRun,

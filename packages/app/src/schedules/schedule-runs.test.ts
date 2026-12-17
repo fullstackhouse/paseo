@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { ScheduleRun } from "@getpaseo/protocol/schedule/types";
-import { describeScheduleRun, describeScheduleRuns } from "./schedule-runs";
+import {
+  describeScheduleRun,
+  describeScheduleRuns,
+  resolveScheduleRunsSheetView,
+} from "./schedule-runs";
 
 const AGENT_ID = "11111111-1111-4111-8111-111111111111";
 
@@ -98,5 +102,66 @@ describe("describeScheduleRuns", () => {
       NOW,
     );
     expect(views.map((view) => view.id)).toEqual(["new", "old"]);
+  });
+});
+
+describe("resolveScheduleRunsSheetView", () => {
+  const views = describeScheduleRuns([run({ id: "run-1" })], NOW);
+
+  it("waits for the run it opened on while that run hasn't loaded", () => {
+    const view = resolveScheduleRunsSheetView({
+      runs: views,
+      selectedRunId: "run-2",
+      awaitingRunId: "run-2",
+      isError: false,
+    });
+    expect(view).toEqual({ kind: "loading" });
+  });
+
+  it("opens the run once it loads", () => {
+    const loaded = describeScheduleRuns([run({ id: "run-1" }), run({ id: "run-2" })], NOW);
+    const view = resolveScheduleRunsSheetView({
+      runs: loaded,
+      selectedRunId: "run-2",
+      awaitingRunId: "run-2",
+      isError: false,
+    });
+    expect(view).toMatchObject({ kind: "run", run: { id: "run-2" } });
+  });
+
+  it("shows the list when the loaded runs don't have it", () => {
+    const view = resolveScheduleRunsSheetView({
+      runs: views,
+      selectedRunId: "run-2",
+      awaitingRunId: null,
+      isError: false,
+    });
+    expect(view).toEqual({ kind: "list", runs: views });
+  });
+
+  it("shows the list after Back, even while still waiting", () => {
+    const view = resolveScheduleRunsSheetView({
+      runs: views,
+      selectedRunId: null,
+      awaitingRunId: "run-2",
+      isError: false,
+    });
+    expect(view).toEqual({ kind: "list", runs: views });
+  });
+
+  it("shows a failed load instead of waiting", () => {
+    const view = resolveScheduleRunsSheetView({
+      runs: null,
+      selectedRunId: "run-2",
+      awaitingRunId: "run-2",
+      isError: true,
+    });
+    expect(view).toEqual({ kind: "error" });
+  });
+
+  it("shows the loader before anything loads, and an empty history", () => {
+    const base = { selectedRunId: null, awaitingRunId: null, isError: false };
+    expect(resolveScheduleRunsSheetView({ ...base, runs: null })).toEqual({ kind: "loading" });
+    expect(resolveScheduleRunsSheetView({ ...base, runs: [] })).toEqual({ kind: "empty" });
   });
 });

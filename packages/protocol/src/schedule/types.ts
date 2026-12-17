@@ -150,4 +150,6 @@ export interface ScheduleExecutionResult {
   agentId: string | null;
   output: string | null;
   attention?: ScheduleRunAttentionInput | null;
+  /** The daemon saw the agent waiting on a permission prompt when the run ended. */
+  promptOpen?: boolean;
 }
