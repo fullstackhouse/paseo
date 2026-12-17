@@ -1667,6 +1667,54 @@ test("sends new-agent run options when updating schedules", async () => {
   });
 });
 
+test("sends a schedule description on create and update, null clearing it", async () => {
+  const logger = createMockLogger();
+  const mock = createMockTransport();
+
+  const client = new DaemonClient({
+    url: "ws://test",
+    clientId: "clsk_unit_test",
+    logger,
+    reconnect: { enabled: false },
+    transportFactory: () => mock.transport,
+  });
+  clients.push(client);
+
+  const connectPromise = client.connect();
+  mock.triggerOpen();
+  await connectPromise;
+
+  const createPromise = client.scheduleCreate({
+    requestId: "request-1",
+    prompt: "Run the task",
+    description: "Keeps main green.",
+    cadence: { type: "cron", expression: "* * * * *" },
+    target: { type: "agent", agentId: "00000000-0000-4000-8000-000000000001" },
+  });
+  const createRequest = parseSentFrame(mock.sent[0]);
+  expect(createRequest).toMatchObject({
+    type: "schedule/create",
+    description: "Keeps main green.",
+  });
+  respondToScheduleRequest(mock, createRequest);
+  await createPromise;
+
+  const updatePromise = client.scheduleUpdate({
+    id: "schedule-1",
+    requestId: "request-2",
+    description: null,
+  });
+  const updateRequest = parseSentFrame(mock.sent[1]);
+  expect(updateRequest).toEqual({
+    type: "schedule/update",
+    requestId: "request-2",
+    scheduleId: "schedule-1",
+    description: null,
+  });
+  respondToScheduleRequest(mock, updateRequest);
+  await updatePromise;
+});
+
 test("sends typed browser automation execute responses", async () => {
   const logger = createMockLogger();
   const mock = createMockTransport();

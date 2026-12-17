@@ -7,7 +7,11 @@ import type { ScheduleSummary } from "@getpaseo/protocol/schedule/types";
 import type { FormPreferences } from "@/create-agent-preferences/preferences";
 import { describe, expect, it } from "vitest";
 import { buildProjectOptionId, type ScheduleProjectTarget } from "./schedule-project-targets";
-import { openScheduleForm, type ScheduleFormSnapshot } from "./schedule-form-model";
+import {
+  openScheduleForm,
+  resolveScheduleDescriptionSubmit,
+  type ScheduleFormSnapshot,
+} from "./schedule-form-model";
 
 type TestSchedule = ScheduleSummary & { serverId: string; serverName: string };
 
@@ -401,6 +405,7 @@ describe("schedule form model", () => {
     });
 
     expect(form.getState().disclosure).toEqual({
+      showDescriptionField: false,
       showProjectField: true,
       showModelField: false,
       showThinkingField: false,
@@ -412,6 +417,7 @@ describe("schedule form model", () => {
     form.setProject(buildProjectOptionId("host-a", "project-a"), { label: "Project A" });
 
     expect(form.getState().disclosure).toEqual({
+      showDescriptionField: false,
       showProjectField: true,
       showModelField: true,
       showThinkingField: false,
@@ -424,6 +430,7 @@ describe("schedule form model", () => {
     form.setModel("mock", "model-b");
 
     expect(form.getState().disclosure).toEqual({
+      showDescriptionField: false,
       showProjectField: true,
       showModelField: true,
       showThinkingField: true,
@@ -431,6 +438,66 @@ describe("schedule form model", () => {
       showIsolationField: true,
       showArchiveOnFinishField: true,
     });
+  });
+
+  it("shows Description only for a host that stores one, and sends it", () => {
+    const hosts = [
+      { serverId: "host-a", label: "Host A", supportsScheduleDescription: true },
+      { serverId: "host-b", label: "Host B" },
+    ];
+    const form = openWithHosts({
+      mode: "create",
+      hosts,
+      defaults: { serverId: "host-a", projectTargets: PROJECT_TARGETS, preferences: {} },
+    });
+    expect(form.getState().disclosure.showDescriptionField).toBe(true);
+    expect(resolveScheduleDescriptionSubmit(form.getState())).toEqual({});
+
+    form.setDescription("  Keeps main green.  ");
+    expect(form.getState().description).toBe("  Keeps main green.  ");
+    expect(resolveScheduleDescriptionSubmit(form.getState())).toEqual({
+      description: "Keeps main green.",
+    });
+
+    form.setHost("host-b");
+    expect(form.getState().disclosure.showDescriptionField).toBe(false);
+    expect(resolveScheduleDescriptionSubmit(form.getState())).toEqual({});
+  });
+
+  it("loads an edited schedule's description and clears it with null", () => {
+    const schedule = {
+      ...scheduleOnHost({
+        serverId: "host-a",
+        serverName: "Host A",
+        cwd: "/repo/a",
+        model: "model-a",
+      }),
+      description: "Posts the Monday digest.",
+    };
+    const form = openWithHosts({
+      mode: "edit",
+      schedule,
+      hosts: [{ serverId: "host-a", label: "Host A", supportsScheduleDescription: true }],
+      defaults: { serverId: null, projectTargets: PROJECT_TARGETS, preferences: {} },
+    });
+    expect(form.getState().description).toBe("Posts the Monday digest.");
+    expect(resolveScheduleDescriptionSubmit(form.getState())).toEqual({
+      description: "Posts the Monday digest.",
+    });
+
+    form.setDescription("   ");
+    expect(resolveScheduleDescriptionSubmit(form.getState())).toEqual({ description: null });
+  });
+
+  it("never shows Description for a heartbeat", () => {
+    const form = openWithHosts({
+      mode: "edit",
+      schedule: heartbeatOnHost({ type: "cron", expression: "0 9 * * *" }),
+      hosts: [{ serverId: "host-a", label: "Host A", supportsScheduleDescription: true }],
+      defaults: { serverId: null, projectTargets: PROJECT_TARGETS, preferences: {} },
+    });
+    expect(form.getState().disclosure.showDescriptionField).toBe(false);
+    expect(resolveScheduleDescriptionSubmit(form.getState())).toEqual({});
   });
 
   it("hides isolation unless the selected project can create a worktree", () => {

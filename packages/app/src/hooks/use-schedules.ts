@@ -13,10 +13,6 @@ import {
   type ScheduleHostWarning,
   type ScheduleHostInput,
 } from "@/schedules/aggregated-schedules";
-import {
-  collectScheduleAttention,
-  type ScheduleAttentionItem,
-} from "@/schedules/schedule-attention";
 
 export type {
   AggregateLoadState,
@@ -97,14 +93,4 @@ function useScheduleList(
     },
     isRefetching: query.isRefetching,
   };
-}
-
-/** Scheduled runs waiting on you, across connected hosts, newest first. */
-export function useScheduleAttention(): ScheduleAttentionItem[] {
-  const { loadState } = useSchedules();
-  const schedules = loadState.status === "loaded" ? loadState.data : null;
-  return useMemo(
-    () => (schedules ? collectScheduleAttention(schedules, new Date()) : []),
-    [schedules],
-  );
 }

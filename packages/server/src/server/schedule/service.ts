@@ -89,12 +89,25 @@ function advanceNextRunAtPast(
   return next;
 }
 
-function trimOptionalName(value: string | null | undefined): string | null {
+/** Trims a name or description; an empty one is none. */
+function trimOptionalText(value: string | null | undefined): string | null {
   if (typeof value !== "string") {
     return null;
   }
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
+}
+
+/**
+ * A run that failed before its agent started has no workspace to archive, so the schedule's next
+ * run resolves its attention. Runs with an agent keep theirs until you archive the workspace.
+ */
+function resolveAgentlessAttention(runs: ScheduleRun[], nowIso: string): ScheduleRun[] {
+  return runs.map((run) =>
+    run.agentId === null && run.attention && run.attention.resolvedAt === null
+      ? { ...run, attention: { ...run.attention, resolvedAt: nowIso } }
+      : run,
+  );
 }
 
 function buildScheduleFireBody(schedule: StoredSchedule, runId: string): string {
@@ -509,7 +522,7 @@ export class ScheduleService {
     const prompt = normalizePrompt(input.prompt);
     validateScheduleCadence(input.cadence);
     return this.createScheduleRecord(input, {
-      name: trimOptionalName(input.name),
+      name: trimOptionalText(input.name),
       prompt,
       target: input.target,
     });
@@ -531,6 +544,7 @@ export class ScheduleService {
     const nextRunAt = runOnCreate ? now : computeNextRunAt(input.cadence, now);
     return {
       name: fields.name,
+      description: trimOptionalText(input.description),
       prompt: fields.prompt,
       cadence: input.cadence,
       target: fields.target,
@@ -550,7 +564,7 @@ export class ScheduleService {
   // name and target (e.g. babysit-pr re-registering its heartbeat) refreshes the
   // existing non-completed schedule in place instead of minting a duplicate.
   async createOrReplace(input: CreateScheduleInput): Promise<StoredSchedule> {
-    const name = trimOptionalName(input.name);
+    const name = trimOptionalText(input.name);
     const prompt = normalizePrompt(input.prompt);
     validateScheduleCadence(input.cadence);
     if (name === null) {
@@ -570,6 +584,10 @@ export class ScheduleService {
         return {
           ...current,
           name,
+          // Re-registering without a description keeps the one already written.
+          ...(input.description !== undefined
+            ? { description: trimOptionalText(input.description) }
+            : {}),
           prompt,
           cadence,
           target: mergeArchiveOnFinish(current.target, inputTarget),
@@ -648,7 +666,11 @@ export class ScheduleService {
       }
 
       if (input.name !== undefined) {
-        updated = { ...updated, name: trimOptionalName(input.name) };
+        updated = { ...updated, name: trimOptionalText(input.name) };
+      }
+
+      if (input.description !== undefined) {
+        updated = { ...updated, description: trimOptionalText(input.description) };
       }
 
       if (input.cadence !== undefined) {
@@ -1216,7 +1238,7 @@ export class ScheduleService {
         ...schedule,
         nextRunAt,
         updatedAt: now.toISOString(),
-        runs: [...schedule.runs, runningRun],
+        runs: [...resolveAgentlessAttention(schedule.runs, now.toISOString()), runningRun],
       };
       claimed = updated;
       return updated;
@@ -1231,7 +1253,7 @@ export class ScheduleService {
     const updated = await this.store.update(scheduleId, (schedule) => ({
       ...schedule,
       updatedAt: runningRun.startedAt,
-      runs: [...schedule.runs, runningRun],
+      runs: [...resolveAgentlessAttention(schedule.runs, runningRun.startedAt), runningRun],
     }));
     return requireSchedule(updated, scheduleId);
   }
@@ -1250,24 +1272,34 @@ export class ScheduleService {
     // A Stop can delete the schedule while its already launched turn is still running.
     await this.store.update(params.scheduleId, (schedule) => {
       const now = this.now();
-      const completedRuns = schedule.runs.map((run) =>
-        run.id === params.runId
-          ? {
-              ...run,
-              status: params.status,
-              endedAt: now.toISOString(),
-              agentId: params.agentId ?? run.agentId,
-              output: params.output,
-              error: params.error,
-              attention: params.attention ? { ...params.attention, resolvedAt: null } : null,
-            }
-          : run,
-      );
+      const nowIso = now.toISOString();
+      // A heartbeat turn that ended normally means its agent is no longer blocked on anything.
+      const clearsHeartbeat =
+        schedule.target.type === "agent" &&
+        params.status === "succeeded" &&
+        params.attention === null;
+      const completedRuns = schedule.runs.map((run): ScheduleRun => {
+        if (run.id === params.runId) {
+          return {
+            ...run,
+            status: params.status,
+            endedAt: nowIso,
+            agentId: params.agentId ?? run.agentId,
+            output: params.output,
+            error: params.error,
+            attention: params.attention ? { ...params.attention, resolvedAt: null } : null,
+          };
+        }
+        if (clearsHeartbeat && run.attention && run.attention.resolvedAt === null) {
+          return { ...run, attention: { ...run.attention, resolvedAt: nowIso } };
+        }
+        return run;
+      });
       let updated: StoredSchedule = {
         ...schedule,
         runs: completedRuns,
-        lastRunAt: now.toISOString(),
-        updatedAt: now.toISOString(),
+        lastRunAt: nowIso,
+        updatedAt: nowIso,
       };
 
       if (params.targetGone) {
