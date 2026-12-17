@@ -1304,6 +1304,41 @@ describe("quiet turns", () => {
     });
   });
 
+  describe("woken by a child agent's finish", () => {
+    const notice = (metadata?: Record<string, unknown>): StreamItem => {
+      const finished = toolCall("child", "agent_finished");
+      if (finished.payload.source !== "agent") throw new Error("expected an agent tool call");
+      return {
+        ...finished,
+        turnId: "t2",
+        payload: { source: "agent", data: { ...finished.payload.data, metadata } },
+      };
+    };
+    const reply = (finish: StreamItem) =>
+      createStreamPresentation()({
+        ...settled,
+        tail: [
+          prompt("question", "t1"),
+          answer("answer", "t1"),
+          finish,
+          answer("marker", "t2", "[no update]"),
+        ],
+        display: "full",
+      });
+
+    it("folds a no-update reply while the child still has background work", () => {
+      expect(ids(reply(notice({ interimFinish: true })).tail)).toEqual([
+        "question",
+        "answer",
+        "quiet-turn:tool-child",
+      ]);
+    });
+
+    it("keeps a no-update reply to its final finish", () => {
+      expect(ids(reply(notice()).tail)).toEqual(["question", "answer", "tool-child", "marker"]);
+    });
+  });
+
   it("folds a reminder that a plugin redraws, such as Asks does", () => {
     const result = createStreamPresentation()({
       ...settled,
