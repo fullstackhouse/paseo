@@ -225,6 +225,33 @@ function completeSchedule(schedule: StoredSchedule, now: Date): StoredSchedule {
   };
 }
 
+function hasOpenAttention(schedule: StoredSchedule): boolean {
+  return schedule.runs.some((run) => run.attention?.resolvedAt === null);
+}
+
+/**
+ * Ends a heartbeat whose agent is archived or gone. That deals with whatever its runs needed from
+ * you, so their attention resolves too, also on a heartbeat that had already completed (maxRuns,
+ * expiresAt, or an older daemon). Returns the schedule itself when there is nothing to change.
+ */
+function completeForGoneAgent(schedule: StoredSchedule, now: Date): StoredSchedule {
+  const alreadyCompleted = schedule.status === "completed";
+  if (alreadyCompleted && !hasOpenAttention(schedule)) {
+    return schedule;
+  }
+  const nowIso = now.toISOString();
+  const resolved: StoredSchedule = {
+    ...schedule,
+    updatedAt: nowIso,
+    runs: schedule.runs.map((run) =>
+      run.attention && run.attention.resolvedAt === null
+        ? { ...run, attention: { ...run.attention, resolvedAt: nowIso } }
+        : run,
+    ),
+  };
+  return alreadyCompleted ? resolved : completeSchedule(resolved, now);
+}
+
 function mergeScheduleCadenceTimezone(
   current: StoredSchedule["cadence"],
   next: StoredSchedule["cadence"],
@@ -814,7 +841,7 @@ export class ScheduleService {
       (schedule) =>
         schedule.target.type === "agent" &&
         schedule.target.agentId === agentId &&
-        schedule.status !== "completed",
+        (schedule.status !== "completed" || hasOpenAttention(schedule)),
     );
     const results = await Promise.allSettled(
       matches.map((schedule) => this.completeScheduleForAgent(schedule.id, agentId, now)),
@@ -844,15 +871,11 @@ export class ScheduleService {
   ): Promise<boolean> {
     let completed = false;
     const updated = await this.store.update(scheduleId, (schedule) => {
-      if (
-        schedule.target.type !== "agent" ||
-        schedule.target.agentId !== agentId ||
-        schedule.status === "completed"
-      ) {
+      if (schedule.target.type !== "agent" || schedule.target.agentId !== agentId) {
         return schedule;
       }
-      completed = true;
-      return completeSchedule(schedule, now);
+      completed = schedule.status !== "completed";
+      return completeForGoneAgent(schedule, now);
     });
     requireSchedule(updated, scheduleId);
     return completed;
@@ -1064,7 +1087,8 @@ export class ScheduleService {
 
   // Orphaned agent-target schedules (agent deleted while the daemon was down, or
   // archived before completeForAgent existed) can never fire successfully. Complete
-  // them on startup so they stop ticking and surface as ended in the UI.
+  // them on startup so they stop ticking and surface as ended in the UI, and resolve
+  // what their runs still needed from you, on ones already completed too.
   private async sweepOrphanedSchedules(): Promise<void> {
     const now = this.now();
     const schedules = await this.store.list();
@@ -1073,14 +1097,17 @@ export class ScheduleService {
 
   private async sweepOrphanedSchedule(scheduleId: string, now: Date): Promise<void> {
     await this.store.update(scheduleId, async (schedule) => {
-      if (schedule.target.type !== "agent" || schedule.status === "completed") {
+      if (
+        schedule.target.type !== "agent" ||
+        (schedule.status === "completed" && !hasOpenAttention(schedule))
+      ) {
         return schedule;
       }
       const record = await this.agentStorage.get(schedule.target.agentId);
       if (record && !record.archivedAt) {
         return schedule;
       }
-      return completeSchedule(schedule, now);
+      return completeForGoneAgent(schedule, now);
     });
   }
 
@@ -1165,6 +1192,7 @@ export class ScheduleService {
         output: result.output,
         error: null,
         attention: result.attention ?? null,
+        promptOpen: result.promptOpen === true,
         targetGone: false,
         manual,
       });
@@ -1179,6 +1207,7 @@ export class ScheduleService {
         output: null,
         error: message,
         attention: error instanceof ScheduleRunArchivedError ? null : { reason: "failed", message },
+        promptOpen: false,
         targetGone: error instanceof ScheduleTargetGoneError,
         manual,
       });
@@ -1266,6 +1295,8 @@ export class ScheduleService {
     output: string | null;
     error: string | null;
     attention: ScheduleRunAttentionInput | null;
+    /** The daemon saw a prompt open when the run ended, whatever plugins made of it. */
+    promptOpen: boolean;
     targetGone: boolean;
     manual: boolean;
   }): Promise<void> {
@@ -1273,10 +1304,11 @@ export class ScheduleService {
     await this.store.update(params.scheduleId, (schedule) => {
       const now = this.now();
       const nowIso = now.toISOString();
-      // A heartbeat turn that ended normally means its agent is no longer blocked on anything.
+      // A heartbeat turn that ended with no prompt open means its agent is no longer blocked.
       const clearsHeartbeat =
         schedule.target.type === "agent" &&
         params.status === "succeeded" &&
+        !params.promptOpen &&
         params.attention === null;
       const completedRuns = schedule.runs.map((run): ScheduleRun => {
         if (run.id === params.runId) {
@@ -1305,7 +1337,10 @@ export class ScheduleService {
       if (params.targetGone) {
         // The target is permanently gone; retrying only burns the schedule down to
         // its expiry, so complete it now regardless of manual/scheduled origin.
-        updated = completeSchedule(updated, now);
+        updated =
+          updated.target.type === "agent"
+            ? completeForGoneAgent(updated, now)
+            : completeSchedule(updated, now);
       } else if (updated.status === "completed") {
         // Completed concurrently (e.g. the target agent was archived mid-run);
         // record the run outcome but leave the schedule terminal — don't advance.
@@ -1587,6 +1622,7 @@ export class ScheduleService {
           finalText: waitResult.lastMessage ?? "",
         }),
         attention,
+        promptOpen: waitResult.permission !== null,
       };
     }
 

@@ -146,6 +146,8 @@ project. While you search, a group shows only its matching rows and counts them.
 - A failed run whose agent never started has no workspace, so today it lives only in Needs you.
   After decision 1 it shows as Failed on its row until the next run; its attention record is resolved
   by the next run. Runs with an agent clear when you archive their workspace.
-- A heartbeat run that succeeds with no attention of its own resolves every open attention on
-  its schedule's runs, in the same store update that records it (`finishRun`); resolving at the
-  claim would hide a prompt the agent is still blocked on.
+- A heartbeat run that ends with no prompt open and nothing flagged resolves every open
+  attention on its schedule's runs, in the same store update that records it (`finishRun`); a
+  plugin returning `null` doesn't count while the daemon saw a prompt open, and resolving at the
+  claim would hide a prompt the agent is still blocked on. Archiving the heartbeat's agent, or
+  finding it gone, resolves them too, also on a heartbeat that had already completed.

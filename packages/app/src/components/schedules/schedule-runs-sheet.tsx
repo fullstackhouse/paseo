@@ -13,7 +13,12 @@ import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useFetchQuery } from "@/data/query";
-import { describeScheduleRuns, type ScheduleRunView } from "@/schedules/schedule-runs";
+import {
+  describeScheduleRuns,
+  resolveScheduleRunsSheetView,
+  type ScheduleRunsSheetView,
+  type ScheduleRunView,
+} from "@/schedules/schedule-runs";
 import { useSessionStore } from "@/stores/session-store";
 import { settingsStyles } from "@/styles/settings";
 import { ICON_SIZE, type Theme } from "@/styles/theme";
@@ -31,6 +36,13 @@ export interface ScheduleRunsTarget {
   title: string;
   /** Open on this run's page; a run no longer in the history opens the list. */
   runId?: string;
+}
+
+/** One opening of the sheet: the run it shows, and how far its runs had loaded when it opened. */
+interface SheetOpening {
+  target: ScheduleRunsTarget | null;
+  selectedRunId: string | null;
+  loadedAt: number;
 }
 
 interface ScheduleRunsSheetProps {
@@ -60,7 +72,6 @@ async function fetchScheduleRuns(
  */
 export function ScheduleRunsSheet({ target, onClose }: ScheduleRunsSheetProps): ReactElement {
   const { t } = useTranslation();
-  const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const query = useFetchQuery({
     queryKey: ["schedule-runs", target?.serverId, target?.scheduleId],
     queryFn: () =>
@@ -75,15 +86,42 @@ export function ScheduleRunsSheet({ target, onClose }: ScheduleRunsSheetProps): 
     () => (query.data ? describeScheduleRuns(query.data, new Date()) : null),
     [query.data],
   );
-  const selectedRun = runs?.find((run) => run.id === selectedRunId) ?? null;
+  const loadedAt = Math.max(query.dataUpdatedAt, query.errorUpdatedAt);
+  // Each open starts on its run, else on the list. Set while rendering, so the first frame of an
+  // open already shows its run (or waits for it) instead of the list.
+  const [opening, setOpening] = useState<SheetOpening>(() => ({
+    target,
+    selectedRunId: target?.runId ?? null,
+    loadedAt,
+  }));
+  if (opening.target !== target) {
+    setOpening({ target, selectedRunId: target?.runId ?? null, loadedAt });
+  }
+  const { selectedRunId } = opening;
+  const runMissing = target?.runId !== undefined && !runs?.some((run) => run.id === target.runId);
+  const awaitingRunId = runMissing && loadedAt <= opening.loadedAt ? (target?.runId ?? null) : null;
+  const view = resolveScheduleRunsSheetView({
+    runs,
+    selectedRunId,
+    awaitingRunId,
+    isError: query.isError,
+  });
+  const selectedRun = view.kind === "run" ? view.run : null;
 
-  // Each open starts on its run, else on the list.
+  const { refetch, isFetching } = query;
+  // Cached runs that lack the run the sheet opened on predate it: fetch them again, even fresh.
   useEffect(() => {
-    setSelectedRunId(target?.runId ?? null);
-  }, [target]);
+    if (awaitingRunId && !isFetching) void refetch();
+  }, [awaitingRunId, isFetching, refetch]);
 
-  const showList = useCallback(() => setSelectedRunId(null), []);
-  const showRun = useCallback((run: ScheduleRunView) => setSelectedRunId(run.id), []);
+  const showList = useCallback(
+    () => setOpening((current) => ({ ...current, selectedRunId: null })),
+    [],
+  );
+  const showRun = useCallback(
+    (run: ScheduleRunView) => setOpening((current) => ({ ...current, selectedRunId: run.id })),
+    [],
+  );
 
   const openAgent = useCallback(() => {
     if (!target || !selectedRun?.agentId) {
@@ -122,46 +160,9 @@ export function ScheduleRunsSheet({ target, onClose }: ScheduleRunsSheetProps): 
     [openAgent, selectedRun?.agentId],
   );
 
-  const { refetch } = query;
   const retry = useCallback(() => {
     void refetch();
   }, [refetch]);
-
-  let body: ReactElement | null = null;
-  if (target) {
-    if (selectedRun) {
-      body = <ScheduleRunPage run={selectedRun} />;
-    } else if (query.isError) {
-      body = (
-        <View style={styles.centered}>
-          <Text style={styles.message}>Unable to load runs</Text>
-          <Button variant="ghost" onPress={retry} testID="schedule-runs-retry">
-            Try again
-          </Button>
-        </View>
-      );
-    } else if (!runs) {
-      body = (
-        <View style={styles.centered}>
-          <LoadingSpinner size="large" color={styles.spinner.color} />
-        </View>
-      );
-    } else if (runs.length === 0) {
-      body = (
-        <View style={styles.centered} testID="schedule-runs-empty">
-          <Text style={styles.message}>No runs yet</Text>
-        </View>
-      );
-    } else {
-      body = (
-        <SettingsCard testID="schedule-runs-list">
-          {runs.map((run) => (
-            <ScheduleRunRow key={run.id} run={run} onOpen={showRun} />
-          ))}
-        </SettingsCard>
-      );
-    }
-  }
 
   return (
     <AdaptiveModalSheet
@@ -171,9 +172,53 @@ export function ScheduleRunsSheet({ target, onClose }: ScheduleRunsSheetProps): 
       footer={footer}
       testID="schedule-runs-sheet"
     >
-      {body}
+      {target ? <ScheduleRunsBody view={view} onRetry={retry} onOpenRun={showRun} /> : null}
     </AdaptiveModalSheet>
   );
+}
+
+function ScheduleRunsBody({
+  view,
+  onRetry,
+  onOpenRun,
+}: {
+  view: ScheduleRunsSheetView;
+  onRetry: () => void;
+  onOpenRun: (run: ScheduleRunView) => void;
+}): ReactElement {
+  switch (view.kind) {
+    case "run":
+      return <ScheduleRunPage run={view.run} />;
+    case "error":
+      return (
+        <View style={styles.centered}>
+          <Text style={styles.message}>Unable to load runs</Text>
+          <Button variant="ghost" onPress={onRetry} testID="schedule-runs-retry">
+            Try again
+          </Button>
+        </View>
+      );
+    case "loading":
+      return (
+        <View style={styles.centered} testID="schedule-runs-loading">
+          <LoadingSpinner size="large" color={styles.spinner.color} />
+        </View>
+      );
+    case "empty":
+      return (
+        <View style={styles.centered} testID="schedule-runs-empty">
+          <Text style={styles.message}>No runs yet</Text>
+        </View>
+      );
+    case "list":
+      return (
+        <SettingsCard testID="schedule-runs-list">
+          {view.runs.map((run) => (
+            <ScheduleRunRow key={run.id} run={run} onOpen={onOpenRun} />
+          ))}
+        </SettingsCard>
+      );
+  }
 }
 
 function ScheduleRunRow({
