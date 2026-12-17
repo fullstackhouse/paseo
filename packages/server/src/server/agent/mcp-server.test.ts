@@ -743,6 +743,7 @@ function createStoredSchedule(input: CreateScheduleInput): StoredSchedule {
   return {
     id: "schedule-1",
     name: input.name ?? null,
+    description: input.description ?? null,
     prompt: input.prompt,
     cadence: input.cadence,
     target: input.target,
@@ -7467,6 +7468,33 @@ describe("create_schedule MCP tool", () => {
     );
   });
 
+  it("passes a trimmed description through create_schedule and returns it", async () => {
+    const { agentManager, agentStorage } = createTestDeps();
+    const createOrReplace = vi.fn(async (input: CreateScheduleInput) =>
+      createStoredSchedule(input),
+    );
+    const server = await createAgentMcpServer({
+      agentManager,
+      agentStorage,
+      providerSnapshotManager: createOpenCodeManager().manager,
+      scheduleService: { createOrReplace } as unknown as ScheduleService,
+      logger,
+    });
+    const tool = registeredTool(server, "create_schedule");
+
+    const response = await invokeToolWithParsedInput(tool, {
+      prompt: "say hello",
+      cron: "*/5 * * * *",
+      provider: "codex",
+      description: "  Keeps CI green.  ",
+    });
+
+    expect(createOrReplace).toHaveBeenCalledWith(
+      expect.objectContaining({ description: "Keeps CI green." }),
+    );
+    expect(response.structuredContent.description).toBe("Keeps CI green.");
+  });
+
   it("passes timezone through cron create_schedule input", async () => {
     const { agentManager, agentStorage } = createTestDeps();
     const createOrReplace = vi.fn(async (scheduleInput: CreateScheduleInput) =>
@@ -7748,6 +7776,47 @@ describe("update_schedule MCP tool", () => {
       name: "updated name",
       prompt: "new prompt",
     });
+  });
+
+  it("passes a description, or null to clear it, through update_schedule", async () => {
+    const { agentManager, agentStorage } = createTestDeps();
+    const stored = makeStoredSchedule();
+    const update = vi.fn(async (_input: UpdateScheduleInput) => stored);
+    const server = await createAgentMcpServer({
+      agentManager,
+      agentStorage,
+      providerSnapshotManager: createOpenCodeManager().manager,
+      scheduleService: scheduleServiceWithUpdate(update, stored),
+      logger,
+    });
+    const tool = registeredTool(server, "update_schedule");
+
+    await invokeToolWithParsedInput(tool, { id: "schedule-1", description: "Keeps CI green." });
+    await invokeToolWithParsedInput(tool, { id: "schedule-1", description: null });
+
+    expect(update).toHaveBeenNthCalledWith(1, {
+      id: "schedule-1",
+      description: "Keeps CI green.",
+    });
+    expect(update).toHaveBeenNthCalledWith(2, { id: "schedule-1", description: null });
+  });
+
+  it("list_schedules shows each schedule's description beside its name", async () => {
+    const { agentManager, agentStorage } = createTestDeps();
+    const stored = { ...makeStoredSchedule(), description: "Keeps CI green." };
+    const server = await createAgentMcpServer({
+      agentManager,
+      agentStorage,
+      providerSnapshotManager: createOpenCodeManager().manager,
+      scheduleService: { list: vi.fn(async () => [stored]) } as unknown as ScheduleService,
+      logger,
+    });
+
+    const response = await registeredTool(server, "list_schedules").handler({});
+
+    expect(response.structuredContent.schedules).toEqual([
+      expect.objectContaining({ name: "test schedule", description: "Keeps CI green." }),
+    ]);
   });
 
   it("converts every to cadence", async () => {

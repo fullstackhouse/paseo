@@ -529,12 +529,16 @@ function resolveScheduleUpdateProviderAndModel(params: {
   };
 }
 
+const SCHEDULE_DESCRIPTION_HELP =
+  'One sentence on what the schedule does, not how it runs. For example: "Keeps orbit\'s main CI green: reruns flaky tests and merges low-risk fixes."';
+
 interface ScheduleUpdateToolInput {
   id: string;
   every?: string;
   cron?: string;
   timezone?: string;
   name?: string | null;
+  description?: string | null;
   prompt?: string;
   maxRuns?: number | null;
   provider?: string;
@@ -683,6 +687,7 @@ function buildScheduleUpdateInput(input: ScheduleUpdateToolInput): UpdateSchedul
   return {
     id: input.id,
     ...(input.name !== undefined ? { name: input.name } : {}),
+    ...(input.description !== undefined ? { description: input.description } : {}),
     ...(input.prompt !== undefined ? { prompt: input.prompt } : {}),
     ...(cadence !== undefined ? { cadence } : {}),
     ...(input.maxRuns !== undefined ? { maxRuns: input.maxRuns } : {}),
@@ -3625,6 +3630,7 @@ function createToolCatalog(
             .optional()
             .describe("IANA time zone for the cron cadence. For example: America/New_York."),
           name: z.string().optional(),
+          description: z.string().optional().describe(SCHEDULE_DESCRIPTION_HELP),
           provider: (scope === "agent" ? AgentProviderEnum.optional() : AgentProviderEnum).describe(
             "Provider, or provider/model (for example: codex or codex/gpt-5.4). Defaults to the caller's provider in an agent-scoped session.",
           ),
@@ -3647,6 +3653,7 @@ function createToolCatalog(
       cron,
       timezone,
       name,
+      description,
       provider,
       cwd,
       isolation,
@@ -3667,6 +3674,7 @@ function createToolCatalog(
         }),
         target: resolveNewAgentScheduleTarget({ provider, cwd, isolation, archiveOnFinish }),
         ...(name?.trim() ? { name: name.trim() } : {}),
+        ...(description?.trim() ? { description: description.trim() } : {}),
         ...(maxRuns === undefined ? {} : { maxRuns }),
         ...(expiresAt === undefined ? {} : { expiresAt }),
       });
@@ -3956,6 +3964,11 @@ function createToolCatalog(
               "IANA time zone for cron cadence; requires cron. For example: America/New_York.",
             ),
           name: z.string().nullable().optional().describe("New name (null to clear)."),
+          description: z
+            .string()
+            .nullable()
+            .optional()
+            .describe(`New description (null to clear). ${SCHEDULE_DESCRIPTION_HELP}`),
           prompt: z.string().trim().min(1).optional().describe("New prompt text."),
           maxRuns: z
             .number()

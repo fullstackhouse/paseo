@@ -97,4 +97,101 @@ describe("ScheduleSession", () => {
     expect(received?.target).toEqual({ type: "agent", agentId: "agent-9" });
     expect(findByType(emitted, "schedule/create/response")?.payload.error).toBeNull();
   });
+
+  it("schedule/list carries the newest run, by start, without its output", async () => {
+    const run = (id: string, startedAt: string) => ({
+      id,
+      scheduledFor: startedAt,
+      startedAt,
+      endedAt: startedAt,
+      status: "failed" as const,
+      agentId: null,
+      workspaceId: null,
+      output: `output of ${id}`,
+      error: `error of ${id}`,
+    });
+    const schedule = (id: string, runs: ReturnType<typeof run>[]) => ({
+      id,
+      name: null,
+      prompt: "p",
+      cadence: { type: "every" as const, everyMs: 1000 },
+      target: { type: "agent" as const, agentId: "a" },
+      status: "active" as const,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      nextRunAt: null,
+      lastRunAt: null,
+      pausedAt: null,
+      expiresAt: null,
+      maxRuns: null,
+      runs,
+    });
+    const { session, emitted } = makeSession({
+      list: async () => [
+        schedule("with-runs", [
+          run("run-2", "2026-01-02T00:00:00.000Z"),
+          run("run-3", "2026-01-03T00:00:00.000Z"),
+          run("run-1", "2026-01-01T00:00:00.000Z"),
+        ]),
+        schedule("never-ran", []),
+      ],
+    });
+
+    await session.handleScheduleListRequest({ type: "schedule/list", requestId: "sl1" });
+
+    const [withRuns, neverRan] = findByType(emitted, "schedule/list/response")!.payload.schedules;
+    const { output: _output, ...newestWithoutOutput } = run("run-3", "2026-01-03T00:00:00.000Z");
+    expect(withRuns?.lastRun).toEqual(newestWithoutOutput);
+    expect(neverRan?.lastRun).toBeNull();
+  });
+
+  it("passes a description through on create, and a null one through on update", async () => {
+    const stored = {
+      id: "s3",
+      name: null,
+      description: "Keeps CI green.",
+      prompt: "p",
+      cadence: { type: "every" as const, everyMs: 1000 },
+      target: { type: "agent" as const, agentId: "a" },
+      status: "active" as const,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      nextRunAt: null,
+      lastRunAt: null,
+      pausedAt: null,
+      expiresAt: null,
+      maxRuns: null,
+      runs: [],
+    };
+    let created: Parameters<ScheduleService["create"]>[0] | undefined;
+    let updated: Parameters<ScheduleService["update"]>[0] | undefined;
+    const { session } = makeSession({
+      create: async (input: Parameters<ScheduleService["create"]>[0]) => {
+        created = input;
+        return stored;
+      },
+      update: async (input: Parameters<ScheduleService["update"]>[0]) => {
+        updated = input;
+        return stored;
+      },
+    });
+
+    await session.handleScheduleCreateRequest({
+      type: "schedule/create",
+      requestId: "sc3",
+      prompt: "p",
+      description: "Keeps CI green.",
+      cadence: { type: "every", everyMs: 1000 },
+      target: { type: "agent", agentId: "a" },
+    });
+    await session.handleScheduleUpdateRequest({
+      type: "schedule/update",
+      requestId: "su3",
+      scheduleId: "s3",
+      description: null,
+    });
+
+    expect(created?.description).toBe("Keeps CI green.");
+    expect(updated).toEqual({ id: "s3", description: null });
+  });
 });

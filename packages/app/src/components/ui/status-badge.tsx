@@ -8,6 +8,8 @@ interface StatusBadgeProps {
   label: string;
   variant?: StatusBadgeVariant;
   leading?: ReactNode;
+  /** After the label, such as an arrow on a badge that opens something. */
+  trailing?: ReactNode;
   /** `xs` fits beside a line of `sm` text: the same label on tighter padding. */
   size?: "sm" | "xs";
   testID?: string;
@@ -17,6 +19,7 @@ export function StatusBadge({
   label,
   variant = "muted",
   leading,
+  trailing,
   size = "sm",
   testID,
 }: StatusBadgeProps) {
@@ -44,6 +47,7 @@ export function StatusBadge({
     <View style={pillStyle} testID={testID}>
       {leading}
       <Text style={textStyle}>{label}</Text>
+      {trailing}
     </View>
   );
 }

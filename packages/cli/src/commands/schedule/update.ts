@@ -5,6 +5,7 @@ import {
   connectScheduleClient,
   parseScheduleUpdateInput,
   requireNewAgentSchedule,
+  requireScheduleDescriptionSupport,
   toScheduleCommandError,
   type ScheduleCommandOptions,
 } from "./shared.js";
@@ -14,6 +15,7 @@ export interface ScheduleUpdateOptions extends ScheduleCommandOptions {
   cron?: string;
   timezone?: string;
   name?: string;
+  description?: string;
   prompt?: string;
   provider?: string;
   model?: string;
@@ -36,6 +38,7 @@ export async function runUpdateCommand(
     cron: options.cron,
     timezone: options.timezone,
     name: options.name,
+    description: options.description,
     prompt: options.prompt,
     provider: options.provider,
     model: options.model,
@@ -50,6 +53,7 @@ export async function runUpdateCommand(
   });
   const { client } = await connectScheduleClient(options.daemonTarget);
   try {
+    requireScheduleDescriptionSupport(client, input);
     await requireNewAgentSchedule(client, id);
     const payload = await client.scheduleUpdate(input);
     if (payload.error || !payload.schedule) {

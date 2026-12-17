@@ -61,6 +61,7 @@ export function createScheduleInspectRows(schedule: ScheduleRecord): InspectRow[
   return [
     { key: "Id", value: schedule.id, isId: true },
     { key: "Name", value: schedule.name ?? "null" },
+    { key: "Description", value: schedule.description ?? "null" },
     { key: "Prompt", value: schedule.prompt },
     {
       key: "Cadence",

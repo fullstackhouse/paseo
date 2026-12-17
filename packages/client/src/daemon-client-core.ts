@@ -1267,6 +1267,7 @@ export type ProjectListOptions = Omit<ProjectListRequest, "type" | "requestId"> 
 export interface CreateScheduleOptions {
   prompt: string;
   name?: string | null;
+  description?: string | null;
   cadence: {
     type: "cron";
     expression: string;
@@ -1318,6 +1319,7 @@ export interface UpdateScheduleNewAgentConfig {
 export interface UpdateScheduleOptions {
   id: string;
   name?: string | null;
+  description?: string | null;
   prompt?: string;
   cadence?: {
     type: "cron";
@@ -9021,6 +9023,7 @@ export class DaemonClientCore {
         cadence: options.cadence,
         target: options.target,
         ...(options.name ? { name: options.name } : {}),
+        ...(options.description ? { description: options.description } : {}),
         ...(typeof options.maxRuns === "number" ? { maxRuns: options.maxRuns } : {}),
         ...(options.expiresAt ? { expiresAt: options.expiresAt } : {}),
         ...(typeof options.runOnCreate === "boolean" ? { runOnCreate: options.runOnCreate } : {}),
@@ -9112,6 +9115,7 @@ export class DaemonClientCore {
         type: "schedule/update",
         scheduleId: options.id,
         ...(options.name !== undefined ? { name: options.name } : {}),
+        ...(options.description !== undefined ? { description: options.description } : {}),
         ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
         ...(options.cadence !== undefined ? { cadence: options.cadence } : {}),
         ...(options.newAgentConfig !== undefined ? { newAgentConfig: options.newAgentConfig } : {}),

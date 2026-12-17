@@ -91,7 +91,9 @@ test.describe("Schedules", () => {
     await page.goto(buildSchedulesRoute());
     const row = page.getByTestId(`schedule-row-${scheduleId}`);
     await expect(row).toBeVisible({ timeout: 30_000 });
-    await expect(row).toContainText(workspace.projectDisplayName, { timeout: 30_000 });
+    // The project names the row's group, not the row.
+    const group = page.getByTestId("schedules-group").filter({ has: row });
+    await expect(group).toContainText(workspace.projectDisplayName, { timeout: 30_000 });
 
     await row.click();
     const formSheet = page.getByTestId("schedule-form-sheet");

@@ -49,12 +49,13 @@ import { useSessionStore } from "@/stores/session-store";
 import { buildScheduleProjectTargets } from "@/schedules/schedule-project-targets";
 import { useScheduleFormModel } from "@/schedules/use-schedule-form-model";
 import { useScheduleFormProviderSnapshot } from "@/schedules/use-schedule-form-provider-snapshot";
-import type {
-  ScheduleFormDisplay,
-  ScheduleFormHost,
-  ScheduleFormModel,
-  ScheduleFormSnapshot,
-  ScheduleFormState,
+import {
+  resolveScheduleDescriptionSubmit,
+  type ScheduleFormDisplay,
+  type ScheduleFormHost,
+  type ScheduleFormModel,
+  type ScheduleFormSnapshot,
+  type ScheduleFormState,
 } from "@/schedules/schedule-form-model";
 import { validateCron } from "@/utils/schedule-format";
 import { toErrorMessage } from "@/utils/error-messages";
@@ -123,6 +124,9 @@ function selectScheduleHosts(
       label: host.label,
       supportsWorkspaceMultiplicity:
         state.sessions[host.serverId]?.serverInfo?.features?.workspaceMultiplicity === true,
+      // COMPAT(scheduleDescription): FSH-only, added after v0.21.2, remove gate after 2027-06-16.
+      supportsScheduleDescription:
+        state.sessions[host.serverId]?.serverInfo?.features?.scheduleDescription === true,
     }));
 }
 
@@ -341,6 +345,7 @@ function OpenScheduleFormSheet({
       await updateSchedule({
         id: schedule.id,
         name: state.name.trim() || null,
+        ...resolveScheduleDescriptionSubmit(state),
         prompt: state.prompt.trim(),
         ...(state.submitCadence ? { cadence: state.submitCadence } : {}),
         newAgentConfig: {
@@ -362,6 +367,7 @@ function OpenScheduleFormSheet({
     await createSchedule({
       prompt: state.prompt.trim(),
       name: state.name.trim() || undefined,
+      ...resolveScheduleDescriptionSubmit(state),
       cadence: requireCronCadence(state.submitCadence),
       target: {
         type: "new-agent",
@@ -509,6 +515,19 @@ function ScheduleFormFields({
           autoCorrect={false}
         />
       </Field>
+
+      {state.disclosure.showDescriptionField ? (
+        <Field label="Description">
+          <FormTextInput
+            size={controlSize}
+            testID="schedule-description-input"
+            accessibilityLabel="Description"
+            initialValue={state.description}
+            onChangeText={model.setDescription}
+            placeholder="One sentence on what it does"
+          />
+        </Field>
+      ) : null}
 
       <Field label={t("schedules.prompt")}>
         <FormTextInput
