@@ -4876,6 +4876,7 @@ describe("ScheduleService", () => {
     async function startHeartbeat(input: {
       outcomes: Array<() => ScheduleExecutionResult>;
       target?: "agent" | "new-agent";
+      maxRuns?: number;
     }) {
       const service = createScheduleService({
         paseoHome: tempDir,
@@ -4893,6 +4894,7 @@ describe("ScheduleService", () => {
           input.target === "new-agent"
             ? { type: "new-agent", config: { provider: "claude", cwd: tempDir } }
             : { type: "agent", agentId: heartbeatAgentId },
+        maxRuns: input.maxRuns,
         runOnCreate: false,
       });
       const count = input.outcomes.length;
@@ -4960,6 +4962,19 @@ describe("ScheduleService", () => {
       });
     });
 
+    test("clears when its agent is archived after the heartbeat already ended", async () => {
+      // Its last run waited on a prompt when maxRuns ended the heartbeat.
+      const { service, id } = await startHeartbeat({ outcomes: [blocked], maxRuns: 1 });
+      expect((await service.inspect(id)).status).toBe("completed");
+      now = new Date("2026-01-01T00:05:00.000Z");
+
+      expect(await service.completeForAgent(heartbeatAgentId)).toBe(0);
+
+      const after = await service.inspect(id);
+      expect(after.status).toBe("completed");
+      expect(after.runs[0]?.attention?.resolvedAt).toBe("2026-01-01T00:05:00.000Z");
+    });
+
     test("clears when a run finds its agent gone", async () => {
       const gone = (): ScheduleExecutionResult => {
         throw new ScheduleTargetGoneError(`Agent ${heartbeatAgentId} is archived`);
@@ -4987,6 +5002,71 @@ describe("ScheduleService", () => {
       expect(after.status).toBe("completed");
       expect(after.runs[0]?.attention?.resolvedAt).toBe("2026-01-01T00:05:00.000Z");
     });
+
+    test.each(["missing", "archived"] as const)(
+      "clears on startup for a heartbeat that already ended and whose agent is %s",
+      async (agentState) => {
+        if (agentState === "archived") {
+          await agentStorage.upsert(
+            buildAgentRecord({
+              id: heartbeatAgentId,
+              cwd: tempDir,
+              iso: now.toISOString(),
+              archivedAt: "2026-01-01T00:00:30.000Z",
+            }),
+          );
+        }
+        const store = new ScheduleStore(join(tempDir, "schedules"), createTestLogger());
+        const ended = await store.create({
+          name: null,
+          prompt: "p",
+          cadence: { type: "every", everyMs: 60_000 },
+          target: { type: "agent", agentId: heartbeatAgentId },
+          status: "completed",
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:01:00.000Z",
+          nextRunAt: null,
+          lastRunAt: "2026-01-01T00:01:00.000Z",
+          pausedAt: null,
+          expiresAt: null,
+          maxRuns: 1,
+          runs: [
+            {
+              id: "run-1",
+              scheduledFor: "2026-01-01T00:01:00.000Z",
+              startedAt: "2026-01-01T00:01:00.000Z",
+              endedAt: "2026-01-01T00:01:00.000Z",
+              status: "succeeded",
+              agentId: heartbeatAgentId,
+              output: null,
+              error: null,
+              attention: {
+                reason: "permission",
+                message: "Waiting for permission: Bash",
+                resolvedAt: null,
+              },
+            },
+          ],
+        });
+        const service = createScheduleService({
+          paseoHome: tempDir,
+          logger: createTestLogger(),
+          agentManager: new AgentManager({ logger: createTestLogger() }),
+          agentStorage,
+          providerSnapshotManager: NO_UNATTENDED_SCHEDULE_POLICY,
+          now: () => now,
+          runner: async () => ({ agentId: heartbeatAgentId, output: "ok" }),
+        });
+        now = new Date("2026-01-01T00:05:00.000Z");
+
+        await service.start();
+        const after = await service.inspect(ended.id);
+        await service.stop();
+
+        expect(after.status).toBe("completed");
+        expect(after.runs[0]?.attention?.resolvedAt).toBe("2026-01-01T00:05:00.000Z");
+      },
+    );
 
     test("stays when the daemon saw an open prompt, whatever plugins return", async () => {
       const client = new PromptingScheduleClient();

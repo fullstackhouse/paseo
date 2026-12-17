@@ -2,7 +2,7 @@ import ArrowUpRight from "lucide-react-native/icons/arrow-up-right";
 import Check from "lucide-react-native/icons/check";
 import CircleX from "lucide-react-native/icons/circle-x";
 import { useCallback, type ReactElement } from "react";
-import { Text, View, type PressableStateCallbackType } from "react-native";
+import { Text, View, type PressableProps, type PressableStateCallbackType } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { bySizing, mapLayout, TOUCH_TARGET } from "@/components/ui/control-geometry";
 import { PressHighlight } from "@/components/ui/press-highlight";
@@ -48,17 +48,25 @@ function TimeAgo({ startedAt }: { startedAt: string }): ReactElement {
   return <Text style={styles.cellText}>{label}</Text>;
 }
 
+function failedRunLabel(reason: string | null): string {
+  return reason ? `Open failed run: ${reason}` : "Open failed run";
+}
+
 /**
  * How the last run went. Needs you opens the waiting run's agent (or that run, when it has none);
- * Failed always opens the failed run, whose page has Open agent.
+ * Failed always opens the failed run, whose page has Open agent. With `showReason`, Failed's
+ * reason sits under it inside the same pressable: a sibling below would cover the hit area's
+ * overhang and open the editor.
  */
 export function ScheduleLastRunCell({
   lastRun,
   onOpen,
+  showReason,
   testID,
 }: {
   lastRun: ScheduleLastRun;
   onOpen: (target: ScheduleLastRunTarget) => void;
+  showReason: boolean;
   testID?: string;
 }): ReactElement {
   switch (lastRun.kind) {
@@ -78,21 +86,26 @@ export function ScheduleLastRunCell({
           />
         </LastRunPressable>
       );
-    case "failed":
+    case "failed": {
+      const reason = showReason ? lastRun.reason : null;
       return (
         <LastRunPressable
           target={lastRun.target}
           onOpen={onOpen}
-          label="Open failed run"
+          label={failedRunLabel(reason)}
           testID={testID}
         >
-          <View style={styles.inline}>
-            <ThemedCircleX size={ICON_SIZE.sm} uniProps={dangerColorMapping} />
-            <Text style={styles.failedText}>{`Failed${countSuffix(lastRun.count)}`}</Text>
-            <TimeAgo startedAt={lastRun.startedAt} />
+          <View style={styles.failedCell}>
+            <View style={styles.inline}>
+              <ThemedCircleX size={ICON_SIZE.sm} uniProps={dangerColorMapping} />
+              <Text style={styles.failedText}>{`Failed${countSuffix(lastRun.count)}`}</Text>
+              <TimeAgo startedAt={lastRun.startedAt} />
+            </View>
+            {reason ? <Text style={styles.reason}>{reason}</Text> : null}
           </View>
         </LastRunPressable>
       );
+    }
     case "succeeded":
       return (
         <View style={styles.inline} testID={testID}>
@@ -126,12 +139,14 @@ function LastRunPressable({
   target,
   onOpen,
   label,
+  style = lastRunPressableStyle,
   testID,
   children,
 }: {
   target: ScheduleLastRunTarget;
   onOpen: (target: ScheduleLastRunTarget) => void;
   label: string;
+  style?: PressableProps["style"];
   testID?: string;
   children: ReactElement;
 }): ReactElement {
@@ -143,7 +158,7 @@ function LastRunPressable({
       accessibilityLabel={label}
       onPress={handlePress}
       hitSlop={4}
-      style={lastRunPressableStyle}
+      style={style}
       highlightStyle={styles.pressablePressed}
       testID={testID}
     >
@@ -156,16 +171,34 @@ function lastRunPressableStyle({ pressed }: PressableStateCallbackType) {
   return [styles.pressable, pressed && styles.pressablePressed];
 }
 
-/** A failed run's reason, in full, under its row. */
+function failedReasonPressableStyle({ pressed }: PressableStateCallbackType) {
+  return [styles.reasonPressable, pressed && styles.pressablePressed];
+}
+
+/**
+ * A failed run's reason, in full, under a stacked row's meta line. It opens the run as Failed
+ * does, since it covers the lower part of Failed's hit area. It has no overhang of its own.
+ */
 export function ScheduleFailedReason({
   lastRun,
+  onOpen,
 }: {
   lastRun: ScheduleLastRun;
+  onOpen: (target: ScheduleLastRunTarget) => void;
 }): ReactElement | null {
   if (lastRun.kind !== "failed" || !lastRun.reason) {
     return null;
   }
-  return <Text style={styles.reason}>{lastRun.reason}</Text>;
+  return (
+    <LastRunPressable
+      target={lastRun.target}
+      onOpen={onOpen}
+      label={failedRunLabel(lastRun.reason)}
+      style={failedReasonPressableStyle}
+    >
+      <Text style={styles.reason}>{lastRun.reason}</Text>
+    </LastRunPressable>
+  );
 }
 
 const STATE_BADGES: Partial<
@@ -247,6 +280,13 @@ const styles = StyleSheet.create((theme) => ({
   },
   pressablePressed: {
     opacity: theme.opacity[50],
+  },
+  reasonPressable: {
+    alignSelf: "flex-start",
+    borderRadius: theme.borderRadius.base,
+  },
+  failedCell: {
+    gap: theme.spacing[1],
   },
   reason: {
     color: theme.colors.statusDanger,

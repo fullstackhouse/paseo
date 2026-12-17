@@ -225,23 +225,31 @@ function completeSchedule(schedule: StoredSchedule, now: Date): StoredSchedule {
   };
 }
 
+function hasOpenAttention(schedule: StoredSchedule): boolean {
+  return schedule.runs.some((run) => run.attention?.resolvedAt === null);
+}
+
 /**
- * Completes a heartbeat whose agent is archived or gone. That deals with whatever its runs needed
- * from you, so their attention resolves too.
+ * Ends a heartbeat whose agent is archived or gone. That deals with whatever its runs needed from
+ * you, so their attention resolves too, also on a heartbeat that had already completed (maxRuns,
+ * expiresAt, or an older daemon). Returns the schedule itself when there is nothing to change.
  */
 function completeForGoneAgent(schedule: StoredSchedule, now: Date): StoredSchedule {
+  const alreadyCompleted = schedule.status === "completed";
+  if (alreadyCompleted && !hasOpenAttention(schedule)) {
+    return schedule;
+  }
   const nowIso = now.toISOString();
-  return completeSchedule(
-    {
-      ...schedule,
-      runs: schedule.runs.map((run) =>
-        run.attention && run.attention.resolvedAt === null
-          ? { ...run, attention: { ...run.attention, resolvedAt: nowIso } }
-          : run,
-      ),
-    },
-    now,
-  );
+  const resolved: StoredSchedule = {
+    ...schedule,
+    updatedAt: nowIso,
+    runs: schedule.runs.map((run) =>
+      run.attention && run.attention.resolvedAt === null
+        ? { ...run, attention: { ...run.attention, resolvedAt: nowIso } }
+        : run,
+    ),
+  };
+  return alreadyCompleted ? resolved : completeSchedule(resolved, now);
 }
 
 function mergeScheduleCadenceTimezone(
@@ -833,7 +841,7 @@ export class ScheduleService {
       (schedule) =>
         schedule.target.type === "agent" &&
         schedule.target.agentId === agentId &&
-        schedule.status !== "completed",
+        (schedule.status !== "completed" || hasOpenAttention(schedule)),
     );
     const results = await Promise.allSettled(
       matches.map((schedule) => this.completeScheduleForAgent(schedule.id, agentId, now)),
@@ -863,14 +871,10 @@ export class ScheduleService {
   ): Promise<boolean> {
     let completed = false;
     const updated = await this.store.update(scheduleId, (schedule) => {
-      if (
-        schedule.target.type !== "agent" ||
-        schedule.target.agentId !== agentId ||
-        schedule.status === "completed"
-      ) {
+      if (schedule.target.type !== "agent" || schedule.target.agentId !== agentId) {
         return schedule;
       }
-      completed = true;
+      completed = schedule.status !== "completed";
       return completeForGoneAgent(schedule, now);
     });
     requireSchedule(updated, scheduleId);
@@ -1083,7 +1087,8 @@ export class ScheduleService {
 
   // Orphaned agent-target schedules (agent deleted while the daemon was down, or
   // archived before completeForAgent existed) can never fire successfully. Complete
-  // them on startup so they stop ticking and surface as ended in the UI.
+  // them on startup so they stop ticking and surface as ended in the UI, and resolve
+  // what their runs still needed from you, on ones already completed too.
   private async sweepOrphanedSchedules(): Promise<void> {
     const now = this.now();
     const schedules = await this.store.list();
@@ -1092,7 +1097,10 @@ export class ScheduleService {
 
   private async sweepOrphanedSchedule(scheduleId: string, now: Date): Promise<void> {
     await this.store.update(scheduleId, async (schedule) => {
-      if (schedule.target.type !== "agent" || schedule.status === "completed") {
+      if (
+        schedule.target.type !== "agent" ||
+        (schedule.status === "completed" && !hasOpenAttention(schedule))
+      ) {
         return schedule;
       }
       const record = await this.agentStorage.get(schedule.target.agentId);

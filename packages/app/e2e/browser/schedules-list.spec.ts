@@ -177,25 +177,35 @@ test.describe("Schedules list on a touch screen", () => {
     await runCleanups(cleanupTasks);
   });
 
-  test("a tap just off Failed opens the run, not the editor", async ({ page }) => {
+  test("a tap just off Failed or on its reason opens the run, not the editor", async ({ page }) => {
     const workspace = await seedWorkspace({ repoPrefix: "schedule-touch-target-", git: false });
     cleanupTasks.push(() => workspace.cleanup());
     const id = await seedFailedSchedule(workspace, cleanupTasks);
 
-    await openEndedSchedules(page);
-    const lastRun = page.getByTestId(`schedule-last-run-${id}`);
-    const label = lastRun.getByText(/^Failed/);
-    await expect(label).toBeVisible({ timeout: 30_000 });
+    async function measureFailedLabel() {
+      await openEndedSchedules(page);
+      const lastRun = page.getByTestId(`schedule-last-run-${id}`);
+      const label = lastRun.getByText(/^Failed/);
+      await expect(label).toBeVisible({ timeout: 30_000 });
+      const hitArea = await lastRun.boundingBox();
+      const ink = await label.boundingBox();
+      if (!hitArea || !ink) throw new Error("Expected the Last run cell to be laid out");
+      return { hitArea, ink };
+    }
 
-    const hitArea = await lastRun.boundingBox();
-    const ink = await label.boundingBox();
-    if (!hitArea || !ink) throw new Error("Expected the Last run cell to be laid out");
-    expect(hitArea.height).toBeGreaterThanOrEqual(44);
+    await test.step("10px above Failed: outside its ink, inside the 44pt hit area", async () => {
+      const { hitArea, ink } = await measureFailedLabel();
+      expect(hitArea.height).toBeGreaterThanOrEqual(44);
+      await page.touchscreen.tap(ink.x + ink.width / 2, ink.y - 10);
+      await expectFailedRunPage(page);
+      await expect(page.getByTestId("schedule-form-sheet")).toHaveCount(0);
+    });
 
-    // 10px above the label: outside its ink, inside the 44pt hit area.
-    await page.touchscreen.tap(ink.x + ink.width / 2, ink.y - 10);
-
-    await expectFailedRunPage(page);
-    await expect(page.getByTestId("schedule-form-sheet")).toHaveCount(0);
+    await test.step("8px below Failed, on the failure reason", async () => {
+      const { ink } = await measureFailedLabel();
+      await page.touchscreen.tap(ink.x + ink.width / 2, ink.y + ink.height + 8);
+      await expectFailedRunPage(page);
+      await expect(page.getByTestId("schedule-form-sheet")).toHaveCount(0);
+    });
   });
 });
