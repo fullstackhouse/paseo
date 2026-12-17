@@ -730,18 +730,34 @@ function MenuSheetCanvasBody({
     });
   }, [tryCommitScroll]);
 
+  // Starts a pass that picks the sizing mode afresh, dropping what the last layout measured: a
+  // content end left from before (a loading line above a list that just mounted) reads as a body
+  // the content stops short of, which picks the fixed-height mode and clips the list unscrollable.
+  // Returns whether the frame keeps its size, so no new frame layout will refresh the content end.
+  const beginMeasurePass = useCallback(() => {
+    const metrics = metricsRef.current;
+    measureEpochRef.current += 1;
+    metrics.intrinsicScrollHeight = false;
+    metrics.staticHeight = null;
+    metrics.measuring = true;
+    metrics.contentEndY = null;
+    scrollMeasuring.value = true;
+    setIntrinsicScrollMode(false);
+    if ((metrics.frameHeight ?? 0) < maxHeight - 1) {
+      // The frame grows to maxHeight for the pass and reports both heights again.
+      metrics.frameHeight = null;
+      metrics.bodyHeight = null;
+      return false;
+    }
+    return true;
+  }, [maxHeight, scrollMeasuring]);
+
   const reportScrollMetrics = useMemo<SheetScrollMetricsReporter>(
     () => ({
       registerScroll() {
         scrollCountRef.current += 1;
-        if (scrollCountRef.current === 1) {
-          measureEpochRef.current += 1;
-          metricsRef.current.intrinsicScrollHeight = false;
-          metricsRef.current.staticHeight = null;
-          metricsRef.current.measuring = true;
-          scrollMeasuring.value = true;
-          setIntrinsicScrollMode(false);
-        }
+        // The new scroller's first layout measures the content end.
+        if (scrollCountRef.current === 1) beginMeasurePass();
         setScrollCount(scrollCountRef.current);
         return () => {
           scrollCountRef.current = Math.max(0, scrollCountRef.current - 1);
@@ -766,25 +782,12 @@ function MenuSheetCanvasBody({
       },
       remeasure() {
         if (scrollCountRef.current === 0) return;
-        measureEpochRef.current += 1;
-        metricsRef.current.intrinsicScrollHeight = false;
-        metricsRef.current.staticHeight = null;
-        metricsRef.current.measuring = true;
-        setIntrinsicScrollMode(false);
-        if ((metricsRef.current.frameHeight ?? 0) < maxHeight - 1) {
-          metricsRef.current.frameHeight = null;
-          metricsRef.current.bodyHeight = null;
-          metricsRef.current.contentEndY = null;
-          // Retain the previous scrollLayoutHeight until reportLayoutHeight fires so switching to
-          // automatic sizing at the same pixel height never leaves tryCommitScroll blocked.
-          scrollMeasuring.value = true;
-          return;
-        }
-        scrollMeasuring.value = true;
-        measureContentEnd();
+        // Retain the previous scrollLayoutHeight until reportLayoutHeight fires so switching to
+        // automatic sizing at the same pixel height never leaves tryCommitScroll blocked.
+        if (beginMeasurePass()) measureContentEnd();
       },
     }),
-    [maxHeight, measureContentEnd, scrollMeasuring, tryCommitScroll],
+    [beginMeasurePass, measureContentEnd, scrollMeasuring, tryCommitScroll],
   );
 
   useEffect(() => {
