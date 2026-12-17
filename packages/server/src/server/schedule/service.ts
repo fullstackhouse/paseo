@@ -225,6 +225,25 @@ function completeSchedule(schedule: StoredSchedule, now: Date): StoredSchedule {
   };
 }
 
+/**
+ * Completes a heartbeat whose agent is archived or gone. That deals with whatever its runs needed
+ * from you, so their attention resolves too.
+ */
+function completeForGoneAgent(schedule: StoredSchedule, now: Date): StoredSchedule {
+  const nowIso = now.toISOString();
+  return completeSchedule(
+    {
+      ...schedule,
+      runs: schedule.runs.map((run) =>
+        run.attention && run.attention.resolvedAt === null
+          ? { ...run, attention: { ...run.attention, resolvedAt: nowIso } }
+          : run,
+      ),
+    },
+    now,
+  );
+}
+
 function mergeScheduleCadenceTimezone(
   current: StoredSchedule["cadence"],
   next: StoredSchedule["cadence"],
@@ -852,7 +871,7 @@ export class ScheduleService {
         return schedule;
       }
       completed = true;
-      return completeSchedule(schedule, now);
+      return completeForGoneAgent(schedule, now);
     });
     requireSchedule(updated, scheduleId);
     return completed;
@@ -1080,7 +1099,7 @@ export class ScheduleService {
       if (record && !record.archivedAt) {
         return schedule;
       }
-      return completeSchedule(schedule, now);
+      return completeForGoneAgent(schedule, now);
     });
   }
 
@@ -1165,6 +1184,7 @@ export class ScheduleService {
         output: result.output,
         error: null,
         attention: result.attention ?? null,
+        promptOpen: result.promptOpen === true,
         targetGone: false,
         manual,
       });
@@ -1179,6 +1199,7 @@ export class ScheduleService {
         output: null,
         error: message,
         attention: error instanceof ScheduleRunArchivedError ? null : { reason: "failed", message },
+        promptOpen: false,
         targetGone: error instanceof ScheduleTargetGoneError,
         manual,
       });
@@ -1266,6 +1287,8 @@ export class ScheduleService {
     output: string | null;
     error: string | null;
     attention: ScheduleRunAttentionInput | null;
+    /** The daemon saw a prompt open when the run ended, whatever plugins made of it. */
+    promptOpen: boolean;
     targetGone: boolean;
     manual: boolean;
   }): Promise<void> {
@@ -1273,10 +1296,11 @@ export class ScheduleService {
     await this.store.update(params.scheduleId, (schedule) => {
       const now = this.now();
       const nowIso = now.toISOString();
-      // A heartbeat turn that ended normally means its agent is no longer blocked on anything.
+      // A heartbeat turn that ended with no prompt open means its agent is no longer blocked.
       const clearsHeartbeat =
         schedule.target.type === "agent" &&
         params.status === "succeeded" &&
+        !params.promptOpen &&
         params.attention === null;
       const completedRuns = schedule.runs.map((run): ScheduleRun => {
         if (run.id === params.runId) {
@@ -1305,7 +1329,10 @@ export class ScheduleService {
       if (params.targetGone) {
         // The target is permanently gone; retrying only burns the schedule down to
         // its expiry, so complete it now regardless of manual/scheduled origin.
-        updated = completeSchedule(updated, now);
+        updated =
+          updated.target.type === "agent"
+            ? completeForGoneAgent(updated, now)
+            : completeSchedule(updated, now);
       } else if (updated.status === "completed") {
         // Completed concurrently (e.g. the target agent was archived mid-run);
         // record the run outcome but leave the schedule terminal — don't advance.
@@ -1587,6 +1614,7 @@ export class ScheduleService {
           finalText: waitResult.lastMessage ?? "",
         }),
         attention,
+        promptOpen: waitResult.permission !== null,
       };
     }
 

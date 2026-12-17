@@ -4872,7 +4872,8 @@ describe("ScheduleService", () => {
       attention: { reason: "permission", message: "Waiting for permission: Bash" },
     });
 
-    async function runHeartbeat(input: {
+    /** Ticks one run per outcome and returns the service, so a test can go on from there. */
+    async function startHeartbeat(input: {
       outcomes: Array<() => ScheduleExecutionResult>;
       target?: "agent" | "new-agent";
     }) {
@@ -4899,7 +4900,12 @@ describe("ScheduleService", () => {
         now = new Date(`2026-01-01T00:0${minute}:00.000Z`);
         await service.tick();
       }
-      return (await service.inspect(created.id)).runs;
+      return { service, id: created.id };
+    }
+
+    async function runHeartbeat(input: Parameters<typeof startHeartbeat>[0]) {
+      const { service, id } = await startHeartbeat(input);
+      return (await service.inspect(id)).runs;
     }
 
     test("clears once a later heartbeat turn finishes normally", async () => {
@@ -4936,6 +4942,103 @@ describe("ScheduleService", () => {
 
       expect(runs).toHaveLength(2);
       expect(runs[0]?.attention).toMatchObject({ reason: "permission", resolvedAt: null });
+      expect(runs[1]).toMatchObject({ status: "succeeded", attention: null });
+    });
+
+    test("clears when its agent is archived", async () => {
+      const { service, id } = await startHeartbeat({ outcomes: [blocked] });
+      now = new Date("2026-01-01T00:05:00.000Z");
+
+      expect(await service.completeForAgent(heartbeatAgentId)).toBe(1);
+
+      const after = await service.inspect(id);
+      expect(after.status).toBe("completed");
+      expect(after.runs[0]?.attention).toEqual({
+        reason: "permission",
+        message: "Waiting for permission: Bash",
+        resolvedAt: "2026-01-01T00:05:00.000Z",
+      });
+    });
+
+    test("clears when a run finds its agent gone", async () => {
+      const gone = (): ScheduleExecutionResult => {
+        throw new ScheduleTargetGoneError(`Agent ${heartbeatAgentId} is archived`);
+      };
+      const runs = await runHeartbeat({ outcomes: [blocked, gone] });
+
+      expect(runs).toHaveLength(2);
+      expect(runs[0]?.attention?.resolvedAt).toBe("2026-01-01T00:02:00.000Z");
+      expect(runs[1]).toMatchObject({
+        status: "failed",
+        error: `Agent ${heartbeatAgentId} is archived`,
+        attention: { reason: "failed", resolvedAt: "2026-01-01T00:02:00.000Z" },
+      });
+    });
+
+    test("clears when startup finds its agent gone", async () => {
+      // The heartbeat's agent was never saved, as if it were deleted while the daemon was down.
+      const { service, id } = await startHeartbeat({ outcomes: [blocked] });
+      now = new Date("2026-01-01T00:05:00.000Z");
+
+      await service.start();
+      const after = await service.inspect(id);
+      await service.stop();
+
+      expect(after.status).toBe("completed");
+      expect(after.runs[0]?.attention?.resolvedAt).toBe("2026-01-01T00:05:00.000Z");
+    });
+
+    test("stays when the daemon saw an open prompt, whatever plugins return", async () => {
+      const client = new PromptingScheduleClient();
+      const manager = new AgentManager({
+        logger: createTestLogger(),
+        clients: { claude: client },
+        registry: agentStorage,
+      });
+      const agent = await manager.createAgent({ provider: "claude", cwd: tempDir }, undefined, {
+        workspaceId: undefined,
+      });
+      await agentStorage.flush();
+      let hookCalls = 0;
+      const service = createScheduleService({
+        paseoHome: tempDir,
+        logger: createTestLogger(),
+        agentManager: manager,
+        agentStorage,
+        providerSnapshotManager: NO_UNATTENDED_SCHEDULE_POLICY,
+        // The first run keeps the daemon's attention; after that a plugin says nothing is open.
+        resolveRunAttention: async (input) => (hookCalls++ === 0 ? input.attention : null),
+        now: () => now,
+      });
+      const created = await service.create({
+        prompt: "p",
+        cadence: { type: "every", everyMs: 60_000 },
+        target: { type: "agent", agentId: agent.id },
+        runOnCreate: false,
+      });
+      const blockRun = async (index: number) => {
+        now = new Date(`2026-01-01T00:0${index + 1}:00.000Z`);
+        const tick = service.tick();
+        const session = await client.turn(index);
+        session.ask(`perm-${index}`, `Prompt ${index}`);
+        await tick;
+        return session;
+      };
+
+      const first = await blockRun(0);
+      await manager.respondToPermission(agent.id, "perm-0", { behavior: "allow" });
+      first.complete("done");
+      const turnEnded = () => !manager.hasInFlightRun(agent.id);
+      await vi.waitUntil(turnEnded);
+      await blockRun(1);
+
+      const runs = (await service.inspect(created.id)).runs;
+      expect(runs).toHaveLength(2);
+      expect(runs[0]?.attention).toEqual({
+        reason: "permission",
+        message: "Waiting for permission: Prompt 0",
+        resolvedAt: null,
+      });
       expect(runs[1]).toMatchObject({ status: "succeeded", attention: null });
     });
   });
