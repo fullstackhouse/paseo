@@ -245,7 +245,7 @@ export function ScheduleRow({
               </View>
               {kebab}
             </View>
-            <View style={styles.stackedMeta}>
+            <View style={styles.stackedMeta} testID={`schedule-row-meta-${schedule.id}`}>
               <ScheduleWhenText when={when} />
               <Text style={styles.separator}>·</Text>
               {lastRun}

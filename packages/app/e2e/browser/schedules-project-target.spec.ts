@@ -328,6 +328,48 @@ test.describe("Schedules project target", () => {
     });
   });
 
+  test("a description shows under the name until it is cleared", async ({ page }) => {
+    const workspace = await seedWorkspace({ repoPrefix: "schedule-description-", git: false });
+    cleanupTasks.push(() => workspace.cleanup());
+    const scheduleName = `Described schedule ${Date.now()}`;
+    const description = "Posts the nightly summary";
+    cleanupTasks.push(() => deleteScheduleByName(workspace, scheduleName));
+
+    await gotoAppShell(page);
+    await waitForSidebarHydration(page);
+    await page.goto(buildSchedulesRoute());
+    await expect(page.getByTestId("schedules-empty-new")).toBeVisible({ timeout: 30_000 });
+    await openNewScheduleSheet(page);
+    await page.getByRole("button", { name: /select project/i }).click();
+    await page
+      .getByTestId(`schedule-project-option-${projectEquivalenceViewKey(workspace.projectKey)}`)
+      .click();
+    await selectModelByLabel(page, "Ten second stream");
+    await page.getByLabel("Schedule name").fill(scheduleName);
+    await page.getByTestId("schedule-description-input").fill(description);
+    await page.getByLabel("Prompt").fill("Summarize the night.");
+    await page.getByRole("button", { name: "Create schedule" }).click();
+    await expect(page.getByTestId("schedule-form-sheet")).toHaveCount(0, { timeout: 30_000 });
+
+    const row = page.getByTestId(
+      `schedule-row-${await findScheduleIdByName(workspace, scheduleName)}`,
+    );
+    await expect(row).toContainText(`${scheduleName}${description}`, { timeout: 30_000 });
+
+    await row.click();
+    const formSheet = page.getByTestId("schedule-form-sheet");
+    await expect(formSheet).toBeVisible({ timeout: 10_000 });
+    await expectStableHeight(formSheet);
+    const descriptionInput = page.getByTestId("schedule-description-input");
+    await expect(descriptionInput).toHaveValue(description);
+    await descriptionInput.fill("");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(formSheet).toHaveCount(0, { timeout: 30_000 });
+
+    await expect(row).toContainText(scheduleName);
+    await expect(row).not.toContainText(description);
+  });
+
   test("clears the selected project and model when the host changes", async ({ page }) => {
     const workspace = await seedWorkspace({ repoPrefix: "schedule-project-host-model-" });
     cleanupTasks.push(() => workspace.cleanup());
