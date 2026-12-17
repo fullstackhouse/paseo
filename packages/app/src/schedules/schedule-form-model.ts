@@ -39,6 +39,8 @@ export interface ScheduleFormHost {
   serverId: string;
   label: string;
   supportsWorkspaceMultiplicity?: boolean;
+  /** The host stores a schedule's description (`features.scheduleDescription`). */
+  supportsScheduleDescription?: boolean;
 }
 
 export interface ScheduleFormSnapshot {
@@ -58,6 +60,7 @@ export interface ScheduleFormProviderSnapshot {
 }
 
 export interface ScheduleDisclosureState {
+  showDescriptionField: boolean;
   showProjectField: boolean;
   showModelField: boolean;
   showThinkingField: boolean;
@@ -86,6 +89,7 @@ export interface ScheduleFormState {
   mode: "create" | "edit";
   targetKind: ScheduleFormTargetKind;
   name: string;
+  description: string;
   prompt: string;
   maxRuns: string;
   cadence: ScheduleCadence;
@@ -133,6 +137,7 @@ export interface ScheduleFormModel {
   setThinking: (thinkingOptionId: string) => void;
   setSessionMode: (modeId: string) => void;
   setName: (value: string) => void;
+  setDescription: (value: string) => void;
   setPrompt: (value: string) => void;
   setMaxRuns: (value: string) => void;
   setCadence: (value: ScheduleCadence) => void;
@@ -520,6 +525,7 @@ function resolveEffectiveIsolation(input: {
 function resolveDisclosure(state: ScheduleFormState): ScheduleDisclosureState {
   if (state.targetKind === "agent") {
     return {
+      showDescriptionField: false,
       showProjectField: false,
       showModelField: false,
       showThinkingField: false,
@@ -535,6 +541,9 @@ function resolveDisclosure(state: ScheduleFormState): ScheduleDisclosureState {
   const showProjectField = state.mode === "edit" || Boolean(state.selectedServerId);
   const showModelField = hasProject;
   return {
+    showDescriptionField:
+      state.hosts.find((entry) => entry.serverId === state.selectedServerId)
+        ?.supportsScheduleDescription === true,
     showProjectField,
     showModelField,
     showThinkingField:
@@ -548,6 +557,23 @@ function resolveDisclosure(state: ScheduleFormState): ScheduleDisclosureState {
         selectedServerId: state.selectedServerId,
       }),
   };
+}
+
+/**
+ * The description to send, only to a host that stores one: on create an empty field sends none; on
+ * update it sends null, which clears it.
+ */
+export function resolveScheduleDescriptionSubmit(
+  state: Pick<ScheduleFormState, "mode" | "description" | "disclosure">,
+): { description?: string | null } {
+  if (!state.disclosure.showDescriptionField) {
+    return {};
+  }
+  const description = state.description.trim();
+  if (state.mode === "edit") {
+    return { description: description || null };
+  }
+  return description ? { description } : {};
 }
 
 function resolveCanSubmit(state: ScheduleFormState): boolean {
@@ -637,6 +663,10 @@ function updateDerivedState(input: {
   return { ...nextState, disclosure, canSubmit: resolveCanSubmit({ ...nextState, disclosure }) };
 }
 
+function formatInitialDescription(schedule: ScheduleFormSnapshot["schedule"]): string {
+  return schedule?.description ?? "";
+}
+
 function buildInitialState(snapshot: ScheduleFormSnapshot): ScheduleFormState {
   const selectedServerId = resolveInitialServerId(snapshot);
   const config = newAgentConfig(snapshot.schedule);
@@ -663,6 +693,7 @@ function buildInitialState(snapshot: ScheduleFormSnapshot): ScheduleFormState {
     mode: snapshot.mode,
     targetKind,
     name: snapshot.schedule?.name ?? "",
+    description: formatInitialDescription(snapshot.schedule),
     prompt: snapshot.schedule?.prompt ?? "",
     maxRuns: formatInitialMaxRuns(snapshot.schedule),
     cadence: initialCadence,
@@ -696,6 +727,7 @@ function buildInitialState(snapshot: ScheduleFormSnapshot): ScheduleFormState {
     providerResolutionByServerId: buildInitialProviderResolution(providerSnapshotRequest),
     providerSnapshotRequest,
     disclosure: {
+      showDescriptionField: false,
       showProjectField: false,
       showModelField: false,
       showThinkingField: false,
@@ -1114,6 +1146,9 @@ export function openScheduleForm(snapshot: ScheduleFormSnapshot): ScheduleFormMo
     },
     setName(value) {
       publish({ ...state, name: value });
+    },
+    setDescription(value) {
+      publish({ ...state, description: value });
     },
     setPrompt(value) {
       publish({ ...state, prompt: value });

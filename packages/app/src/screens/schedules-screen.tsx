@@ -11,6 +11,7 @@ import { ScrollView, Text, View } from "react-native";
 import { useIsFocused } from "expo-router/react-navigation";
 import CalendarClock from "lucide-react-native/icons/calendar-clock";
 import Plus from "lucide-react-native/icons/plus";
+import Search from "lucide-react-native/icons/search";
 import { StyleSheet } from "react-native-unistyles";
 import { MenuHeader } from "@/components/headers/menu-header";
 import { ExternalLink } from "@/components/ui/external-link";
@@ -21,10 +22,10 @@ import {
   ScheduleRunsSheet,
   type ScheduleRunsTarget,
 } from "@/components/schedules/schedule-runs-sheet";
-import { SchedulesNeedsYou } from "@/components/schedules/schedules-needs-you";
-import { SchedulesTable, type ScheduleRowView } from "@/components/schedules/schedules-table";
+import { SchedulesTable } from "@/components/schedules/schedules-table";
 import { Button } from "@/components/ui/button";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
+import { SearchField } from "@/components/ui/search-field";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useAggregatedAgents } from "@/hooks/use-aggregated-agents";
@@ -42,9 +43,10 @@ import {
   type ScheduleTargetAgent,
 } from "@/schedules/schedule-derivation";
 import {
-  collectScheduleAttention,
-  type ScheduleAttentionItem,
-} from "@/schedules/schedule-attention";
+  groupScheduleRows,
+  toScheduleListRow,
+  type ScheduleListGroup,
+} from "@/schedules/schedule-list-model";
 import { resolveSchedulesScreenBodyState } from "./schedules-screen-state";
 import { resolveScheduleTitle } from "@/utils/schedule-format";
 import {
@@ -103,6 +105,7 @@ function SchedulesScreenContent(): ReactElement {
   const [form, setForm] = useState<FormState>({ mode: "closed" });
   const [selectedHost, setSelectedHost] = useState(ALL_HOSTS_OPTION_ID);
   const [statusFilter, setStatusFilter] = useState<ScheduleBucket>("runnable");
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     if (
@@ -119,11 +122,12 @@ function SchedulesScreenContent(): ReactElement {
   }, []);
   const closeForm = useCallback(() => setForm({ mode: "closed" }), []);
   const [runsTarget, setRunsTarget] = useState<ScheduleRunsTarget | null>(null);
-  const openRuns = useCallback((schedule: AggregatedSchedule) => {
+  const openRuns = useCallback((schedule: AggregatedSchedule, runId?: string) => {
     setRunsTarget({
       serverId: schedule.serverId,
       scheduleId: schedule.id,
       title: resolveScheduleTitle(schedule),
+      runId,
     });
   }, []);
   const closeRuns = useCallback(() => setRunsTarget(null), []);
@@ -131,7 +135,11 @@ function SchedulesScreenContent(): ReactElement {
   const agentsByKey = useMemo(() => {
     const map = new Map<string, ScheduleTargetAgent>();
     for (const agent of agents) {
-      map.set(`${agent.serverId}:${agent.id}`, { title: agent.title, provider: agent.provider });
+      map.set(`${agent.serverId}:${agent.id}`, {
+        provider: agent.provider,
+        cwd: agent.cwd ?? null,
+        projectName: agent.projectPlacement?.projectName ?? null,
+      });
     }
     return map;
   }, [agents]);
@@ -141,14 +149,12 @@ function SchedulesScreenContent(): ReactElement {
     [projects],
   );
 
-  // Resolve every schedule's derived state and target line once, then partition
-  // by the host and status filters. Sorted newest-first for a stable order
-  // across hosts.
-  const resolvedRows = useMemo(() => {
+  // Resolve every schedule's derived state, project and last run once, then
+  // narrow by the host and status filters and group what the search matches.
+  const listRows = useMemo(() => {
     const now = Date.now();
-    return schedules.map((schedule) => ({
-      schedule,
-      resolved: resolveSchedule({
+    return schedules.map((schedule) => {
+      const resolved = resolveSchedule({
         schedule,
         serverId: schedule.serverId,
         now,
@@ -156,36 +162,21 @@ function SchedulesScreenContent(): ReactElement {
         projectNameByCwd,
         agentDataLoaded: agentDirReadyHosts.has(schedule.serverId),
         t,
-      }),
-    }));
+      });
+      return { bucket: resolved.bucket, row: toScheduleListRow(schedule, resolved) };
+    });
   }, [schedules, agentsByKey, projectNameByCwd, agentDirReadyHosts, t]);
 
-  const visibleRows = useMemo<ScheduleRowView[]>(() => {
-    const singleHost = hosts.length <= 1;
-    return resolvedRows
+  const groups = useMemo<ScheduleListGroup[]>(() => {
+    const rows = listRows
       .filter(
-        ({ schedule, resolved }) =>
-          (selectedHost === ALL_HOSTS_OPTION_ID || schedule.serverId === selectedHost) &&
-          resolved.bucket === statusFilter,
+        ({ row, bucket }) =>
+          (selectedHost === ALL_HOSTS_OPTION_ID || row.schedule.serverId === selectedHost) &&
+          bucket === statusFilter,
       )
-      .sort((a, b) => Date.parse(b.schedule.createdAt) - Date.parse(a.schedule.createdAt))
-      .map(({ schedule, resolved }) => ({
-        schedule,
-        targetLabel: resolved.target.label,
-        provider: resolved.target.provider,
-        state: resolved.state,
-        serverName: schedule.serverName,
-        singleHost,
-      }));
-  }, [resolvedRows, selectedHost, statusFilter, hosts.length]);
-
-  const attentionItems = useMemo(
-    () =>
-      collectScheduleAttention(schedules, new Date()).filter(
-        (item) => selectedHost === ALL_HOSTS_OPTION_ID || item.serverId === selectedHost,
-      ),
-    [schedules, selectedHost],
-  );
+      .map(({ row }) => row);
+    return groupScheduleRows(rows, query);
+  }, [listRows, selectedHost, statusFilter, query]);
 
   const showLoadError = isError && loadState.status !== "loaded";
   const showHostFilter = hosts.length > 1;
@@ -194,8 +185,10 @@ function SchedulesScreenContent(): ReactElement {
     <View style={styles.container}>
       <MenuHeader title={t("schedules.title")} />
       <SchedulesScreenBody
-        rows={visibleRows}
-        attentionItems={attentionItems}
+        groups={groups}
+        query={query}
+        onQueryChange={setQuery}
+        showHostColumn={showHostFilter && selectedHost === ALL_HOSTS_OPTION_ID}
         loadState={loadState}
         hostWarnings={hostWarnings}
         showLoadError={showLoadError}
@@ -223,8 +216,10 @@ function SchedulesScreenContent(): ReactElement {
 }
 
 function SchedulesScreenBody({
-  rows,
-  attentionItems,
+  groups,
+  query,
+  onQueryChange,
+  showHostColumn,
   loadState,
   hostWarnings,
   showLoadError,
@@ -239,8 +234,10 @@ function SchedulesScreenBody({
   onEdit,
   onViewRuns,
 }: {
-  rows: ScheduleRowView[];
-  attentionItems: ScheduleAttentionItem[];
+  groups: ScheduleListGroup[];
+  query: string;
+  onQueryChange: (value: string) => void;
+  showHostColumn: boolean;
   loadState: AggregateLoadState<AggregatedSchedule>;
   hostWarnings: ScheduleHostWarning[];
   showLoadError: boolean;
@@ -253,7 +250,7 @@ function SchedulesScreenBody({
   onRetry: () => void;
   onCreate: () => void;
   onEdit: (schedule: AggregatedSchedule) => void;
-  onViewRuns: (schedule: AggregatedSchedule) => void;
+  onViewRuns: (schedule: AggregatedSchedule, runId?: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const isCompact = useIsCompactFormFactor();
@@ -295,10 +292,17 @@ function SchedulesScreenBody({
   }
 
   let schedulesContent: ReactElement;
-  if (rows.length > 0) {
+  if (groups.length > 0) {
     schedulesContent = (
-      <SchedulesTable rows={rows} onEditSchedule={onEdit} onViewRuns={onViewRuns} />
+      <SchedulesTable
+        groups={groups}
+        showHost={showHostColumn}
+        onEditSchedule={onEdit}
+        onViewRuns={onViewRuns}
+      />
     );
+  } else if (query.trim()) {
+    schedulesContent = <SchedulesNoMatchState query={query.trim()} onQueryChange={onQueryChange} />;
   } else if (statusFilter === "ended") {
     schedulesContent = <SchedulesEndedEmptyState />;
   } else {
@@ -314,34 +318,63 @@ function SchedulesScreenBody({
     );
   }
 
+  const hostFilter = showHostFilter ? (
+    <HostFilter
+      hosts={hosts}
+      selectedHost={selectedHost}
+      onSelectHost={onSelectHost}
+      triggerTestID="schedules-host-filter-trigger"
+    />
+  ) : null;
+  const search = (
+    <SearchField
+      value={query}
+      onChangeText={onQueryChange}
+      placeholder="Search schedules"
+      clearAccessibilityLabel="Clear search"
+      clearOnEscape
+      fullWidth={isCompact}
+      testID="schedules-search"
+      clearTestID="schedules-search-clear"
+    />
+  );
+  const statusControl = (
+    <SegmentedControl
+      value={statusFilter}
+      onValueChange={onStatusFilterChange}
+      options={statusOptions}
+      testID="schedules-status-filter"
+    />
+  );
+  const newButton = (
+    <Button variant="outline" leftIcon={Plus} onPress={onCreate} testID="schedules-new">
+      {t("schedules.new")}
+    </Button>
+  );
+
   return (
     <View style={styles.body}>
-      <View
-        style={[
-          styles.filterRow,
-          isCompact ? styles.horizontalGutterCompact : styles.horizontalGutterWide,
-        ]}
-      >
-        <View style={styles.filterRowControls}>
-          {showHostFilter ? (
-            <HostFilter
-              hosts={hosts}
-              selectedHost={selectedHost}
-              onSelectHost={onSelectHost}
-              triggerTestID="schedules-host-filter-trigger"
-            />
-          ) : null}
-          <SegmentedControl
-            value={statusFilter}
-            onValueChange={onStatusFilterChange}
-            options={statusOptions}
-            testID="schedules-status-filter"
-          />
+      {isCompact ? (
+        <View style={[styles.filterStack, styles.horizontalGutterCompact]}>
+          <View style={styles.filterRowControls}>
+            {hostFilter}
+            {statusControl}
+          </View>
+          <View style={styles.filterRow}>
+            <View style={styles.searchCompact}>{search}</View>
+            {newButton}
+          </View>
         </View>
-        <Button variant="outline" leftIcon={Plus} onPress={onCreate} testID="schedules-new">
-          {t("schedules.new")}
-        </Button>
-      </View>
+      ) : (
+        <View style={[styles.filterRow, styles.filterRowWide, styles.horizontalGutterWide]}>
+          <View style={styles.filterRowControls}>
+            {hostFilter}
+            {search}
+            {statusControl}
+          </View>
+          {newButton}
+        </View>
+      )}
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
@@ -350,9 +383,36 @@ function SchedulesScreenBody({
         testID="schedules-list"
       >
         {hostWarnings.length > 0 ? <ScheduleHostWarningsBanner warnings={hostWarnings} /> : null}
-        <SchedulesNeedsYou items={attentionItems} showHost={hosts.length > 1} />
         {schedulesContent}
       </ScrollView>
+    </View>
+  );
+}
+
+function SchedulesNoMatchState({
+  query,
+  onQueryChange,
+}: {
+  query: string;
+  onQueryChange: (value: string) => void;
+}): ReactElement {
+  const isCompact = useIsCompactFormFactor();
+  const clear = useCallback(() => onQueryChange(""), [onQueryChange]);
+  return (
+    <View
+      style={[
+        styles.filterEmpty,
+        isCompact ? styles.horizontalGutterCompact : styles.horizontalGutterWide,
+      ]}
+      testID="schedules-no-match"
+    >
+      <View style={styles.endedEmptyState}>
+        <Search size={styles.emptyIcon.width} color={styles.emptyIcon.color} />
+        <Text style={styles.emptyTitle}>{`No schedules match “${query}”.`}</Text>
+        <Button variant="outline" onPress={clear} testID="schedules-clear-search">
+          Clear search
+        </Button>
+      </View>
     </View>
   );
 }
@@ -446,7 +506,17 @@ const styles = StyleSheet.create((theme) => ({
     justifyContent: "space-between",
     flexWrap: "wrap",
     gap: theme.spacing[3],
+  },
+  filterRowWide: {
     paddingTop: theme.spacing[4],
+  },
+  filterStack: {
+    gap: theme.spacing[3],
+    paddingTop: theme.spacing[4],
+  },
+  searchCompact: {
+    flex: 1,
+    minWidth: 0,
   },
   filterRowControls: {
     flexDirection: "row",

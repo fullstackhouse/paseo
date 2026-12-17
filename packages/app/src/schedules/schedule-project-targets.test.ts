@@ -3,7 +3,7 @@ import type { ProjectSummary } from "@/utils/projects";
 import {
   buildProjectNameByCwd,
   buildScheduleProjectTargets,
-  describeScheduleCwd,
+  placeScheduleFolder,
 } from "./schedule-project-targets";
 
 function makeProject(overrides: Partial<ProjectSummary>): ProjectSummary {
@@ -62,21 +62,34 @@ describe("buildScheduleProjectTargets", () => {
   });
 });
 
-describe("describeScheduleCwd", () => {
-  it("prefers a matched project name and shortens unmatched paths", () => {
-    const byCwd = buildProjectNameByCwd(
-      buildScheduleProjectTargets([
-        makeProject({
-          projectName: "Grouped Alpha",
-          hosts: [makeHost({ projectName: "Alpha on Host 1", repoRoot: "/tmp/alpha" })],
-        }),
-      ]),
+describe("placeScheduleFolder", () => {
+  const byCwd = buildProjectNameByCwd(
+    buildScheduleProjectTargets([
+      makeProject({
+        projectName: "Grouped Alpha",
+        hosts: [makeHost({ projectName: "Alpha on Host 1", repoRoot: "/tmp/alpha" })],
+      }),
+    ]),
+  );
+
+  it("names a project root by the host's project", () => {
+    expect(
+      placeScheduleFolder({ serverId: "host-1", cwd: " /tmp/alpha ", projectNameByCwd: byCwd }),
+    ).toEqual({ name: "Alpha on Host 1", path: "/tmp/alpha", isProjectRoot: true });
+  });
+
+  it("names any other folder after itself, shortened", () => {
+    expect(
+      placeScheduleFolder({ serverId: "host-1", cwd: "/Users/sam/api", projectNameByCwd: byCwd }),
+    ).toEqual({ name: "api", path: "~/api", isProjectRoot: false });
+    expect(
+      placeScheduleFolder({ serverId: "host-2", cwd: "/tmp/alpha", projectNameByCwd: byCwd }),
+    ).toEqual({ name: "alpha", path: "/tmp/alpha", isProjectRoot: false });
+  });
+
+  it("knows no project for a blank folder", () => {
+    expect(placeScheduleFolder({ serverId: "host-1", cwd: "  ", projectNameByCwd: byCwd })).toEqual(
+      { name: null, path: null, isProjectRoot: false },
     );
-    expect(
-      describeScheduleCwd({ serverId: "host-1", cwd: "/tmp/alpha", projectNameByCwd: byCwd }),
-    ).toBe("Alpha on Host 1");
-    expect(
-      describeScheduleCwd({ serverId: "host-1", cwd: "/Users/sam/api", projectNameByCwd: byCwd }),
-    ).toBe("~/api");
   });
 });

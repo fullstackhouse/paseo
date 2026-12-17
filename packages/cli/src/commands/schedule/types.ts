@@ -1,3 +1,5 @@
+import type { ServerInfoStatusPayload } from "@getpaseo/protocol/messages";
+
 export type ScheduleStatus = "active" | "paused" | "completed";
 
 export type ScheduleIsolation = "local" | "worktree";
@@ -51,6 +53,7 @@ export interface ScheduleRunRecord {
 export interface ScheduleRecord {
   id: string;
   name: string | null;
+  description?: string | null;
   prompt: string;
   cadence: ScheduleCadence;
   target: Exclude<ScheduleTarget, { type: "self" }>;
@@ -68,6 +71,7 @@ export interface ScheduleRecord {
 export interface ScheduleListItem {
   id: string;
   name: string | null;
+  description?: string | null;
   cadence: ScheduleCadence;
   target: Exclude<ScheduleTarget, { type: "self" }>;
   status: ScheduleStatus;
@@ -83,6 +87,7 @@ export interface ScheduleListItem {
 export interface CreateScheduleInput {
   prompt: string;
   name?: string;
+  description?: string;
   cadence: ScheduleCadence;
   target: ScheduleTarget;
   maxRuns?: number;
@@ -150,6 +155,7 @@ export interface UpdateScheduleNewAgentConfig {
 export interface UpdateScheduleInput {
   id: string;
   name?: string | null;
+  description?: string | null;
   prompt?: string;
   cadence?: ScheduleCadence;
   newAgentConfig?: UpdateScheduleNewAgentConfig;
@@ -173,5 +179,6 @@ export interface ScheduleDaemonClient {
   scheduleDelete(input: { id: string }): Promise<ScheduleDeletePayload>;
   scheduleRunOnce(input: { id: string }): Promise<ScheduleRunOncePayload>;
   scheduleUpdate(input: UpdateScheduleInput): Promise<ScheduleUpdatePayload>;
+  getLastServerInfoMessage(): ServerInfoStatusPayload | null;
   close(): Promise<void>;
 }

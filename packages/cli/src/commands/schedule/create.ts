@@ -4,6 +4,7 @@ import { scheduleSchema } from "./schema.js";
 import {
   connectScheduleClient,
   parseScheduleCreateInput,
+  requireScheduleDescriptionSupport,
   toScheduleCommandError,
   toScheduleRow,
   type ScheduleCommandOptions,
@@ -15,6 +16,7 @@ export interface ScheduleCreateOptions extends ScheduleCommandOptions {
   cron?: string;
   timezone?: string;
   name?: string;
+  description?: string;
   target?: string;
   provider?: string;
   mode?: string;
@@ -40,6 +42,7 @@ export async function runCreateCommand(
     cron: options.cron,
     timezone: options.timezone,
     name: options.name,
+    description: options.description,
     target: options.target,
     provider: options.provider,
     mode: options.mode,
@@ -54,6 +57,7 @@ export async function runCreateCommand(
   });
   const { client } = await connectScheduleClient(options.daemonTarget);
   try {
+    requireScheduleDescriptionSupport(client, input);
     const payload = await client.scheduleCreate(input);
     if (payload.error || !payload.schedule) {
       throw new Error(payload.error ?? "Schedule creation failed");

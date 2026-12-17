@@ -20,12 +20,16 @@ interface ScheduleSeedClient {
     runOnCreate: boolean;
   }): Promise<{ schedule: { id: string; createdAt: string } | null; error: string | null }>;
   schedulePause(input: { id: string }): Promise<{ error: string | null }>;
+  scheduleRunOnce(input: { id: string }): Promise<{ error: string | null }>;
+  scheduleLogs(input: { id: string }): Promise<{
+    runs: Array<{ startedAt: string; endedAt: string | null }>;
+    error: string | null;
+  }>;
   scheduleDelete(input: { id: string }): Promise<{ error: string | null }>;
 }
 
 interface SeededSchedule {
   id: string;
-  createdAt: number;
 }
 
 async function seedPausedSchedule(
@@ -52,12 +56,34 @@ async function seedPausedSchedule(
   if (!result.schedule) {
     throw new Error(result.error ?? "Failed to seed schedule");
   }
-  const { id, createdAt } = result.schedule;
+  const { id } = result.schedule;
   const paused = await client.schedulePause({ id });
   if (paused.error) {
     throw new Error(paused.error);
   }
-  return { id, createdAt: Date.parse(createdAt) };
+  return { id };
+}
+
+/** Runs the schedule once and waits for the run to end; returns when it started. */
+async function runOnceToEnd(workspace: SeededWorkspace, id: string): Promise<number> {
+  const client = workspace.client as unknown as ScheduleSeedClient;
+  const started = await client.scheduleRunOnce({ id });
+  if (started.error) {
+    throw new Error(started.error);
+  }
+  let startedAt: string | null = null;
+  await expect
+    .poll(
+      async () => {
+        const logs = await client.scheduleLogs({ id });
+        const run = logs.runs.at(-1);
+        startedAt = run?.endedAt ? run.startedAt : null;
+        return startedAt !== null;
+      },
+      { timeout: 60_000 },
+    )
+    .toBe(true);
+  return Date.parse(startedAt ?? "");
 }
 
 async function deleteSeededSchedule(workspace: SeededWorkspace, id: string): Promise<void> {
@@ -78,8 +104,8 @@ async function letTimePass(page: Page, duration: string): Promise<void> {
   await page.clock.fastForward(duration);
 }
 
-async function expectScheduleRowText(page: Page, scheduleId: string, text: string): Promise<void> {
-  await expect(page.getByTestId(`schedule-row-${scheduleId}`)).toContainText(text, {
+async function expectLastRunText(page: Page, scheduleId: string, text: string): Promise<void> {
+  await expect(page.getByTestId(`schedule-last-run-${scheduleId}`)).toHaveText(text, {
     timeout: 30_000,
   });
 }
@@ -102,17 +128,18 @@ test.describe("Schedule relative timestamps", () => {
     }
   });
 
-  test("an idle schedule row keeps its created age current", async ({ page }) => {
+  test("an idle schedule row keeps its last run age current", async ({ page }) => {
     const workspace = await seedWorkspace({ repoPrefix: "schedule-relative-time-", git: false });
     cleanupTasks.push(() => workspace.cleanup());
     const schedule = await seedPausedSchedule(workspace, `Relative time ${Date.now()}`);
     cleanupTasks.push(() => deleteSeededSchedule(workspace, schedule.id));
+    const startedAt = await runOnceToEnd(workspace, schedule.id);
 
-    await openSchedulesAt(page, schedule.createdAt);
-    await expectScheduleRowText(page, schedule.id, "Created just now");
+    await openSchedulesAt(page, startedAt);
+    await expectLastRunText(page, schedule.id, "just now");
 
     await letTimePass(page, "03:00");
 
-    await expectScheduleRowText(page, schedule.id, "Created 3m ago");
+    await expectLastRunText(page, schedule.id, "3m ago");
   });
 });

@@ -29,6 +29,8 @@ export interface ScheduleRunsTarget {
   serverId: string;
   scheduleId: string;
   title: string;
+  /** Open on this run's page; a run no longer in the history opens the list. */
+  runId?: string;
 }
 
 interface ScheduleRunsSheetProps {
@@ -53,7 +55,8 @@ async function fetchScheduleRuns(
 
 /**
  * A schedule's run history, newest first. Tapping a run opens its page in the sheet: the agent's
- * final report, which reads without opening the run's workspace — finished runs archive it.
+ * final report, which reads without opening the run's workspace — finished runs archive it. A row's
+ * Failed opens the sheet on that run's page, Back going to the list.
  */
 export function ScheduleRunsSheet({ target, onClose }: ScheduleRunsSheetProps): ReactElement {
   const { t } = useTranslation();
@@ -74,9 +77,9 @@ export function ScheduleRunsSheet({ target, onClose }: ScheduleRunsSheetProps): 
   );
   const selectedRun = runs?.find((run) => run.id === selectedRunId) ?? null;
 
-  // Each open starts on the list.
+  // Each open starts on its run, else on the list.
   useEffect(() => {
-    setSelectedRunId(null);
+    setSelectedRunId(target?.runId ?? null);
   }, [target]);
 
   const showList = useCallback(() => setSelectedRunId(null), []);

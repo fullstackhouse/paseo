@@ -1,6 +1,6 @@
 # Spec: schedules list
 
-Status: design approved (A5, A7, A8); not built. Source: owner feedback on the Schedules screen,
+Status: design approved (A5, A7, A8); built on `feat/schedules-list-redesign`. Source: owner feedback on the Schedules screen,
 2026-12-16.
 
 ## Problem
@@ -43,7 +43,9 @@ flowchart LR
 3. **Names show as written** (Q3 → a, A3). The project header carries the context; the list,
    the editor and the sidebar keep the same name.
 4. **Desktop rows are one line with columns** (Q4 → a, A4): Name, When, Last run, Next run,
-   host, menu. The phone keeps stacked rows.
+   host, menu. The phone keeps stacked rows. Below about 950px of list width the Host column
+   moves to the line under the name; below about 830px rows stack, the host in their meta line
+   (owner, A13).
 5. **Folders with the same name share a group** (Q5 → a, A6). `~/work/casteo` and
    `~/.local/share/fsh-routines/casteo` both list under "casteo"; the folder shows on hover over
    the name.
@@ -53,6 +55,8 @@ flowchart LR
 7. **A schedule has a Description field** (Q6 → a, A9). One optional sentence under Name,
    written by the agent that creates the schedule; the row shows it under the name, in full.
    Existing schedules show none until filled in.
+8. **A heartbeat's Needs you clears once a later turn finishes normally** (owner, A12). A
+   still-blocked agent keeps it; there is no Dismiss.
 
 ## Open questions
 
@@ -60,8 +64,8 @@ None open.
 
 ## A — Schedules (`/schedules`)
 
-Desktop and phone; the same list, with rows of three lines on the phone (name, description, then When ·
-Last run · Next run; no host column). Every host the app is connected to contributes its schedules; the host filter narrows
+Desktop and phone; the same list, with rows of three lines on the phone and on narrow desktop
+lists (name, description, then When · Last run · Next run · host; no host column). Every host the app is connected to contributes its schedules; the host filter narrows
 to one. A group's header is the project's name, then the count ("casteo · 4"); groups sort A–Z,
 rows by next run, paused and never-scheduled rows last; "No project" comes after every
 project. While you search, a group shows only its matching rows and counts them.
@@ -82,16 +86,22 @@ project. While you search, a group shows only its matching rows and counts them.
     one's agent; the rest are in the sidebar and in Runs.
   - An older run needs you, the newest succeeded, failed or is running → Last run still reads
     Needs you: what waits on you wins over any other outcome.
+  - A heartbeat's run needs you, then a later heartbeat turn finishes normally → it clears; while
+    the agent is still blocked, its next runs fail or stop on the prompt and it keeps Needs you.
   - The last run failed before its agent started → Last run reads Failed in red, the reason in
     full under it ("Daemon restarted before the scheduled run completed"); it opens that run in
     A2 and clears at the next run.
   - A run is going now → Last run reads Running; Next run keeps the following one.
   - Paused → Paused badge in place of Next run; Last run as usual.
   - A heartbeat whose agent is gone → "Agent gone" badge in place of Next run; it stays in its
-    project's group, or under "No project" when the agent's folder is unknown.
+    project's group, or under "No project" when the agent's folder is unknown. It stays on the
+    Active tab.
   - A folder that is not a project → the group is named after the folder, and joins a project
-    of the same name; the row shows its folder after the description
-    (`~/.local/share/fsh-routines/ledger`).
+    of the same name.
+  - A row whose folder differs from its group's project folder (the folder most of the group's
+    rows run in) → its folder after the description (`~/.local/share/fsh-routines/ledger`). A
+    run opens a workspace in its folder, which makes the folder a project, so "is it a project"
+    can't decide this.
   - No description → the name alone.
   - A cadence the app can't put in words → the expression as is, in mono (`*/7 9-17 * * 1-5`).
   - A schedule in another time zone than the device → "Mon 10:00 Warsaw"; the device's own
@@ -99,7 +109,7 @@ project. While you search, a group shows only its matching rows and counts them.
   - A host on an older version → Last run shows the time only ("2h ago"), no outcome.
   - A host still connecting or failing → the banner above the list, as today ("home-mac: Still
     connecting", "home-mac: Could not load schedules"); its rows appear when it loads.
-  - One host only → no host column and no host filter.
+  - One host only → no host on the rows and no host filter.
   - A long name or description → wraps; nothing is cut.
   - Ended tab → the same groups; Last run, then Finished or Expired in place of Next run.
 - **Permission.** `automation.manage` per host; a host that refuses it shows "home-mac: Could
@@ -130,10 +140,12 @@ project. While you search, a group shows only its matching rows and counts them.
   MCP `create_schedule`/`update_schedule` tools (their help asks for one sentence on what the
   schedule does, not how it runs) and the CLI. Protocol stays backward compatible.
 
-- The row's Last run needs the last run's status on `ScheduleSummary`: an optional
-  `lastRun: { status, error, agentId, workspaceId, needsYou }` (protocol stays backward
-  compatible; an old host shows Last run as the time only).
+- The row's Last run needs the last run's status on `ScheduleSummary`: an optional `lastRun`,
+  the newest run without its `output` (protocol stays backward compatible; an old host shows
+  Last run as the time only).
 - A failed run whose agent never started has no workspace, so today it lives only in Needs you.
   After decision 1 it shows as Failed on its row until the next run; its attention record is resolved
-  by the next run.
-- `useScheduleAttention` (`hooks/use-schedules.ts`) has no callers; remove it with the section.
+  by the next run. Runs with an agent clear when you archive their workspace.
+- A heartbeat run that succeeds with no attention of its own resolves every open attention on
+  its schedule's runs, in the same store update that records it (`finishRun`); resolving at the
+  claim would hide a prompt the agent is still blocked on.

@@ -1,7 +1,21 @@
 import type pino from "pino";
 import type { SessionInboundMessage, SessionOutboundMessage } from "../../messages.js";
-import { isScheduleRunAwaitingAttention } from "@getpaseo/protocol/schedule/types";
+import {
+  isScheduleRunAwaitingAttention,
+  type ScheduleRun,
+} from "@getpaseo/protocol/schedule/types";
 import type { ScheduleService } from "../../schedule/service.js";
+
+/** The newest run by start time, without its output, so the list stays small. */
+function newestRunWithoutOutput(runs: ScheduleRun[]): Omit<ScheduleRun, "output"> | null {
+  let newest: ScheduleRun | null = null;
+  for (const run of runs) {
+    if (!newest || run.startedAt > newest.startedAt) newest = run;
+  }
+  if (!newest) return null;
+  const { output: _output, ...run } = newest;
+  return run;
+}
 
 export interface ScheduleSessionHost {
   emit(msg: SessionOutboundMessage): void;
@@ -31,7 +45,11 @@ export class ScheduleSession {
     { type: "schedule/list/response" }
   >["payload"]["schedules"][number] {
     const { runs, ...summary } = schedule;
-    return { ...summary, attentionRuns: runs.filter(isScheduleRunAwaitingAttention) };
+    return {
+      ...summary,
+      attentionRuns: runs.filter(isScheduleRunAwaitingAttention),
+      lastRun: newestRunWithoutOutput(runs),
+    };
   }
 
   private emitScheduleRpcError(
@@ -77,6 +95,7 @@ export class ScheduleSession {
       const schedule = await this.scheduleService.create({
         prompt: request.prompt,
         name: request.name,
+        description: request.description,
         cadence: request.cadence,
         target,
         maxRuns: request.maxRuns,
@@ -229,6 +248,7 @@ export class ScheduleSession {
       const schedule = await this.scheduleService.update({
         id: request.scheduleId,
         ...(request.name !== undefined ? { name: request.name } : {}),
+        ...(request.description !== undefined ? { description: request.description } : {}),
         ...(request.prompt !== undefined ? { prompt: request.prompt } : {}),
         ...(request.cadence !== undefined ? { cadence: request.cadence } : {}),
         ...(request.newAgentConfig !== undefined ? { newAgentConfig: request.newAgentConfig } : {}),

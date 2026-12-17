@@ -1,6 +1,10 @@
 import type { ScheduleSummary } from "@getpaseo/protocol/schedule/types";
 import type { TFunction } from "i18next";
-import { describeScheduleCwd } from "@/schedules/schedule-project-targets";
+import {
+  placeScheduleFolder,
+  UNKNOWN_PROJECT_PLACEMENT,
+  type ScheduleProjectPlacement,
+} from "@/schedules/schedule-project-targets";
 
 // Derived from existing fields only — no new protocol state. "active"/"paused"
 // mirror the stored status; the rest are computed truths the daemon does not
@@ -10,21 +14,19 @@ export type ScheduleDerivedState = "active" | "paused" | "expired" | "finished" 
 export type ScheduleBucket = "runnable" | "ended";
 
 export interface ScheduleTargetAgent {
-  title: string | null;
   provider: string | null;
-}
-
-export interface ScheduleTargetResolution {
-  /** The target line: agent title, project name, or the shortened cwd. */
-  label: string;
-  /** Provider glyph for the row, when known. */
-  provider: string | null;
+  cwd: string | null;
+  /** The project the daemon placed the agent in, when it did. */
+  projectName: string | null;
 }
 
 export interface ResolvedSchedule {
   state: ScheduleDerivedState;
   bucket: ScheduleBucket;
-  target: ScheduleTargetResolution;
+  /** Provider glyph for the row, when known. */
+  provider: string | null;
+  /** The project group the row lists under; a heartbeat follows its agent. */
+  project: ScheduleProjectPlacement;
 }
 
 export interface ResolveScheduleInput {
@@ -64,22 +66,27 @@ function isAgentTargetGone(input: ResolveScheduleInput): boolean {
   return !agentsByKey.has(agentKey(serverId, schedule.target.agentId));
 }
 
-function resolveTarget(input: ResolveScheduleInput): ScheduleTargetResolution {
-  const { schedule, serverId, agentsByKey, projectNameByCwd } = input;
+function resolveProvider(input: ResolveScheduleInput): string | null {
+  const { schedule, serverId, agentsByKey } = input;
   if (schedule.target.type === "agent") {
-    const agent = agentsByKey.get(agentKey(serverId, schedule.target.agentId));
-    if (agent) {
-      return {
-        label: agent.title?.trim() || input.t("schedules.untitledAgent"),
-        provider: agent.provider,
-      };
-    }
-    return { label: input.t("schedules.agentUnavailable"), provider: null };
+    return agentsByKey.get(agentKey(serverId, schedule.target.agentId))?.provider ?? null;
   }
-  return {
-    label: describeScheduleCwd({ serverId, cwd: schedule.target.config.cwd, projectNameByCwd }),
-    provider: schedule.target.config.provider,
-  };
+  return schedule.target.config.provider;
+}
+
+function resolveProject(input: ResolveScheduleInput): ScheduleProjectPlacement {
+  const { schedule, serverId, agentsByKey, projectNameByCwd } = input;
+  if (schedule.target.type === "new-agent") {
+    return placeScheduleFolder({ serverId, cwd: schedule.target.config.cwd, projectNameByCwd });
+  }
+  const agent = agentsByKey.get(agentKey(serverId, schedule.target.agentId));
+  if (agent?.projectName) {
+    return { name: agent.projectName, path: null, isProjectRoot: true };
+  }
+  if (agent?.cwd) {
+    return placeScheduleFolder({ serverId, cwd: agent.cwd, projectNameByCwd });
+  }
+  return UNKNOWN_PROJECT_PLACEMENT;
 }
 
 // One badge, one truth. Order matters: expiry and a missing target are more
@@ -101,8 +108,9 @@ function deriveState(input: ResolveScheduleInput): ScheduleDerivedState {
   return "active";
 }
 
+// A heartbeat whose agent is gone stays with the runnable ones, badged, until you delete it.
 export function scheduleBucket(state: ScheduleDerivedState): ScheduleBucket {
-  return state === "active" || state === "paused" ? "runnable" : "ended";
+  return state === "expired" || state === "finished" ? "ended" : "runnable";
 }
 
 export function resolveSchedule(input: ResolveScheduleInput): ResolvedSchedule {
@@ -110,6 +118,7 @@ export function resolveSchedule(input: ResolveScheduleInput): ResolvedSchedule {
   return {
     state,
     bucket: scheduleBucket(state),
-    target: resolveTarget(input),
+    provider: resolveProvider(input),
+    project: resolveProject(input),
   };
 }
