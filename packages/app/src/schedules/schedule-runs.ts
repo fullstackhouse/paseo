@@ -59,3 +59,34 @@ export function describeScheduleRuns(runs: readonly ScheduleRun[], now: Date): S
     .sort((left, right) => right.startedAt.localeCompare(left.startedAt))
     .map((run) => describeScheduleRun(run, now));
 }
+
+export type ScheduleRunsSheetView =
+  | { kind: "run"; run: ScheduleRunView }
+  | { kind: "error" }
+  | { kind: "loading" }
+  | { kind: "empty" }
+  | { kind: "list"; runs: ScheduleRunView[] };
+
+/**
+ * What the runs sheet shows. A sheet opened on a run that its cached runs don't have yet (a run
+ * that just failed) waits for the fetch made after it opened, instead of showing the list and then
+ * jumping to the run; a run that fetch doesn't have either is gone, so the list shows.
+ */
+export function resolveScheduleRunsSheetView(input: {
+  /** Null until the runs first load. */
+  runs: ScheduleRunView[] | null;
+  selectedRunId: string | null;
+  /** The run the sheet opened on, until the runs are fetched after it opened. */
+  awaitingRunId: string | null;
+  isError: boolean;
+}): ScheduleRunsSheetView {
+  const { runs, selectedRunId } = input;
+  const run = selectedRunId ? runs?.find((candidate) => candidate.id === selectedRunId) : null;
+  if (run) return { kind: "run", run };
+  if (input.isError) return { kind: "error" };
+  if (!runs || (selectedRunId !== null && selectedRunId === input.awaitingRunId)) {
+    return { kind: "loading" };
+  }
+  if (runs.length === 0) return { kind: "empty" };
+  return { kind: "list", runs };
+}
