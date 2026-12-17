@@ -4,13 +4,14 @@ import CircleX from "lucide-react-native/icons/circle-x";
 import { useCallback, type ReactElement } from "react";
 import { Text, View, type PressableStateCallbackType } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
+import { bySizing, mapLayout, TOUCH_TARGET } from "@/components/ui/control-geometry";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { StatusBadge, type StatusBadgeVariant } from "@/components/ui/status-badge";
 import { isNative } from "@/constants/platform";
 import { useRelativeTimeLabel, useTimeAgo } from "@/hooks/use-time-ago";
 import type { ScheduleDerivedState } from "@/schedules/schedule-derivation";
 import type { ScheduleLastRun, ScheduleLastRunTarget } from "@/schedules/schedule-list-model";
-import { ICON_SIZE, type Theme } from "@/styles/theme";
+import { FONT_SIZE, ICON_SIZE, type Theme } from "@/styles/theme";
 import { describeNextRun, type ScheduleWhenLabel } from "@/utils/schedule-format";
 
 const ThemedArrowUpRight = withUnistyles(ArrowUpRight);
@@ -20,6 +21,16 @@ const ThemedCircleX = withUnistyles(CircleX);
 const successColorMapping = (theme: Theme) => ({ color: theme.colors.statusSuccess });
 const dangerColorMapping = (theme: Theme) => ({ color: theme.colors.statusDanger });
 const warningColorMapping = (theme: Theme) => ({ color: theme.colors.statusWarning });
+
+/**
+ * How far the Last run's hit area overhangs its content, so on touch it is at least 44pt tall
+ * however short its text renders, without moving the content or making the row taller. A near
+ * miss opens the run, not the editor.
+ */
+const LAST_RUN_HIT_OVERHANG = bySizing({
+  touch: (TOUCH_TARGET - FONT_SIZE.sm) / 2,
+  pointer: 0,
+});
 
 const needsYouArrow = <ThemedArrowUpRight size={ICON_SIZE.xs} uniProps={warningColorMapping} />;
 
@@ -231,6 +242,8 @@ const styles = StyleSheet.create((theme) => ({
   pressable: {
     alignSelf: "flex-start",
     borderRadius: theme.borderRadius.base,
+    paddingVertical: LAST_RUN_HIT_OVERHANG,
+    marginVertical: mapLayout(LAST_RUN_HIT_OVERHANG, (overhang) => -overhang),
   },
   pressablePressed: {
     opacity: theme.opacity[50],
