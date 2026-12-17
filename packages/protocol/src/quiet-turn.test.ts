@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   findQuietTurns,
   isLatestTurnQuiet,
+  markInterimAgentFinish,
   NO_UPDATE_REPLY,
   withoutNoUpdates,
   type QuietTurnItem,
@@ -12,6 +13,8 @@ const human: QuietTurnItem = { type: "user_message", text: "Fix it" };
 const reminder: QuietTurnItem = { type: "user_message", text: "[asks] …", automated: true };
 const prUpdate: QuietTurnItem = { type: "tool_call", name: "change_request_update" };
 const taskDone: QuietTurnItem = { type: "tool_call", name: "task_notification" };
+const childFinished: QuietTurnItem = { type: "tool_call", name: "agent_finished" };
+const childStillWorking = markInterimAgentFinish(childFinished);
 const shell: QuietTurnItem = { type: "tool_call", name: "Bash" };
 const say = (text: string, messageId?: string): QuietTurnItem => ({
   type: "assistant_message",
@@ -31,6 +34,7 @@ describe("quiet turns", () => {
     ["an automated plugin message", reminder],
     ["a change request update", prUpdate],
     ["a background task notification", taskDone],
+    ["a child agent's interim finish", childStillWorking],
   ])("folds a no-update reply to %s, live and replayed", (_name, trigger) => {
     const rows = turns([human, say("Done.")], [trigger, shell, quiet]);
 
@@ -67,6 +71,11 @@ describe("quiet turns", () => {
       [prUpdate, { type: "tool_call", name: "agent_message", agentMessage: {} }, quiet],
     ],
     ["a heartbeat", [{ type: "tool_call", name: "heartbeat" }, quiet]],
+    ["a child agent's final finish", [childFinished, quiet]],
+    [
+      "a child agent's final finish after an interim one",
+      [childStillWorking, childFinished, quiet],
+    ],
     ["no prompt row, as after a permission answer", [shell, quiet]],
     ["an ask created", [prUpdate, { type: "tool_call", name: "mcp__asks__ask_create" }, quiet]],
     ["an ask updated", [prUpdate, { type: "tool_call", name: "asks.ask_update" }, quiet]],

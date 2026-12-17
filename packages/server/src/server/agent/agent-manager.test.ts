@@ -4,6 +4,7 @@ import {
   prepareAgentMessage,
   formatAgentMessage,
   formatSystemNotificationPrompt,
+  projectAgentMessages,
 } from "./agent-messages/index.js";
 import { afterEach, beforeEach, describe, expect, test, vi, onTestFinished } from "vitest";
 import { spawn } from "node:child_process";
@@ -12112,6 +12113,37 @@ test("a quiet turn announces nothing and keeps the previous answer as the last m
   expect(attentionEvents).toEqual(["finished"]);
   expect(manager.getAgent(agentId)?.attention).toEqual({ requiresAttention: false });
   expect(await manager.getLastAssistantMessage(agentId)).toBe("The build passes.");
+});
+
+function childFinished(interim: boolean): AgentTimelineItem {
+  const [row] = projectAgentMessages({
+    type: "user_message",
+    text: formatAgentMessage({
+      id: `notice-${interim ? "interim" : "final"}`,
+      source: {
+        kind: "agent-notification",
+        agentId: "child",
+        event: "finished",
+        ...(interim ? { interim: true as const } : {}),
+      },
+      text: "Agent child finished.",
+    }),
+  });
+  return row!;
+}
+
+test("a no-update reply to a child's interim finish announces nothing; one to its final finish does", async () => {
+  const { manager, agentId, attentionEvents, wake } = await startAgentForQuietTurns();
+  await wake([taskNotification, { type: "assistant_message", text: "Two children started." }]);
+  await manager.clearAgentAttention(agentId);
+  expect(attentionEvents).toEqual(["finished"]);
+
+  await wake([childFinished(true), noUpdate]);
+  expect(attentionEvents).toEqual(["finished"]);
+  expect(await manager.getLastAssistantMessage(agentId)).toBe("Two children started.");
+
+  await wake([childFinished(false), noUpdate]);
+  expect(attentionEvents).toEqual(["finished", "finished"]);
 });
 
 test("a quiet turn leaves an unread answer unread without announcing it again", async () => {

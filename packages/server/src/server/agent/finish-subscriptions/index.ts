@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { Logger } from "pino";
 import type { WaitForFinishResult } from "@getpaseo/client/internal/daemon-client";
 import type { FinishObservationResult } from "./internal/observation-buffer.js";
-import type { AgentMessageDelivery } from "../agent-messages/index.js";
+import type { AgentMessageDelivery, AgentPromptSource } from "../agent-messages/index.js";
 import { getParentAddressFromLabels } from "@getpaseo/protocol/agent-labels";
 import {
   formatFinishNotificationBody,
@@ -335,6 +335,21 @@ export function createFinishSubscriptions(deps: Dependencies): FinishSubscriptio
     if (permissionId) return `${record.id}:permission:${permissionId}`;
     return notice.pendingWork ? undefined : `${record.id}:final`;
   }
+  function noticeSource(
+    record: FinishSubscription,
+    notice: Notice,
+    title: string,
+  ): AgentPromptSource {
+    return {
+      kind: "agent-notification",
+      agentId: record.childAgentId,
+      serverId: record.serverId ?? deps.serverId,
+      title,
+      event: finishNotificationEvents[notice.reason],
+      // FSH: another notice follows, so a no-update reply to this one may fold.
+      ...(notice.reason === "finished" && notice.pendingWork?.length ? { interim: true } : {}),
+    };
+  }
   async function deliver(
     record: FinishSubscription,
     notice: Notice,
@@ -365,13 +380,7 @@ export function createFinishSubscriptions(deps: Dependencies): FinishSubscriptio
           pendingWork: notice.pendingWork,
           followLimit: notice.followLimit,
         }),
-        source: {
-          kind: "agent-notification",
-          agentId: record.childAgentId,
-          serverId: record.serverId ?? deps.serverId,
-          title,
-          event: finishNotificationEvents[reason],
-        },
+        source: noticeSource(record, notice, title),
         // A finish report steers when the provider supports it and queues until turn end otherwise.
         activeTurnBehavior: "steer",
         unarchive: false,

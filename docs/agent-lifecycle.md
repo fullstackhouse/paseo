@@ -590,8 +590,11 @@ The turn sends no notification.
 the app use it. It reads nothing but the timeline, because a restarted daemon rebuilds chats from
 provider history, which has no turn IDs, origins or flags of ours.
 
-- **Automated** means a change-request update, a background task notification, or a plugin message
-  sent with `automated: true` (`features.quietTurns`). `origin` can't tell: paseo-asks sends both
+- **Automated** means a change-request update, a background task notification, a plugin message
+  sent with `automated: true` (`features.quietTurns`), or a child agent's interim finish: one that
+  left it with background work, so another notice follows. The finish notice carries `interim` on
+  its marker and `metadata.interimFinish` on its row. A child's final finish, and any message a
+  child writes, still needs a real answer. `origin` can't tell: paseo-asks sends both
   your button clicks and its own reminders. The daemon accepts the flag only from a plugin session,
   and keeps it in the `plugin-message` envelope so it survives a restart. Never set it on something
   a person did.

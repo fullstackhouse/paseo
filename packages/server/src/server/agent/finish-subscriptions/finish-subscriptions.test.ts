@@ -639,7 +639,7 @@ describe("a child that ends its turn with work pending", () => {
     expect(state.delivery.prompts[0]).toContain("It still has background work that will wake it.");
     expect(state.delivery.prompts[0]).toContain(STILL_WORKING);
     expect(parseAgentMessage(state.delivery.enqueued[0]!)).toMatchObject({
-      source: { kind: "agent-notification", event: "finished" },
+      source: { kind: "agent-notification", event: "finished", interim: true },
     });
     expect(await state.store.list()).toEqual([
       expect.objectContaining({ followingSince: expect.any(String) }),
@@ -651,9 +651,9 @@ describe("a child that ends its turn with work pending", () => {
     expect(state.delivery.prompts[1]).toContain("Agent child (Child) finished.");
     expect(state.delivery.prompts[1]).toContain("FINAL: done");
     expect(state.delivery.prompts[1]).not.toContain(STILL_WORKING);
-    expect(parseAgentMessage(state.delivery.enqueued[1]!)).toMatchObject({
-      source: { kind: "agent-notification", event: "finished" },
-    });
+    const final = parseAgentMessage(state.delivery.enqueued[1]!);
+    expect(final).toMatchObject({ source: { kind: "agent-notification", event: "finished" } });
+    expect(final?.source).not.toHaveProperty("interim");
     state.delivery.acknowledgments[1]!.resolve("steered");
     await expect.poll(async () => (await state.store.list()).length).toBe(0);
     // A turn a person starts after the child settled has no observer left to report it.
