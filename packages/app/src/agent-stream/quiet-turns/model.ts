@@ -33,6 +33,7 @@ function quietTurnItem(item: StreamItem): QuietTurnItem {
         type: "tool_call",
         name: item.payload.data.name,
         agentMessage: item.payload.data.agentMessage,
+        metadata: item.payload.data.metadata,
       };
     case "notification":
       return { type: item.sourceType, level: item.level };

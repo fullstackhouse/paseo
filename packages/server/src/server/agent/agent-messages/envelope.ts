@@ -1,6 +1,6 @@
 import { renderPromptAttachmentAsText } from "../prompt-attachments.js";
 import { createHash, randomUUID } from "node:crypto";
-import { NO_UPDATE_INSTRUCTION } from "@getpaseo/protocol/quiet-turn";
+import { markInterimAgentFinish, NO_UPDATE_INSTRUCTION } from "@getpaseo/protocol/quiet-turn";
 import { z } from "zod";
 import type {
   AgentPromptContentBlock,
@@ -30,6 +30,8 @@ const agentNotificationSourceSchema = z.object({
   serverId: z.string().min(1).optional(),
   title: z.string().min(1).optional(),
   event: z.enum(["finished", "errored", "permission-required", "closed"]),
+  // FSH: a finish that left the child with work that brings another notice. Automated, may fold.
+  interim: z.literal(true).optional(),
 });
 /** Senders a delivery names. A schedule fire is marked by the schedule module alone. */
 export const agentPromptSourceSchema = z.discriminatedUnion("kind", [
@@ -121,7 +123,10 @@ function markerAttributes(message: AgentMessage): Array<[string, string]> {
     if (source.serverId) attributes.push(["source-server-id", source.serverId]);
     if (source.title) attributes.push(["source-agent-title", source.title]);
   }
-  if (source?.kind === "agent-notification") attributes.push(["event", source.event]);
+  if (source?.kind === "agent-notification") {
+    attributes.push(["event", source.event]);
+    if (source.interim) attributes.push(["interim", "true"]);
+  }
   if (source?.kind === "change-request-update") attributes.push(["source-url", source.url]);
   attributes.push(["length", String(message.text.length)]);
   return attributes;
@@ -131,7 +136,11 @@ function markerAttributes(message: AgentMessage): Array<[string, string]> {
 const AUTOMATED_SUFFIX = `\n\n${NO_UPDATE_INSTRUCTION}`;
 
 function isAutomatedSource(source: MarkedSource | null): boolean {
-  return source?.kind === "change-request-update" || source?.kind === "plugin-message";
+  return (
+    source?.kind === "change-request-update" ||
+    source?.kind === "plugin-message" ||
+    (source?.kind === "agent-notification" && source.interim === true)
+  );
 }
 
 export function formatAgentMessage(message: AgentMessage): string {
@@ -170,6 +179,7 @@ function toMessage(attributes: Map<string, string>, text: string): AgentMessage 
     title: attributes.get("source-agent-title"),
     url: attributes.get("source-url"),
     pluginId: attributes.get("source-plugin-id"),
+    ...(attributes.get("interim") === "true" ? { interim: true } : {}),
   });
   if (!source.success) return null;
   // FSH: automated messages carry the no-news instruction for the agent; the row leaves it out.
@@ -391,8 +401,8 @@ function projectAgentMessage(
         error: null,
         detail: { type: "plain_text", label: source.url, text: message.text },
       };
-    case "agent-notification":
-      return {
+    case "agent-notification": {
+      const row: AgentTimelineItem = {
         type: "tool_call",
         callId: `${AGENT_MESSAGE_CALL}${message.id}`,
         name: NOTIFICATION_TOOL_NAMES[source.event],
@@ -405,6 +415,8 @@ function projectAgentMessage(
           icon: "bot",
         },
       };
+      return source.interim ? markInterimAgentFinish(row) : row;
+    }
     case "agent-message":
       return {
         type: "tool_call",

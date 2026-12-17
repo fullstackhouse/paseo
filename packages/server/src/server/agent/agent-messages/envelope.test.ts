@@ -1,5 +1,10 @@
 import { createHash } from "node:crypto";
 import { AgentTimelineItemPayloadSchema } from "@getpaseo/protocol/messages";
+import {
+  isLatestTurnQuiet,
+  NO_UPDATE_INSTRUCTION,
+  NO_UPDATE_REPLY,
+} from "@getpaseo/protocol/quiet-turn";
 import { isTimelineTurnTrigger } from "@getpaseo/protocol/timeline-turn";
 import { buildToolCallDisplayModel } from "@getpaseo/protocol/tool-call-display";
 import { describe, expect, test } from "vitest";
@@ -442,4 +447,43 @@ describe("automated messages (FSH)", () => {
       },
     ]);
   });
+
+  test("an interim finish tells the agent too, and its row is marked so a no-update reply folds", () => {
+    const source = {
+      kind: "agent-notification" as const,
+      agentId: "child",
+      title: "Child",
+      event: "finished" as const,
+      interim: true as const,
+    };
+    const text = "Agent child (Child) finished.\n\nIt still has background work that will wake it.";
+    const encoded = formatAgentMessage({ id: "notice", source, text });
+    expect(encoded).toContain(NO_UPDATE_INSTRUCTION);
+    expect(encoded).toContain('interim="true"');
+    // Claude history replay trims each user prompt before Paseo projects it.
+    for (const replayed of [encoded, encoded.trim()]) {
+      expect(parseAgentMessage(replayed)).toEqual({ id: "notice", source, text });
+      const [row] = project(replayed);
+      expect(row).toMatchObject({ name: "agent_finished", metadata: { interimFinish: true } });
+      expect(AgentTimelineItemPayloadSchema.parse(row)).toEqual(row);
+      expect(isLatestTurnQuiet([{ item: row! }, { item: say(NO_UPDATE_REPLY) }])).toBe(true);
+    }
+  });
+
+  test("a final finish stays a message the agent must answer", () => {
+    const source = {
+      kind: "agent-notification" as const,
+      agentId: "child",
+      event: "finished" as const,
+    };
+    const encoded = formatAgentMessage({ id: "notice", source, text: "Agent child finished." });
+    expect(encoded).not.toContain(NO_UPDATE_INSTRUCTION);
+    const [row] = project(encoded);
+    expect(row).not.toHaveProperty("metadata");
+    expect(isLatestTurnQuiet([{ item: row! }, { item: say(NO_UPDATE_REPLY) }])).toBe(false);
+  });
 });
+
+function say(text: string): AgentTimelineItem {
+  return { type: "assistant_message", text };
+}

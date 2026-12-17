@@ -29,6 +29,20 @@ export function isSubagentTaskNotification(item: {
   return item.name === "task_notification" && item.metadata?.subagentTask === true;
 }
 
+/**
+ * A child agent's finish that left background work running, so another notice follows. Nobody wrote
+ * it, so a no-update reply to it folds like any automated message. Its final notice still doesn't.
+ */
+export function markInterimAgentFinish<Item extends { metadata?: Record<string, unknown> }>(
+  item: Item,
+): Item {
+  return { ...item, metadata: { ...item.metadata, interimFinish: true } };
+}
+
+function isInterimAgentFinish(item: QuietTurnItem): boolean {
+  return item.name === "agent_finished" && item.metadata?.interimFinish === true;
+}
+
 /** The parts of a timeline item the rule reads. Stored items and the app's rows both fit. */
 export interface QuietTurnItem {
   type: string;
@@ -39,6 +53,7 @@ export interface QuietTurnItem {
   /** tool_call */
   name?: string;
   agentMessage?: unknown;
+  metadata?: Record<string, unknown>;
   /** notification */
   level?: string;
 }
@@ -63,7 +78,9 @@ function isAutomatedTrigger(item: QuietTurnItem): boolean {
   if (item.type === "user_message") return item.automated === true;
   return (
     item.type === "tool_call" &&
-    (item.name === "change_request_update" || item.name === "task_notification")
+    (item.name === "change_request_update" ||
+      item.name === "task_notification" ||
+      isInterimAgentFinish(item))
   );
 }
 
@@ -74,9 +91,8 @@ function blocksQuiet(item: QuietTurnItem): boolean {
     case "notification":
       return item.level === "error";
     case "tool_call":
-      return (
-        ASK_CHANGE.test(item.name ?? "") || isTimelineTurnTrigger({ ...item, name: item.name })
-      );
+      if (ASK_CHANGE.test(item.name ?? "")) return true;
+      return isTimelineTurnTrigger({ ...item, name: item.name }) && !isInterimAgentFinish(item);
     case "user_message":
       return item.automated !== true;
     default:
