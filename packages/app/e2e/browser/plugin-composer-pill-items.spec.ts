@@ -196,6 +196,51 @@ function RevealResultsPill({ openPopover }) {
   );
 }
 
+// Each open waits the next delay before its "data" arrives, like a popover that loads on open.
+const LOADING_DELAYS_MS = [0, 150, 400];
+let loadingOpens = 0;
+
+function LoadingResultsPopover({ theme, close }) {
+  const [loaded, setLoaded] = React.useState(false);
+  React.useEffect(() => {
+    const delay = LOADING_DELAYS_MS[loadingOpens++ % LOADING_DELAYS_MS.length];
+    const timer = setTimeout(() => setLoaded(true), delay);
+    return () => clearTimeout(timer);
+  }, []);
+  if (!loaded) {
+    return <Text style={{ color: theme.colors.foreground, padding: 12 }}>Loading results…</Text>;
+  }
+  return (
+    <View style={{ flex: 1, minHeight: 0 }}>
+      <ScrollView testID="loading-popover-scroll" style={{ flex: 1 }}>
+        {Array.from({ length: 24 }, (_, index) => (
+          <View key={index} style={{ paddingHorizontal: 14, paddingVertical: 10 }}>
+            <Text style={{ color: theme.colors.foreground }}>{"Loaded item " + index}</Text>
+          </View>
+        ))}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close loading popover"
+          onPress={close}
+          style={{ padding: 14 }}
+        >
+          <Text style={{ color: theme.colors.foreground }}>Close loaded results</Text>
+        </Pressable>
+      </ScrollView>
+    </View>
+  );
+}
+
+function LoadingResultsPill({ openPopover }) {
+  return (
+    <ComposerPill
+      icon="Loader"
+      label="Loading results"
+      onPress={() => openPopover(LoadingResultsPopover)}
+    />
+  );
+}
+
 function FixedScrollPopover({ theme, close }) {
   const [expanded, setExpanded] = React.useState(false);
   const [height, setHeight] = React.useState(600);
@@ -344,6 +389,7 @@ export default function contribute(client) {
   const removeTall = client.addComposerPillItem({ id: "tall", title: "All decisions", Component: TallDecisionsPill });
   const removeReveal = client.addComposerPillItem({ id: "reveal", title: "Reveal results", Component: RevealResultsPill });
   const removeFixed = client.addComposerPillItem({ id: "fixed", title: "Fixed viewport", Component: FixedScrollPill });
+  const removeLoading = client.addComposerPillItem({ id: "loading", title: "Loading results", Component: LoadingResultsPill });
 
   const live = client.addComposerPill({
     id: "live-popover",
@@ -405,6 +451,7 @@ export default function contribute(client) {
     removeTall();
     removeReveal();
     removeFixed();
+    removeLoading();
     live.remove();
     dynamicMenu.remove();
   };
@@ -555,6 +602,30 @@ async function expectRevealedScrollerPreservesCompactState(page: Page, pluginId:
 
   await page.getByRole("button", { name: "Close reveal popover", exact: true }).click();
   await expect(scroll).toHaveCount(0);
+}
+
+async function expectCompactSheetGrowsWhenScrollerLoads(page: Page, pluginId: string) {
+  const pill = page.getByRole("button", { name: "Loading results", exact: true });
+  const sheetContent = page.getByTestId(`plugin-composer-pill-${pluginId}-loading-popover-content`);
+  const scroll = page.getByTestId("loading-popover-scroll");
+  // One open per delay in LOADING_DELAYS_MS: the scroller mounts during and after the sheet opens.
+  for (let open = 0; open < 3; open += 1) {
+    await pill.click();
+    await expect(scroll).toBeVisible();
+    await expectStill(sheetContent);
+    // The content keeps its full height inside a sheet stuck at the loading text's height, so
+    // check where the sheet sits: a stuck one shows only its top edge at the bottom of the screen.
+    const sheetBox = (await sheetContent.boundingBox())!;
+    expect(sheetBox.y).toBeLessThan(COMPACT.height * 0.4);
+    expect(sheetBox.y + sheetBox.height).toBeLessThanOrEqual(COMPACT.height + 1);
+    await scroll.evaluate((node) => {
+      node.scrollTop = node.scrollHeight;
+    });
+    const close = page.getByRole("button", { name: "Close loading popover", exact: true });
+    await expect(close).toBeInViewport();
+    await close.click();
+    await expect(scroll).toHaveCount(0);
+  }
 }
 
 async function expectCompactSheetHugsFixedScrollPopover(page: Page, pluginId: string) {
@@ -772,6 +843,11 @@ test("declarative addComposerPillItem + ComposerPill and imperative pill fixes w
     await test.step("compact raw-canvas sheet preserves plugin state when revealing a ScrollView via user action", async () => {
       await page.setViewportSize(COMPACT);
       await expectRevealedScrollerPreservesCompactState(page, PLUGIN_ID);
+    });
+
+    await test.step("compact raw-canvas sheet grows when a ScrollView mounts after loading", async () => {
+      await page.setViewportSize(COMPACT);
+      await expectCompactSheetGrowsWhenScrollerLoads(page, PLUGIN_ID);
     });
 
     await test.step("compact raw-canvas sheet hugs a fixed-height ScrollView without expanding to 80%", async () => {
