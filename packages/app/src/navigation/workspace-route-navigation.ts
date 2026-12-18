@@ -61,6 +61,12 @@ export function getFocusedWorkspaceSelection(): { serverId: string; workspaceId:
   return workspaceId ? { serverId: params.serverId, workspaceId } : null;
 }
 
+/** The root navigation state, or null before the container is ready. */
+export function getRootNavigationState(): unknown {
+  const navigation = rootNavigationRef?.current;
+  return navigation?.isReady() ? navigation.getRootState() : null;
+}
+
 interface MountedRouteStack {
   key: string;
   focusedRouteName: string | null;
