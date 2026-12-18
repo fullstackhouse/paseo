@@ -67,6 +67,13 @@ export function getRootNavigationState(): unknown {
   return navigation?.isReady() ? navigation.getRootState() : null;
 }
 
+/** Dispatches an action from the root navigation container. */
+export function dispatchRootNavigation(action: NavigationAction): void {
+  const navigation = rootNavigationRef?.current;
+  if (!navigation?.isReady()) throw new Error("Navigation is not ready");
+  navigation.dispatch(action);
+}
+
 interface MountedRouteStack {
   key: string;
   focusedRouteName: string | null;

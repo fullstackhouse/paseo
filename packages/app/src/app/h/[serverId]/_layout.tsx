@@ -47,11 +47,7 @@ function KnownHostRoute() {
       <Stack.Screen name="open-project" />
       <Stack.Screen name="settings" />
       <Stack.Screen name="plugin/[pluginId]/[surfaceId]" />
-      {/* One entry per plugin screen: opening one already in the stack returns to it (see openPluginScreenRoute). */}
-      <Stack.Screen
-        name="plugin/[pluginId]/[contributionKind]/[contributionId]"
-        dangerouslySingular
-      />
+      <Stack.Screen name="plugin/[pluginId]/[contributionKind]/[contributionId]" />
     </ThemedStack>
   );
 
