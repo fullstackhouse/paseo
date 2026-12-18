@@ -1246,6 +1246,12 @@ export const ar: TranslationResources = {
         jumpToFile: {
           title: "الانتقال إلى ملف",
         },
+        expandContext: {
+          all: "إظهار الأسطر المخفية ({{count}})",
+          up: "إظهار {{step}} أسطر أخرى (المخفية: {{count}})",
+          down: "إظهار {{step}} أسطر أخرى (المخفية: {{count}})",
+          more: "إظهار المزيد من الأسطر",
+        },
         binaryFile: "ملف ثنائي",
         image: {
           before: "قبل",

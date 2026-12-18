@@ -1262,6 +1262,12 @@ export const ptBR: TranslationResources = {
         jumpToFile: {
           title: "Ir para o arquivo",
         },
+        expandContext: {
+          all: "Mostrar {{count}} linhas ocultas",
+          up: "Mostrar mais {{step}} linhas ({{count}} ocultas)",
+          down: "Mostrar mais {{step}} linhas ({{count}} ocultas)",
+          more: "Mostrar mais linhas",
+        },
         binaryFile: "Arquivo binário",
         image: {
           before: "Antes",
