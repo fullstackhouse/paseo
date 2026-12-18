@@ -1175,6 +1175,12 @@ export const ru: TranslationResources = {
         jumpToFile: {
           title: "Перейти к файлу",
         },
+        expandContext: {
+          all: "Показать скрытые строки: {{count}}",
+          up: "Показать ещё {{step}} строк (скрыто: {{count}})",
+          down: "Показать ещё {{step}} строк (скрыто: {{count}})",
+          more: "Показать больше строк",
+        },
         binaryFile: "Бинарный файл",
         image: {
           before: "До",

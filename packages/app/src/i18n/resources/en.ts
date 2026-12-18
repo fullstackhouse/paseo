@@ -1169,6 +1169,12 @@ export const en = {
         jumpToFile: {
           title: "Jump to file",
         },
+        expandContext: {
+          all: "Show {{count}} hidden lines",
+          up: "Show {{step}} more lines ({{count}} hidden)",
+          down: "Show {{step}} more lines ({{count}} hidden)",
+          more: "Show more lines",
+        },
         binaryFile: "Binary file",
         image: {
           before: "Before",

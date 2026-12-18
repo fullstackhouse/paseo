@@ -29,6 +29,7 @@ import {
   diffMaterializationWindow,
   resolveVisibleFileSections,
 } from "./header-layout";
+import { expandableHunkAt } from "./hit-testing";
 import { hitTestDiffBodyPoint } from "./native-hit-testing";
 import { maxDiffScrollTop, retainDiffViewport } from "./viewport";
 import { HorizontalScroll } from "./horizontal-scroll.native";
@@ -363,6 +364,7 @@ export function DiffSurface(props: DiffSurfaceProps) {
             model={model}
             mode={props.mode}
             horizontalOffsets={horizontalOffsets}
+            onExpandHunk={props.onExpandHunk}
           />
         ))}
         <NativeReviewOverlays model={model} mode={props.mode} />
@@ -500,11 +502,13 @@ function NativeFileBody({
   model,
   mode,
   horizontalOffsets,
+  onExpandHunk,
 }: {
   file: DiffFileSection;
   model: DiffDocumentModel;
   mode: DiffSurfaceProps["mode"];
   horizontalOffsets: SharedValue<DiffHorizontalOffsets>;
+  onExpandHunk: DiffSurfaceProps["onExpandHunk"];
 }) {
   const touchRef = useRef<{ x: number; y: number; startedAt: number; moved: boolean } | null>(null);
   const reviewActions = mode.kind === "working" ? mode.reviewActions : undefined;
@@ -529,7 +533,7 @@ function NativeFileBody({
     (event: GestureResponderEvent) => {
       const touch = touchRef.current;
       touchRef.current = null;
-      if (!touch || touch.moved || Date.now() - touch.startedAt > 500 || !reviewActions) return;
+      if (!touch || touch.moved || Date.now() - touch.startedAt > 500) return;
       const hit = hitTestDiffBodyPoint({
         model,
         file,
@@ -537,9 +541,16 @@ function NativeFileBody({
         locationY: event.nativeEvent.locationY,
         horizontalOffset: horizontalOffsetForPath(horizontalOffsets.value, file.path),
       });
-      if (hit?.kind === "cell" && hit.target) reviewActions.onStartComment(hit.target);
+      const expandable = expandableHunkAt(model, hit);
+      if (expandable && onExpandHunk) {
+        onExpandHunk(expandable.path, expandable.hunkIndex);
+        return;
+      }
+      if (reviewActions && hit?.kind === "cell" && hit.target) {
+        reviewActions.onStartComment(hit.target);
+      }
     },
-    [file, horizontalOffsets, model, reviewActions],
+    [file, horizontalOffsets, model, onExpandHunk, reviewActions],
   );
   return (
     <View

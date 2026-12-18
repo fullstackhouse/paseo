@@ -103,6 +103,7 @@ import { openForgeUrl } from "@/git/open-forge-url";
 import { openWorkspacePullRequest } from "@/workspace-tabs/open-supporting-view";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import type { PullRequestOpenLocation } from "@/hooks/use-settings";
+import { decodeUtf8 } from "@/utils/decode-utf8";
 
 export type { GitActionId, GitAction, GitActions } from "@/git/policy";
 
@@ -215,6 +216,9 @@ const noopStateChange = () => {};
 const ThemedChevronDown = withUnistyles(ChevronDown);
 const ThemedMoreHorizontal = withUnistyles(MoreHorizontal);
 const ThemedExternalLink = withUnistyles(ExternalLink);
+/** Files beyond this keep their hidden context; reading them would stall the diff. */
+const MAX_CONTEXT_SOURCE_BYTES = 2 * 1024 * 1024;
+
 const DIFF_OPTIONS_WHITESPACE_ICON = (
   <ThemedPilcrow size={14} uniProps={foregroundMutedIconColorMapping} />
 );
@@ -1657,6 +1661,20 @@ function useChangesWorkingMode({
     [client, t, toast, worktreeScope],
   );
   const onRevertPath = useDiscardChangesAction({ serverId, cwd, diffMode });
+  const loadFileContent = useCallback(
+    async (path: string) => {
+      if (!client) throw new Error("Host is not connected.");
+      const resolved = resolveWorktreeDiffFilePaths({ diffPath: path, ...worktreeScope });
+      const file = await client.readFile(
+        worktreeScope.fileRoot,
+        resolved.repoRelativePath,
+        undefined,
+        MAX_CONTEXT_SOURCE_BYTES,
+      );
+      return decodeUtf8(file.bytes);
+    },
+    [client, worktreeScope],
+  );
   return useMemo(
     () => ({
       kind: "working" as const,
@@ -1677,6 +1695,7 @@ function useChangesWorkingMode({
       onDownload: changesFileActions.download,
       onDuplicate: fsEntryDuplicateEnabled ? handleDuplicatePath : undefined,
       onRevert: onRevertPath,
+      loadFileContent,
     }),
     [
       reviewActions,
@@ -1694,6 +1713,7 @@ function useChangesWorkingMode({
       handleDuplicatePath,
       fsEntryDuplicateEnabled,
       onRevertPath,
+      loadFileContent,
     ],
   );
 }
