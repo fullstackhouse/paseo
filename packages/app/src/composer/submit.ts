@@ -5,6 +5,16 @@ import { i18n } from "@/i18n/i18next";
 
 export type AgentInputSubmitResult = "noop" | "queued" | "submitted" | "failed";
 
+/** A failed send's text, ahead of what reached the draft while it was in flight. */
+export function restoreFailedText(failed: string, current: string): string {
+  return [failed.trim(), current].filter((part) => part.trim()).join("\n\n");
+}
+
+/** A failed send's attachments, ahead of the draft's current ones, each once. */
+export function restoreFailedAttachments<T>(failed: readonly T[], current: readonly T[]): T[] {
+  return [...failed, ...current.filter((attachment) => !failed.includes(attachment))];
+}
+
 function collectManagedAttachmentIds(attachments: readonly unknown[]): string[] {
   const ids: string[] = [];
   for (const attachment of attachments) {
@@ -52,13 +62,13 @@ export interface AgentInputSubmitActionInput<TAttachment> {
   queueMessage: (input: { message: string; attachments: TAttachment[] }) => Promise<void>;
   submitMessage: (input: { message: string; attachments: TAttachment[] }) => Promise<void>;
   clearDraft: (lifecycle: "sent" | "abandoned") => void;
-  /** The text the composer holds now; a failed send is put back in front of it. */
-  getUserInput: () => string;
   setUserInput: (text: string) => void;
-  /** An updater must merge with the draft's current list, which a render snapshot can miss. */
-  setAttachments: (
-    attachments: TAttachment[] | ((current: TAttachment[]) => TAttachment[]),
-  ) => void;
+  setAttachments: (attachments: TAttachment[]) => void;
+  /**
+   * Puts a failed send back in the draft, ahead of what reached it while the send was in flight.
+   * The draft owns it, so it also works after the composer that sent has unmounted.
+   */
+  restoreFailedSend: (message: string, attachments: TAttachment[]) => void;
   getDraftRevision: () => number;
   setSendError: (message: string | null) => void;
   setIsProcessing: (isProcessing: boolean) => void;
@@ -118,12 +128,7 @@ export async function submitAgentInput<TAttachment>(
       if (shouldClearOnSubmit) {
         // Always put the failed message back. Anything that reached the draft while it was
         // in flight (a follow-up, an Android keyboard echo after the clear) stays after it.
-        const typed = input.getUserInput();
-        input.setUserInput(typed.trim() ? `${trimmedMessage}\n\n${typed}` : trimmedMessage);
-        input.setAttachments((current) => [
-          ...attachments,
-          ...current.filter((attachment) => !attachments.includes(attachment)),
-        ]);
+        input.restoreFailedSend(trimmedMessage, attachments);
       }
       input.setSendError(describeSendError(error, input.failedToSendMessage));
       input.setIsProcessing(false);

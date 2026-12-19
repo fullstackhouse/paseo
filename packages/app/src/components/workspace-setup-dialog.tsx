@@ -463,6 +463,7 @@ export function WorkspaceSetupDialog() {
             blurOnSubmit={true}
             textSource={chatDraft.textSource}
             onChangeText={chatDraft.editText}
+            restoreFailedSend={chatDraft.restoreFailedSend}
             textReplacement={chatDraft.textReplacement}
             attachments={chatDraft.attachments}
             onChangeAttachments={chatDraft.setAttachments}
