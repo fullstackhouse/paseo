@@ -73,7 +73,6 @@ import { WorkspaceArchiveUndoShortcutHost } from "@/workspace/archive-undo";
 import { WorkspaceExplorerOpenGesture } from "@/mobile-panels/explorer-open-gesture";
 import { WorkspaceSwitchDeck } from "@/mobile-panels/switch-cover";
 import { ProviderSettingsHost } from "@/components/provider-settings-host";
-import { WorkspaceSetupDialog } from "@/components/workspace-setup-dialog";
 import { WorkspaceShortcutTargetsSubscriber } from "@/components/workspace-shortcut-targets-subscriber";
 import { FloatingPanelPortalHost } from "@/components/ui/floating-panel-portal";
 import { HostChooserModal, useHostChooser } from "@/hosts/host-chooser";
@@ -584,7 +583,6 @@ function AppContainer({ children, chromeEnabled: chromeEnabledOverride }: AppCon
         <PluginExecutionApprovalSheet />
         <McpServerApprovalPrompts />
         <ProviderSettingsHost />
-        <WorkspaceSetupDialog />
         <KeyboardShortcutsDialog />
         <AppDiagnosticHost />
         <ChangelogHost />

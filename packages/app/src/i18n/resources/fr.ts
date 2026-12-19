@@ -2222,15 +2222,9 @@ export const fr: TranslationResources = {
     dialogFilterName: "Images",
   },
   workspaceSetup: {
-    title: "Créer un espace de travail",
     errors: {
-      failedCreateWorktree: "Impossible de créer le worktree",
-      failedOpenProject: "Impossible d’ouvrir le projet",
       selectModel: "Sélectionnez un modèle",
       hostDisconnected: "L’hôte n’est pas connecté",
-      pendingRequired: "Aucune configuration d’espace de travail en attente",
-      composerStateRequired:
-        "L’état de la zone de saisie de configuration de l’espace de travail est requis",
     },
   },
   onboarding: {

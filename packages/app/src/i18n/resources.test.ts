@@ -743,15 +743,8 @@ describe("translation resources", () => {
     expect(en.branchSwitcher.stashAndSwitch).toBe("Stash & Switch");
     expect(en.branchSwitcher.failedToStash).toBe("Failed to stash changes");
     expect(en.branchSwitcher.failedToSwitch).toBe("Failed to switch branch");
-    expect(en.workspaceSetup.errors.failedCreateWorktree).toBe("Failed to create worktree");
-    expect(en.workspaceSetup.errors.failedOpenProject).toBe("Failed to open project");
     expect(en.workspaceSetup.errors.selectModel).toBe("Select a model");
     expect(en.workspaceSetup.errors.hostDisconnected).toBe("Host is not connected");
-    expect(en.workspaceSetup.errors.pendingRequired).toBe("No workspace setup is pending");
-    expect(en.workspaceSetup.errors.composerStateRequired).toBe(
-      "Workspace setup composer state is required",
-    );
-    expect(en.workspaceSetup.title).toBe("Create workspace");
     expect(en.workspace.git.pr.errors.statusLoadFailed).toBe("Unable to load pull request status");
     expect(en.workspace.git.pr.errors.activityLoadFailed).toBe(
       "Unable to load pull request activity",
