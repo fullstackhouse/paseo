@@ -1607,8 +1607,6 @@ function ComposerContentImpl({
     | null
   >(null);
   const onSubmitMessageRef = useRef(onSubmitMessage);
-  const attachmentsRef = useRef(attachments);
-  attachmentsRef.current = attachments;
 
   const addImages = useCallback(
     (images: ImageAttachment[]) => {
@@ -1849,13 +1847,14 @@ function ComposerContentImpl({
         },
         clearDraft,
         getDraftRevision,
-        getDraft: () => ({
-          text: messageInputRef.current?.getText() ?? textSource.getSnapshot(),
-          attachments: attachmentsRef.current,
-        }),
+        getUserInput: () => messageInputRef.current?.getText() ?? textSource.getSnapshot(),
         setUserInput: replaceUserInput,
-        setAttachments: (nextAttachments) => {
-          setSelectedAttachments(composerWorkspaceAttachment.userAttachmentsOnly(nextAttachments));
+        setAttachments: (next) => {
+          setSelectedAttachments((current) =>
+            composerWorkspaceAttachment.userAttachmentsOnly(
+              typeof next === "function" ? next(current) : next,
+            ),
+          );
         },
         setSendError,
         setIsProcessing,

@@ -24,8 +24,10 @@ function createDeferredPromise<T>() {
   };
 }
 
-function emptyDraft() {
-  return { text: "", attachments: [] };
+type AttachmentUpdate<T> = T[] | ((current: T[]) => T[]);
+
+function applyUpdate<T>(current: T[], next: AttachmentUpdate<T>): T[] {
+  return typeof next === "function" ? next(current) : next;
 }
 
 describe("submitAgentInput", () => {
@@ -49,7 +51,7 @@ describe("submitAgentInput", () => {
       queueMessage,
       submitMessage,
       getDraftRevision: () => 0,
-      getDraft: emptyDraft,
+      getUserInput: () => "",
       clearDraft,
       setUserInput,
       setAttachments,
@@ -89,8 +91,8 @@ describe("submitAgentInput", () => {
         text = next;
         revision++;
       };
-      const setAttachments = (next: string[]) => {
-        attachments = next;
+      const setAttachments = (next: AttachmentUpdate<string>) => {
+        attachments = applyUpdate(attachments, next);
         revision++;
       };
       const deferred = createDeferredPromise<void>();
@@ -108,7 +110,7 @@ describe("submitAgentInput", () => {
         setUserInput,
         setAttachments,
         getDraftRevision: () => revision,
-        getDraft: () => ({ text, attachments }),
+        getUserInput: () => text,
         setSendError: vi.fn(),
         setIsProcessing: vi.fn(),
       });
@@ -149,7 +151,7 @@ describe("submitAgentInput", () => {
       queueMessage,
       submitMessage,
       getDraftRevision: () => 0,
-      getDraft: emptyDraft,
+      getUserInput: () => "",
       clearDraft,
       setUserInput,
       setAttachments,
@@ -194,15 +196,15 @@ describe("submitAgentInput", () => {
           sent.push(message);
         },
         getDraftRevision: () => 0,
-        getDraft: () => ({ text: composer.text, attachments: composer.attachments }),
+        getUserInput: () => composer.text,
         clearDraft: (lifecycle) => {
           composer.draft = lifecycle;
         },
         setUserInput: (text) => {
           composer.text = text;
         },
-        setAttachments: (attachments) => {
-          composer.attachments = attachments;
+        setAttachments: (next) => {
+          composer.attachments = applyUpdate(composer.attachments, next);
         },
         setSendError: (message) => {
           composer.error = message;
@@ -266,7 +268,7 @@ describe("submitAgentInput", () => {
         queueMessage,
         submitMessage,
         getDraftRevision: () => 0,
-        getDraft: emptyDraft,
+        getUserInput: () => "",
         clearDraft,
         setUserInput,
         setAttachments,
@@ -280,7 +282,7 @@ describe("submitAgentInput", () => {
     expect(setUserInput).toHaveBeenNthCalledWith(1, "");
     expect(setUserInput).toHaveBeenNthCalledWith(2, "hello world");
     expect(setAttachments).toHaveBeenNthCalledWith(1, []);
-    expect(setAttachments).toHaveBeenNthCalledWith(2, attachments);
+    expect(applyUpdate([], setAttachments.mock.calls[1][0])).toEqual(attachments);
     expect(setSendError).toHaveBeenNthCalledWith(1, null);
     expect(setSendError).toHaveBeenNthCalledWith(2, "No host selected");
     expect(setIsProcessing).toHaveBeenNthCalledWith(1, true);
@@ -302,7 +304,7 @@ describe("submitAgentInput", () => {
       queueMessage: vi.fn(),
       submitMessage: () => deferred.promise,
       clearDraft: vi.fn(),
-      getDraft: () => ({ text, attachments: [] }),
+      getUserInput: () => text,
       setUserInput: (next) => {
         text = next;
         revision++;
@@ -320,6 +322,37 @@ describe("submitAgentInput", () => {
 
     await expect(result).resolves.toBe("failed");
     expect(text).toBe("lost on reconnect");
+  });
+
+  it("restores failed attachments without dropping ones added or kept in the draft meanwhile", async () => {
+    // The composer that sent may have remounted, so the restore must merge with the draft's
+    // current list rather than overwrite it with a snapshot.
+    const sent = [{ id: "sent" }];
+    let draft: { id: string }[] = [...sent];
+    const deferred = createDeferredPromise<void>();
+    const result = submitAgentInput({
+      message: "with image",
+      attachments: sent,
+      isAgentRunning: false,
+      canSubmit: true,
+      queueMessage: vi.fn(),
+      submitMessage: () => deferred.promise,
+      clearDraft: vi.fn(),
+      getUserInput: () => "",
+      setUserInput: vi.fn(),
+      setAttachments: (next) => {
+        draft = applyUpdate(draft, next);
+      },
+      getDraftRevision: () => 0,
+      setSendError: vi.fn(),
+      setIsProcessing: vi.fn(),
+    });
+    const added = { id: "added" };
+    draft = [sent[0], added];
+    deferred.reject(new Error("Connection timed out"));
+
+    await expect(result).resolves.toBe("failed");
+    expect(draft).toEqual([sent[0], added]);
   });
 
   it("restores a steered active-turn draft after an ambiguous immediate-send error", async () => {
@@ -341,7 +374,7 @@ describe("submitAgentInput", () => {
           throw error;
         },
         getDraftRevision: () => 0,
-        getDraft: emptyDraft,
+        getUserInput: () => "",
         clearDraft: vi.fn(),
         setUserInput,
         setAttachments,
@@ -353,7 +386,7 @@ describe("submitAgentInput", () => {
     expect(setUserInput).toHaveBeenNthCalledWith(1, "");
     expect(setUserInput).toHaveBeenNthCalledWith(2, "steer this turn");
     expect(setAttachments).toHaveBeenNthCalledWith(1, []);
-    expect(setAttachments).toHaveBeenNthCalledWith(2, [{ id: "img-1" }]);
+    expect(applyUpdate([], setAttachments.mock.calls[1][0])).toEqual([{ id: "img-1" }]);
     expect(setSendError).toHaveBeenLastCalledWith("connection lost after delivery");
   });
 
@@ -376,7 +409,7 @@ describe("submitAgentInput", () => {
         queueMessage,
         submitMessage,
         getDraftRevision: () => 0,
-        getDraft: emptyDraft,
+        getUserInput: () => "",
         clearDraft,
         setUserInput,
         setAttachments,
@@ -452,11 +485,11 @@ describe("submitAgentInput", () => {
         },
         submitMessage: vi.fn(),
         getDraftRevision: () => revision,
-        getDraft: () => ({ text: "", attachments: draftAttachments }),
+        getUserInput: () => "",
         clearDraft: vi.fn(),
         setUserInput: vi.fn(),
         setAttachments: (next) => {
-          draftAttachments = next;
+          draftAttachments = applyUpdate(draftAttachments, next);
           revision += 1;
           scheduleGc();
         },
@@ -505,11 +538,11 @@ describe("submitAgentInput", () => {
         },
         submitMessage: vi.fn(),
         getDraftRevision: () => revision,
-        getDraft: emptyDraft,
+        getUserInput: () => "",
         clearDraft: vi.fn(),
         setUserInput: vi.fn(),
         setAttachments: (next) => {
-          draftAttachments = next;
+          draftAttachments = applyUpdate(draftAttachments, next);
           revision += 1;
         },
         setSendError: vi.fn(),

@@ -50,10 +50,13 @@ export interface AgentInputSubmitActionInput<TAttachment> {
   queueMessage: (input: { message: string; attachments: TAttachment[] }) => Promise<void>;
   submitMessage: (input: { message: string; attachments: TAttachment[] }) => Promise<void>;
   clearDraft: (lifecycle: "sent" | "abandoned") => void;
-  /** What the composer holds now; a failed send is put back in front of it. */
-  getDraft: () => { text: string; attachments: TAttachment[] };
+  /** The text the composer holds now; a failed send is put back in front of it. */
+  getUserInput: () => string;
   setUserInput: (text: string) => void;
-  setAttachments: (attachments: TAttachment[]) => void;
+  /** An updater must merge with the draft's current list, which a render snapshot can miss. */
+  setAttachments: (
+    attachments: TAttachment[] | ((current: TAttachment[]) => TAttachment[]),
+  ) => void;
   getDraftRevision: () => number;
   setSendError: (message: string | null) => void;
   setIsProcessing: (isProcessing: boolean) => void;
@@ -113,12 +116,11 @@ export async function submitAgentInput<TAttachment>(
       if (shouldClearOnSubmit) {
         // Always put the failed message back. Anything that reached the draft while it was
         // in flight (a follow-up, an Android keyboard echo after the clear) stays after it.
-        const current = input.getDraft();
-        const typed = current.text.trim();
-        input.setUserInput(typed ? `${trimmedMessage}\n\n${current.text}` : trimmedMessage);
-        input.setAttachments([
+        const typed = input.getUserInput();
+        input.setUserInput(typed.trim() ? `${trimmedMessage}\n\n${typed}` : trimmedMessage);
+        input.setAttachments((current) => [
           ...attachments,
-          ...current.attachments.filter((attachment) => !attachments.includes(attachment)),
+          ...current.filter((attachment) => !attachments.includes(attachment)),
         ]);
       }
       input.setSendError(
