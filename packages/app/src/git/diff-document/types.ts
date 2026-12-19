@@ -55,6 +55,8 @@ export interface WorkingDiffMode {
   onDownload?: (path: string) => void;
   onDuplicate?: (path: string) => void;
   onRevert?: (path: string, oldPath?: string) => void;
+  /** Reads a file's current text, so hunk headers can reveal the unchanged lines between hunks. */
+  loadFileContent?: (path: string) => Promise<string>;
 }
 
 export type DiffDocumentProps = DiffDocumentBaseProps &
@@ -130,6 +132,9 @@ export interface DiffSourceIdentity {
   side: "old" | "new";
 }
 
+/** The arrow a hunk header draws in its gutter when clicking it reveals hidden lines. */
+export type DiffExpanderIcon = "up" | "down" | "both";
+
 export interface DiffCell {
   type: "add" | "remove" | "context" | "header" | "empty";
   content: string;
@@ -140,6 +145,7 @@ export interface DiffCell {
   estimatedWrapColumns?: number;
   reviewTarget: ReviewableDiffTarget | null;
   sourceIdentity: DiffSourceIdentity;
+  expander?: DiffExpanderIcon;
 }
 
 export interface DiffLineRow {
@@ -238,6 +244,8 @@ export type DiffHit =
       position: DiffCharacterPosition;
       /** The grapheme under the pointer, which word gestures select from. */
       graphemeOffset: number;
+      /** The pointer is over the line-number gutter rather than the code. */
+      inGutter: boolean;
     };
 
 export interface DiffSelection {
@@ -260,6 +268,8 @@ export type DiffSurfaceProps = DiffDocumentProps & {
   headerTypography: DiffHeaderTypography;
   collapsedFilePaths: ReadonlySet<string>;
   onToggleFile: (path: string) => void;
+  /** Reveals hidden context lines at a hunk header that carries an expander. */
+  onExpandHunk?: (path: string, hunkIndex: number) => void;
   selectedPath: string | null;
   onSelectPath: (path: string) => void;
 };

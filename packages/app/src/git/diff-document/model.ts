@@ -9,6 +9,7 @@ import {
 } from "@/utils/diff-layout";
 import { compactHighlightTokens } from "@/utils/diff-rendering";
 import { getInlineReviewThreadState, getSplitInlineReviewThreadState } from "@/review/geometry";
+import { expanderIcon, hunkExpander } from "./context-expansion";
 import { advancesFor, requiresShaping } from "./text-measurement";
 import type {
   BuildDiffDocumentModelInput,
@@ -20,6 +21,7 @@ import type {
   DiffLineRow,
   DiffRow,
   DiffScrollAnchor,
+  DiffExpanderIcon,
   DiffSourceIdentity,
   DiffTokenRun,
   TextMeasurer,
@@ -36,6 +38,7 @@ interface CellSource {
   reviewTarget: ReviewableDiffTarget | null;
   tokenText: readonly { text: string; style?: string | null }[];
   sourceIdentity: DiffSourceIdentity;
+  expander?: DiffExpanderIcon;
 }
 
 interface GeometryLine {
@@ -383,28 +386,36 @@ function lineSources(
   if (layout === "split") {
     return buildSplitDiffRows(file).map((row) => {
       if (row.kind === "header") {
-        return [headerSource(row.content, row.hunkIndex, row.lineIndex)];
+        return [headerSource(file, row.content, row.hunkIndex, row.lineIndex)];
       }
       return [cellSource(row.left, includeTokens), cellSource(row.right, includeTokens)];
     });
   }
   return buildUnifiedDiffLines(file).map((entry) => [
-    {
-      type: entry.line.type,
-      content: entry.line.content,
-      lineNumber: entry.lineNumber,
-      reviewTarget: entry.reviewTarget,
-      tokenText: includeTokens ? compactHighlightTokens(entry.line.tokens ?? []) : [],
-      sourceIdentity: {
-        hunkIndex: entry.hunkIndex,
-        lineIndex: entry.lineIndex,
-        side: entry.reviewTarget?.side ?? "new",
-      },
-    },
+    entry.line.type === "header"
+      ? headerSource(file, entry.line.content, entry.hunkIndex, entry.lineIndex)
+      : {
+          type: entry.line.type,
+          content: entry.line.content,
+          lineNumber: entry.lineNumber,
+          reviewTarget: entry.reviewTarget,
+          tokenText: includeTokens ? compactHighlightTokens(entry.line.tokens ?? []) : [],
+          sourceIdentity: {
+            hunkIndex: entry.hunkIndex,
+            lineIndex: entry.lineIndex,
+            side: entry.reviewTarget?.side ?? "new",
+          },
+        },
   ]);
 }
 
-function headerSource(content: string, hunkIndex: number, lineIndex: number): CellSource {
+function headerSource(
+  file: BuildDiffDocumentModelInput["files"][number],
+  content: string,
+  hunkIndex: number,
+  lineIndex: number,
+): CellSource {
+  const expander = hunkExpander(file.hunks[hunkIndex]);
   return {
     type: "header",
     content,
@@ -412,6 +423,7 @@ function headerSource(content: string, hunkIndex: number, lineIndex: number): Ce
     reviewTarget: null,
     tokenText: [],
     sourceIdentity: { hunkIndex, lineIndex, side: "new" },
+    ...(expander ? { expander: expanderIcon(expander) } : {}),
   };
 }
 
@@ -441,6 +453,7 @@ function geometryCell(source: CellSource, estimatedWrapColumns: number): DiffCel
     estimatedWrapColumns,
     reviewTarget: source.reviewTarget,
     sourceIdentity: source.sourceIdentity,
+    ...(source.expander ? { expander: source.expander } : {}),
   };
 }
 
@@ -626,6 +639,7 @@ function measureCell(input: {
     fragments,
     reviewTarget: input.source.reviewTarget,
     sourceIdentity: input.source.sourceIdentity,
+    ...(input.source.expander ? { expander: input.source.expander } : {}),
   };
 }
 
