@@ -42,6 +42,8 @@ export interface PluginButton<Text extends PluginText = string> {
   label?: Text;
   visible?: boolean;
   disabled?: boolean;
+  /** Composer pills only: the pill shows something waiting on the human, so it leads the track. */
+  needsYou?: boolean;
   behavior: PluginButtonBehavior<Text>;
 }
 export interface PluginButtonRegistration<Text extends PluginText = string> {

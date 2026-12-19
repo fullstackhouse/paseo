@@ -155,6 +155,7 @@ export type ResolvedPluginButton = Omit<PluginButton, "title" | "label" | "behav
   title: string;
   visible: boolean;
   disabled: boolean;
+  needsYou: boolean;
   label: string | undefined;
   behavior: ResolvedPluginButtonBehavior;
 };
@@ -173,6 +174,7 @@ export function validateButton(
     label: button.label === undefined ? undefined : requireText(button.label, "label", resolve),
     visible: optionalBoolean(button.visible, true),
     disabled: optionalBoolean(button.disabled, false),
+    needsYou: optionalBoolean(button.needsYou, false),
     behavior,
   };
 }
