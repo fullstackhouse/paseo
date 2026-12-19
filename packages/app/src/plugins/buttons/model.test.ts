@@ -4,15 +4,15 @@ import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import type { PluginButton } from "@getpaseo/plugin/client";
 import type { InstalledPlugin } from "../types";
-import { PluginButtonStore, buttonMatches } from "./model";
+import { PluginButtonStore, buttonMatches, composerPillGroup } from "./model";
 import { buttonPageId } from "./validation";
 
-function installation(): InstalledPlugin {
+function installation(id = "review"): InstalledPlugin {
   return {
     lifetime: new AbortController(),
     locale: "en",
     i18n: new PluginTranslationRuntime({ getLocale: () => "en", subscribe: () => () => {} }),
-    id: "review",
+    id,
     serverId: "host-a",
     isRunningOnHost: () => true,
     clientBundle: "bundle",
@@ -63,6 +63,31 @@ function button(onPress = () => {}): PluginButton {
 }
 
 describe("plugin buttons", () => {
+  it("leads the composer track with pills that need you, each group by plugin then pill id", () => {
+    const buttons = store();
+    const pill = (plugin: InstalledPlugin, id: string, needsYou?: boolean) =>
+      buttons.addComposerPill(plugin, {
+        id,
+        workspaceId: "workspace",
+        agentId: "agent",
+        button: { ...button(), needsYou },
+      });
+    // Registration order is whichever plugin loaded first; the track must not depend on it.
+    const status = installation("paseo-status");
+    const prs = installation("paseo-prs");
+    const asks = installation("paseo-asks");
+    pill(status, "status");
+    pill(prs, "prs-report");
+    pill(prs, "prs");
+    pill(asks, "asks", true);
+    const ids = (needsYou: boolean) =>
+      composerPillGroup(buttons.getSnapshot(), needsYou).map(
+        (entry) => `${entry.installation.id}/${entry.id}`,
+      );
+    expect(ids(true)).toEqual(["paseo-asks/asks"]);
+    expect(ids(false)).toEqual(["paseo-prs/prs", "paseo-prs/prs-report", "paseo-status/status"]);
+  });
+
   it("updates visibility in place, closes hidden content, and scopes each placement", () => {
     const buttons = store();
     const plugin = installation();
