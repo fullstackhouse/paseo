@@ -384,6 +384,7 @@ describe("createPullRequestService", () => {
         deployments: [
           {
             environment: "preview",
+            description: "Screenshots",
             state: "SUCCESS",
             url: "https://pr-1.preview.test",
             createdAt: "2026-12-09T10:00:00Z",
@@ -412,7 +413,9 @@ describe("createPullRequestService", () => {
 
     expect(h.reads).toHaveLength(2);
     expect(updates.at(-1)!.results[0]).toMatchObject({
-      deployments: [{ state: "SUCCESS", url: "https://pr-1.preview.test" }],
+      deployments: [
+        { description: "Screenshots", state: "SUCCESS", url: "https://pr-1.preview.test" },
+      ],
     });
   });
 

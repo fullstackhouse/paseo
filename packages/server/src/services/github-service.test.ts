@@ -7098,6 +7098,7 @@ it("reads review facts for every PR, deployments only where asked, and reports t
                     },
                     {
                       environment: "preview",
+                      description: "Screenshots",
                       createdAt: "2026-11-27T11:00:00Z",
                       latestStatus: { state: "SUCCESS", logUrl: null },
                       statuses: { nodes: [{ environmentUrl: "https://pr-41.example" }] },
@@ -7123,6 +7124,7 @@ it("reads review facts for every PR, deployments only where asked, and reports t
     expect(query).toContain("rateLimit { limit remaining resetAt cost }");
     expect(query).toContain("author { login } viewerCanMergeAsAdmin reviewRequests { totalCount }");
     expect(query.match(/deployments\(last: 20\)/g)).toHaveLength(1);
+    expect(query).toContain("environment description createdAt");
     expect(results.get(a)).toMatchObject({
       author: "jacek",
       viewerCanMergeAsAdmin: true,
@@ -7130,12 +7132,14 @@ it("reads review facts for every PR, deployments only where asked, and reports t
       deployments: [
         {
           environment: "preview",
+          description: "Screenshots",
           state: "SUCCESS",
           createdAt: "2026-11-27T11:00:00Z",
           url: "https://pr-41.example",
         },
         {
           environment: "preview",
+          description: null,
           state: "IN_PROGRESS",
           createdAt: "2026-11-27T10:00:00Z",
           logUrl: "https://ci.example/log",
