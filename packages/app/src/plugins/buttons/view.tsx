@@ -67,7 +67,7 @@ import {
 } from "../popover";
 import { SurfaceErrorBoundary } from "../surface-error-boundary";
 import { toPluginTheme } from "../theme";
-import { buttonMatches, type RegisteredPluginButton } from "./model";
+import { buttonMatches, composerPillGroup, type RegisteredPluginButton } from "./model";
 import { pluginButtonStore } from "./store";
 import { resolvePluginPlatform } from "../platform";
 
@@ -106,13 +106,15 @@ function ButtonGlyph({
   view,
   icon,
   size,
+  color = view.props.theme.colors.foregroundMuted,
 }: {
   view: ButtonView;
   icon: PluginButtonIcon;
   size: number;
+  color?: string;
 }) {
   const Icon = pluginIconComponent(icon);
-  return <Icon {...view.props} size={size} color={view.props.theme.colors.foregroundMuted} />;
+  return <Icon {...view.props} size={size} color={color} />;
 }
 
 function ButtonIcon({ view, icon }: { view: ButtonView; icon: PluginButtonIcon }) {
@@ -394,6 +396,9 @@ function ButtonControl({ view }: { view: ButtonView }) {
     [entry.pending, disabled, expanded, contentOpen],
   );
   const mutedColor = props.theme.colors.foregroundMuted;
+  // The same amber the sidebar uses for a workspace that needs you.
+  const needsYou = composer && button.needsYou;
+  const glyphColor = needsYou ? props.theme.colors.statusWarning : mutedColor;
   const pillIcon = useMemo(
     () =>
       entry.pending ? (
@@ -404,10 +409,10 @@ function ButtonControl({ view }: { view: ButtonView }) {
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
         >
-          <ButtonGlyph view={view} icon={button.icon} size={PILL_ICON_SIZE} />
+          <ButtonGlyph view={view} icon={button.icon} size={PILL_ICON_SIZE} color={glyphColor} />
         </View>
       ),
-    [button.icon, entry.pending, mutedColor, view],
+    [button.icon, entry.pending, glyphColor, mutedColor, view],
   );
   const pillChevron = useMemo(
     () =>
@@ -426,6 +431,7 @@ function ButtonControl({ view }: { view: ButtonView }) {
       accessibilityState,
       disabled,
       raised: contentOpen,
+      needsYou,
       icon: pillIcon,
       label,
       trailing: pillChevron,
@@ -787,18 +793,22 @@ function useButtons(serverId: string, workspaceId: string, agentId: string | nul
   );
 }
 
+/** One group of an agent's composer pills: those that need you, which lead the track, or the rest. */
 export function PluginComposerPills({
   serverId,
   workspaceId,
   agentId,
   compact,
+  needsYou,
 }: {
   serverId: string;
   workspaceId: string;
   agentId: string;
   compact: boolean;
+  needsYou: boolean;
 }) {
-  const entries = useButtons(serverId, workspaceId, agentId);
+  const buttons = useButtons(serverId, workspaceId, agentId);
+  const entries = useMemo(() => composerPillGroup(buttons, needsYou), [buttons, needsYou]);
   const hosts = useHosts();
   const hostLabel = hosts.find((host) => host.serverId === serverId)?.label ?? serverId;
   return entries.map((entry) => (

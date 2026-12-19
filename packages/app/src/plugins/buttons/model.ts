@@ -197,3 +197,20 @@ export function buttonMatches(
     entry.context.agentId === agentId
   );
 }
+
+/**
+ * One group of an agent's composer pills, by plugin then pill id. The store keeps registration
+ * order, which depends on which plugin loaded first, so the track would reshuffle between sessions.
+ */
+export function composerPillGroup(
+  entries: readonly RegisteredPluginButton[],
+  needsYou: boolean,
+): RegisteredPluginButton[] {
+  return entries
+    .filter((entry) => entry.button.needsYou === needsYou)
+    .sort(
+      (left, right) =>
+        left.installation.id.localeCompare(right.installation.id) ||
+        left.id.localeCompare(right.id),
+    );
+}

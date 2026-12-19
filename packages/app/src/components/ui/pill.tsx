@@ -21,6 +21,8 @@ export interface PillProps extends PillPressProps {
   trailing?: ReactNode;
   /** Raised, as while the pill's menu or popover is open. */
   raised?: boolean;
+  /** Something here waits on the person: the label takes the needs-you amber. Tint the icon too. */
+  needsYou?: boolean;
   /** Added to the pill, such as a width limit. */
   style?: StyleProp<ViewStyle>;
 }
@@ -36,6 +38,7 @@ export function Pill({
   label,
   trailing,
   raised = false,
+  needsYou = false,
   style,
   onHoverIn,
   onHoverOut,
@@ -81,7 +84,10 @@ export function Pill({
     >
       {icon ? <View style={styles.icon}>{icon}</View> : null}
       {label ? (
-        <Text numberOfLines={1} style={[pillStyles.label, styles.label]}>
+        <Text
+          numberOfLines={1}
+          style={[pillStyles.label, styles.label, needsYou && styles.labelNeedsYou]}
+        >
           {label}
         </Text>
       ) : null}
@@ -134,6 +140,9 @@ const styles = StyleSheet.create((theme) => ({
   },
   label: {
     flexShrink: 1,
+  },
+  labelNeedsYou: {
+    color: theme.colors.statusWarning,
   },
   disabled: {
     opacity: theme.opacity[50],

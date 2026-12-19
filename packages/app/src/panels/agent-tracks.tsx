@@ -141,6 +141,14 @@ export const AgentTracks = memo(function AgentTracks({
 
   return (
     <ComposerTrackBar trackViewportRef={trackViewportRef}>
+      {/* Ahead of the built-ins, so what waits on you is on screen before the track scrolls. */}
+      <PluginComposerPills
+        serverId={serverId}
+        workspaceId={workspaceId}
+        agentId={agentId}
+        compact={isCompact}
+        needsYou
+      />
       <BackgroundWorkTrack
         model={backgroundModel}
         summary={backgroundWorkSummary}
@@ -174,6 +182,7 @@ export const AgentTracks = memo(function AgentTracks({
         workspaceId={workspaceId}
         agentId={agentId}
         compact={isCompact}
+        needsYou={false}
       />
       <WorkspaceDiffStatPill
         serverId={serverId}
