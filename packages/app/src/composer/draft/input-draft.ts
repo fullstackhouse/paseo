@@ -68,7 +68,6 @@ type DraftComposerState = UseAgentFormStateResult & {
 export interface AgentInputDraft {
   textSource: ComposerTextSource;
   editText: (text: string) => void;
-  /** Shows the text in the input, including one that mounts later for this draft. */
   replaceText: (text: string) => void;
   /** Puts a failed send back ahead of whatever reached the draft while it was in flight. */
   restoreFailedSend: (text: string, attachments: UserComposerAttachment[]) => void;
@@ -180,14 +179,7 @@ export function useAgentInputDraft(input: UseAgentInputDraftInput): AgentInputDr
 
   const replaceText = useCallback(
     (nextText: string) => {
-      // Through the store, so the input shows it even when this hook unmounted with its
-      // composer (a send that fails after its tab closed) and another mounted since.
-      const store = useDraftStore.getState();
-      store.replaceDraftText({ draftKey, text: nextText });
-      shownReplacementRequestRef.current = {
-        draftKey,
-        request: useDraftStore.getState().textReplacementRequestByDraftKey[draftKey] ?? 0,
-      };
+      useDraftStore.getState().editDraftText({ draftKey, text: nextText });
       publishTextReplacement("replace", nextText);
     },
     [draftKey, publishTextReplacement],
@@ -205,11 +197,20 @@ export function useAgentInputDraft(input: UseAgentInputDraftInput): AgentInputDr
 
   const restoreFailedSend = useCallback(
     (failedText: string, failedAttachments: UserComposerAttachment[]) => {
-      useDraftStore.getState().flushDraftText(draftKey);
-      replaceText(restoreFailedText(failedText, textSource.getSnapshot()));
+      const store = useDraftStore.getState();
+      store.flushDraftText(draftKey);
+      const restored = restoreFailedText(failedText, textSource.getSnapshot());
+      // Through the store's replacement request, so an input that mounted for this draft after
+      // this hook's composer unmounted (a tab reopened while the send was in flight) shows it.
+      store.replaceDraftText({ draftKey, text: restored });
+      shownReplacementRequestRef.current = {
+        draftKey,
+        request: useDraftStore.getState().textReplacementRequestByDraftKey[draftKey] ?? 0,
+      };
+      publishTextReplacement("replace", restored);
       setAttachments((current) => restoreFailedAttachments(failedAttachments, current));
     },
-    [draftKey, replaceText, setAttachments, textSource],
+    [draftKey, publishTextReplacement, setAttachments, textSource],
   );
 
   const metadata = useDraftStore((state) => state.metadataByDraftKey[draftKey] ?? NO_METADATA);

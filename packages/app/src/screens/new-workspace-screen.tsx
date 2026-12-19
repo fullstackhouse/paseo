@@ -234,6 +234,8 @@ interface NewWorkspaceScreenProps {
 const NO_TERMINAL_ATTACHMENTS: UserComposerAttachment[] = [];
 function noopChangeAttachments() {}
 function noopClearDraft() {}
+// The terminal composer preserves and locks its prompt, so a failed launch has nothing to restore.
+function noopRestoreFailedSend() {}
 const getTerminalDraftRevision = () => 0;
 
 const PROJECT_PICK_ACTIONS = ["paseo/workspace.project.pick", "paseo/workspace.new"] as const;
@@ -1962,7 +1964,7 @@ export function NewWorkspaceScreen({
       blurOnSubmit={true}
       textSource={terminalTextSource}
       onChangeText={setTerminalPromptText}
-      replaceText={setTerminalPromptText}
+      restoreFailedSend={noopRestoreFailedSend}
       textReplacement={terminalTextReplacement}
       attachments={NO_TERMINAL_ATTACHMENTS}
       onChangeAttachments={noopChangeAttachments}
@@ -1992,7 +1994,7 @@ export function NewWorkspaceScreen({
       blurOnSubmit={true}
       textSource={composerInput.textSource}
       onChangeText={chatDraft.editText}
-      replaceText={chatDraft.replaceText}
+      restoreFailedSend={chatDraft.restoreFailedSend}
       textReplacement={chatDraft.textReplacement}
       attachments={composerInput.attachments}
       attachmentScopeKeys={visibleDraftContextScopeKeys}

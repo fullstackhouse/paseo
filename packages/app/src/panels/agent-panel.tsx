@@ -1901,7 +1901,7 @@ function AgentComposer({
         isPaneFocused={isPaneFocused}
         textSource={agentInputDraft.textSource}
         onChangeText={agentInputDraft.editText}
-        replaceText={agentInputDraft.replaceText}
+        restoreFailedSend={agentInputDraft.restoreFailedSend}
         textReplacement={agentInputDraft.textReplacement}
         attachments={agentInputDraft.attachments}
         attachmentScopeKeys={attachmentScopeKeys}

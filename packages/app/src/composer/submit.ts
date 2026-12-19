@@ -60,13 +60,13 @@ export interface AgentInputSubmitActionInput<TAttachment> {
   queueMessage: (input: { message: string; attachments: TAttachment[] }) => Promise<void>;
   submitMessage: (input: { message: string; attachments: TAttachment[] }) => Promise<void>;
   clearDraft: (lifecycle: "sent" | "abandoned") => void;
-  /** The text the composer holds now; a failed send is put back in front of it. */
-  getUserInput: () => string;
   setUserInput: (text: string) => void;
-  /** An updater must merge with the draft's current list, which a render snapshot can miss. */
-  setAttachments: (
-    attachments: TAttachment[] | ((current: TAttachment[]) => TAttachment[]),
-  ) => void;
+  setAttachments: (attachments: TAttachment[]) => void;
+  /**
+   * Puts a failed send back in the draft, ahead of what reached it while the send was in flight.
+   * The draft owns it, so it also works after the composer that sent has unmounted.
+   */
+  restoreFailedSend: (message: string, attachments: TAttachment[]) => void;
   getDraftRevision: () => number;
   setSendError: (message: string | null) => void;
   setIsProcessing: (isProcessing: boolean) => void;
@@ -126,8 +126,7 @@ export async function submitAgentInput<TAttachment>(
       if (shouldClearOnSubmit) {
         // Always put the failed message back. Anything that reached the draft while it was
         // in flight (a follow-up, an Android keyboard echo after the clear) stays after it.
-        input.setUserInput(restoreFailedText(trimmedMessage, input.getUserInput()));
-        input.setAttachments((current) => restoreFailedAttachments(attachments, current));
+        input.restoreFailedSend(trimmedMessage, attachments);
       }
       input.setSendError(
         error instanceof Error
