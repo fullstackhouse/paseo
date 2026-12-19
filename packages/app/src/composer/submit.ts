@@ -50,6 +50,8 @@ export interface AgentInputSubmitActionInput<TAttachment> {
   queueMessage: (input: { message: string; attachments: TAttachment[] }) => Promise<void>;
   submitMessage: (input: { message: string; attachments: TAttachment[] }) => Promise<void>;
   clearDraft: (lifecycle: "sent" | "abandoned") => void;
+  /** What the composer holds now; a failed send is put back in front of it. */
+  getDraft: () => { text: string; attachments: TAttachment[] };
   setUserInput: (text: string) => void;
   setAttachments: (attachments: TAttachment[]) => void;
   getDraftRevision: () => number;
@@ -108,9 +110,16 @@ export async function submitAgentInput<TAttachment>(
       return shouldQueue ? "queued" : "submitted";
     } catch (error) {
       input.onSubmitError?.(error);
-      if (shouldClearOnSubmit && input.getDraftRevision() === submittedRevision) {
-        input.setUserInput(trimmedMessage);
-        input.setAttachments(attachments);
+      if (shouldClearOnSubmit) {
+        // Always put the failed message back. Anything that reached the draft while it was
+        // in flight (a follow-up, an Android keyboard echo after the clear) stays after it.
+        const current = input.getDraft();
+        const typed = current.text.trim();
+        input.setUserInput(typed ? `${trimmedMessage}\n\n${current.text}` : trimmedMessage);
+        input.setAttachments([
+          ...attachments,
+          ...current.attachments.filter((attachment) => !attachments.includes(attachment)),
+        ]);
       }
       input.setSendError(
         error instanceof Error
