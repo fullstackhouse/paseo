@@ -28,6 +28,7 @@ import { useDraftStore, type DraftInput } from "@/stores/draft-store";
 import { useShallow } from "zustand/shallow";
 import type { ComposerTextSource } from "@/composer/text-source";
 import { isWeb } from "@/constants/platform";
+import { restoreFailedAttachments, restoreFailedText } from "@/composer/submit";
 
 const NO_METADATA: Record<string, JsonValue> = {};
 
@@ -67,7 +68,10 @@ type DraftComposerState = UseAgentFormStateResult & {
 export interface AgentInputDraft {
   textSource: ComposerTextSource;
   editText: (text: string) => void;
+  /** Shows the text in the input, including one that mounts later for this draft. */
   replaceText: (text: string) => void;
+  /** Puts a failed send back ahead of whatever reached the draft while it was in flight. */
+  restoreFailedSend: (text: string, attachments: UserComposerAttachment[]) => void;
   textReplacement: TextReplacement;
   attachments: UserComposerAttachment[];
   setAttachments: (updater: AttachmentUpdater) => void;
@@ -176,7 +180,14 @@ export function useAgentInputDraft(input: UseAgentInputDraftInput): AgentInputDr
 
   const replaceText = useCallback(
     (nextText: string) => {
-      useDraftStore.getState().editDraftText({ draftKey, text: nextText });
+      // Through the store, so the input shows it even when this hook unmounted with its
+      // composer (a send that fails after its tab closed) and another mounted since.
+      const store = useDraftStore.getState();
+      store.replaceDraftText({ draftKey, text: nextText });
+      shownReplacementRequestRef.current = {
+        draftKey,
+        request: useDraftStore.getState().textReplacementRequestByDraftKey[draftKey] ?? 0,
+      };
       publishTextReplacement("replace", nextText);
     },
     [draftKey, publishTextReplacement],
@@ -190,6 +201,15 @@ export function useAgentInputDraft(input: UseAgentInputDraftInput): AgentInputDr
       }));
     },
     [saveDraft],
+  );
+
+  const restoreFailedSend = useCallback(
+    (failedText: string, failedAttachments: UserComposerAttachment[]) => {
+      useDraftStore.getState().flushDraftText(draftKey);
+      replaceText(restoreFailedText(failedText, textSource.getSnapshot()));
+      setAttachments((current) => restoreFailedAttachments(failedAttachments, current));
+    },
+    [draftKey, replaceText, setAttachments, textSource],
   );
 
   const metadata = useDraftStore((state) => state.metadataByDraftKey[draftKey] ?? NO_METADATA);
@@ -388,6 +408,7 @@ export function useAgentInputDraft(input: UseAgentInputDraftInput): AgentInputDr
     textSource,
     editText,
     replaceText,
+    restoreFailedSend,
     textReplacement,
     attachments,
     setAttachments,

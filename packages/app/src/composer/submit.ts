@@ -3,6 +3,16 @@ import { i18n } from "@/i18n/i18next";
 
 export type AgentInputSubmitResult = "noop" | "queued" | "submitted" | "failed";
 
+/** A failed send's text, ahead of what reached the draft while it was in flight. */
+export function restoreFailedText(failed: string, current: string): string {
+  return [failed.trim(), current].filter((part) => part.trim()).join("\n\n");
+}
+
+/** A failed send's attachments, ahead of the draft's current ones, each once. */
+export function restoreFailedAttachments<T>(failed: readonly T[], current: readonly T[]): T[] {
+  return [...failed, ...current.filter((attachment) => !failed.includes(attachment))];
+}
+
 function collectManagedAttachmentIds(attachments: readonly unknown[]): string[] {
   const ids: string[] = [];
   for (const attachment of attachments) {
@@ -116,12 +126,8 @@ export async function submitAgentInput<TAttachment>(
       if (shouldClearOnSubmit) {
         // Always put the failed message back. Anything that reached the draft while it was
         // in flight (a follow-up, an Android keyboard echo after the clear) stays after it.
-        const typed = input.getUserInput();
-        input.setUserInput(typed.trim() ? `${trimmedMessage}\n\n${typed}` : trimmedMessage);
-        input.setAttachments((current) => [
-          ...attachments,
-          ...current.filter((attachment) => !attachments.includes(attachment)),
-        ]);
+        input.setUserInput(restoreFailedText(trimmedMessage, input.getUserInput()));
+        input.setAttachments((current) => restoreFailedAttachments(attachments, current));
       }
       input.setSendError(
         error instanceof Error

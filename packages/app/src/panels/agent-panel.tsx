@@ -1266,6 +1266,7 @@ const ChatAgentReadyContent = memo(function ChatAgentReadyContent({
     textSource,
     editText,
     replaceText,
+    restoreFailedSend,
     textReplacement,
     attachments,
     setAttachments,
@@ -1280,6 +1281,7 @@ const ChatAgentReadyContent = memo(function ChatAgentReadyContent({
       textSource,
       editText,
       replaceText,
+      restoreFailedSend,
       textReplacement,
       attachments,
       setAttachments,
@@ -1293,6 +1295,7 @@ const ChatAgentReadyContent = memo(function ChatAgentReadyContent({
       textSource,
       editText,
       replaceText,
+      restoreFailedSend,
       textReplacement,
       attachments,
       setAttachments,
@@ -1898,6 +1901,7 @@ function AgentComposer({
         isPaneFocused={isPaneFocused}
         textSource={agentInputDraft.textSource}
         onChangeText={agentInputDraft.editText}
+        replaceText={agentInputDraft.replaceText}
         textReplacement={agentInputDraft.textReplacement}
         attachments={agentInputDraft.attachments}
         attachmentScopeKeys={attachmentScopeKeys}

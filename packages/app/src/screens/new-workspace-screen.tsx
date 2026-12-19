@@ -1962,6 +1962,7 @@ export function NewWorkspaceScreen({
       blurOnSubmit={true}
       textSource={terminalTextSource}
       onChangeText={setTerminalPromptText}
+      replaceText={setTerminalPromptText}
       textReplacement={terminalTextReplacement}
       attachments={NO_TERMINAL_ATTACHMENTS}
       onChangeAttachments={noopChangeAttachments}
@@ -1991,6 +1992,7 @@ export function NewWorkspaceScreen({
       blurOnSubmit={true}
       textSource={composerInput.textSource}
       onChangeText={chatDraft.editText}
+      replaceText={chatDraft.replaceText}
       textReplacement={chatDraft.textReplacement}
       attachments={composerInput.attachments}
       attachmentScopeKeys={visibleDraftContextScopeKeys}

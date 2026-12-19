@@ -875,6 +875,11 @@ interface ComposerProps {
   blurOnSubmit?: boolean;
   textSource: ComposerTextSource;
   onChangeText: (text: string) => void;
+  /**
+   * Sets the draft text from outside the input. Used while the input is unmounted (a send that
+   * fails after its tab closed), so it must reach an input that mounts later for this draft.
+   */
+  replaceText: (text: string) => void;
   textReplacement: TextReplacement;
   attachments: UserComposerAttachment[];
   attachmentScopeKeys?: readonly string[];
@@ -1207,6 +1212,7 @@ function ComposerContentImpl({
   blurOnSubmit = false,
   textSource,
   onChangeText,
+  replaceText,
   textReplacement,
   attachments,
   attachmentScopeKeys = EMPTY_ATTACHMENT_SCOPE_KEYS,
@@ -1408,22 +1414,22 @@ function ComposerContentImpl({
         messageInputRef.current.replaceText(text, selection);
         return;
       }
-      onChangeText(text);
+      replaceText(text);
     },
-    [onChangeText],
+    [replaceText],
   );
 
   const insertUserInput = useCallback(
     (text: string) => {
       const input = messageInputRef.current;
       if (!input) {
-        onChangeText(textSource.getSnapshot() + text);
+        replaceText(textSource.getSnapshot() + text);
         return;
       }
       const inserted = insertAtSelection(input.getInputSnapshot(), text);
       input.replaceText(inserted.text, inserted.selection);
     },
-    [onChangeText, textSource],
+    [replaceText, textSource],
   );
   const pluginAttachments = usePluginAttachmentPicker({
     serverId,

@@ -661,4 +661,83 @@ describe("useAgentInputDraft live contract", () => {
       input: { text: "", attachments: [] },
     });
   });
+
+  async function mountDraftProbe(draftKey: string) {
+    const probe: { latest: ReturnType<typeof useAgentInputDraft> | null } = { latest: null };
+    function Probe() {
+      probe.latest = useAgentInputDraft({ draftKey });
+      return null;
+    }
+    const container = document.getElementById("root");
+    if (!container) {
+      throw new Error("Missing root container");
+    }
+    const root = createTestRoot(container);
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={new QueryClient()}>
+          <Probe />
+        </QueryClientProvider>,
+      );
+    });
+    return {
+      root,
+      get draft(): ReturnType<typeof useAgentInputDraft> {
+        if (!probe.latest) throw new Error("Expected hook result");
+        return probe.latest;
+      },
+    };
+  }
+
+  it("shows replaced text in an input that mounted after the replacing hook unmounted", async () => {
+    // A send that fails after its tab closed restores through the closed tab's draft hook.
+    const closed = await mountDraftProbe("draft:remount");
+    const staleReplaceText = closed.draft.replaceText;
+    await act(async () => {
+      closed.root.unmount();
+    });
+
+    const reopened = await mountDraftProbe("draft:remount");
+    await act(async () => {
+      staleReplaceText("restored after failure");
+    });
+
+    expect(reopened.draft.textReplacement).toMatchObject({
+      kind: "replace",
+      text: "restored after failure",
+    });
+    await act(async () => {
+      reopened.root.unmount();
+    });
+  });
+
+  it("restores a failed send ahead of what was typed and attached meanwhile", async () => {
+    const image = (id: string): AttachmentMetadata => ({
+      id,
+      mimeType: "image/png",
+      storageType: "web-indexeddb",
+      storageKey: `attachments/${id}`,
+      createdAt: 1,
+      fileName: `${id}.png`,
+      byteSize: 1,
+    });
+    const sent = { kind: "image" as const, metadata: image("sent") };
+    const added = { kind: "image" as const, metadata: image("added") };
+    const mounted = await mountDraftProbe("draft:failed-create");
+    await act(async () => {
+      mounted.draft.editText("typed meanwhile");
+      mounted.draft.setAttachments([added]);
+    });
+
+    await act(async () => {
+      mounted.draft.restoreFailedSend("create this agent", [sent]);
+    });
+
+    expect(mounted.draft.textSource.getSnapshot()).toBe("create this agent\n\ntyped meanwhile");
+    expect(mounted.draft.textReplacement.text).toBe("create this agent\n\ntyped meanwhile");
+    expect(mounted.draft.attachments).toEqual([sent, added]);
+    await act(async () => {
+      mounted.root.unmount();
+    });
+  });
 });

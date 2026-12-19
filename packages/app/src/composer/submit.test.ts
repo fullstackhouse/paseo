@@ -355,6 +355,33 @@ describe("submitAgentInput", () => {
     expect(draft).toEqual([sent[0], added]);
   });
 
+  it("restores an attachment-only failed send without a blank line ahead of text typed since", async () => {
+    let text = "";
+    const deferred = createDeferredPromise<void>();
+    const result = submitAgentInput({
+      message: "",
+      attachments: [{ id: "img-1" }],
+      isAgentRunning: false,
+      canSubmit: true,
+      queueMessage: vi.fn(),
+      submitMessage: () => deferred.promise,
+      clearDraft: vi.fn(),
+      getUserInput: () => text,
+      setUserInput: (next) => {
+        text = next;
+      },
+      setAttachments: vi.fn(),
+      getDraftRevision: () => 0,
+      setSendError: vi.fn(),
+      setIsProcessing: vi.fn(),
+    });
+    text = "typed since";
+    deferred.reject(new Error("Connection timed out"));
+
+    await expect(result).resolves.toBe("failed");
+    expect(text).toBe("typed since");
+  });
+
   it("restores a steered active-turn draft after an ambiguous immediate-send error", async () => {
     const error = new Error("connection lost after delivery");
     const setUserInput = vi.fn();
