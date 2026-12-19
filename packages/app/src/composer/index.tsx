@@ -1847,9 +1847,14 @@ function ComposerContentImpl({
         },
         clearDraft,
         getDraftRevision,
+        getUserInput: () => messageInputRef.current?.getText() ?? textSource.getSnapshot(),
         setUserInput: replaceUserInput,
-        setAttachments: (nextAttachments) => {
-          setSelectedAttachments(composerWorkspaceAttachment.userAttachmentsOnly(nextAttachments));
+        setAttachments: (next) => {
+          setSelectedAttachments((current) =>
+            composerWorkspaceAttachment.userAttachmentsOnly(
+              typeof next === "function" ? next(current) : next,
+            ),
+          );
         },
         setSendError,
         setIsProcessing,
@@ -1879,6 +1884,7 @@ function ComposerContentImpl({
       submitBehavior,
       submitMessage,
       t,
+      textSource,
     ],
   );
 
