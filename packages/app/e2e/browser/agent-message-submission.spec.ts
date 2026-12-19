@@ -1220,7 +1220,7 @@ test.describe("Agent message submission", () => {
     await retryRestoredSubmission(page, prompt);
   });
 
-  test("keeps a follow-up draft after the earlier send is rejected", async ({ page }, testInfo) => {
+  test("restores a rejected send ahead of the follow-up draft", async ({ page }, testInfo) => {
     const gate = await gateNextAgentMessage(page);
     const agent = await seedMockAgentWorkspace({
       repoPrefix: `pending-rejection-${testInfo.workerIndex}-`,
@@ -1238,7 +1238,7 @@ test.describe("Agent message submission", () => {
       await expect(
         page.getByRole("alert").filter({ hasText: "Requested mock prompt rejection" }),
       ).toBeVisible();
-      await expectComposerDraft(page, "Keep this follow-up.");
+      await expectComposerDraft(page, "Send this first.\n\nKeep this follow-up.");
     } finally {
       await agent.cleanup();
     }
