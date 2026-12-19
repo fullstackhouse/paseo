@@ -189,9 +189,16 @@ const SourceSchema = z.discriminatedUnion("ok", [
             deployments: [
               {
                 environment: null,
+                description: null,
                 state: "IN_PROGRESS",
                 createdAt: "2026-11-27T10:00:00Z",
                 logUrl: "https://ci.example/log",
+              },
+              // Daemons before deployment descriptions omit the key.
+              {
+                environment: "preview",
+                state: "SUCCESS",
+                createdAt: "2026-11-27T09:00:00Z",
               },
             ],
           },

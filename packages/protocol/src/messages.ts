@@ -3016,6 +3016,8 @@ export const WorkspaceAppearanceSetResponseSchema = z.object({
 
 export const ChangeRequestDeploymentSchema = z.object({
   environment: z.string().nullable(),
+  // Null when the deployment has none. Daemons before it omit the key, so plugins tell "none" from "not sent".
+  description: z.string().nullable().optional(),
   // The forge's own state of the latest status, such as GitHub's SUCCESS or IN_PROGRESS.
   state: z.string().nullable(),
   createdAt: z.string(),

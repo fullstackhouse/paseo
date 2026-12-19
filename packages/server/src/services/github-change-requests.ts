@@ -166,6 +166,7 @@ const detailsSchema = z.object({
 });
 const deploymentNodeSchema = z.object({
   environment: z.string().nullish(),
+  description: z.string().nullish(),
   createdAt: z.string(),
   latestStatus: z.object({ state: z.string().nullish(), logUrl: z.string().nullish() }).nullish(),
   statuses: z
@@ -190,7 +191,7 @@ const DETAILS_FIELDS =
 // The head commit's last 20 deployments: nested connections, so only for reads that ask.
 const DEPLOYMENT_FIELDS = `commits(last: 1) { nodes { commit {
   deployments(last: 20) { nodes {
-    environment createdAt latestStatus { state logUrl } statuses(first: 10) { nodes { environmentUrl } }
+    environment description createdAt latestStatus { state logUrl } statuses(first: 10) { nodes { environmentUrl } }
   } }
 } } }`;
 
@@ -222,6 +223,7 @@ function parseDeployments(raw: unknown): ChangeRequestDeployment[] {
     .map((node): ChangeRequestDeployment => {
       const deployment: ChangeRequestDeployment = {
         environment: node.environment ?? null,
+        description: node.description ?? null,
         state: node.latestStatus?.state ?? null,
         createdAt: node.createdAt,
       };

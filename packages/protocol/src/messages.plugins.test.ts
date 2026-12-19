@@ -68,6 +68,7 @@ describe("plugin protocol compatibility", () => {
       deployments: [
         {
           environment: "preview",
+          description: "Screenshots",
           state: "SUCCESS",
           createdAt: "2026-11-27T11:00:00Z",
           url: "https://pr-41.example",
