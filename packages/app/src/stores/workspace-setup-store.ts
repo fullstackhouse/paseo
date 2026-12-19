@@ -1,21 +1,9 @@
-import { createNameId } from "mnemonic-id";
-import { generateDraftId } from "@/stores/draft-keys";
 import type {
   WorkspaceSetupSnapshot as SetupDetailSnapshot,
   SessionOutboundMessage,
 } from "@getpaseo/protocol/messages";
 import { create } from "zustand";
 import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
-
-export type WorkspaceCreationMethod = "open_project" | "create_worktree";
-
-export interface PendingWorkspaceSetup {
-  serverId: string;
-  sourceDirectory: string;
-  sourceWorkspaceId?: string;
-  displayName?: string;
-  creationMethod: WorkspaceCreationMethod;
-}
 
 export type WorkspaceSetupProgressPayload = Extract<
   SessionOutboundMessage,
@@ -37,13 +25,8 @@ export function shouldSeedWorkspaceSetupTab(status: WorkspaceSetupStatus): boole
 }
 
 interface WorkspaceSetupStoreState {
-  pendingWorkspaceSetup:
-    | (PendingWorkspaceSetup & { creationId: string; worktreeSlug: string })
-    | null;
   snapshots: Record<string, WorkspaceSetupSnapshot>;
   surfacedFailedSetupKeys: Set<string>;
-  beginWorkspaceSetup: (value: PendingWorkspaceSetup) => void;
-  clearWorkspaceSetup: () => void;
   applySnapshot: (input: {
     serverId: string;
     workspaceId: string;
@@ -68,21 +51,8 @@ function buildWorkspaceSetupKey(input: { serverId: string; workspaceId: string }
 }
 
 export const useWorkspaceSetupStore = create<WorkspaceSetupStoreState>()((set) => ({
-  pendingWorkspaceSetup: null,
   snapshots: {},
   surfacedFailedSetupKeys: new Set(),
-  beginWorkspaceSetup: (value) => {
-    set({
-      pendingWorkspaceSetup: {
-        ...value,
-        creationId: generateDraftId(),
-        worktreeSlug: createNameId(),
-      },
-    });
-  },
-  clearWorkspaceSetup: () => {
-    set({ pendingWorkspaceSetup: null });
-  },
   applySnapshot: ({ serverId, workspaceId, snapshot }) => {
     const key = buildWorkspaceSetupKey({ serverId, workspaceId });
     if (!key) return;
