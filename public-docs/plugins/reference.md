@@ -3909,6 +3909,8 @@ searches a fixed issue list from a daemon handler and sets the branch and metada
 
 The track above the composer shows pills alongside Tasks and Subagents and keeps its space whether or not it has pills, so adding and removing pills does not move the transcript.
 
+Pills with `needsYou` come first, in the amber the sidebar uses for a workspace that needs you, so a phone shows them before the track scrolls; the rest follow the built-in pills. Each group is ordered by plugin id, then pill id. Set `needsYou` only while the pill shows something waiting on the person, such as an open question.
+
 ### Declarative composer pills {#declarative-composer-pills}
 
 `client.addComposerPillItem({ id, title, Component })` mounts `Component` for each visible agent tab on the plugin's host and returns a cleanup function. Use it when a pill derives from reactive plugin state or per-agent queries without registering per agent ahead of time.
@@ -4034,14 +4036,15 @@ replaces registrations on each snapshot and aborts the observation during entry 
 
 These contracts are exported from `@getpaseo/plugin/client`.
 
-| Field      | Required | Meaning                                                                 |
-| ---------- | -------- | ----------------------------------------------------------------------- |
-| `title`    | Yes      | Non-empty accessible label, tooltip, and sheet title.                   |
-| `icon`     | Yes      | Lucide name, `{ svg }`, or `ComponentType<PluginButtonIconProps>`.      |
-| `label`    | No       | Non-empty display text. Omit to use the placement's default.            |
-| `visible`  | No       | Defaults to `true`. False removes the trigger and its layout space.     |
-| `disabled` | No       | Defaults to `false`. Keeps the button visible and prevents interaction. |
-| `behavior` | Yes      | One of the three shapes below.                                          |
+| Field      | Required | Meaning                                                                                                                                      |
+| ---------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`    | Yes      | Non-empty accessible label, tooltip, and sheet title.                                                                                        |
+| `icon`     | Yes      | Lucide name, `{ svg }`, or `ComponentType<PluginButtonIconProps>`.                                                                           |
+| `label`    | No       | Non-empty display text. Omit to use the placement's default.                                                                                 |
+| `visible`  | No       | Defaults to `true`. False removes the trigger and its layout space.                                                                          |
+| `disabled` | No       | Defaults to `false`. Keeps the button visible and prevents interaction.                                                                      |
+| `needsYou` | No       | Composer pills only. Defaults to `false`. True moves the pill to the front of the track and draws its icon and label in the needs-you amber. |
+| `behavior` | Yes      | One of the three shapes below.                                                                                                               |
 
 ```tsx
 type PluginButtonBehavior =
