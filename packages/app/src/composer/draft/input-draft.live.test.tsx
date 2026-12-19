@@ -661,4 +661,93 @@ describe("useAgentInputDraft live contract", () => {
       input: { text: "", attachments: [] },
     });
   });
+
+  async function mountDraftProbe(draftKey: string) {
+    const probe: { latest: ReturnType<typeof useAgentInputDraft> | null } = { latest: null };
+    function Probe() {
+      probe.latest = useAgentInputDraft({ draftKey });
+      return null;
+    }
+    const container = document.createElement("div");
+    document.getElementById("root")?.append(container);
+    const root = createTestRoot(container);
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={new QueryClient()}>
+          <Probe />
+        </QueryClientProvider>,
+      );
+    });
+    return {
+      root,
+      get draft(): ReturnType<typeof useAgentInputDraft> {
+        if (!probe.latest) throw new Error("Expected hook result");
+        return probe.latest;
+      },
+    };
+  }
+
+  it("shows a failed send in a tab reopened while it was in flight", async () => {
+    // The send restores through the closed tab's draft hook, after the tab opened again.
+    const closed = await mountDraftProbe("draft:remount");
+    const staleRestoreFailedSend = closed.draft.restoreFailedSend;
+    await act(async () => {
+      closed.root.unmount();
+    });
+
+    const reopened = await mountDraftProbe("draft:remount");
+    await act(async () => {
+      staleRestoreFailedSend("restored after failure", []);
+    });
+
+    expect(reopened.draft.textReplacement).toMatchObject({
+      kind: "replace",
+      text: "restored after failure",
+    });
+  });
+
+  it("replaces text only in the calling hook's input, not other inputs on the same draft", async () => {
+    // New workspace screens share one draft; one screen handing its input back must not
+    // overwrite what another screen is typing.
+    const typing = await mountDraftProbe("draft:shared");
+    const handingBack = await mountDraftProbe("draft:shared");
+    await act(async () => {
+      typing.draft.editText("typing here");
+    });
+    const typingReplacement = typing.draft.textReplacement;
+
+    await act(async () => {
+      handingBack.draft.replaceText("stale snapshot");
+    });
+
+    expect(handingBack.draft.textReplacement.text).toBe("stale snapshot");
+    expect(typing.draft.textReplacement).toBe(typingReplacement);
+  });
+
+  it("restores a failed send ahead of what was typed and attached meanwhile", async () => {
+    const image = (id: string): AttachmentMetadata => ({
+      id,
+      mimeType: "image/png",
+      storageType: "web-indexeddb",
+      storageKey: `attachments/${id}`,
+      createdAt: 1,
+      fileName: `${id}.png`,
+      byteSize: 1,
+    });
+    const sent = { kind: "image" as const, metadata: image("sent") };
+    const added = { kind: "image" as const, metadata: image("added") };
+    const mounted = await mountDraftProbe("draft:failed-create");
+    await act(async () => {
+      mounted.draft.setAttachments([added]);
+      mounted.draft.editText("typed meanwhile");
+    });
+
+    await act(async () => {
+      mounted.draft.restoreFailedSend("create this agent", [sent]);
+    });
+
+    expect(mounted.draft.textSource.getSnapshot()).toBe("create this agent\n\ntyped meanwhile");
+    expect(mounted.draft.textReplacement.text).toBe("create this agent\n\ntyped meanwhile");
+    expect(mounted.draft.attachments).toEqual([sent, added]);
+  });
 });

@@ -28,6 +28,7 @@ import { useDraftStore, type DraftInput } from "@/stores/draft-store";
 import { useShallow } from "zustand/shallow";
 import type { ComposerTextSource } from "@/composer/text-source";
 import { isWeb } from "@/constants/platform";
+import { restoreFailedAttachments, restoreFailedText } from "@/composer/submit";
 
 const NO_METADATA: Record<string, JsonValue> = {};
 
@@ -68,6 +69,8 @@ export interface AgentInputDraft {
   textSource: ComposerTextSource;
   editText: (text: string) => void;
   replaceText: (text: string) => void;
+  /** Puts a failed send back ahead of whatever reached the draft while it was in flight. */
+  restoreFailedSend: (text: string, attachments: UserComposerAttachment[]) => void;
   textReplacement: TextReplacement;
   attachments: UserComposerAttachment[];
   setAttachments: (updater: AttachmentUpdater) => void;
@@ -190,6 +193,24 @@ export function useAgentInputDraft(input: UseAgentInputDraftInput): AgentInputDr
       }));
     },
     [saveDraft],
+  );
+
+  const restoreFailedSend = useCallback(
+    (failedText: string, failedAttachments: UserComposerAttachment[]) => {
+      const store = useDraftStore.getState();
+      store.flushDraftText(draftKey);
+      const restored = restoreFailedText(failedText, textSource.getSnapshot());
+      // Through the store's replacement request, so an input that mounted for this draft after
+      // this hook's composer unmounted (a tab reopened while the send was in flight) shows it.
+      store.replaceDraftText({ draftKey, text: restored });
+      shownReplacementRequestRef.current = {
+        draftKey,
+        request: useDraftStore.getState().textReplacementRequestByDraftKey[draftKey] ?? 0,
+      };
+      publishTextReplacement("replace", restored);
+      setAttachments((current) => restoreFailedAttachments(failedAttachments, current));
+    },
+    [draftKey, publishTextReplacement, setAttachments, textSource],
   );
 
   const metadata = useDraftStore((state) => state.metadataByDraftKey[draftKey] ?? NO_METADATA);
@@ -388,6 +409,7 @@ export function useAgentInputDraft(input: UseAgentInputDraftInput): AgentInputDr
     textSource,
     editText,
     replaceText,
+    restoreFailedSend,
     textReplacement,
     attachments,
     setAttachments,
