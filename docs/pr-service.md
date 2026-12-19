@@ -71,7 +71,7 @@ Every read: `number`, `title`, `state`, `isDraft`, `mergeable`, `reviewDecision`
 
 Opt-in with `include`:
 
-- `deployments`: the head commit's deployments, newest first: `{ environment, state, createdAt, url?, logUrl? }` with GitHub's raw `state` (`SUCCESS`, `IN_PROGRESS`, `FAILURE`, ...). Fetched only for PRs at least one subscriber asked deployments for.
+- `deployments`: the head commit's deployments, newest first: `{ environment, description, state, createdAt, url?, logUrl? }` with GitHub's raw `state` (`SUCCESS`, `IN_PROGRESS`, `FAILURE`, ...). `description` is the deployment's own (null when it has none); daemons before it omit the key, so a plugin can tell which it talks to. Fetched only for PRs at least one subscriber asked deployments for.
 
 Not provided: files, review threads, comments, timeline events. Those stay with their callers (paseo-inbox's review runs, the PR panel's timeline, `subscribe_change_request`'s activity).
 

@@ -164,6 +164,7 @@ export function toChangeRequestRead(
       ? {
           deployments: result.deployments.map((deployment) => ({
             environment: deployment.environment,
+            description: deployment.description,
             state: deployment.state,
             createdAt: deployment.createdAt,
             ...(deployment.url ? { url: deployment.url } : {}),

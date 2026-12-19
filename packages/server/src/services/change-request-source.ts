@@ -30,6 +30,8 @@ export type ChangeRequestStatus = z.infer<typeof changeRequestStatusSchema>;
 /** One deployment of a change request's head commit, newest first. */
 export interface ChangeRequestDeployment {
   environment: string | null;
+  /** The deployment's own description, which plugins use as its label; null when it has none. */
+  description: string | null;
   /** The forge's own state of the latest status, such as GitHub's SUCCESS or IN_PROGRESS. */
   state: string | null;
   createdAt: string;
