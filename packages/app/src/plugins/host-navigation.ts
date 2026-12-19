@@ -4,6 +4,7 @@ import { resolveWorkspaceMapKeyByIdentity } from "@/utils/workspace-identity";
 import { useMemo } from "react";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
+import { openPluginScreenRoute } from "@/navigation/plugin-screen-navigation";
 import { getHostRuntimeStore, isHostRuntimeConnected } from "@/runtime/host-runtime";
 import { requestTimelineJump } from "@/agent-stream/timeline-jump/pending";
 
@@ -14,7 +15,6 @@ import { createPluginHostNavigation } from "./host-navigation-model";
 import { useSidebarViewStore } from "@/stores/sidebar-view-store";
 import { pluginRegistry } from "./registry";
 import { buildPluginSurfaceRoute } from "./routes";
-import { router } from "expo-router";
 
 export function usePluginHostNavigation(
   serverId: string,
@@ -39,7 +39,7 @@ export function usePluginHostNavigation(
           isHostRuntimeConnected(getHostRuntimeStore().getSnapshot(targetServerId)),
         listPlugins: () => pluginRegistry.getSnapshot(),
         openScreen: ({ serverId: targetServerId, pluginId, screenId, params }) =>
-          router.push(
+          openPluginScreenRoute(
             buildPluginSurfaceRoute(
               targetServerId,
               pluginId,

@@ -6,6 +6,7 @@ import type {
   PluginPanelLocation,
   PluginScreenParams,
 } from "@getpaseo/plugin/client";
+import { openPluginScreenRoute } from "@/navigation/plugin-screen-navigation";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { usePanelStore } from "@/stores/panel-store";
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
@@ -43,7 +44,7 @@ function pushPluginScreenRoute(input: {
   if (navigate) {
     navigate(route);
   } else {
-    router.push(route);
+    openPluginScreenRoute(route);
   }
 }
 
