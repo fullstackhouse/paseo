@@ -2036,14 +2036,9 @@ export const zhCN: TranslationResources = {
     dialogFilterName: "图片",
   },
   workspaceSetup: {
-    title: "创建 workspace",
     errors: {
-      failedCreateWorktree: "创建 worktree 失败",
-      failedOpenProject: "打开 project 失败",
       selectModel: "请选择模型",
       hostDisconnected: "Host 未连接",
-      pendingRequired: "没有待处理的 workspace setup",
-      composerStateRequired: "Workspace setup composer 状态必填",
     },
   },
   onboarding: {
