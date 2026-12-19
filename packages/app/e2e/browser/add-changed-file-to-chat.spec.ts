@@ -71,7 +71,9 @@ async function expectFollowUpAttachment(page: Page) {
   );
 }
 
-test("keeps a file added from Changes when an earlier send fails", async ({ page }) => {
+test("keeps a file added from Changes when an earlier send fails and restores that send", async ({
+  page,
+}) => {
   const gate = await gateNextAgentMessage(page);
   const workspace = await seedMockAgentWorkspace({
     repoPrefix: "attachment-during-send-",
@@ -95,7 +97,7 @@ test("keeps a file added from Changes when an earlier send fails", async ({ page
       page.getByRole("alert").filter({ hasText: "Requested mock prompt rejection" }),
     ).toBeVisible();
     await expectFollowUpAttachment(page);
-    await expectComposerDraft(page, "");
+    await expectComposerDraft(page, "Send this first.");
   } finally {
     await workspace.cleanup();
   }
