@@ -358,6 +358,7 @@ export function WorkspaceDraftComposer({
   const clearDraftInput = draftInput.clear;
   const replaceDraftText = draftInput.replaceText;
   const setDraftAttachments = draftInput.setAttachments;
+  const restoreFailedSend = draftInput.restoreFailedSend;
   const pendingAutoSubmit = useWorkspaceDraftSubmissionStore((state) => {
     const pending = state.pendingByDraftId[draftId] ?? null;
     return pending?.serverId === serverId && pending.workspaceId === workspaceId ? pending : null;
@@ -524,8 +525,10 @@ export function WorkspaceDraftComposer({
           cwd: submission.cwd,
         });
     void createPromise.catch(() => {
-      replaceDraftText(submission.text);
-      setDraftAttachments(composerWorkspaceAttachment.userAttachmentsOnly(submission.attachments));
+      restoreFailedSend(
+        submission.text,
+        composerWorkspaceAttachment.userAttachmentsOnly(submission.attachments),
+      );
       autoSubmitKeyRef.current = null;
     });
   }, [
@@ -535,6 +538,7 @@ export function WorkspaceDraftComposer({
     handleCreateFromInput,
     initialCreateAttempt,
     isReadyForPendingAutoSubmit,
+    restoreFailedSend,
     serverId,
     setDraftAttachments,
     replaceDraftText,
@@ -585,6 +589,7 @@ export function WorkspaceDraftComposer({
         blurOnSubmit={true}
         textSource={draftInput.textSource}
         onChangeText={draftInput.editText}
+        restoreFailedSend={draftInput.restoreFailedSend}
         textReplacement={draftInput.textReplacement}
         attachments={draftInput.attachments}
         attachmentScopeKeys={attachmentScopeKeys}

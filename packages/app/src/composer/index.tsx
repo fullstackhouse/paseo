@@ -595,6 +595,8 @@ interface ComposerProps {
   blurOnSubmit?: boolean;
   textSource: ComposerTextSource;
   onChangeText: (text: string) => void;
+  /** Puts a failed send back in the draft; see `AgentInputSubmitActionInput.restoreFailedSend`. */
+  restoreFailedSend: (text: string, attachments: UserComposerAttachment[]) => void;
   textReplacement: TextReplacement;
   attachments: UserComposerAttachment[];
   attachmentScopeKeys?: readonly string[];
@@ -934,6 +936,7 @@ function ComposerContentImpl({
   blurOnSubmit = false,
   textSource,
   onChangeText,
+  restoreFailedSend,
   textReplacement,
   attachments,
   attachmentScopeKeys = EMPTY_ATTACHMENT_SCOPE_KEYS,
@@ -1572,13 +1575,14 @@ function ComposerContentImpl({
         },
         clearDraft,
         getDraftRevision,
-        getUserInput: () => messageInputRef.current?.getText() ?? textSource.getSnapshot(),
         setUserInput: replaceUserInput,
-        setAttachments: (next) => {
-          setSelectedAttachments((current) =>
-            composerWorkspaceAttachment.userAttachmentsOnly(
-              typeof next === "function" ? next(current) : next,
-            ),
+        setAttachments: (nextAttachments) => {
+          setSelectedAttachments(composerWorkspaceAttachment.userAttachmentsOnly(nextAttachments));
+        },
+        restoreFailedSend: (failedText, failedAttachments) => {
+          restoreFailedSend(
+            failedText,
+            composerWorkspaceAttachment.userAttachmentsOnly(failedAttachments),
           );
         },
         setSendError,
@@ -1609,7 +1613,7 @@ function ComposerContentImpl({
       submitBehavior,
       submitMessage,
       t,
-      textSource,
+      restoreFailedSend,
     ],
   );
 
