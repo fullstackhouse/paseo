@@ -148,6 +148,14 @@ function workingTreeScans(commands: GitCommandSubmissionMetric[]): Record<string
   return scans;
 }
 
+/** Names each working-tree scan's checkout and provenance, so a failure says what ran it. */
+function describeScans(commands: GitCommandSubmissionMetric[]): string {
+  return commands
+    .filter((command) => WORKING_TREE_SCANS.has(command.args[0] ?? ""))
+    .map((command) => `${command.args.join(" ")} in ${command.cwd} (${command.provenance})`)
+    .join("\n");
+}
+
 function behind(latest: Map<string, WorkspaceGitRuntimeSnapshot>, cwd: string): number | null {
   const snapshot = latest.get(cwd)?.git;
   return snapshot?.isGit ? (snapshot.aheadBehind?.behind ?? null) : null;
@@ -173,7 +181,7 @@ test("a remote-ref or packed-refs change updates sibling ahead/behind without sc
   const remoteRefMove = await deliver(records, repo.gitDir, [
     ["refs/remotes/origin/main", "update"],
   ]);
-  expect(workingTreeScans(remoteRefMove)).toEqual({});
+  expect(workingTreeScans(remoteRefMove), describeScans(remoteRefMove)).toEqual({});
   for (const cwd of repo.siblings) expect(behind(latest, cwd)).toBe(1);
 
   // Packing deletes every loose ref, the checked-out branches included, and rewrites packed-refs.
@@ -187,14 +195,14 @@ test("a remote-ref or packed-refs change updates sibling ahead/behind without sc
       "delete",
     ]),
   ]);
-  expect(workingTreeScans(packing)).toEqual({});
+  expect(workingTreeScans(packing), describeScans(packing)).toEqual({});
   for (const cwd of repo.siblings) expect(behind(latest, cwd)).toBe(1);
 
   // Deleting the packed origin/main rewrites only packed-refs; the siblings fall back to local
   // main, which they are level with.
   git(repo.repoRoot, "update-ref", "-d", "refs/remotes/origin/main");
   const packedRefDelete = await deliver(records, repo.gitDir, [["packed-refs", "update"]]);
-  expect(workingTreeScans(packedRefDelete)).toEqual({});
+  expect(workingTreeScans(packedRefDelete), describeScans(packedRefDelete)).toEqual({});
   for (const cwd of repo.siblings) expect(behind(latest, cwd)).toBe(0);
 }, 120_000);
 
@@ -213,7 +221,9 @@ test("a commit fully refreshes its own checkout and runs no git status in siblin
   ]);
 
   // main is its own base, so its full refresh has no diff stat to measure: status is the scan.
-  expect(workingTreeScans(commit)).toEqual({ [realpathSync.native(repo.repoRoot)]: ["status"] });
+  expect(workingTreeScans(commit), describeScans(commit)).toEqual({
+    [realpathSync.native(repo.repoRoot)]: ["status"],
+  });
   expect(latest.get(repo.repoRoot)?.git).toMatchObject({ isDirty: false });
   for (const cwd of repo.siblings) expect(behind(latest, cwd)).toBe(1);
 }, 120_000);
@@ -254,7 +264,7 @@ test("a commit on the shared base branch runs no working-tree scan in 20 sibling
   expect(
     siblingCommands.filter((command) => WORKING_TREE_SCANS.has(command.args[0] ?? "")),
   ).toEqual([]);
-  expect(workingTreeScans(commit)).toEqual({ [mainRoot]: ["status"] });
+  expect(workingTreeScans(commit), describeScans(commit)).toEqual({ [mainRoot]: ["status"] });
   for (const cwd of repo.siblings) expect(behind(latest, cwd)).toBe(1);
 }, 180_000);
 
