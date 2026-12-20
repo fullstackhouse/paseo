@@ -1153,12 +1153,14 @@ function ComposerContentImpl({
     },
     [onChangeText, textSource],
   );
+  const submitUserInput = useCallback(() => messageInputRef.current?.submit(), []);
   const pluginAttachments = usePluginAttachmentPicker({
     serverId,
     attachments,
     onChangeAttachments: setSelectedAttachments,
     anchorRef: attachButtonRef,
     insertText: insertUserInput,
+    submit: submitUserInput,
     // A draft composer's agentId is its draft key, not an agent.
     agentId: agentState.status !== null ? agentId : undefined,
   });

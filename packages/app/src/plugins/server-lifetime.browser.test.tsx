@@ -491,6 +491,7 @@ describe("mounted plugin UI surfaces stay mounted across C1 -> null -> C2", () =
         onChangeAttachments: noop,
         anchorRef,
         insertText: noop,
+        submit: noop,
         agentId: undefined,
       });
       const openFirst = useCallback(() => {

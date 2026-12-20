@@ -73,6 +73,8 @@ export interface PluginAttachmentActionProps extends PluginHostProps {
   agentId?: string;
   /** Inserts at the cursor of the composer whose menu opened the action. */
   insertText(text: string): void;
+  /** Sends the composer's message, as pressing Enter would. Call it after `close()`. */
+  submit(): void;
   /** Unmounts the action. Call it when the user finishes or cancels. */
   close(): void;
 }
