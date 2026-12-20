@@ -880,6 +880,12 @@ interface RepoGitTarget {
 interface RepoMetadataWorkspaceRefresh {
   refreshBase: boolean;
   structural: boolean;
+  /**
+   * FSH: whether the change can reach this checkout's working tree (its HEAD, index, private
+   * git dir, or its checked-out branch). Shared ref and config changes cannot, so their refresh
+   * carries the dirty bit forward instead of running `git status`.
+   */
+  refreshWorktree: boolean;
   movedRemoteRefs: Set<string>;
   queueIfBusy: boolean;
 }
@@ -4183,6 +4189,7 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
     target: RepoGitTarget,
     branch: string,
     refreshes: Map<string, RepoMetadataWorkspaceRefresh>,
+    options?: { refsOnly?: boolean },
   ): void {
     for (const workspaceKey of target.workspaceKeys) {
       const facts = this.workspaceTargets.get(workspaceKey)?.latestFacts;
@@ -4197,7 +4204,10 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
         (ref) => ref === branch || ref === `refs/heads/${branch}`,
       );
       if (facts.currentBranch === branch || usesBranch) {
-        this.addWorkspaceMetadataRefresh(refreshes, workspaceKey, true);
+        // FSH: only the checkout with the branch checked out sees its working tree move.
+        this.addWorkspaceMetadataRefresh(refreshes, workspaceKey, true, {
+          refreshWorktree: options?.refsOnly !== true && facts.currentBranch === branch,
+        });
       }
     }
   }
@@ -4207,7 +4217,8 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
     branch: string,
     refreshes: Map<string, RepoMetadataWorkspaceRefresh>,
   ): void {
-    this.routeLocalBranchRef(target, branch, refreshes);
+    // FSH: a branch.<x> section changes the branch's upstream or base, never a working tree.
+    this.routeLocalBranchRef(target, branch, refreshes, { refsOnly: true });
     for (const workspaceKey of target.workspaceKeys) {
       const facts = this.workspaceTargets.get(workspaceKey)?.latestFacts;
       if (!facts?.isGit) continue;
@@ -4215,7 +4226,7 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
         (facts.defaultBaseRef && branchNameFromRef(facts.defaultBaseRef) === branch) ||
         (!facts.defaultBaseRef && isConventionalDefaultBranch(branch))
       ) {
-        this.addWorkspaceMetadataRefresh(refreshes, workspaceKey, true);
+        this.addWorkspaceMetadataRefresh(refreshes, workspaceKey, true, { refreshWorktree: false });
       }
     }
   }
@@ -4261,6 +4272,8 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
           structural: options?.narrow !== true,
           movedRemoteRef: options?.narrow === true ? remoteRef : undefined,
           queueIfBusy: options?.queueIfBusy,
+          // FSH: a remote-tracking ref never reaches a working tree.
+          refreshWorktree: false,
         });
       }
     }
@@ -4275,6 +4288,7 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
       structural?: boolean;
       movedRemoteRef?: string;
       queueIfBusy?: boolean;
+      refreshWorktree?: boolean;
     },
   ): void {
     const previous = refreshes.get(workspaceKey);
@@ -4285,6 +4299,7 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
     refreshes.set(workspaceKey, {
       refreshBase: previous?.refreshBase === true || refreshBase,
       structural: previous?.structural === true || options?.structural !== false,
+      refreshWorktree: previous?.refreshWorktree === true || options?.refreshWorktree !== false,
       movedRemoteRefs,
       queueIfBusy: (previous?.queueIfBusy ?? false) || (options?.queueIfBusy ?? true),
     });
@@ -4308,6 +4323,7 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
           {
             refreshBase: true,
             structural: true,
+            refreshWorktree: true,
             movedRemoteRefs: new Set<string>(),
             queueIfBusy: true,
           },
@@ -4316,9 +4332,10 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
     for (const [workspaceKey, refresh] of refreshes) {
       const workspaceTarget = this.workspaceTargets.get(workspaceKey);
       if (workspaceTarget) {
+        const reachesWorktree = refreshWorktree && refresh.refreshWorktree;
         let scope: ScheduledWorkspaceGitRefreshOptions["scope"] = "refs";
         if (refresh.structural) {
-          scope = refreshWorktree ? undefined : "structure";
+          scope = reachesWorktree ? undefined : "structure";
         }
         if (refresh.refreshBase) {
           this.invalidateCheckoutDiffCache(workspaceTarget.cwd, "base");
@@ -4326,7 +4343,7 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
             this.invalidateCheckoutDiffCache(workspaceTarget.latestFacts.worktreeRoot, "base");
           }
         }
-        if (refreshWorktree && refresh.structural) {
+        if (reachesWorktree && refresh.structural) {
           const workingTreeTarget = this.getWorkingTreeWatchTargetForWorkspace(workspaceTarget);
           if (workingTreeTarget) {
             workingTreeTargets.add(workingTreeTarget);
@@ -6422,7 +6439,8 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
     if (target.knownRefs === null) {
       if (!scheduledRepoWide) {
         target.knownRemoteRefs = null;
-        this.scheduleRepoMetadataRefresh(target, reason, true, null);
+        // FSH: packing and pruned loose refs move refs, never a working tree.
+        this.scheduleRepoMetadataRefresh(target, reason, false, null);
       }
       this.triggerPackedRefsResolution(target, reason, true);
       return;
@@ -6535,11 +6553,13 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
     skipRefresh: boolean,
   ): void {
     const before = target.knownRefs;
+    // FSH: a packed-refs rewrite moves refs, never a working tree, so every checkout refreshes
+    // refs only.
     if (after === null) {
       if (!skipRefresh) {
         target.knownRemoteRefs = null;
         target.knownRefs = null;
-        this.scheduleRepoMetadataRefresh(target, reason, true, null);
+        this.scheduleRepoMetadataRefresh(target, reason, false, null);
       }
       return;
     }
@@ -6547,7 +6567,7 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
       target.knownRefs = after;
       target.knownRemoteRefs = collectWorkspaceGitRemoteRefs(after);
       if (!skipRefresh) {
-        this.scheduleRepoMetadataRefresh(target, reason, true, null);
+        this.scheduleRepoMetadataRefresh(target, reason, false, null);
       }
       return;
     }
