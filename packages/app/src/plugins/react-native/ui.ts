@@ -27,6 +27,7 @@ export { Icon, ProviderIcon } from "../icons";
 export { ProjectIcon } from "./project-icon";
 export { Action, Combobox, Select, Toggle } from "./composer-controls";
 export { Menu } from "./menu";
+export { Link } from "./link";
 export { Modal } from "./modal";
 export { ScrollView, FlatList } from "./scroll-view";
 export { useRevealInScroll } from "@/components/ui/reveal-in-scroll";
