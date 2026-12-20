@@ -62,7 +62,6 @@ const SWITCH_OVERRIDES = {
   navigate: () => {},
 };
 const TEST_LAUNCHER: NewTabLauncher = {
-  workspaceId: WORKSPACE_A.workspaceId,
   showChanges: false,
   showPullRequest: false,
   showBrowser: false,
