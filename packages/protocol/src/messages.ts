@@ -6345,6 +6345,21 @@ export const ArchiveWorkspaceResponseMessageSchema = z.object({
     canceled: z.boolean().optional(),
     // COMPAT(workspaceArchiveWarnings): added in v0.22.0.
     warnings: z.array(WorkspaceArchiveWarningSchema).optional(),
+    // FSH: "background" when the reply came before the worktree removal finished; a
+    // `workspace.archive.directory_removal_finished` with the same requestId follows.
+    directoryRemoval: z.string().optional(),
+  }),
+});
+
+// FSH: how a worktree removal that outlived its `archive_workspace_response` ended. Not a
+// request/response pair: it follows the response of the `archive_workspace_request` it names.
+export const WorkspaceArchiveDirectoryRemovalFinishedMessageSchema = z.object({
+  type: z.literal("workspace.archive.directory_removal_finished"),
+  payload: z.object({
+    requestId: z.string(),
+    workspaceId: z.string(),
+    removedDirectory: z.boolean(),
+    directoryLeftBehind: z.object({ path: z.string(), reason: z.string() }).optional(),
   }),
 });
 
@@ -9437,6 +9452,7 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   LegacyListAvailableEditorsResponseMessageSchema,
   LegacyOpenInEditorResponseMessageSchema,
   ArchiveWorkspaceResponseMessageSchema,
+  WorkspaceArchiveDirectoryRemovalFinishedMessageSchema,
   FetchAgentResponseMessageSchema,
   FetchAgentTimelineResponseMessageSchema,
   AgentTimelineReplacementMessageSchema,
@@ -9723,6 +9739,9 @@ export type LegacyOpenInEditorResponseMessage = z.infer<
   typeof LegacyOpenInEditorResponseMessageSchema
 >;
 export type ArchiveWorkspaceResponseMessage = z.infer<typeof ArchiveWorkspaceResponseMessageSchema>;
+export type WorkspaceArchiveDirectoryRemovalFinishedMessage = z.infer<
+  typeof WorkspaceArchiveDirectoryRemovalFinishedMessageSchema
+>;
 export type FetchAgentResponseMessage = z.infer<typeof FetchAgentResponseMessageSchema>;
 export type FetchAgentTimelineResponseMessage = z.infer<
   typeof FetchAgentTimelineResponseMessageSchema

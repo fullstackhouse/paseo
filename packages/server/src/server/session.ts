@@ -10629,6 +10629,39 @@ export class Session {
     }
   }
 
+  /**
+   * FSH: tells the client how a worktree removal that outlived the archive reply ended, so a folder
+   * left on disk is reported as it would be on a reply that waited for removal.
+   */
+  private async reportBackgroundDirectoryRemoval(
+    request: Extract<SessionInboundMessage, { type: "archive_workspace_request" }>,
+    archiving: ReturnType<WorkspaceArchiveOperations["archive"]>,
+  ): Promise<void> {
+    let removedDirectory = false;
+    let directoryLeftBehind: { path: string; reason: string } | undefined;
+    try {
+      const finished = await archiving;
+      if (finished.kind === "archived") {
+        removedDirectory = finished.result.removedDirectory;
+        directoryLeftBehind = finished.result.directoryLeftBehind;
+      }
+    } catch (error) {
+      this.sessionLogger.warn(
+        { err: error, workspaceId: request.workspaceId, requestId: request.requestId },
+        "Worktree disk removal failed during archive; workspace already archived",
+      );
+    }
+    this.emit({
+      type: "workspace.archive.directory_removal_finished",
+      payload: {
+        requestId: request.requestId,
+        workspaceId: request.workspaceId,
+        removedDirectory,
+        ...(directoryLeftBehind ? { directoryLeftBehind } : {}),
+      },
+    });
+  }
+
   private async handleArchiveWorkspaceRequest(
     request: Extract<SessionInboundMessage, { type: "archive_workspace_request" }>,
   ): Promise<void> {
@@ -10661,12 +10694,7 @@ export class Session {
       );
       const outcome = await Promise.race([recordsArchived.promise, archiving]);
       if (outcome === "records-archived") {
-        void archiving.catch((error: unknown) => {
-          this.sessionLogger.warn(
-            { err: error, workspaceId: request.workspaceId, requestId: request.requestId },
-            "Worktree disk removal failed during archive; workspace already archived",
-          );
-        });
+        // Handled below, after the reply.
       } else if (outcome.kind === "canceled") {
         this.emit({
           type: "archive_workspace_response",
@@ -10701,15 +10729,19 @@ export class Session {
           workspaceId: request.workspaceId,
           archivedAt,
           error: null,
-          // FSH: a reply sent once the records are archived doesn't know how removal ends.
+          // FSH: a reply sent once the records are archived doesn't know how removal ends; the
+          // follow-up below reports it.
           ...(outcome === "records-archived"
-            ? {}
+            ? { directoryRemoval: "background" }
             : {
                 removedDirectory: outcome.result.removedDirectory,
                 directoryLeftBehind: outcome.result.directoryLeftBehind,
               }),
         },
       });
+      if (outcome === "records-archived") {
+        await this.reportBackgroundDirectoryRemoval(request, archiving);
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : "Failed to archive workspace";
       this.sessionLogger.error(

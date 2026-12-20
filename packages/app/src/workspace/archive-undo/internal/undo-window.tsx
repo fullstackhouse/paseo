@@ -9,6 +9,7 @@ import {
   type WorkspaceArchiveClient,
   type WorkspaceArchiveOutcome,
   type WorkspaceDirectoryLeftBehind,
+  onDirectoryLeftBehindLater,
 } from "@/workspace/workspace-archive";
 import {
   DIRECTORY_LEFT_BEHIND_TOAST_DURATION_MS,
@@ -219,6 +220,8 @@ class UndoWindow {
     if (outcome.directoryLeftBehind) {
       this.recordDirectoryLeftBehind(outcome.directoryLeftBehind);
     }
+    // FSH: the host answered before its worktree removal finished.
+    onDirectoryLeftBehindLater(outcome, (directory) => this.recordDirectoryLeftBehind(directory));
     if (this.phase === "closed") this.commitEntry(entry);
   }
 

@@ -33,6 +33,7 @@ import {
   archiveWorkspaceOptimistically,
   WorkspaceArchiveBlockedError,
   type WorkspaceArchiveTarget,
+  onDirectoryLeftBehindLater,
 } from "@/workspace/workspace-archive";
 import { getCurrentWorkspaceArchiveImpact } from "@/workspace/archive-impact";
 
@@ -296,6 +297,9 @@ async function archivePlanned(input: {
         if (outcome.status === "archived" && outcome.directoryLeftBehind) {
           presentWorkspaceDirectoryLeftBehindNotice(toast, outcome.directoryLeftBehind);
         }
+        onDirectoryLeftBehindLater(outcome, (directory) =>
+          presentWorkspaceDirectoryLeftBehindNotice(toast, directory),
+        );
         deps.purgeWorkspaceState(workspace);
       } catch (error) {
         failures.push({ item, error });

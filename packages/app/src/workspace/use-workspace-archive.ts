@@ -38,6 +38,7 @@ import {
   WorkspaceArchiveBlockedError,
   type WorkspaceArchiveConfirmContext,
   type WorkspaceArchiveTarget,
+  onDirectoryLeftBehindLater,
 } from "@/workspace/workspace-archive";
 
 function purgeArchivedWorkspaceState(input: { serverId: string; workspaceId: string }): void {
@@ -220,6 +221,9 @@ export async function archiveWorkspaceOnHost(input: {
   if (outcome.status === "archived" && outcome.directoryLeftBehind) {
     presentWorkspaceDirectoryLeftBehindNotice(toast, outcome.directoryLeftBehind);
   }
+  onDirectoryLeftBehindLater(outcome, (directory) =>
+    presentWorkspaceDirectoryLeftBehindNotice(toast, directory),
+  );
   purgeArchivedWorkspaceState(workspace);
 }
 
