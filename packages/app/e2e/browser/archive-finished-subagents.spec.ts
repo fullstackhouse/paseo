@@ -18,6 +18,7 @@ import {
   rejectNextManagedSubagentArchiveRequest,
   seedParentWithSubagent,
   seedSubagent,
+  unfoldDoneSubagents,
 } from "../support/helpers/subagents";
 
 test.describe("Archive finished subagents", () => {
@@ -115,11 +116,13 @@ test.describe("Provider subagent archival journeys", () => {
 
       await test.step("verify mixed Paseo + provider rows on both clients", async () => {
         await openSubagentsTrack(page);
+        await unfoldDoneSubagents(page, "Finished Paseo child");
         await expect(page.getByRole("menuitem", { name: "Finished Paseo child" })).toBeVisible();
         await expect(page.getByRole("menuitem", { name: "Finished provider child" })).toBeVisible();
         await expect(page.getByRole("menuitem", { name: "Running provider child" })).toBeVisible();
 
         await openSubagentsTrack(secondPage);
+        await unfoldDoneSubagents(secondPage, "Finished provider child");
         await expect(
           secondPage.getByRole("menuitem", { name: "Finished provider child" }),
         ).toBeVisible();

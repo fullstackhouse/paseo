@@ -199,6 +199,14 @@ export async function expectManagedSubagentArchived(
     .toMatchObject({ agent: { id: childId, archivedAt: expect.any(String) } });
 }
 
+/** FSH (#212): Done starts folded while another group shows; unfold it to reach `rowName`. */
+export async function unfoldDoneSubagents(page: Page, rowName: string): Promise<void> {
+  await expect(page.getByTestId("subagents-track-group-done")).toBeVisible();
+  if ((await page.getByRole("menuitem", { name: rowName }).count()) === 0) {
+    await page.getByTestId("subagents-track-group-done").click();
+  }
+}
+
 export async function archiveFinishedSubagents(page: Page): Promise<void> {
   await page.getByTestId("subagents-track-clear-done").click();
 }
