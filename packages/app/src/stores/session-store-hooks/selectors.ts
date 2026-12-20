@@ -456,6 +456,8 @@ export function selectRecentProjects(
   const entries: RecentProjectEntries = new Map();
   const projectIdByWorkspaceId = new Map<string, string>();
   for (const workspace of session.workspaces.values()) {
+    // A workspace with no project has no project to recommend.
+    if (workspace.projectId === null) continue;
     projectIdByWorkspaceId.set(workspace.id, workspace.projectId);
     touchRecentProject(entries, workspace.projectId, activityTime(workspace));
   }

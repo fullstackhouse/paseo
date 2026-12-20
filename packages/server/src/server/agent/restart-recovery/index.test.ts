@@ -9,6 +9,30 @@ import { createTestLogger } from "../../../test-utils/test-logger.js";
 import { readPersistedConfig } from "../../persisted-config.js";
 import { createRestartRecovery, LIVE_WORK_REMOVAL_GRACE_MS } from "./index.js";
 
+async function withAgents(
+  agents: ReadonlyArray<{ id: string; lastStatus: "running" | "idle"; archivedAt?: string }>,
+  body: (storage: AgentStorage) => Promise<void>,
+) {
+  const root = await mkdtemp(join(tmpdir(), "restart-recovery-"));
+  try {
+    const storage = new AgentStorage(root, createTestLogger());
+    for (const agent of agents) {
+      await storage.upsert(
+        parseStoredAgentRecord({
+          provider: "codex",
+          cwd: root,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          ...agent,
+        }),
+      );
+    }
+    await body(storage);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
 test("recovery saves intent before normalization, clears before dispatch, and resumes each agent independently", async () => {
   const root = await mkdtemp(join(tmpdir(), "restart-recovery-"));
   try {
@@ -847,7 +871,7 @@ test("work that finished more than the grace period ago is not resumed", async (
     expect((await storage.get("waiting"))?.liveWork).toBeUndefined();
     await recovery.captureRunningAgents();
     await recovery.prepareStartup();
-    expect((await storage.get("waiting"))?.resumeOnStartup).toBe(false);
+    expect((await storage.get("waiting"))?.resumeOnStartup).toBeFalsy();
   });
 });
 

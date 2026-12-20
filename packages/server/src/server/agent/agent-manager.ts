@@ -7866,8 +7866,15 @@ export class AgentManager {
         }
       | undefined;
   }): ActiveManagedAgent {
-    const { resolvedAgentId, session, config, effectiveOptions, now, workedMs, options = {} } =
-      params;
+    const {
+      resolvedAgentId,
+      session,
+      config,
+      effectiveOptions,
+      now,
+      workedMs,
+      options = {},
+    } = params;
     return {
       id: resolvedAgentId,
       provider: config.provider,

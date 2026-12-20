@@ -1,9 +1,10 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtemp, realpath, rm } from "node:fs/promises";
+
 import { tmpdir } from "node:os";
-import path from "node:path";
+
 import { afterEach, describe, expect, it } from "vitest";
 import { createHostResourceSampler } from "./host-resource-sampler.js";
+import { createTempDir, removeTempDir } from "../../test-utils/temp-dir.js";
 
 const posixOnly = process.platform === "win32" ? describe.skip : describe;
 
@@ -15,11 +16,11 @@ posixOnly("createHostResourceSampler", () => {
   });
 
   async function startBusyChild(): Promise<{ dir: string; child: ChildProcess }> {
-    const dir = await realpath(await mkdtemp(path.join(tmpdir(), "paseo-host-usage-")));
+    const dir = await createTempDir("paseo-host-usage-", { cleanup: "manual" });
     const child = spawn(process.execPath, ["-e", "for(;;){}"], { cwd: dir, stdio: "ignore" });
     cleanups.push(async () => {
       child.kill("SIGKILL");
-      await rm(dir, { recursive: true, force: true });
+      await removeTempDir(dir);
     });
     return { dir, child };
   }

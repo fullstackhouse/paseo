@@ -38,7 +38,8 @@ function usePluginScreen(serverId: string, target: PluginScreenWorkspaceTabTarge
 
 /** A plugin screen in a workspace tab: the same component and params as its full-screen route. */
 function PluginScreenTabBody({ theme }: { theme: PluginTheme }) {
-  const { serverId, target, state, setCurrentTabState } = usePaneContext();
+  const { workspace, target, state, setCurrentTabState } = usePaneContext();
+  const { serverId } = workspace;
   invariant(target.kind === "plugin_screen", "PluginScreenTab requires a plugin screen target");
   // Stable for the plugin's effects; reads the latest state so repeated titles write nothing.
   const stateRef = useRef(state);

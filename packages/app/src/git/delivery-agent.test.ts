@@ -8,6 +8,8 @@ function agent(
 ): DeliveryAgentCandidate {
   return {
     id,
+    serverId: "srv-1",
+    labels: {},
     workspaceId: "ws-1",
     archivedAt: null,
     parentAgentId: null,

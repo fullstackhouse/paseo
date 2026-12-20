@@ -47,32 +47,6 @@ function purgeArchivedWorkspaceState(input: { serverId: string; workspaceId: str
   }
 }
 
-/**
- * Archives the workspace on its host, with an Undo toast where the host supports it. No confirm:
- * callers that need the uncommitted-work warning ask first.
- */
-export async function archiveWorkspaceRecord(input: {
-  client: UndoableWorkspaceArchiveClient;
-  workspace: WorkspaceArchiveTarget;
-  toast: ToastApi;
-  force?: boolean;
-}): Promise<void> {
-  const { client, workspace, toast, force } = input;
-  if (supportsWorkspaceArchiveUndo(workspace.serverId)) {
-    await archiveWorkspaceWithUndo({
-      client,
-      workspace,
-      force,
-      toast,
-      onArchiveCommitted: () => purgeArchivedWorkspaceState(workspace),
-    });
-    return;
-  }
-  // COMPAT(workspaceArchiveUndo): hosts before v0.15.3 cannot undo; remove after 2027-05-06.
-  await archiveWorkspaceOptimistically({ client, workspace, force });
-  purgeArchivedWorkspaceState(workspace);
-}
-
 export interface ArchiveWorkspaceInput {
   serverId: string;
   workspaceId: string;

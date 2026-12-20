@@ -44,6 +44,10 @@ export function isRecoverableClosedTabTarget(target: WorkspaceTabTarget): boolea
     case "plugin":
     case "setup":
     case "commit_diff":
+    case "lineage":
+    case "overview":
+    case "plugin_screen":
+    case "plugin_button":
       return true;
   }
 }

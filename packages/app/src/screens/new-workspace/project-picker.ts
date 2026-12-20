@@ -330,7 +330,7 @@ export function useNewWorkspaceProjectPicker({
   );
   // A pinned project already has its card at the top; the recent list skips it.
   const recentProjectChoices = useMemo(() => {
-    const pinned = new Set(pinnedProjectChoices.map((choice) => choice.optionId));
+    const pinned = new Set(pinnedProjectChoices.map((pinnedChoice) => pinnedChoice.optionId));
     return resolveRecentProjectChoices({
       projects: selectableProjects.filter(
         (project) => !pinned.has(projectOptionId(project.viewKey)),

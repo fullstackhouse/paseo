@@ -887,6 +887,22 @@ function restoreWorkspace(stored: StoredWorkspace): WorkspaceDescriptor {
   });
 }
 
+/** FSH-only workspace fields: snooze, manual group, plugin appearance, background-work status. */
+function serializeFshWorkspaceFields(
+  workspace: WorkspaceDescriptor,
+): Pick<
+  StoredWorkspace,
+  "snoozedAt" | "snoozedUntil" | "manualGroup" | "appearance" | "runningFromBackgroundWork"
+> {
+  return {
+    snoozedAt: workspace.snoozedAt ?? null,
+    snoozedUntil: workspace.snoozedUntil ?? null,
+    manualGroup: workspace.manualGroup ?? null,
+    appearance: workspace.appearance ?? null,
+    runningFromBackgroundWork: workspace.runningFromBackgroundWork ?? false,
+  };
+}
+
 function serializeWorkspace(workspace: WorkspaceDescriptor): StoredWorkspace {
   return {
     parentWorkspaceId: workspace.parentWorkspaceId,
@@ -907,14 +923,10 @@ function serializeWorkspace(workspace: WorkspaceDescriptor): StoredWorkspace {
     title: workspace.title ?? null,
     branch: workspace.branch ?? null,
     pinnedAt: workspace.pinnedAt ?? null,
-    snoozedAt: workspace.snoozedAt ?? null,
-    snoozedUntil: workspace.snoozedUntil ?? null,
-    manualGroup: workspace.manualGroup ?? null,
-    appearance: workspace.appearance ?? null,
+    ...serializeFshWorkspaceFields(workspace),
     labels: workspace.labels,
     metadata: workspace.metadata ?? {},
     status: workspace.status,
-    runningFromBackgroundWork: workspace.runningFromBackgroundWork ?? false,
     statusEnteredAt: workspace.statusEnteredAt?.toISOString() ?? null,
     waitingOn: workspace.waitingOn ?? null,
     heartbeatCount: workspace.heartbeatCount ?? null,

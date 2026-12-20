@@ -1,5 +1,3 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -9,6 +7,7 @@ import {
   FileBackedWorkspaceRegistry,
 } from "../workspace-registry.js";
 import { isWorkspaceSnoozed, resolveSnoozedAttention, setupWorkspaceSnoozeWaker } from "./index.js";
+import { createTempDir, removeTempDir } from "../../test-utils/temp-dir.js";
 
 const NOW = Date.parse("2026-11-09T12:00:00.000Z");
 const LATER = "2026-11-09T20:00:00.000Z";
@@ -107,7 +106,7 @@ describe("setupWorkspaceSnoozeWaker", () => {
 
   beforeEach(async () => {
     vi.useFakeTimers({ now: NOW, toFake: ["setTimeout", "clearTimeout", "Date"] });
-    dir = await mkdtemp(path.join(tmpdir(), "snooze-waker-"));
+    dir = await createTempDir("snooze-waker-", { cleanup: "manual" });
     registry = new FileBackedWorkspaceRegistry(
       path.join(dir, "workspaces.json"),
       createTestLogger(),
@@ -119,7 +118,7 @@ describe("setupWorkspaceSnoozeWaker", () => {
     close?.();
     close = null;
     vi.useRealTimers();
-    await rm(dir, { recursive: true, force: true });
+    await removeTempDir(dir);
   });
 
   function workspace(

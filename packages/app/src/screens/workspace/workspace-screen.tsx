@@ -3250,7 +3250,6 @@ function WorkspaceScreenContent({
     return <ExplorerFrame isWorkspaceActive={isRouteFocused}>{dock}</ExplorerFrame>;
   }, [
     explorerPane,
-    workspaceKey,
     uiTabs,
     workspace,
     isRouteFocused,

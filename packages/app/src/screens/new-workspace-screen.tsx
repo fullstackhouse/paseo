@@ -26,13 +26,12 @@ import { MenuHeader } from "@/components/headers/menu-header";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useToast } from "@/contexts/toast-context";
 import type { ToastApi } from "@/components/toast-host";
-import { draftCreationKey } from "@/composer/draft/creation-key";
+
 import { useAgentInputDraft, type AgentInputDraft } from "@/composer/draft/input-draft";
 import { useForgeSearchQuery } from "@/git/use-forge-search-query";
 import { getForgePresentation } from "@/git/forge";
 import { useCheckoutPrStatusQuery } from "@/git/use-pr-status-query";
 import { useCheckoutStatusQuery } from "@/git/use-status-query";
-import { ensureCheckoutStatus } from "@/git/checkout-status-cache";
 import { useDaemonConfig } from "@/hooks/use-daemon-config";
 import { resolveTerminalProfiles } from "@getpaseo/protocol/terminal-profiles";
 import type { TerminalProfile } from "@getpaseo/protocol/messages";
@@ -362,6 +361,36 @@ interface WorkspaceDraftSubmissionConfig {
   providerOptions: Record<string, unknown> | undefined;
   systemPrompt: string | null;
   target: WorkspaceTabTarget;
+}
+
+/**
+ * FSH: creates the workspace, and when the repository has no commits yet asks whether to create
+ * its first branch or work in the folder, then retries that way.
+ */
+async function createWithEmptyRepositoryFallback(input: {
+  create: (isolation: "local" | "worktree") => Promise<WorkspaceCreationResult>;
+  isolation: "local" | "worktree";
+  supportsInitialBranch: boolean;
+  client: Parameters<typeof resolveEmptyRepository>[0]["client"];
+  cwd: string;
+  ask: (prompt: EmptyRepositoryPrompt) => Promise<EmptyRepositoryChoice>;
+}): Promise<WorkspaceCreationResult> {
+  try {
+    return await input.create(input.isolation);
+  } catch (error) {
+    if (!(error instanceof RepositoryHasNoCommitsError) || !input.supportsInitialBranch) {
+      throw error;
+    }
+    const choice = await resolveEmptyRepository({
+      client: input.client,
+      cwd: input.cwd,
+      ask: input.ask,
+    });
+    if (choice === "cancelled") {
+      throw error;
+    }
+    return input.create(choice === "local" ? "local" : "worktree");
+  }
 }
 
 interface CreateChatAgentInput {
@@ -1469,25 +1498,14 @@ export function NewWorkspaceScreen({
             branchName: setup.getSnapshot().branch,
           },
         });
-      let normalizedWorkspace: WorkspaceCreationResult;
-      try {
-        normalizedWorkspace = await create(createsWorktree ? "worktree" : "local");
-      } catch (error) {
-        if (!(error instanceof RepositoryHasNoCommitsError) || !supportsInitialBranch) {
-          throw error;
-        }
-        const emptyRepositoryChoice = await resolveEmptyRepository({
-          client: connectedClient,
-          cwd: sourceDirectory,
-          ask: askEmptyRepository,
-        });
-        if (emptyRepositoryChoice === "cancelled") {
-          throw error;
-        }
-        normalizedWorkspace = await create(
-          emptyRepositoryChoice === "local" ? "local" : "worktree",
-        );
-      }
+      const normalizedWorkspace = await createWithEmptyRepositoryFallback({
+        create,
+        isolation: createsWorktree ? "worktree" : "local",
+        supportsInitialBranch,
+        client: connectedClient,
+        cwd: sourceDirectory,
+        ask: askEmptyRepository,
+      });
       setCreationResult(normalizedWorkspace);
       return normalizedWorkspace;
     },

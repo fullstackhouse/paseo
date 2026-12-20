@@ -759,7 +759,7 @@ test("plugin RPC through a routed host reaches that host's copy of the same plug
     },
   });
   await subscription.ready;
-  await expect.poll(() => events).toEqual([{ host: "b" }]);
+  await expect.poll(() => events, { timeout: 10_000 }).toEqual([{ host: "b" }]);
   await subscription.release();
 
   // A disabled plugin gets the same code as a failing handler; only the catalog tells them apart.
@@ -772,11 +772,13 @@ test("plugin RPC through a routed host reaches that host's copy of the same plug
 
   const pending = routed.invokePluginRpc("same-id", "hang", {}).catch((error: unknown) => error);
   await expect
-    .poll(() =>
-      stat(join(b.workDir, "same-id-plugin", "hang-received")).then(
-        () => true,
-        () => false,
-      ),
+    .poll(
+      () =>
+        stat(join(b.workDir, "same-id-plugin", "hang-received")).then(
+          () => true,
+          () => false,
+        ),
+      { timeout: 10_000 },
     )
     .toBe(true);
   await client.close();

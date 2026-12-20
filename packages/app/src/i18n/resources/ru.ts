@@ -3266,6 +3266,21 @@ export const ru: TranslationResources = {
           serviceUrls: {
             label: "Нажатие на URL сервиса скрипта",
           },
+          explorerOnWorkspaceEnter: {
+            label: "Вход в рабочее пространство открывает панель проводника",
+            options: {
+              never: "Никогда",
+              needed: "Когда что-то требует вашего внимания",
+              always: "Всегда",
+            },
+          },
+          explorerOnWorkspaceEnterTab: {
+            label: "Панель проводника открывается на",
+            options: {
+              overview: "Обзор",
+              needed: "Вкладке, которая требует внимания",
+            },
+          },
         },
       },
     },

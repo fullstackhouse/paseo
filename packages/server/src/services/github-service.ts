@@ -2251,12 +2251,11 @@ export function createGitHubService(options: CreateGitHubServiceOptions = {}): G
     isObserved: (url: string) => boolean,
     /** Collects URLs GitHub answered with NOT_FOUND. */
     notFound?: Set<string>,
-    cwd: string = process.cwd(),
   ) {
     return async (selections: { url: string; graphql: string }[]) => {
       const response = await read({
         name,
-        cwd,
+        cwd: process.cwd(),
         targetCount: selections.length,
         purpose,
         urls: () => [
@@ -2553,14 +2552,7 @@ export function createGitHubService(options: CreateGitHubServiceOptions = {}): G
       watching.has(url) && watchedRequests.get(url) === watching.get(url);
     try {
       const results = await readGitHubChangeRequests(urls, {
-        read: changeRequestSelectionReader(
-          read,
-          "PaseoWatchedChangeRequests",
-          "watch",
-          isObserved,
-          undefined,
-          cwd,
-        ),
+        read: changeRequestSelectionReader(read, "PaseoWatchedChangeRequests", "watch", isObserved),
         batchSize: GITHUB_POLL_BATCH_MAX,
         knownActivityRevisions: (url) => watching.get(url)?.callbacks.knownActivityRevisions?.(),
         onChecks: (url, headSha, contexts) => checks.get(url)!({ headSha, contexts }),
@@ -4594,12 +4586,12 @@ function parseOriginRepositoryFromRemoteUrl(remoteUrl: string): string | null {
  * older `gh` versions wrote an owner/name instead.
  */
 async function resolveGhDefaultRepository(cwd: string): Promise<string | null> {
-  const env = { ...process.env, GIT_OPTIONAL_LOCKS: "0" };
+  const envOverlay = { GIT_OPTIONAL_LOCKS: "0" };
   let stdout: string;
   try {
-    ({ stdout } = await runGitCommand(
+    ({ stdout } = await runGitHubOriginUrlGit(
       ["config", "--get-regexp", String.raw`^remote\..*\.gh-resolved$`],
-      { cwd, env, timeout: GIT_ORIGIN_URL_READ_TIMEOUT_MS },
+      { cwd, envOverlay, timeout: GIT_ORIGIN_URL_READ_TIMEOUT_MS },
     ));
   } catch {
     // git exits 1 when no remote carries the key.
@@ -4615,11 +4607,10 @@ async function resolveGhDefaultRepository(cwd: string): Promise<string | null> {
   }
   let remoteUrl: string;
   try {
-    ({ stdout: remoteUrl } = await runGitCommand(["config", "--get", `remote.${remoteName}.url`], {
-      cwd,
-      env,
-      timeout: GIT_ORIGIN_URL_READ_TIMEOUT_MS,
-    }));
+    ({ stdout: remoteUrl } = await runGitHubOriginUrlGit(
+      ["config", "--get", `remote.${remoteName}.url`],
+      { cwd, envOverlay, timeout: GIT_ORIGIN_URL_READ_TIMEOUT_MS },
+    ));
   } catch {
     return null;
   }

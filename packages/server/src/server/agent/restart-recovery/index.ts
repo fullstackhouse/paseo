@@ -140,33 +140,15 @@ export function createRestartRecovery(deps: Dependencies) {
         const pending = deps.settings().enabled && candidate;
         // FSH fork: a candidate that won't be resumed is offered in the Resume all callout.
         const unresumed = candidate && !pending;
-        const markInterrupted = unresumed && !record.interruptedAt;
-        const lastStatus =
-          record.lastStatus === "running" || record.lastStatus === "initializing"
-            ? "closed"
-            : record.lastStatus;
-        // Each upsert is an fsync'd atomic write and the daemon does not listen until this loop
-        // ends, so skip records that would not change. Large histories are mostly archived agents.
-        if (
-          markInterrupted ||
-          keepsLostWork ||
-          record.liveWork !== undefined ||
-          limitWait !== record.limitWait ||
-          Boolean(record.resumeOnStartup) !== pending ||
-          record.lastStatus !== lastStatus
-        ) {
-          await deps.storage.upsert({
-            ...record,
-            ...(markInterrupted ? { interruptedAt: now } : {}),
-            resumeOnStartup: pending,
-            liveWork: undefined,
-            limitWait,
-            ...(keepsLostWork
-              ? { interruptedWork: union(record.interruptedWork ?? [], lostWork) }
-              : {}),
-            lastStatus,
-          });
-        }
+        const update = startupRecordUpdate({
+          record,
+          now,
+          pending,
+          stampInterrupted: unresumed && !record.interruptedAt,
+          limitWait,
+          lostWork: keepsLostWork ? lostWork : [],
+        });
+        if (update) await deps.storage.upsert(update);
         if (pending) {
           let resolve!: () => void;
           const promise = new Promise<void>((settle) => {
@@ -257,5 +239,45 @@ export function createRestartRecovery(deps: Dependencies) {
         signal.removeEventListener("abort", abort);
       }
     },
+  };
+}
+
+/**
+ * The record startup recovery writes, or null when nothing changes. Each upsert is an fsync'd atomic
+ * write and the daemon does not listen until the startup loop ends, so unchanged records are
+ * skipped. Large histories are mostly archived agents.
+ */
+function startupRecordUpdate(input: {
+  record: StoredAgentRecord;
+  now: string;
+  pending: boolean;
+  stampInterrupted: boolean;
+  limitWait: StoredAgentRecord["limitWait"];
+  /** Killed background work to keep for the agent's resume prompt. */
+  lostWork: readonly string[];
+}): StoredAgentRecord | null {
+  const { record } = input;
+  const lastStatus =
+    record.lastStatus === "running" || record.lastStatus === "initializing"
+      ? "closed"
+      : record.lastStatus;
+  const changed =
+    input.stampInterrupted ||
+    input.lostWork.length > 0 ||
+    record.liveWork !== undefined ||
+    input.limitWait !== record.limitWait ||
+    Boolean(record.resumeOnStartup) !== input.pending ||
+    record.lastStatus !== lastStatus;
+  if (!changed) return null;
+  return {
+    ...record,
+    ...(input.stampInterrupted ? { interruptedAt: input.now } : {}),
+    resumeOnStartup: input.pending,
+    liveWork: undefined,
+    limitWait: input.limitWait,
+    ...(input.lostWork.length > 0
+      ? { interruptedWork: union(record.interruptedWork ?? [], input.lostWork) }
+      : {}),
+    lastStatus,
   };
 }

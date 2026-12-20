@@ -3,6 +3,8 @@ import { normalizeWorkspaceOpaqueId } from "@/utils/workspace-identity";
 
 export interface DeliveryAgentCandidate {
   id: string;
+  serverId: string;
+  labels: Record<string, string>;
   workspaceId?: string;
   archivedAt?: Date | null;
   parentAgentId: string | null;

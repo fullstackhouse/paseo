@@ -1213,7 +1213,7 @@ export class CheckoutSession {
     const { cwd, requestId } = msg;
 
     try {
-      const snapshot = await this.workspaceGitService.getSnapshot(cwd);
+      const snapshot = await this.workspaceGitService.getSnapshot(cwd, { includeForge: false });
       if (!snapshot.git.isGit || !snapshot.git.repoRoot) {
         throw new Error(`Not a git repository: ${cwd}`);
       }

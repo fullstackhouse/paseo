@@ -123,7 +123,7 @@ function forkSource(projectPlacement: ForkAgentSource["projectPlacement"]): Fork
 
 describe("resolveForkNewWorkspace", () => {
   it("starts the new workspace in the agent's project", () => {
-    const fork = resolveForkNewWorkspace({
+    const resolved = resolveForkNewWorkspace({
       serverId: "srv",
       draftId: "draft-1",
       agent: {
@@ -137,7 +137,7 @@ describe("resolveForkNewWorkspace", () => {
       hostCreatesWithNoProject: true,
     });
 
-    expect(fork).toEqual({
+    expect(resolved).toEqual({
       sourceDirectory: "/repo/paseo",
       route: buildNewWorkspaceRoute({
         serverId: "srv",
@@ -150,28 +150,28 @@ describe("resolveForkNewWorkspace", () => {
   });
 
   it("starts the new workspace with no project when the agent's workspace has none", () => {
-    const fork = resolveForkNewWorkspace({
+    const resolved = resolveForkNewWorkspace({
       serverId: "srv",
       draftId: "draft-1",
       agent: forkSource(null),
       hostCreatesWithNoProject: true,
     });
 
-    expect(fork).toEqual({
+    expect(resolved).toEqual({
       sourceDirectory: undefined,
       route: buildNewWorkspaceRoute({ serverId: "srv", draftId: "draft-1", noProject: true }),
     });
   });
 
   it("leaves the project to the host's default on a host that cannot create one with no project", () => {
-    const fork = resolveForkNewWorkspace({
+    const resolved = resolveForkNewWorkspace({
       serverId: "srv",
       draftId: "draft-1",
       agent: forkSource(null),
       hostCreatesWithNoProject: false,
     });
 
-    expect(fork).toEqual({
+    expect(resolved).toEqual({
       sourceDirectory: undefined,
       route: buildNewWorkspaceRoute({ serverId: "srv", draftId: "draft-1" }),
     });

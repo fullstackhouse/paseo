@@ -238,8 +238,6 @@ function isBackspaceAtStart(event: ComposerKeyPressEvent): boolean {
   );
 }
 
-const noopCallback = () => {};
-
 function resolveIsComposerLocked(
   submitBehavior: "clear" | "preserve-and-lock",
   isSubmitLoading: boolean,

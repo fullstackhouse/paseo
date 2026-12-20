@@ -362,6 +362,8 @@ describe("F-Droid shared-root Android autolinking", () => {
   const EXCLUDED_ANDROID_MODULES = [
     "expo-camera",
     "expo-notifications",
+    // FSH (#431): the notification removal task needs push, which F-Droid builds lack.
+    "expo-task-manager",
     "expo-dev-client",
     "expo-dev-launcher",
     "expo-dev-menu",

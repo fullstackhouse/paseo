@@ -253,6 +253,8 @@ async function createRegistryBackedScheduleWorkspaceDeps(rootDir: string): Promi
     agentManager: AgentManager;
     agentStorage: AgentStorage;
     logger?: ScheduleServiceOptions["logger"];
+    // Archiving from the app confirms past warnings, such as a running agent.
+    force?: boolean;
   }) => ScheduleServiceOptions["archiveWorkspace"];
   createRevealWorkspace: (agentManager: AgentManager) => ScheduleServiceOptions["revealWorkspace"];
 }> {
@@ -288,7 +290,7 @@ async function createRegistryBackedScheduleWorkspaceDeps(rootDir: string): Promi
       await setWorkspaceBackground({ workspaceRegistry, agentManager }, workspaceId, false);
     },
     createArchiveWorkspace:
-      ({ agentManager, agentStorage, logger = createTestLogger() }) =>
+      ({ agentManager, agentStorage, logger = createTestLogger(), force }) =>
       async (workspaceId) => {
         workspaceArchiveInProgress = true;
         try {
@@ -322,6 +324,7 @@ async function createRegistryBackedScheduleWorkspaceDeps(rootDir: string): Promi
             {
               scope: { kind: "workspace", workspaceId },
               requestId: "schedule-service-test",
+              force,
             },
           );
         } finally {
@@ -1957,7 +1960,11 @@ describe("ScheduleService", () => {
       const t = await createPromptingSchedule({ createDirectoryWorkspace });
       const run = await t.startBlockedRun(0);
 
-      await createArchiveWorkspace({ agentManager: t.manager, agentStorage })(run.workspaceId);
+      await createArchiveWorkspace({
+        agentManager: t.manager,
+        agentStorage,
+        force: true,
+      })(run.workspaceId);
 
       await t.waitForRun(0, {
         status: "failed",
@@ -2071,7 +2078,11 @@ describe("ScheduleService", () => {
       await replaceTurn(t.manager, run.agentId);
       await t.client.turn(1);
 
-      await createArchiveWorkspace({ agentManager: t.manager, agentStorage })(run.workspaceId);
+      await createArchiveWorkspace({
+        agentManager: t.manager,
+        agentStorage,
+        force: true,
+      })(run.workspaceId);
 
       await t.waitForRun(0, {
         status: "failed",

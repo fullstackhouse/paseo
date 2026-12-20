@@ -166,52 +166,52 @@ export function SubagentsTrack({
           />
         ) : null,
       )}
-    <ComposerTrackPill
-      pages={pages}
-      testID="subagents-track-header"
-      segments={pill.segments}
-      accessibilityLabel={pill.accessibilityLabel}
-      panelTitle={t("subagents.title")}
-      open={open}
-      onOpenChange={onOpenChange}
-    >
-      {groups.map((group, index) => {
-        const folded = group.key === "done" && doneFolded;
-        return (
-          <Fragment key={group.key}>
-            {index > 0 ? <MenuSeparator /> : null}
-            {showHeadings ? (
-              <SubagentGroupHeader
-                group={group}
-                collapsed={group.key === "done" ? folded : undefined}
-                onToggle={group.key === "done" ? toggleDone(folded) : undefined}
-                archiveStatus={archivingScope === group.key ? archiveFinishedStatus : null}
-                onArchiveFinished={onArchiveFinished}
-              />
-            ) : null}
-            {folded
-              ? null
-              : group.rows.map((row) => (
-                  <SubagentsTrackRow
-                    key={rowKey(row)}
-                    row={row}
-                    serverId={serverId}
-                    workspaceId={workspaceId}
-                    currentProjectId={currentProjectId}
-                    hostBadges={hostBadges}
-                    subtitle={subtitles.get(row.id) ?? ""}
-                    onOpenSubagent={onOpenSubagent}
-                    onOpenProviderSubagent={onOpenProviderSubagent}
-                    sheetTabId={sheets.get(rowKey(row))?.tab.tabId ?? null}
-                    onArchiveSubagent={onArchiveSubagent}
-                    onArchiveProviderSubagent={onArchiveProviderSubagent}
-                    onDetachSubagent={onDetachSubagent}
-                  />
-                ))}
-          </Fragment>
-        );
-      })}
-    </ComposerTrackPill>
+      <ComposerTrackPill
+        pages={pages}
+        testID="subagents-track-header"
+        segments={pill.segments}
+        accessibilityLabel={pill.accessibilityLabel}
+        panelTitle={t("subagents.title")}
+        open={open}
+        onOpenChange={onOpenChange}
+      >
+        {groups.map((group, index) => {
+          const folded = group.key === "done" && doneFolded;
+          return (
+            <Fragment key={group.key}>
+              {index > 0 ? <MenuSeparator /> : null}
+              {showHeadings ? (
+                <SubagentGroupHeader
+                  group={group}
+                  collapsed={group.key === "done" ? folded : undefined}
+                  onToggle={group.key === "done" ? toggleDone(folded) : undefined}
+                  archiveStatus={archivingScope === group.key ? archiveFinishedStatus : null}
+                  onArchiveFinished={onArchiveFinished}
+                />
+              ) : null}
+              {folded
+                ? null
+                : group.rows.map((row) => (
+                    <SubagentsTrackRow
+                      key={rowKey(row)}
+                      row={row}
+                      serverId={serverId}
+                      workspaceId={workspaceId}
+                      currentProjectId={currentProjectId}
+                      hostBadges={hostBadges}
+                      subtitle={subtitles.get(row.id) ?? ""}
+                      onOpenSubagent={onOpenSubagent}
+                      onOpenProviderSubagent={onOpenProviderSubagent}
+                      sheetTabId={sheets.get(rowKey(row))?.tab.tabId ?? null}
+                      onArchiveSubagent={onArchiveSubagent}
+                      onArchiveProviderSubagent={onArchiveProviderSubagent}
+                      onDetachSubagent={onDetachSubagent}
+                    />
+                  ))}
+            </Fragment>
+          );
+        })}
+      </ComposerTrackPill>
     </>
   );
 }

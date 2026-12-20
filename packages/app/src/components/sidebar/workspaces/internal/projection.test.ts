@@ -122,6 +122,8 @@ function baseInput(overrides: Partial<ProjectionInput> = {}): ProjectionInput {
   return {
     projects: [makeProject([pinned.placement, unpinned.placement])],
     unownedWorkspaces: [],
+    snoozedKeys: new Map(),
+    snoozedCollapsed: true,
     pinnedKeys: {
       pinnedWorkspaceKeys: [pinned.placement.workspaceKey],
       pinnedAtByKey: { [pinned.placement.workspaceKey]: "2026-07-12T12:00:00.000Z" },

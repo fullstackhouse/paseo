@@ -3295,6 +3295,21 @@ export const fr: TranslationResources = {
           serviceUrls: {
             label: "Clic sur l’URL de service d’un script",
           },
+          explorerOnWorkspaceEnter: {
+            label: "Ouvrir un espace de travail ouvre la barre latérale de l’explorateur",
+            options: {
+              never: "Jamais",
+              needed: "Quand quelque chose vous attend",
+              always: "Toujours",
+            },
+          },
+          explorerOnWorkspaceEnterTab: {
+            label: "La barre latérale de l’explorateur s’ouvre sur",
+            options: {
+              overview: "Vue d’ensemble",
+              needed: "L’onglet qui vous attend",
+            },
+          },
         },
       },
     },

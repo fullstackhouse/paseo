@@ -52,6 +52,9 @@ describe("submitAgentInput", () => {
         sendError = message;
       },
       setIsProcessing: () => {},
+      restoreFailedSend: (message) => {
+        draft = message;
+      },
     });
 
     expect(result).toBe("failed");

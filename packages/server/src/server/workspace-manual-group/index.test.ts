@@ -1,5 +1,3 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
@@ -10,6 +8,7 @@ import {
   FileBackedWorkspaceRegistry,
 } from "../workspace-registry.js";
 import { setupWorkspaceManualGroupClearer } from "./index.js";
+import { createTempDir, removeTempDir } from "../../test-utils/temp-dir.js";
 
 const EARLIER = "2026-11-20T08:00:00.000Z";
 
@@ -20,7 +19,7 @@ describe("setupWorkspaceManualGroupClearer", () => {
   let clearer: ReturnType<typeof setupWorkspaceManualGroupClearer> | null = null;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "manual-group-"));
+    dir = await createTempDir("manual-group-", { cleanup: "manual" });
     registry = new FileBackedWorkspaceRegistry(
       path.join(dir, "workspaces.json"),
       createTestLogger(),
@@ -55,7 +54,7 @@ describe("setupWorkspaceManualGroupClearer", () => {
   afterEach(async () => {
     clearer?.close();
     clearer = null;
-    await rm(dir, { recursive: true, force: true });
+    await removeTempDir(dir);
   });
 
   function state(

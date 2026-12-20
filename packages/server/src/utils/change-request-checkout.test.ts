@@ -1,6 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -11,6 +10,7 @@ import {
   resolvePullHeadCheckoutRefs,
 } from "./change-request-checkout.js";
 import { fetchFirstAvailableRef } from "./worktree.js";
+import { createTempDirSync, removeTempDirSync } from "../test-utils/temp-dir.js";
 
 describe("normalizeForgeOwnerForBranch", () => {
   it("lowercases a valid login", () => {
@@ -98,7 +98,7 @@ describe("buildForkLocalBranchName", () => {
 describe.skipIf(isPlatform("win32"))("resolvePullHeadCheckoutRefs", () => {
   const cleanup: string[] = [];
   afterEach(() => {
-    for (const dir of cleanup.splice(0)) rmSync(dir, { recursive: true, force: true });
+    for (const dir of cleanup.splice(0)) removeTempDirSync(dir);
   });
 
   function git(cwd: string, ...args: string[]): string {
@@ -118,7 +118,7 @@ describe.skipIf(isPlatform("win32"))("resolvePullHeadCheckoutRefs", () => {
    * different heads.
    */
   function createRepos(): Repos {
-    const root = realpathSync(mkdtempSync(path.join(tmpdir(), "pull-head-refs-")));
+    const root = createTempDirSync("pull-head-refs-", { cleanup: "manual" });
     cleanup.push(root);
     const seed = path.join(root, "seed");
     git(root, "init", "-b", "main", seed);

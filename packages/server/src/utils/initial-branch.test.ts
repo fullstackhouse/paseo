@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
+
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -9,6 +9,7 @@ import {
   planInitialBranch,
   RepositoryHasNoCommitsError,
 } from "./initial-branch.js";
+import { createTempDirSync, removeTempDirSync } from "../test-utils/temp-dir.js";
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -25,7 +26,7 @@ describe("initial branch", () => {
   let checkout: string;
 
   beforeEach(() => {
-    root = realpathSync(mkdtempSync(join(tmpdir(), "initial-branch-")));
+    root = createTempDirSync("initial-branch-", { cleanup: "manual" });
     remote = join(root, "remote.git");
     checkout = join(root, "checkout");
     execFileSync("git", ["init", "--bare", "-b", "main", remote]);
@@ -34,7 +35,7 @@ describe("initial branch", () => {
   });
 
   afterEach(() => {
-    rmSync(root, { recursive: true, force: true });
+    removeTempDirSync(root);
   });
 
   it("rejects a worktree base in a clone of an empty repository", async () => {

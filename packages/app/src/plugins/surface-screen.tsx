@@ -16,7 +16,7 @@ import {
   type ComponentType,
   type ReactNode,
 } from "react";
-import { useTranslation } from "react-i18next";
+
 import { Text, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";

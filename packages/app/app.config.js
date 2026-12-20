@@ -146,6 +146,21 @@ function resolveVariant(appVariant, isAndroidNightly) {
   return variants[appVariant] ?? variants.production;
 }
 
+// FSH fork: the fsh variant's version code comes from CI; other builds keep upstream's.
+function resolveAndroidVersionCode(variant, appConfigVersion) {
+  if (variant.versionCode != null) return { versionCode: variant.versionCode };
+  const androidVersionCode = appConfigVersion.native?.androidVersionCode;
+  return androidVersionCode != null ? { versionCode: androidVersionCode } : {};
+}
+
+// FSH fork: the fsh variant pushes through its own Expo project.
+function resolveEasProject(variant) {
+  return {
+    owner: variant.easOwner ?? "getpaseo",
+    projectId: variant.easProjectId ?? "0e7f65ce-0367-46c8-a238-2b65963d235a",
+  };
+}
+
 module.exports = ({ config } = {}) => {
   const appVariant = process.env.APP_VARIANT ?? "production";
   const isFdroidBuild = process.env.PASEO_FDROID_BUILD === "1";
@@ -162,6 +177,7 @@ module.exports = ({ config } = {}) => {
 
   const buildProfile = resolveBuildProfile(isFdroidBuild);
   const variant = resolveVariant(appVariant, isAndroidNightly);
+  const easProject = resolveEasProject(variant);
   const appConfigVersion = getAppConfigVersion(nightlyVersionInput, {
     iosNightly: isIosNightly,
     androidNightly: isAndroidNightly,
@@ -204,11 +220,7 @@ module.exports = ({ config } = {}) => {
       usesCleartextTraffic: true,
       permissions: buildProfile.androidPermissions,
       package: variant.packageId,
-      ...(variant.versionCode != null
-        ? { versionCode: variant.versionCode }
-        : appConfigVersion.native?.androidVersionCode != null
-          ? { versionCode: appConfigVersion.native.androidVersionCode }
-          : {}),
+      ...resolveAndroidVersionCode(variant, appConfigVersion),
       ...(variant.googleServicesFile ? { googleServicesFile: variant.googleServicesFile } : {}),
     },
     web: {
@@ -289,9 +301,9 @@ module.exports = ({ config } = {}) => {
       diagnosticBuildTime: process.env.PASEO_DIAGNOSTIC_BUILD_TIME,
       router: {},
       eas: {
-        projectId: variant.easProjectId ?? "0e7f65ce-0367-46c8-a238-2b65963d235a",
+        projectId: easProject.projectId,
       },
     },
-    owner: variant.easOwner ?? "getpaseo",
+    owner: easProject.owner,
   };
 };

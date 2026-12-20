@@ -851,7 +851,6 @@ export class WorkspaceDirectory {
         continue;
       }
       recordWorkspaceBucket(existing, bucket);
-      if (bucket === "running" || bucket === "waiting") delete existing.runningFromBackgroundWork;
       const entries = activityEntriesByWorkspaceId.get(workspaceId) ?? [];
       entries.push({ bucket, changedAtIso: new Date(activity.changedAt).toISOString() });
       activityEntriesByWorkspaceId.set(workspaceId, entries);

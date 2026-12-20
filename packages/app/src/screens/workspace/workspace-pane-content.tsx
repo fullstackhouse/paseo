@@ -23,7 +23,7 @@ import { RenderProfile } from "@/utils/render-profiler";
 import type { WorkspaceFileOpenRequest } from "@/workspace/file-open";
 import type { OpenInSidePaneSource } from "@/workspace-tabs/open-beside";
 import type { PaneHost } from "@/panels/panel-manifest";
-import type { WorkspaceRef } from "@/workspace/ref";
+import { workspaceRef, type WorkspaceRef } from "@/workspace/ref";
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 
 export interface WorkspacePaneContentModel {
@@ -102,8 +102,7 @@ export function buildArchivedAgentPreviewContentModel(input: {
   const tabId = `archived-preview:${input.agentId}`;
   return buildWorkspacePaneContentModel({
     tab: { key: tabId, tabId, kind: "agent", target: { kind: "agent", agentId: input.agentId } },
-    normalizedServerId: input.serverId,
-    normalizedWorkspaceId: input.workspaceId,
+    workspace: workspaceRef(input.serverId, input.workspaceId),
     host: "sheet",
     readOnly: true,
     onOpenTab: ignore,

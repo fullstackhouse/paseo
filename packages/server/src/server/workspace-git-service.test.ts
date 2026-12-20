@@ -268,6 +268,7 @@ function createGitHubServiceStub(): ForgeService {
 
 interface CreateServiceTestOptions {
   logger?: ReturnType<typeof createLogger>;
+  releaseGraceMs?: number;
   subscribe?: ReturnType<typeof vi.fn>;
   getCheckoutStatus?: ReturnType<typeof vi.fn>;
   getCheckoutSnapshotFacts?: (cwd: string) => Promise<CheckoutSnapshotFacts>;
@@ -363,8 +364,9 @@ function createService(options?: CreateServiceTestOptions, logger = createLogger
       };
     });
   return new WorkspaceGitServiceImpl({
-    logger: (options?.logger ?? createLogger()) as unknown as pino.Logger,
+    logger: (options?.logger ?? logger) as unknown as pino.Logger,
     paseoHome: "/tmp/paseo-test",
+    releaseGraceMs: options?.releaseGraceMs,
     deps,
   });
 }
@@ -1014,7 +1016,7 @@ describe("WorkspaceGitServiceImpl", () => {
       logger,
     });
 
-    const snapshot = await service.getSnapshot(REPO_CWD);
+    const snapshot = await service.getSnapshot(REPO_CWD, { includeForge: true });
 
     expect(snapshot.forge.authState).toBe("error");
     expect(logger.warn).toHaveBeenCalledWith(
@@ -1040,7 +1042,7 @@ describe("WorkspaceGitServiceImpl", () => {
       logger,
     });
 
-    await service.getSnapshot(REPO_CWD);
+    await service.getSnapshot(REPO_CWD, { includeForge: true });
 
     expect(logger.warn).toHaveBeenCalledWith(
       { cwd: REPO_CWD, authState: "unauthenticated" },
@@ -1530,17 +1532,29 @@ describe("WorkspaceGitServiceImpl", () => {
         expect(service.getMetrics().workspaceRefreshInFlightCount).toBe(0);
       });
 
-      const open = await service.getSnapshot(REPO_CWD, { force: true, reason: "pr-open" });
+      const open = await service.getSnapshot(REPO_CWD, {
+        force: true,
+        reason: "pr-open",
+        includeForge: true,
+      });
       expect(open.forge.pullRequest).toMatchObject({ isMerged: false });
       await flushPromises();
       expect(runGitFetch).toHaveBeenCalledTimes(1);
 
       prStatus = merged;
-      const after = await service.getSnapshot(REPO_CWD, { force: true, reason: "pr-merged" });
+      const after = await service.getSnapshot(REPO_CWD, {
+        force: true,
+        reason: "pr-merged",
+        includeForge: true,
+      });
       expect(after.forge.pullRequest).toMatchObject({ isMerged: true });
       await vi.waitFor(() => expect(runGitFetch).toHaveBeenCalledTimes(2));
 
-      await service.getSnapshot(REPO_CWD, { force: true, reason: "pr-still-merged" });
+      await service.getSnapshot(REPO_CWD, {
+        force: true,
+        reason: "pr-still-merged",
+        includeForge: true,
+      });
       await flushPromises();
       expect(runGitFetch).toHaveBeenCalledTimes(2);
     } finally {
@@ -4040,27 +4054,25 @@ describe("WorkspaceGitServiceImpl background fetch backoff", () => {
         }),
       };
 
-      const service = createService(
-        {
-          now: () => new Date(nowMs),
-          getCheckoutStatus: vi.fn(async (cwd: string) =>
-            createCheckoutStatus(cwd, {
-              currentBranch: "feat-fork",
-              headSha: "abc123",
-              remoteUrl: "https://github.com/alice/repo.git",
-            }),
-          ),
-          getCheckoutSnapshotFacts: vi.fn(async (cwd: string) => ({
-            ...createCheckoutSnapshotFacts(cwd),
+      const service = createService({
+        now: () => new Date(nowMs),
+        getCheckoutStatus: vi.fn(async (cwd: string) =>
+          createCheckoutStatus(cwd, {
             currentBranch: "feat-fork",
             headSha: "abc123",
             remoteUrl: "https://github.com/alice/repo.git",
-            pullRequestLookupTarget: { headRef: "feat-fork" },
-          })),
-          forgeOverrides: { github: githubStub },
-        },
-        { releaseGraceMs: 90_000 },
-      );
+          }),
+        ),
+        getCheckoutSnapshotFacts: vi.fn(async (cwd: string) => ({
+          ...createCheckoutSnapshotFacts(cwd),
+          currentBranch: "feat-fork",
+          headSha: "abc123",
+          remoteUrl: "https://github.com/alice/repo.git",
+          pullRequestLookupTarget: { headRef: "feat-fork" },
+        })),
+        forgeOverrides: { github: githubStub },
+        releaseGraceMs: 90_000,
+      });
 
       // First connection: PR poll succeeds, but fork parent lookup fails (retry scheduled at +60s).
       const snapshots1: WorkspaceGitRuntimeSnapshot[] = [];

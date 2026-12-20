@@ -1,5 +1,5 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile, writeFile } from "node:fs/promises";
+
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
@@ -16,6 +16,7 @@ import {
   FileBackedWorkspaceRegistry,
 } from "./workspace-registry.js";
 import type { ProjectUpdate } from "./workspace-reconciliation-service.js";
+import { createTempDir, removeTempDir } from "../test-utils/temp-dir.js";
 
 const CREATED = "2026-11-18T08:00:00.000Z";
 
@@ -52,7 +53,7 @@ describe("setupProjectLastAgentSetupRecorder", () => {
   let projectMutations: number;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "project-last-agent-setup-"));
+    dir = await createTempDir("project-last-agent-setup-", { cleanup: "manual" });
     const logger = createTestLogger();
     projectRegistry = new FileBackedProjectRegistry(path.join(dir, "projects.json"), logger);
     const workspaceRegistry = new FileBackedWorkspaceRegistry(
@@ -112,7 +113,7 @@ describe("setupProjectLastAgentSetupRecorder", () => {
 
   afterEach(async () => {
     recorder.close();
-    await rm(dir, { recursive: true, force: true });
+    await removeTempDir(dir);
   });
 
   async function lastSetup() {

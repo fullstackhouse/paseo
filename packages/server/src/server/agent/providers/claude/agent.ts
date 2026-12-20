@@ -4503,7 +4503,9 @@ class ClaudeAgentSession implements AgentSession {
           runtimeSettings: this.runtimeSettings,
           launchEnv: this.launchEnv,
           oauthToken:
-            this.oauthTokenFile === undefined ? undefined : options.env?.CLAUDE_CODE_OAUTH_TOKEN,
+            this.oauthTokenFile === undefined
+              ? undefined
+              : built.options.env?.CLAUDE_CODE_OAUTH_TOKEN,
           wrap: this.wrap,
           queryFactory: this.queryFactory,
           onChildProcess: (child) => {
