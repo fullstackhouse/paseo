@@ -367,6 +367,7 @@ const OUTBOUND_PERMISSION = {
   agent_stream: ["workspace.read", "hub.execute"],
   agent_update: ["workspace.read", "hub.execute"],
   archive_workspace_response: ["workspace.manage", "hub.execute"],
+  "workspace.archive.directory_removal_finished": ["workspace.manage", "hub.execute"],
   artifact: "workspace.read",
   assistant_chunk: "workspace.read",
   audio_output: "workspace.write",

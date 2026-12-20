@@ -15,6 +15,7 @@ import {
   resolveWorkspaceMapKeyByIdentity,
 } from "@/utils/workspace-identity";
 import { i18n } from "@/i18n/i18next";
+import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import type { WorkspaceArchiveWarning } from "@getpaseo/protocol/messages";
 
 export interface WorkspaceArchiveTarget {
@@ -141,7 +142,10 @@ export interface WorkspaceArchiveClient {
     canceled?: boolean;
     warnings?: WorkspaceArchiveWarning[];
     directoryLeftBehind?: WorkspaceDirectoryLeftBehind;
+    directoryRemoval?: string;
   }>;
+  /** FSH: hears how a worktree removal that outlived the archive reply ended. */
+  on?: DaemonClient["on"];
 }
 
 /**
@@ -168,8 +172,69 @@ interface WorkspaceArchiveUndoClient {
  * `canceled`: an undo stopped the archive on the host before it finished.
  */
 export type WorkspaceArchiveOutcome =
-  | { status: "archived"; directoryLeftBehind: WorkspaceDirectoryLeftBehind | null }
+  | {
+      status: "archived";
+      directoryLeftBehind: WorkspaceDirectoryLeftBehind | null;
+      /**
+       * FSH: the host answered before its worktree removal finished; this settles with the folder
+       * it left on disk, or null.
+       */
+      directoryLeftBehindLater?: Promise<WorkspaceDirectoryLeftBehind | null>;
+    }
   | { status: "canceled" };
+
+/**
+ * FSH: calls `present` with the folder a background worktree removal left on disk, once the host
+ * reports it. Does nothing for an archive whose reply already said how removal ended.
+ */
+export function onDirectoryLeftBehindLater(
+  outcome: WorkspaceArchiveOutcome,
+  present: (directory: WorkspaceDirectoryLeftBehind) => void,
+): void {
+  if (outcome.status !== "archived" || !outcome.directoryLeftBehindLater) return;
+  void outcome.directoryLeftBehindLater.then((directory) => {
+    if (directory) present(directory);
+    return undefined;
+  });
+}
+
+/** A removal the host can't finish in this long is not reported. */
+const BACKGROUND_DIRECTORY_REMOVAL_WAIT_MS = 10 * 60 * 1000;
+
+function canListen(
+  client: WorkspaceArchiveClient,
+): client is WorkspaceArchiveClient & Required<Pick<WorkspaceArchiveClient, "on">> {
+  return typeof client.on === "function";
+}
+
+/**
+ * FSH: listens, before the archive request goes out, for how its background worktree removal ends.
+ * `stop` drops the listener when the reply says removal already finished.
+ */
+function listenForBackgroundDirectoryRemoval(
+  client: WorkspaceArchiveClient,
+  requestId: string,
+): { result: Promise<WorkspaceDirectoryLeftBehind | null>; stop: () => void } | null {
+  if (!canListen(client)) return null;
+  const listener = client;
+  let stop = () => {};
+  const result = new Promise<WorkspaceDirectoryLeftBehind | null>((resolve) => {
+    const unsubscribe = listener.on("workspace.archive.directory_removal_finished", (message) => {
+      if (message.payload.requestId !== requestId) return;
+      stop();
+      resolve(message.payload.directoryLeftBehind ?? null);
+    });
+    const timer = setTimeout(() => {
+      stop();
+      resolve(null);
+    }, BACKGROUND_DIRECTORY_REMOVAL_WAIT_MS);
+    stop = () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
+  });
+  return { result, stop };
+}
 
 export interface OptimisticWorkspaceArchive {
   /** The row as it was before the archive hid it, for undo to put back. */
@@ -275,9 +340,24 @@ async function archiveWorkspaceOrThrow(input: {
   workspaceId: string;
   force?: boolean;
 }): Promise<WorkspaceArchiveOutcome> {
-  const payload = input.force
-    ? await input.client.archiveWorkspace(input.workspaceId, undefined, { force: true })
-    : await input.client.archiveWorkspace(input.workspaceId);
+  const requestId = crypto.randomUUID();
+  const removal = listenForBackgroundDirectoryRemoval(input.client, requestId);
+  let payload: Awaited<ReturnType<WorkspaceArchiveClient["archiveWorkspace"]>>;
+  try {
+    payload = input.force
+      ? await input.client.archiveWorkspace(input.workspaceId, requestId, { force: true })
+      : await input.client.archiveWorkspace(input.workspaceId, requestId);
+  } catch (error) {
+    removal?.stop();
+    throw error;
+  }
+  const removalContinues =
+    payload.directoryRemoval === "background" &&
+    !payload.canceled &&
+    !payload.error &&
+    !payload.warnings?.length;
+  const later = removalContinues && removal ? removal.result : null;
+  if (!later) removal?.stop();
   if (payload.canceled) {
     return { status: "canceled" };
   }
@@ -290,7 +370,11 @@ async function archiveWorkspaceOrThrow(input: {
   if (payload.error) {
     throw new Error(payload.error);
   }
-  return { status: "archived", directoryLeftBehind: payload.directoryLeftBehind ?? null };
+  return {
+    status: "archived",
+    directoryLeftBehind: payload.directoryLeftBehind ?? null,
+    ...(later ? { directoryLeftBehindLater: later } : {}),
+  };
 }
 
 /**

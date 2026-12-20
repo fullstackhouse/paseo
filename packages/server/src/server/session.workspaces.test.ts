@@ -7695,6 +7695,16 @@ test("archive_workspace_request archives a worktree-kind workspace and removes t
       | { payload: Record<string, unknown> }
       | undefined;
     expect(response?.payload.error).toBeNull();
+    // FSH: the reply comes once the records are archived; the removal's end follows.
+    expect(response?.payload.directoryRemoval).toBe("background");
+    expect(
+      emitted.find((message) => message.type === "workspace.archive.directory_removal_finished")
+        ?.payload,
+    ).toEqual({
+      requestId: "req-worktree-kind-archive",
+      workspaceId,
+      removedDirectory: true,
+    });
   } finally {
     rmSync(tempDir, { recursive: true, force: true });
   }

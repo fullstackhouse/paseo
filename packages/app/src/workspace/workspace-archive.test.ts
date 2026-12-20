@@ -358,6 +358,65 @@ describe("archiveWorkspaceOptimistically", () => {
       directoryLeftBehind: { path: "/repo/project/workspace-1", reason: "EBUSY" },
     });
   });
+
+  // FSH: the host answers once the records are archived and removes the worktree after.
+  it("reports the directory a background removal left behind once the host says so", async () => {
+    type Listener = (message: { type: string; payload: unknown }) => void;
+    let listener: Listener | null = null;
+    const unsubscribe = vi.fn();
+    const finishRemoval = (workspaceId: string, requestId: string | undefined) =>
+      listener?.({
+        type: "workspace.archive.directory_removal_finished",
+        payload: {
+          requestId,
+          workspaceId,
+          removedDirectory: false,
+          directoryLeftBehind: { path: "/repo/project/workspace-1", reason: "teardown failed" },
+        },
+      });
+    const archiveWorkspace = async (workspaceId: string, requestId?: string) => {
+      queueMicrotask(() => finishRemoval(workspaceId, requestId));
+      return {
+        ...archivePayload({ workspaceId }),
+        requestId: requestId ?? "request",
+        archivedAt: "2026-12-15T00:00:00.000Z",
+        directoryRemoval: "background",
+      };
+    };
+    const on = (_type: string, handler: Listener) => {
+      listener = handler;
+      return unsubscribe;
+    };
+    const client = { archiveWorkspace, on } as unknown as Pick<
+      DaemonClient,
+      "archiveWorkspace" | "on"
+    >;
+
+    const outcome = await archiveWorkspaceOptimistically({ client, workspace: target() });
+
+    expect(outcome).toMatchObject({ status: "archived", directoryLeftBehind: null });
+    await expect(
+      outcome.status === "archived" ? outcome.directoryLeftBehindLater : null,
+    ).resolves.toEqual({ path: "/repo/project/workspace-1", reason: "teardown failed" });
+    expect(unsubscribe).toHaveBeenCalled();
+  });
+
+  it("stops listening when the host already finished removing the directory", async () => {
+    const unsubscribe = vi.fn();
+    const client = {
+      archiveWorkspace: vi.fn(async (workspaceId: string) => ({
+        ...archivePayload({ workspaceId }),
+        archivedAt: "2026-12-15T00:00:00.000Z",
+        removedDirectory: true,
+      })),
+      on: vi.fn(() => unsubscribe),
+    } as unknown as Pick<DaemonClient, "archiveWorkspace" | "on">;
+
+    const outcome = await archiveWorkspaceOptimistically({ client, workspace: target() });
+
+    expect(outcome).toEqual({ status: "archived", directoryLeftBehind: null });
+    expect(unsubscribe).toHaveBeenCalled();
+  });
 });
 
 describe("archiveWorkspacesOptimistically", () => {
