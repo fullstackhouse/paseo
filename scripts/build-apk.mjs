@@ -7,9 +7,11 @@ const target = process.argv[2] ?? "universal";
 const architectures = {
   universal: "armeabi-v7a,arm64-v8a,x86,x86_64",
   arm64: "arm64-v8a",
+  // Redroid and x86 emulators: one ABI builds in about a quarter of universal's native time.
+  x86_64: "x86_64",
 }[target];
 if (!architectures) {
-  throw new Error(`Unknown APK target: ${target}. Use universal or arm64.`);
+  throw new Error(`Unknown APK target: ${target}. Use universal, arm64 or x86_64.`);
 }
 
 const root = fileURLToPath(new URL("..", import.meta.url));
