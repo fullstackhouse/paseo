@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { TestInfo } from "@playwright/test";
+import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { buildNewWorkspaceRoute } from "@/utils/host-routes";
 import { expect, test as base, type Page } from "../support/fixtures";
 import { gotoAppShell, openSettings } from "../support/helpers/app";
@@ -15,6 +16,7 @@ import { daemonWsRoutePattern } from "../support/helpers/daemon-port";
 import { createWsTextFrameDecoder, parseWsJsonFrame } from "../support/helpers/ws-frames";
 import { getServerId } from "../support/helpers/server-id";
 import { connectNewWorkspaceDaemonClient } from "../support/helpers/new-workspace";
+import { connectDaemonClient } from "../support/helpers/daemon-client-loader";
 import { waitForSettledPosition } from "../support/helpers/sheet-layout";
 import {
   backToPlugins,
@@ -36,7 +38,6 @@ import {
   expectSourceInstallTurnsPluginsOn,
   expectSourceInstalled,
   expectToast,
-  expectUpdateAvailable,
   installFromSource,
   openPluginLogs,
   openPluginPage,
@@ -55,7 +56,6 @@ import {
   turnOnPluginsFromMenu,
   turnPluginOff,
   turnPluginOn,
-  updatePlugin,
 } from "../support/helpers/plugin-gallery";
 import {
   expectSettingsHeader,
@@ -429,7 +429,6 @@ test("installs a Git source after a failed source remains editable, then updates
   await retryGitInstallAndInspectRows(page, source, testInfo);
   await updateGitPlugin(page, source.repository);
   await expectCompactPluginMenuFits(page, testInfo);
-  await failUpdateFromPluginPage(page, source.repository);
 });
 
 for (const sourceSupport of [undefined, false]) {
@@ -687,34 +686,28 @@ async function retryGitInstallAndInspectRows(
   await capturePluginInstallForm(page, testInfo, "compact-success");
 }
 
+// FSH (#85): installed plugins update on their own when the app connects, so a new revision lands
+// without the Update button. plugin-updates.spec covers an update that fails.
 async function updateGitPlugin(page: Page, repository: string) {
   await publishGitPluginChange(repository, "Git plugin v2");
-  // Updates are checked when Plugins opens.
+  const revision = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repository })
+    .toString()
+    .trim();
   await page.reload();
-  await expectUpdateAvailable(page, "git-e2e-plugin");
-  await updatePlugin(page, "git-e2e-plugin");
+  const client = await connectDaemonClient<DaemonClient>({ clientIdPrefix: "plugin-management" });
+  try {
+    await expect
+      .poll(
+        async () =>
+          (await client.getPluginSourceStatus("git-e2e-plugin"))[0]?.installation?.currentRevision,
+        { timeout: 60_000 },
+      )
+      .toBe(revision);
+  } finally {
+    await client.close();
+  }
+  await expect(page.getByTestId("plugin-update-git-e2e-plugin")).toHaveCount(0);
   await expectPluginOn(page, "git-e2e-plugin");
-}
-
-/** An update that fails on the plugin's page says why there, and offers Retry. */
-async function failUpdateFromPluginPage(page: Page, repository: string) {
-  await publishGitPluginChange(repository, "Git plugin v3");
-  await page.reload();
-  const update = page.getByRole("button", { name: "Update", exact: true });
-  await expect(update).toBeVisible();
-  // Remove the advertised commit from the fixture. A file:// remote can still serve an
-  // amended-away commit by SHA while its object remains in the repository.
-  execFileSync("git", ["commit", "--amend", "-m", "Git plugin v3, amended"], {
-    cwd: repository,
-    stdio: "ignore",
-  });
-  execFileSync("git", ["-c", "gc.reflogExpireUnreachable=now", "gc", "--prune=now"], {
-    cwd: repository,
-    stdio: "ignore",
-  });
-  await update.click();
-  await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
-  await expect(page.getByText(/Git command failed/)).toBeVisible();
 }
 
 async function expectCompactPluginMenuFits(page: Page, testInfo: TestInfo) {
