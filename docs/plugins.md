@@ -118,6 +118,8 @@ paseo plugin install "$PWD" --home "$H"
 paseo plugin ls --home "$H"
 ```
 
+A client that connects to a host for the first time, such as a fresh phone or emulator, shows directory plugins as **blocked** and hides their app parts (an Asks sidebar entry, its screens) until you open Settings → Plugins → the plugin → **Allow on this device**.
+
 Install refuses an ID that is already configured, which is why the copied entry is removed first. After each edit run `paseo plugin reload my-plugin --home "$H"`. To see the UI, use **Add host** in your main app with `localhost:6790`. Run `paseo daemon stop --home "$H"` when done.
 
 To test a Paseo change together with a plugin, run the Paseo branch as described in [Test a change next to your main Paseo](development.md#test-a-change-next-to-your-main-paseo) and install the plugin worktree into that daemon with `paseo plugin install <dir> --home <paseo worktree>/.dev/paseo-home`.
