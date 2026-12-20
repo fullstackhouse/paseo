@@ -137,6 +137,7 @@ describe.skipIf(isPlatform("win32"))("worktree-bootstrap POSIX-only", () => {
           scriptName: "api",
           runtimeStore: new WorkspaceScriptRuntimeStore(),
           terminalManager,
+          projectConfigStore: createTestProjectConfigStore(),
         });
 
         const portPath = join(repoDir, "port.txt");

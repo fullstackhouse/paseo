@@ -1,8 +1,10 @@
+import { NO_UPDATE_TASK_INSTRUCTION } from "@getpaseo/protocol/quiet-turn";
 import { describe, expect, test, vi } from "vitest";
 
 import { createTestLogger } from "../../../../test-utils/test-logger.js";
 import type { AgentPersistenceHandle, AgentSession } from "../../agent-sdk-types.js";
 import { withStoredClaudePromptSnapshot } from "../../../persistence-hooks.js";
+import { composeSystemPromptParts } from "../../system-prompt.js";
 import { ClaudeAgentClient } from "./agent.js";
 import type { ClaudeQueryInput } from "./query.js";
 import { FakeClaudeSdk } from "./test-rewind-claude-sdk.js";
@@ -148,11 +150,13 @@ function createHarness(): Harness {
   return harness;
 }
 
-const kept = (append: string) => ({ type: "preset", preset: "claude_code", append });
+// FSH (#348): every Claude launch appends the quiet-turn instruction after the plugin appends.
+const sent = (append: string) => composeSystemPromptParts(append, NO_UPDATE_TASK_INSTRUCTION);
+const kept = (append: string) => ({ type: "preset", preset: "claude_code", append: sent(append) });
 const rerendered = (append: string) => ({
   type: "preset",
   preset: "claude_code",
-  append,
+  append: sent(append),
   snapshot: false,
 });
 

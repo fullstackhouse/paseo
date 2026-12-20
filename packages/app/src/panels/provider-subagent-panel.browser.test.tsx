@@ -390,8 +390,9 @@ describe("ProviderSubagentPanel", () => {
     ) as HTMLElement;
     act(() => trackPill.click());
 
+    // FSH (#212): Done's bulk archive is its group header's Clear.
     const archiveFinishedButton = document.querySelector(
-      '[data-testid="subagents-track-archive-finished"]',
+      '[data-testid="subagents-track-clear-done"]',
     ) as HTMLElement;
     expect(archiveFinishedButton).not.toBeNull();
     expect(

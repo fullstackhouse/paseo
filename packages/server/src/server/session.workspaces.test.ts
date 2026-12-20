@@ -13926,6 +13926,8 @@ function setupProjectlessSessionHarness() {
       remove: async () => {},
     },
     agentManager: {
+      // FSH: fetch_agent reports whether a stop would reach a running runtime.
+      runtimeCanStop: async () => false,
       createAgent: async (config, agentId, meta) => {
         const id = agentId ?? "ag-managed-1";
         createdAgents.push(

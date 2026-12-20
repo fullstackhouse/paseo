@@ -489,6 +489,12 @@ describe("AgentStreamView completed turn collapse with a scrolled reader", () =>
     document.body.appendChild(container);
     root = createRoot(container);
     queryClient = new QueryClient();
+    // FSH defaults to Collapse tool calls (#55); these tests fold turns.
+    queryClient.setQueryData(APP_SETTINGS_QUERY_KEY, {
+      ...DEFAULT_APP_SETTINGS,
+      chatDisplay: "collapseTurns",
+      autoExpandReasoning: false,
+    });
     renderStream(props);
   }
 

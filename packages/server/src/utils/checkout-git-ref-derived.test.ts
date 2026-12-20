@@ -277,7 +277,8 @@ test("skips diff and ls-files when origin/main fast-forwards with unchanged merg
   });
   expect(ffMetrics.submissions.map((c) => c.args[0])).not.toContain("diff");
   expect(ffMetrics.submissions.map((c) => c.args[0])).not.toContain("ls-files");
-  expect(ffMetrics.submissions.length).toBeLessThanOrEqual(2);
+  // FSH: the diverged branch is checked for a squash merge (`rev-parse` + `merge-tree`).
+  expect(ffMetrics.submissions.length).toBeLessThanOrEqual(4);
 
   // 2. Move origin/main directly onto featureOid: merge-base changes to featureOid === HEAD!
   //    `rev-list` and `merge-base` short-circuit (0 spawns), while `diff` + `ls-files` still

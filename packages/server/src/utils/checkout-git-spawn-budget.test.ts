@@ -1260,8 +1260,12 @@ describe("Checkout Git spawn budgets", () => {
       );
       expect(worktreeRefreshSpawns.filter((c) => c.args[0] === "diff")).toHaveLength(0);
       expect(worktreeRefreshSpawns.filter((c) => c.args[0] === "ls-files")).toHaveLength(0);
-      expect(worktreeRefreshSpawns.length).toBeLessThanOrEqual(2);
-      expect(ffMetrics.submissions.filter((c) => c.args[0] === "rev-parse")).toHaveLength(0);
+      // FSH: a branch base moved past may have been squash-merged into it, which only
+      // `merge-tree` against base's tree can tell, so a diverged branch adds `rev-parse` and
+      // `merge-tree` (see resolveSquashAwareDiffBase).
+      expect(worktreeRefreshSpawns.filter((c) => c.args[0] === "merge-tree")).toHaveLength(1);
+      expect(worktreeRefreshSpawns.length).toBeLessThanOrEqual(4);
+      expect(ffMetrics.submissions.filter((c) => c.args[0] === "rev-parse")).toHaveLength(1);
 
       // 3. Force-push the feature commit onto remote `main` so `mergeBaseOid` DOES change -> diffStat resets to null!
       git(wt.worktreePath, "push", "--force", "origin", "HEAD:main");
