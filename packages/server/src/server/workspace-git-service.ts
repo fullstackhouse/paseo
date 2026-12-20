@@ -6584,7 +6584,9 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
     const routed = this.routePackedRefChanges(target, changedRefs, afterRemoteRefs);
     target.knownRemoteRefs = afterRemoteRefs;
     if (routed === null) {
-      this.scheduleRepoMetadataRefresh(target, reason, true, null);
+      // FSH: refs the routing cannot place (a `<remote>/HEAD` appearing or going) still only
+      // move refs, so every checkout refreshes its refs without rescanning its working tree.
+      this.scheduleRepoMetadataRefresh(target, reason, false, null);
     } else if (routed.size > 0) {
       this.scheduleRepoMetadataRefresh(target, reason, true, routed);
     }

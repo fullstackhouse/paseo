@@ -57,6 +57,9 @@ function seedRepository(options: { siblings: number; withOrigin?: boolean }) {
     git(repoRoot, "remote", "add", "origin", originRoot);
     git(repoRoot, "push", "origin", "main");
     git(repoRoot, "fetch", "origin");
+    // Git 2.48+ records the remote's HEAD on fetch (remote.<name>.followRemoteHEAD); set it on
+    // every version so the deleted packed origin/main also takes origin/HEAD with it.
+    git(repoRoot, "remote", "set-head", "origin", "main");
   }
   const siblings = Array.from({ length: options.siblings }, (_, index) => {
     const cwd = path.join(root, `sibling-${index}`);
