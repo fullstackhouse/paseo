@@ -66,6 +66,7 @@ describe("resolveWorkspaceRecoveryModel", () => {
           },
         },
         unarchive: { pending: false, error: null },
+        recreate: { pending: false, error: null },
       }),
     ).toMatchObject({
       kind: "recoverable",

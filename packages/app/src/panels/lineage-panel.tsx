@@ -34,7 +34,8 @@ export const lineagePanelPresentation = {
 } satisfies PanelPresentation;
 
 function LineagePanel(): ReactElement {
-  const { serverId, workspaceId, target } = usePaneContext();
+  const { workspace, target } = usePaneContext();
+  const { serverId, workspaceId } = workspace;
   invariant(target.kind === "lineage", "LineagePanel requires lineage target");
   return <LineageContent serverId={serverId} workspaceId={workspaceId} />;
 }
@@ -166,7 +167,8 @@ function useNodeFacts(
   // Detached leads: the workspace name can be long, and truncation must not hide the link state.
   const parts: string[] = node.detached ? [t("panels.lineage.detached")] : [];
   if (!isInWorkspace(node, workspace) && workspaceFacts) {
-    parts.push(workspaceFacts.name, workspaceFacts.project);
+    parts.push(workspaceFacts.name);
+    if (workspaceFacts.project) parts.push(workspaceFacts.project);
   }
   if (node.address.serverId !== workspace.serverId && hostLabel) parts.push(hostLabel);
   if (node.archived) parts.push(t("panels.lineage.archived"));

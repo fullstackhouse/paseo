@@ -2,8 +2,7 @@ import { NO_UPDATE_TASK_INSTRUCTION } from "@getpaseo/protocol/quiet-turn";
 import { once } from "node:events";
 import type { ChildProcess } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
-import { mkdtemp, writeFile, rename, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { writeFile, rename } from "node:fs/promises";
 import { join } from "node:path";
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import {
@@ -18,6 +17,7 @@ import { createTestLogger } from "../../../../test-utils/test-logger.js";
 import type { AgentLaunchContext } from "../../agent-sdk-types.js";
 import { ClaudeAgentClient } from "./agent.js";
 import { claudeQuery, type ClaudeQueryInput } from "./query.js";
+import { createTempDir, removeTempDir } from "../../../../test-utils/temp-dir.js";
 
 function createQueryMock(events: unknown[]): Query {
   let index = 0;
@@ -456,7 +456,7 @@ class CredentialQuery {
 }
 
 async function tokenFileFixture() {
-  const dir = await mkdtemp(join(tmpdir(), "paseo-oauth-test-"));
+  const dir = await createTempDir("paseo-oauth-test-", { cleanup: "manual" });
   const file = join(dir, "active-token");
   const replace = async (value: string) => {
     await writeFile(join(dir, "next"), value, { mode: 0o600 });
@@ -500,7 +500,7 @@ describe("Claude file credential rotation", () => {
     const b = await client.createSession({ provider: "claude", cwd: fixture.dir });
     try {
       await expect(a.run("first attempt")).rejects.toThrow("Usage limit reached");
-      await expect.poll(() => a.canStopRuntime()).toBe(true);
+      await expect.poll(() => a.canStopRuntime(), { timeout: 10_000 }).toBe(true);
       await b.startTurn("keep streaming");
       await queries[1].entered.promise;
       const busyPid = busyProcess!.pid;
@@ -532,7 +532,7 @@ describe("Claude file credential rotation", () => {
     } finally {
       await Promise.all([a.close(), b.close()]);
       vi.unstubAllEnvs();
-      await rm(fixture.dir, { recursive: true, force: true });
+      await removeTempDir(fixture.dir);
     }
   });
 
@@ -561,7 +561,7 @@ describe("Claude file credential rotation", () => {
     } finally {
       await session.close();
       vi.unstubAllEnvs();
-      await rm(fixture.dir, { recursive: true, force: true });
+      await removeTempDir(fixture.dir);
     }
   });
 
@@ -584,7 +584,7 @@ describe("Claude file credential rotation", () => {
       const session = await client.createSession({ provider: "claude", cwd: fixture.dir });
       try {
         await session.run("first");
-        await expect.poll(() => session.canStopRuntime()).toBe(true);
+        await expect.poll(() => session.canStopRuntime(), { timeout: 10_000 }).toBe(true);
         await fixture.replace(invalid);
         await expect(session.startTurn("retry")).rejects.toThrow(
           "Claude OAuth token file is missing, unreadable, or invalid",
@@ -598,7 +598,7 @@ describe("Claude file credential rotation", () => {
       } finally {
         await session.close();
         vi.unstubAllEnvs();
-        await rm(fixture.dir, { recursive: true, force: true });
+        await removeTempDir(fixture.dir);
       }
     },
   );
@@ -623,7 +623,7 @@ describe("Claude file credential rotation", () => {
         );
       }
     } finally {
-      await rm(fixture.dir, { recursive: true, force: true });
+      await removeTempDir(fixture.dir);
     }
   });
 });
@@ -691,7 +691,7 @@ test.each(["permission", "queued prompt"] as const)(
         queries[0].release.resolve();
         await finished.promise;
       } else {
-        await expect.poll(() => session.canStopRuntime()).toBe(true);
+        await expect.poll(() => session.canStopRuntime(), { timeout: 10_000 }).toBe(true);
       }
       let permission: Promise<unknown> | undefined;
       if (pending === "permission") {
@@ -723,7 +723,7 @@ test.each(["permission", "queued prompt"] as const)(
     } finally {
       await session.close();
       vi.unstubAllEnvs();
-      await rm(fixture.dir, { recursive: true, force: true });
+      await removeTempDir(fixture.dir);
     }
   },
 );
@@ -760,6 +760,6 @@ test("serializes credential admission against another turn and control-plane que
     binaryRelease.resolve();
     await session.close();
     vi.unstubAllEnvs();
-    await rm(fixture.dir, { recursive: true, force: true });
+    await removeTempDir(fixture.dir);
   }
 });

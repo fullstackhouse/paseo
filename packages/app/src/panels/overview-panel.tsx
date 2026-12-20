@@ -69,7 +69,7 @@ import { useReportedWorkLookup } from "@/workspace-status/reported-work";
 import { deriveStatusCard } from "@/workspace-status/attention";
 import { showExplorerForAttention } from "@/workspace-attention/auto-show";
 import { openExplorerSidebarView } from "@/workspace-tabs/explorer-sidebar";
-import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
+
 import {
   blockerKey,
   blockerTarget,
@@ -175,9 +175,10 @@ type WorkspaceFacts = ReturnType<typeof selectWorkspaceFacts>;
  * do I do (Your move), where it sits (Tree), other plugins' facts, then its PRs for information.
  */
 function OverviewPanel(): ReactElement {
-  const { serverId, workspaceId, target } = usePaneContext();
+  const { workspace, target } = usePaneContext();
+  const { serverId, workspaceId } = workspace;
   invariant(target.kind === "overview", "OverviewPanel requires overview target");
-  const workspaceKey = buildWorkspaceTabPersistenceKey({ serverId, workspaceId });
+  const workspaceKey = workspace.key;
   const facts = useWorkspaceFields(serverId, workspaceId, selectWorkspaceFacts);
   const summaryItems = useWorkspaceSummaryItems(serverId, workspaceId);
   const partition = useMemo(() => partitionSummaryItems(summaryItems), [summaryItems]);
@@ -415,7 +416,7 @@ function StatusBlock({
   workspaceId: string;
   agentRunning: boolean;
   facts: WorkspaceFacts | null;
-  workspaceKey: string | null;
+  workspaceKey: string;
 }): ReactElement | null {
   const { t } = useTranslation();
   const status = item?.status;
@@ -673,7 +674,7 @@ function YourMove({
   openKey: string | null;
   onOpenChange: (key: string | null) => void;
   serverId: string;
-  workspaceKey: string | null;
+  workspaceKey: string;
   facts: WorkspaceFacts | null;
   gitActions: GitActions | null;
 }): ReactElement | null {
@@ -766,7 +767,7 @@ function MoveRow({
   row: YourMoveRow;
   lead: boolean;
   serverId: string;
-  workspaceKey: string | null;
+  workspaceKey: string;
   facts: WorkspaceFacts | null;
   gitActions: GitActions | null;
 }): ReactElement | null {
@@ -929,7 +930,7 @@ function useMoveView(
   row: YourMoveRow,
   context: {
     serverId: string;
-    workspaceKey: string | null;
+    workspaceKey: string;
     facts: WorkspaceFacts | null;
     gitActions: GitActions | null;
   },
@@ -974,7 +975,7 @@ function moveAgentId(row: YourMoveRow): string {
 interface MoveViewInput {
   t: Translate;
   serverId: string;
-  workspaceKey: string | null;
+  workspaceKey: string;
   facts: WorkspaceFacts | null;
   agentLabel: string;
 }
@@ -1106,7 +1107,7 @@ function InProgress({
   openKey: string | null;
   onOpenChange: (key: string | null) => void;
   serverId: string;
-  workspaceKey: string | null;
+  workspaceKey: string;
 }): ReactElement | null {
   const { t } = useTranslation();
   const [showAll, setShowAll] = useState(false);
@@ -1176,7 +1177,7 @@ function InProgressEntry({
   row: Extract<InProgressRow, { kind: "entry" }>;
   open: boolean;
   onOpenChange: (key: string | null) => void;
-  workspaceKey: string | null;
+  workspaceKey: string;
 }): ReactElement {
   const { t } = useTranslation();
   const { item, entry } = row;
@@ -1466,7 +1467,7 @@ function Tree({
 }: {
   serverId: string;
   workspaceId: string;
-  workspaceKey: string | null;
+  workspaceKey: string;
   name: string | null;
   status: PluginWorkspaceStatus | null;
 }): ReactElement | null {
@@ -1588,7 +1589,7 @@ function HereRow({
   name: string | null;
   level: number;
   agents: number;
-  workspaceKey: string | null;
+  workspaceKey: string;
 }): ReactElement {
   const { t } = useTranslation();
   const openLineage = useCallback(
@@ -1686,7 +1687,7 @@ function ContextFooter({
   workspaceKey,
   more,
 }: {
-  workspaceKey: string | null;
+  workspaceKey: string;
   more: WorkspaceSummaryItem[];
 }): ReactElement | null {
   if (more.length === 0) return null;
@@ -1758,7 +1759,7 @@ function PluginContextRow({
   workspaceKey,
 }: {
   item: WorkspaceSummaryItem;
-  workspaceKey: string | null;
+  workspaceKey: string;
 }): ReactElement {
   const open = useCallback(() => {
     if (workspaceKey) {
@@ -1912,7 +1913,7 @@ function PullRequests({
 }: {
   item: WorkspaceSummaryItem | null;
   facts: WorkspaceFacts | null;
-  workspaceKey: string | null;
+  workspaceKey: string;
 }): ReactElement | null {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
@@ -2001,7 +2002,7 @@ function PullRequestRowView({
   workspaceKey,
 }: {
   row: PullRequestRow;
-  workspaceKey: string | null;
+  workspaceKey: string;
 }): ReactElement {
   const open = useCallback(() => {
     if (row.isBranchPr) openExplorerSidebarView({ isCompact: false, workspaceKey, view: "pr" });

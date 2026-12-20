@@ -20,6 +20,7 @@ export function createInstalledPlugin(serverId: string): InstalledPlugin {
       }),
     ),
     invoke: async () => ({}),
+    isRunningOnHost: () => true,
     subscribe: () =>
       Object.assign(() => undefined, {
         ready: Promise.resolve(),
@@ -44,6 +45,7 @@ export function createInstalledPlugin(serverId: string): InstalledPlugin {
     clientSlashCommands: [],
     attachmentSources: [],
     attachmentActions: [],
+    linkHandlers: [],
     themes: [],
     chatFooterItems: [],
     timelineTransformers: [],

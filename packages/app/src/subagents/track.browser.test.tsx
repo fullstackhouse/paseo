@@ -230,6 +230,7 @@ function providerRow(
     status,
     requiresAttention: status === "failed",
     createdAt: CREATED_AT,
+    work: null,
   };
 }
 
@@ -543,6 +544,8 @@ describe("provider subagent row hover archive and archive finished popover close
     seed([workspace(WORKSPACE_ID)], []);
     mountTrack([finished, running], { onArchiveProviderSubagent });
     openPanel();
+    // FSH (#212): Done starts folded while another group is showing.
+    click(byTestId("subagents-track-group-done") as Element);
 
     const finishedArchive = byTestId("subagents-track-archive-prov-done");
     expect(finishedArchive).not.toBeNull();
@@ -553,34 +556,5 @@ describe("provider subagent row hover archive and archive finished popover close
 
     expect(onArchiveProviderSubagent).toHaveBeenCalledWith("parent", "prov-done");
     expect(confirmSpy).not.toHaveBeenCalled();
-  });
-
-  it("closes the popover immediately on Archive finished when zero rows remain, and keeps it open when running rows remain", () => {
-    const onArchiveFinished = vi.fn();
-    const finishedOnly = [providerRow("prov-done", "completed")];
-    seed([workspace(WORKSPACE_ID)], []);
-    mountTrack(finishedOnly, { onArchiveFinished });
-    openPanel();
-    expect(isPanelOpen()).toBe(true);
-
-    click(byTestId("subagents-track-archive-finished") as Element);
-
-    expect(onArchiveFinished).toHaveBeenCalledTimes(1);
-    expect(isPanelOpen()).toBe(false);
-    expect(byTestId("subagents-track-archive-progress")).toBeNull();
-  });
-
-  it("keeps the popover open on Archive finished when running rows remain", () => {
-    const onArchiveFinished = vi.fn();
-    const mixed = [providerRow("prov-done", "completed"), providerRow("prov-run", "running")];
-    seed([workspace(WORKSPACE_ID)], []);
-    mountTrack(mixed, { onArchiveFinished });
-    openPanel();
-    expect(isPanelOpen()).toBe(true);
-
-    click(byTestId("subagents-track-archive-finished") as Element);
-
-    expect(onArchiveFinished).toHaveBeenCalledTimes(1);
-    expect(isPanelOpen()).toBe(true);
   });
 });

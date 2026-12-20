@@ -45,7 +45,7 @@ function usePanelButton(
 function PluginButtonPanel() {
   const context = usePaneContext();
   invariant(context.target.kind === "plugin_button", "PluginButtonPanel requires a button target");
-  const entry = usePanelButton(context.target, context);
+  const entry = usePanelButton(context.target, context.workspace);
   const scrollRef = useRef<NativeScrollView>(null);
   return (
     <View style={styles.root} testID="plugin-button-panel">

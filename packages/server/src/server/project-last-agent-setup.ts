@@ -52,7 +52,8 @@ export function setupProjectLastAgentSetupRecorder(
   async function record(workspaceId: string, setup: ProjectLastAgentSetup): Promise<void> {
     const workspace = await workspaceRegistry.get(workspaceId);
     // Background workspaces (heartbeats, workers) are hidden from Recent projects.
-    if (!workspace || workspace.background) return;
+    // A workspace with no project has no project to remember the setup on.
+    if (!workspace || workspace.background || workspace.projectId === null) return;
     const project = await projectRegistry.recordLastAgentSetup(workspace.projectId, setup);
     if (project) options.onProjectUpdate({ kind: "upsert", project });
   }

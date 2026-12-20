@@ -1,8 +1,9 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
+
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildPrAgentPrompt, findPullRequestTemplate } from "./pr-agent-prompt.js";
+import { createTempDir, removeTempDir } from "../../../test-utils/temp-dir.js";
 
 describe("buildPrAgentPrompt", () => {
   it("targets the base branch and leaves out optional sections", () => {
@@ -143,11 +144,11 @@ describe("findPullRequestTemplate", () => {
   let repoRoot: string;
 
   beforeEach(async () => {
-    repoRoot = await mkdtemp(join(tmpdir(), "pr-agent-prompt-"));
+    repoRoot = await createTempDir("pr-agent-prompt-", { cleanup: "manual" });
   });
 
   afterEach(async () => {
-    await rm(repoRoot, { recursive: true, force: true });
+    await removeTempDir(repoRoot);
   });
 
   it("returns null without a template", async () => {

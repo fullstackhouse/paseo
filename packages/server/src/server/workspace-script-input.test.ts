@@ -1,9 +1,10 @@
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
+
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { isPlatform } from "../test-utils/platform.js";
 import { buildWorkspaceScriptInput, shellParsesPosixCommands } from "./workspace-script-input.js";
+import { createTempDirSync, removeTempDirSync } from "../test-utils/temp-dir.js";
 
 const COMMAND = 'PORT="${PASEO_PORT:-6768}" ./scripts/dev.sh';
 
@@ -25,11 +26,11 @@ describe("buildWorkspaceScriptInput", () => {
   let scriptDir: string;
 
   beforeEach(() => {
-    scriptDir = join(realpathSync(mkdtempSync(join(tmpdir(), "paseo-script-input-"))), "scripts");
+    scriptDir = join(createTempDirSync("paseo-script-input-", { cleanup: "manual" }), "scripts");
   });
 
   afterEach(() => {
-    rmSync(join(scriptDir, ".."), { recursive: true, force: true });
+    removeTempDirSync(join(scriptDir, ".."));
   });
 
   it("types the command into a POSIX shell unchanged", async () => {

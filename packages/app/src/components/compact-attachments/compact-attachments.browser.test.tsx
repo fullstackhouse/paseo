@@ -129,6 +129,8 @@ function CappedComposer() {
   return (
     <View testID="cap" style={capStyle}>
       <ComposerInputPresentation
+        onInputWrapperPointerEnter={noop}
+        onInputWrapperPointerLeave={noop}
         fullscreen={false}
         controlSizing="touch"
         surface={text}
