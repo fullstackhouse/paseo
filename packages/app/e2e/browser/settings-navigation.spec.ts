@@ -214,10 +214,13 @@ test.describe("Settings sidebar scroll position", () => {
 
       // Playwright scrolls a clipped button into view before clicking it, which would move the
       // offset this step checks. Scroll up first so Shortcuts is fully visible.
-      await scrollSettingsSidebarUp(page, 60);
-      await expectSettingsSidebarScrollOffset(page, appScrollTop - 60);
+      // FSH: the search bar above the list leaves the sidebar less to scroll, so step back by
+      // at most what it scrolled.
+      const scrollBack = Math.min(60, appScrollTop);
+      await scrollSettingsSidebarUp(page, scrollBack);
+      await expectSettingsSidebarScrollOffset(page, appScrollTop - scrollBack);
       await openSettingsSection(page, "shortcuts");
-      await expectSettingsSidebarScrollOffset(page, appScrollTop - 60);
+      await expectSettingsSidebarScrollOffset(page, appScrollTop - scrollBack);
     });
   });
 });
@@ -264,6 +267,8 @@ test.describe("Settings search", () => {
     await gotoAppShell(page);
     await openSettings(page);
     const input = page.getByTestId("settings-search-input");
+    // The shortcut listens once the search field is mounted, which can land after Settings opens.
+    await expect(input).toBeVisible();
     await page.keyboard.press("ControlOrMeta+f");
     await expect(input).toBeFocused();
     await input.pressSequentially("font");
