@@ -934,8 +934,6 @@ export const ru: TranslationResources = {
         pullRequest: "PR",
         terminalProfilesMenu: "Профили терминала",
         editTerminalProfiles: "Изменить профили",
-        recentlyClosed: "Недавно закрытые",
-        untitledAgent: "Агент без названия",
       },
       explorerSidebar: {
         open: "Открыть боковую панель",

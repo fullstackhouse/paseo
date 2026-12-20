@@ -932,8 +932,6 @@ export const fr: TranslationResources = {
         pullRequest: "Pull request",
         terminalProfilesMenu: "Profils de terminal",
         editTerminalProfiles: "Modifier les profils",
-        recentlyClosed: "Fermés récemment",
-        untitledAgent: "Agent sans titre",
       },
       explorerSidebar: {
         open: "Ouvrir la barre latérale de l’explorateur",
