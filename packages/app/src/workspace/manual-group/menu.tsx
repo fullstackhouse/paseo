@@ -67,23 +67,30 @@ export function useWorkspaceMoveMenuPages(
     (workspace) => workspace.status,
   );
   const supportsMarkUnread = useHostFeature(target?.serverId ?? "", "workspaceMarkUnread");
+  // The click carries its target: the menu closes as it fires, and a closed menu stops reading
+  // the workspace, so the hook's own values may be gone by the time the move runs.
   const { mutate } = useMutation({
-    mutationFn: async ({ group }: { group: WorkspaceManualGroupName }) => {
-      if (!target) return;
-      const client = getHostRuntimeStore().getClient(target.serverId);
+    mutationFn: async (input: {
+      group: WorkspaceManualGroupName;
+      target: MoveTarget;
+      rawStatus: string | null | undefined;
+      supportsMarkUnread: boolean;
+    }) => {
+      const { group, target: moveTarget } = input;
+      const client = getHostRuntimeStore().getClient(moveTarget.serverId);
       if (!client) throw new Error(t("sidebar.workspace.toasts.hostDisconnected"));
-      const manualGroup = await client.setWorkspaceGroup(target.workspaceId, group);
+      const manualGroup = await client.setWorkspaceGroup(moveTarget.workspaceId, group);
       // Show the move now: the daemon's workspace update can lag behind its reply by seconds.
-      getHostRuntimeStore().patchWorkspaceSnapshot(target.serverId, target.workspaceId, {
+      getHostRuntimeStore().patchWorkspaceSnapshot(moveTarget.serverId, moveTarget.workspaceId, {
         manualGroup,
       });
       // The move already landed; a read-state hiccup must not report it as failed.
       try {
-        if (group === "done" && (rawStatus === "attention" || rawStatus === "failed")) {
-          await client.clearWorkspaceAttention(target.workspaceId);
+        if (group === "done" && (input.rawStatus === "attention" || input.rawStatus === "failed")) {
+          await client.clearWorkspaceAttention(moveTarget.workspaceId);
         }
-        if (group === "attention" && rawStatus === "done" && supportsMarkUnread) {
-          await markWorkspaceUnread(target.serverId, target.workspaceId);
+        if (group === "attention" && input.rawStatus === "done" && input.supportsMarkUnread) {
+          await markWorkspaceUnread(moveTarget.serverId, moveTarget.workspaceId);
         }
       } catch (error) {
         console.warn("[workspace-move] read state not updated", error);
@@ -95,7 +102,12 @@ export function useWorkspaceMoveMenuPages(
       );
     },
   });
-  const move = useCallback((group: WorkspaceManualGroupName) => mutate({ group }), [mutate]);
+  const move = useCallback(
+    (group: WorkspaceManualGroupName) => {
+      if (target) mutate({ group, target, rawStatus, supportsMarkUnread });
+    },
+    [mutate, rawStatus, supportsMarkUnread, target],
+  );
   return useMemo(() => {
     if (!target) return [];
     return [
