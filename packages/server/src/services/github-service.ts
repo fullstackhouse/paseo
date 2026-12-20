@@ -3760,15 +3760,14 @@ export function createGitHubService(options: CreateGitHubServiceOptions = {}): G
       return cached({
         cwd: input.cwd,
         method: "getReferenceRepository",
-        args: { defaultRepository: input.defaultRepository },
+        args: {},
         readOptions: input,
         load: async () => {
           // The repository picked with `gh repo set-default` wins: a long-lived fork that keeps
           // its own PRs and issues sets itself, a contributor fork keeps the parent below.
+          const fromCaller = await input.readDefaultRepository?.();
           const defaultRepo =
-            input.defaultRepository !== undefined
-              ? input.defaultRepository
-              : await deps.resolveDefaultRepository(input.cwd);
+            fromCaller !== undefined ? fromCaller : await deps.resolveDefaultRepository(input.cwd);
           if (defaultRepo) {
             return defaultRepo;
           }

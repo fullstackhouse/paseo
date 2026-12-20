@@ -5691,7 +5691,7 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
         entry,
         nowMs,
         ...(resolution.forge === "github"
-          ? { defaultRepository: await this.readGhDefaultRepository(target.cwd) }
+          ? { readDefaultRepository: () => this.readGhDefaultRepository(target.cwd) }
           : {}),
       });
       if (target.closed || this.workspaceTargets.get(target.cwd) !== target) {

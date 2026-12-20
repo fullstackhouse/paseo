@@ -204,24 +204,16 @@ function useWorkspaceSnoozeTarget(
   return { target, isSnoozed };
 }
 
-/**
- * The submenu pages of a row's menu. The FSH snooze and Move to pages read the workspace's live
- * status, so they subscribe only while the menu is open: a closed menu must not re-render its row
- * on every status change, as the hidden sidebar holds its rows still.
- */
 function useWorkspaceMenuPages(
   serverId: string | undefined,
   workspaceId: string | undefined,
   labelTarget: WorkspaceLabelTarget | null,
-  open: boolean,
 ) {
   const labelPages = useWorkspaceLabelMenuPages(labelTarget);
-  const liveServerId = open ? serverId : undefined;
-  const liveWorkspaceId = open ? workspaceId : undefined;
-  const { target } = useWorkspaceSnoozeTarget(liveServerId, liveWorkspaceId);
+  const { target } = useWorkspaceSnoozeTarget(serverId, workspaceId);
   const snoozePages = useWorkspaceSnoozeMenuPages(target);
-  const canMove = useHostFeature(liveServerId, "workspaceManualGroup");
-  const moveTarget = useWorkspaceMoveTarget(liveServerId, liveWorkspaceId, canMove);
+  const canMove = useHostFeature(serverId, "workspaceManualGroup");
+  const moveTarget = useWorkspaceMoveTarget(serverId, workspaceId, canMove);
   const movePages = useWorkspaceMoveMenuPages(moveTarget);
   return useMemo(
     () => [...movePages, ...labelPages, ...snoozePages],
@@ -469,8 +461,7 @@ export function SidebarWorkspaceMenu({
       serverId && workspaceId ? { serverId, workspaceId, labels: workspaceLabels ?? [] } : null,
     [serverId, workspaceId, workspaceLabels],
   );
-  // An uncontrolled menu reports no state, so it keeps its pages live.
-  const pages = useWorkspaceMenuPages(serverId, workspaceId, workspaceTarget, open !== false);
+  const pages = useWorkspaceMenuPages(serverId, workspaceId, workspaceTarget);
   return (
     <DropdownMenu compactMode="sheet" open={open} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger
@@ -594,7 +585,6 @@ export function SidebarWorkspaceContextMenu({
     workspaceTarget?.serverId,
     workspaceTarget?.workspaceId,
     workspaceTarget,
-    contextMenuOpen,
   );
   const checkboxSpaceKeyProps = useMemo(() => {
     if (!isWeb || triggerProps.accessibilityRole !== "checkbox" || !triggerProps.onPress) {

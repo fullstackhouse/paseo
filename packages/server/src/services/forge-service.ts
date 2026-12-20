@@ -536,10 +536,10 @@ export interface ForgeService {
     options: {
       cwd: string;
       /**
-       * FSH: the repository `gh repo set-default` picked, when the caller already read the
-       * checkout's config. Undefined makes the adapter read it.
+       * FSH: reads the repository `gh repo set-default` picked from config the caller already
+       * holds. Resolving undefined makes the adapter read it.
        */
-      defaultRepository?: string | null;
+      readDefaultRepository?: () => Promise<string | null | undefined>;
     } & ForgeReadOptions,
   ): Promise<string | null>;
   getCurrentPullRequestStatus(
