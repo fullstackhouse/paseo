@@ -121,9 +121,9 @@ test("reopening a pending new-workspace draft creates one workspace and one agen
     await expect(page).toHaveURL(/\/workspace\//, { timeout: 30_000 });
     await openNewWorkspaceComposer(page, project);
     expect(page.url()).toBe(draftUrl);
-    await expect(page.getByRole("textbox", { name: "Message agent..." })).toHaveValue(prompt, {
-      timeout: 30_000,
-    });
+    // FSH (#475): sending takes the prompt out of the draft until the creation settles (a failure
+    // puts it back), so the reopened draft is empty and locked while the creation runs.
+    await expect(page.getByRole("textbox", { name: "Message agent..." })).toHaveValue("");
     await expect(page.getByRole("button", { name: "Create", exact: true })).toBeDisabled();
     await workspaceProvision.release();
     await gate.waitForServerMessage("workspace.create.response", 1);

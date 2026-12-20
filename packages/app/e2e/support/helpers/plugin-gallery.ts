@@ -209,22 +209,6 @@ export async function installFromSource(page: Page, source: string, name: string
   await expectSourceInstalled(page, name);
 }
 
-// Updates
-
-function updateRow(page: Page, pluginId: string) {
-  return page.getByTestId(`plugin-update-${pluginId}`).filter({ visible: true });
-}
-
-export async function updatePlugin(page: Page, pluginId: string): Promise<void> {
-  await updateRow(page, pluginId).getByRole("button", { name: "Update", exact: true }).click();
-  await expectToast(page, `${pluginId} updated`);
-  await expect(page.getByTestId(`plugin-update-${pluginId}`)).toHaveCount(0);
-}
-
-export async function expectUpdateAvailable(page: Page, pluginId: string): Promise<void> {
-  await expect(updateRow(page, pluginId)).toBeVisible();
-}
-
 // A plugin's page
 
 export function pluginPageName(page: Page) {
