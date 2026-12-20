@@ -371,7 +371,9 @@ describe("NewTabPanel spacing and plugin panel grouping", () => {
             <I18nextProvider i18n={i18n}>
               <CoreRegistriesProvider>
                 <PaneProviders>
-                  <NewTabPanel />
+                  <LauncherWithToast>
+                    <NewTabPanel />
+                  </LauncherWithToast>
                 </PaneProviders>
               </CoreRegistriesProvider>
             </I18nextProvider>

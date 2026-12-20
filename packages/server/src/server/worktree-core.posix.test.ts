@@ -1340,7 +1340,8 @@ printf 'setup' > "$repo-pr-checkout/.worktrunk-setup"
               baseRefName: "main",
               headRef,
               checkoutRefs: [{ remoteName, remoteRef: prRef }],
-              trackOriginHead: true,
+              // FSH: `trackRemote` names the remote upstream's `trackOriginHead` implied.
+              trackRemote: remoteName,
             },
           }),
         );

@@ -56,6 +56,8 @@ export async function resolveForgeWebReference(input: {
   resolution: ForgeResolution;
   entry: ForgeWebEntry;
   nowMs: number;
+  /** FSH: the `gh repo set-default` repository, when the caller already read the config. */
+  defaultRepository?: string | null;
 }): Promise<ForgeWebEntry> {
   const host = input.entry.forgeWeb.host;
   const lookup = input.resolution.service.getReferenceRepository;
@@ -66,6 +68,9 @@ export async function resolveForgeWebReference(input: {
     const referenceRepository = await lookup.call(input.resolution.service, {
       cwd: input.cwd,
       remoteUrl: input.entry.remoteUrl,
+      ...(input.defaultRepository !== undefined
+        ? { defaultRepository: input.defaultRepository }
+        : {}),
     });
     return {
       ...input.entry,

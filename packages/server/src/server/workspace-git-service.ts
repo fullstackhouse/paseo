@@ -55,7 +55,7 @@ import type {
   PullRequestMergeable,
 } from "../services/forge-service.js";
 import { createForgeService } from "../services/forge-registry.js";
-import { createGitHubService } from "../services/github-service.js";
+import { createGitHubService, resolveGhDefaultRepository } from "../services/github-service.js";
 import {
   createForgeResolver,
   type ForgeResolution,
@@ -5651,6 +5651,19 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
 
   // The status poll is the only periodic work an idle workspace has, so it also
   // retries a parent lookup that failed or ran before the forge CLI was signed in.
+  // FSH: reads `gh repo set-default` from the config snapshot the checkout read already cached,
+  // so the GitHub adapter spawns no git of its own for it. Undefined lets the adapter read it.
+  private async readGhDefaultRepository(cwd: string): Promise<string | null | undefined> {
+    try {
+      const options = { runGit: this.checkoutReadGit };
+      const dirs = await this.metadataReader.readTopology(cwd, options);
+      const config = dirs ? await this.metadataReader.readConfig(cwd, dirs, options) : null;
+      return config ? resolveGhDefaultRepository(config) : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   private async resolveForgeWebReferenceIfDue(target: WorkspaceGitTarget): Promise<void> {
     const entry = target.latestForgeWeb;
     const remoteUrl = target.latestGit?.remoteUrl ?? null;
@@ -5677,6 +5690,9 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
         resolution,
         entry,
         nowMs,
+        ...(resolution.forge === "github"
+          ? { defaultRepository: await this.readGhDefaultRepository(target.cwd) }
+          : {}),
       });
       if (target.closed || this.workspaceTargets.get(target.cwd) !== target) {
         return;

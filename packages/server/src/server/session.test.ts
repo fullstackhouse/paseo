@@ -9132,14 +9132,19 @@ test("filters provider subagent updates by parent agent and kind for subscriptio
     event: { type: "remove", parentAgentId: "agent-a", subagentId: "sub-agent-a" },
   } as AgentManagerEvent);
 
-  const updates = messages.filter((message) => message.type === "agent.provider_subagents.update");
-  expect(updates.map((message) => message.payload)).toEqual([
-    expect.objectContaining({
-      kind: "upsert",
-      subagent: expect.objectContaining({ id: "sub-agent-a" }),
-    }),
-    expect.objectContaining({ kind: "remove", subagentId: "sub-agent-a" }),
-  ]);
+  // A client without projectless support gets each update after its workspace lookup.
+  await vi.waitFor(() => {
+    const updates = messages.filter(
+      (message) => message.type === "agent.provider_subagents.update",
+    );
+    expect(updates.map((message) => message.payload)).toEqual([
+      expect.objectContaining({
+        kind: "upsert",
+        subagent: expect.objectContaining({ id: "sub-agent-a" }),
+      }),
+      expect.objectContaining({ kind: "remove", subagentId: "sub-agent-a" }),
+    ]);
+  });
 });
 
 test("applies each subscription's own provider subagent filter, and none when it has none", async () => {
@@ -9227,7 +9232,10 @@ test("applies each subscription's own provider subagent filter, and none when it
         ? [message.payload.kind]
         : [],
     );
-  expect(kindsFor(unfiltered)).toEqual(["upsert", "upsert", "timeline", "remove"]);
-  expect(kindsFor(timelineOnly)).toEqual(["timeline"]);
-  expect(kindsFor(agentBOnly)).toEqual(["upsert"]);
+  // A client without projectless support gets each update after its workspace lookup.
+  await vi.waitFor(() => {
+    expect(kindsFor(unfiltered)).toEqual(["upsert", "upsert", "timeline", "remove"]);
+    expect(kindsFor(timelineOnly)).toEqual(["timeline"]);
+    expect(kindsFor(agentBOnly)).toEqual(["upsert"]);
+  });
 });

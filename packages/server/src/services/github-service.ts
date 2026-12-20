@@ -31,7 +31,11 @@ import {
   parseGitRemoteLocation,
 } from "@getpaseo/protocol/git-remote";
 import { isExecutableLaunchFailure } from "../executable-resolution/executable-resolution.js";
-import { createGitMetadataReader, type GitMetadataReader } from "../git-metadata/index.js";
+import {
+  createGitMetadataReader,
+  type GitConfigSnapshot,
+  type GitMetadataReader,
+} from "../git-metadata/index.js";
 import { createRunGitCommand, type RunGitCommand } from "../utils/run-git-command.js";
 import {
   buildForkLocalBranchName,
@@ -1324,7 +1328,7 @@ export function createGitHubService(options: CreateGitHubServiceOptions = {}): G
     runner: options.runner ?? runGhCommand,
     resolveGhPath: createForgeCliPathResolver("gh", options.resolveGhPath),
     now: options.now ?? Date.now,
-    resolveDefaultRepository: options.resolveDefaultRepository ?? resolveGhDefaultRepository,
+    resolveDefaultRepository: options.resolveDefaultRepository ?? readGhDefaultRepository,
   };
   const metadataReader = options.metadataReader ?? createGitMetadataReader();
   const ownedMetadataReader = options.metadataReader ? null : metadataReader;
@@ -1484,6 +1488,18 @@ export function createGitHubService(options: CreateGitHubServiceOptions = {}): G
       force: params.readOptions?.force === true,
     });
     return request;
+  }
+
+  // Reads the shared config snapshot, so `gh repo set-default` costs no git spawn of its own.
+  async function readGhDefaultRepository(cwd: string): Promise<string | null> {
+    const dirs = await metadataReader.readTopology(cwd, { runGit: runGitHubOriginUrlWithTimeout });
+    if (!dirs) {
+      return null;
+    }
+    const config = await metadataReader.readConfig(cwd, dirs, {
+      runGit: runGitHubOriginUrlWithTimeout,
+    });
+    return config ? resolveGhDefaultRepository(config) : null;
   }
 
   async function readOriginRemoteUrl(input: {
@@ -3744,12 +3760,15 @@ export function createGitHubService(options: CreateGitHubServiceOptions = {}): G
       return cached({
         cwd: input.cwd,
         method: "getReferenceRepository",
-        args: {},
+        args: { defaultRepository: input.defaultRepository },
         readOptions: input,
         load: async () => {
           // The repository picked with `gh repo set-default` wins: a long-lived fork that keeps
           // its own PRs and issues sets itself, a contributor fork keeps the parent below.
-          const defaultRepo = await deps.resolveDefaultRepository(input.cwd);
+          const defaultRepo =
+            input.defaultRepository !== undefined
+              ? input.defaultRepository
+              : await deps.resolveDefaultRepository(input.cwd);
           if (defaultRepo) {
             return defaultRepo;
           }
@@ -4581,41 +4600,23 @@ function parseOriginRepositoryFromRemoteUrl(remoteUrl: string): string | null {
 }
 
 /**
- * Reads the default repository `gh repo set-default` records as
- * `remote.<name>.gh-resolved`: `base` means that remote's own repository, and
- * older `gh` versions wrote an owner/name instead.
+ * The default repository `gh repo set-default` records as `remote.<name>.gh-resolved`: `base`
+ * means that remote's own repository, and older `gh` versions wrote an owner/name instead.
  */
-async function resolveGhDefaultRepository(cwd: string): Promise<string | null> {
-  const envOverlay = { GIT_OPTIONAL_LOCKS: "0" };
-  let stdout: string;
-  try {
-    ({ stdout } = await runGitHubOriginUrlGit(
-      ["config", "--get-regexp", String.raw`^remote\..*\.gh-resolved$`],
-      { cwd, envOverlay, timeout: GIT_ORIGIN_URL_READ_TIMEOUT_MS },
-    ));
-  } catch {
-    // git exits 1 when no remote carries the key.
-    return null;
+export function resolveGhDefaultRepository(config: GitConfigSnapshot): string | null {
+  for (const remoteName of config.getRemotes()) {
+    const resolution = config.get(`remote.${remoteName}.gh-resolved`)?.trim();
+    if (!resolution) {
+      continue;
+    }
+    if (resolution !== "base") {
+      return parseGitHubRemoteIdentity(resolution)?.repo ?? null;
+    }
+    const remoteUrl = config.get(`remote.${remoteName}.url`);
+    const location = remoteUrl ? parseGitRemoteLocation(remoteUrl.trim()) : null;
+    return location ? (parseGitHubRemoteIdentity(location.path)?.repo ?? null) : null;
   }
-  const entry = /^remote\.(.+)\.gh-resolved\s+(\S+)\s*$/m.exec(stdout);
-  if (!entry) {
-    return null;
-  }
-  const [, remoteName, resolution] = entry;
-  if (resolution !== "base") {
-    return parseGitHubRemoteIdentity(resolution)?.repo ?? null;
-  }
-  let remoteUrl: string;
-  try {
-    ({ stdout: remoteUrl } = await runGitHubOriginUrlGit(
-      ["config", "--get", `remote.${remoteName}.url`],
-      { cwd, envOverlay, timeout: GIT_ORIGIN_URL_READ_TIMEOUT_MS },
-    ));
-  } catch {
-    return null;
-  }
-  const location = parseGitRemoteLocation(remoteUrl.trim());
-  return location ? (parseGitHubRemoteIdentity(location.path)?.repo ?? null) : null;
+  return null;
 }
 
 interface GitHubRepoViewOptions {

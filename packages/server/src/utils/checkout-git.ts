@@ -737,14 +737,24 @@ async function resolveBranchDiffBase(input: {
   return resolveSquashAwareDiffBase({ cwd, baseRef, mergeBase, runGit });
 }
 
-/** {@link resolveBranchDiffBase} for a merge-base the caller already resolved. Never throws. */
+/**
+ * {@link resolveBranchDiffBase} for a merge-base the caller already resolved. Never throws. A caller
+ * that knows HEAD's and base's commits skips the `rev-parse` when the merge-base is one of them.
+ */
 async function resolveSquashAwareDiffBase(input: {
   cwd: string;
   baseRef: string;
   mergeBase: string;
   runGit: RunGitCommand;
+  known?: Pick<KnownMergeBase, "headOid" | "comparisonBaseOid">;
 }): Promise<string> {
-  const { cwd, baseRef, mergeBase, runGit } = input;
+  const { cwd, baseRef, mergeBase, runGit, known } = input;
+  if (
+    isSameObjectId(known?.headOid ?? null, mergeBase) ||
+    isSameObjectId(known?.comparisonBaseOid ?? null, mergeBase)
+  ) {
+    return mergeBase;
+  }
   const options = { cwd, envOverlay: READ_ONLY_GIT_ENV };
   try {
     const { stdout: revs } = await runGit(
@@ -4181,6 +4191,7 @@ async function getCheckoutShortstatUncached(
     baseRef: comparisonRef,
     mergeBase: mergeBase.mergeBaseOid,
     runGit: getRunGitCommand(context),
+    known: mergeBase,
   });
   const { shortstat, complete } = await computeCheckoutShortstatAgainstMergeBase({
     cwd,
@@ -4386,6 +4397,7 @@ async function refreshDerivedDiffStat(input: {
     baseRef: shortstatComparisonRef,
     mergeBase: nextMergeBase.mergeBaseOid,
     runGit: getRunGitCommand(freshContext),
+    known: nextMergeBase,
   });
   if (sameMergeBaseOid && diffBase !== "HEAD") {
     // Merge-base did not change (e.g. origin/main fast-forward), and neither HEAD nor

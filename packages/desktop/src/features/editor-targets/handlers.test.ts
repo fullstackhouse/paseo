@@ -9,6 +9,7 @@ function createRecordingRuntime(): EditorTargetRuntime & { openedPaths: string[]
     platform: "linux",
     env: {},
     pathExists: () => true,
+    resolveRealPath: (p) => ({ path: p, isDirectory: false }),
     isAbsolutePath: (p) => p.startsWith("/"),
     listDirectory: () => [],
     expandHomePath: (p) => p,

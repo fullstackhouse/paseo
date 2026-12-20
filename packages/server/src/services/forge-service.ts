@@ -532,7 +532,16 @@ export interface ForgeService {
    * fork's parent. Null when the origin owns its numbers. Adapters whose forge
    * has no fork model omit it.
    */
-  getReferenceRepository?(options: { cwd: string } & ForgeReadOptions): Promise<string | null>;
+  getReferenceRepository?(
+    options: {
+      cwd: string;
+      /**
+       * FSH: the repository `gh repo set-default` picked, when the caller already read the
+       * checkout's config. Undefined makes the adapter read it.
+       */
+      defaultRepository?: string | null;
+    } & ForgeReadOptions,
+  ): Promise<string | null>;
   getCurrentPullRequestStatus(
     options: CurrentPullRequestLookup & ForgeReadOptions,
   ): Promise<CurrentPullRequestStatus | null>;

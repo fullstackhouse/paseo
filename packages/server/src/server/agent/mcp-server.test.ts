@@ -1844,7 +1844,6 @@ describe("create_agent MCP tool", () => {
         title: "Child",
         provider: "codex/gpt-5.4",
         initialPrompt: "Do the child's work",
-        notifyOnFinish: false,
       });
       expect(origins).toEqual([{ kind: "agent", agentId: parent.id }]);
     } finally {
