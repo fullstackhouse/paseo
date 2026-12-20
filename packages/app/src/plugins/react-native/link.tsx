@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { GestureResponderEvent } from "react-native";
 import { LinkMenu, useOpenLinkMenu, type LinkMenuSubject } from "@/components/markdown/link-menu";
 import { PressHighlight } from "@/components/ui/press-highlight";
+import { isWeb } from "@/constants/platform";
 import { useOptionalToast } from "@/contexts/toast-context";
 import { useStableEvent } from "@/hooks/use-stable-event";
 import { usePluginLinkResolver } from "@/plugins/link-handlers";
@@ -87,9 +88,11 @@ function LinkTarget({
       testID={testID}
       style={style}
       onPress={onPress}
-      onPressIn={handlePressIn}
-      onLongPress={handleLongPress}
-      // Web only: React Native Web passes it to the element.
+      onPressIn={isWeb ? undefined : handlePressIn}
+      // Web opens the menu from `contextmenu`, which a touch long press also fires. An onLongPress
+      // there lets the click that ends the press land on the menu's backdrop and close it, as
+      // `ContextMenuTrigger` notes.
+      onLongPress={isWeb ? undefined : handleLongPress}
       {...{ onContextMenu: handleContextMenu }}
     >
       {children}
