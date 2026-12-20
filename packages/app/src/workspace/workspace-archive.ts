@@ -335,29 +335,19 @@ function invalidateAgentHistory(serverId: string): void {
   void queryClient.invalidateQueries({ queryKey: allAgentHistoryQueryRootKey() });
 }
 
-async function archiveWorkspaceOrThrow(input: {
-  client: WorkspaceArchiveClient;
-  workspaceId: string;
-  force?: boolean;
-}): Promise<WorkspaceArchiveOutcome> {
+type ArchiveWorkspacePayload = Awaited<ReturnType<WorkspaceArchiveClient["archiveWorkspace"]>>;
+
+/** Only a client that can hear the removal follow-up needs to name its request. */
+function prepareArchiveRequest(client: WorkspaceArchiveClient): {
+  requestId: string | undefined;
+  removal: ReturnType<typeof listenForBackgroundDirectoryRemoval>;
+} {
+  if (!canListen(client)) return { requestId: undefined, removal: null };
   const requestId = crypto.randomUUID();
-  const removal = listenForBackgroundDirectoryRemoval(input.client, requestId);
-  let payload: Awaited<ReturnType<WorkspaceArchiveClient["archiveWorkspace"]>>;
-  try {
-    payload = input.force
-      ? await input.client.archiveWorkspace(input.workspaceId, requestId, { force: true })
-      : await input.client.archiveWorkspace(input.workspaceId, requestId);
-  } catch (error) {
-    removal?.stop();
-    throw error;
-  }
-  const removalContinues =
-    payload.directoryRemoval === "background" &&
-    !payload.canceled &&
-    !payload.error &&
-    !payload.warnings?.length;
-  const later = removalContinues && removal ? removal.result : null;
-  if (!later) removal?.stop();
+  return { requestId, removal: listenForBackgroundDirectoryRemoval(client, requestId) };
+}
+
+function readArchiveOutcome(payload: ArchiveWorkspacePayload): WorkspaceArchiveOutcome {
   if (payload.canceled) {
     return { status: "canceled" };
   }
@@ -370,11 +360,29 @@ async function archiveWorkspaceOrThrow(input: {
   if (payload.error) {
     throw new Error(payload.error);
   }
-  return {
-    status: "archived",
-    directoryLeftBehind: payload.directoryLeftBehind ?? null,
-    ...(later ? { directoryLeftBehindLater: later } : {}),
-  };
+  return { status: "archived", directoryLeftBehind: payload.directoryLeftBehind ?? null };
+}
+
+async function archiveWorkspaceOrThrow(input: {
+  client: WorkspaceArchiveClient;
+  workspaceId: string;
+  force?: boolean;
+}): Promise<WorkspaceArchiveOutcome> {
+  const { requestId, removal } = prepareArchiveRequest(input.client);
+  try {
+    const payload = input.force
+      ? await input.client.archiveWorkspace(input.workspaceId, requestId, { force: true })
+      : await input.client.archiveWorkspace(input.workspaceId, requestId);
+    const outcome = readArchiveOutcome(payload);
+    if (outcome.status === "archived" && payload.directoryRemoval === "background" && removal) {
+      return { ...outcome, directoryLeftBehindLater: removal.result };
+    }
+    removal?.stop();
+    return outcome;
+  } catch (error) {
+    removal?.stop();
+    throw error;
+  }
 }
 
 /**

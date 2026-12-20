@@ -359,6 +359,7 @@ async function mountArchiveHook(input: {
   };
 }
 
+// FSH: archive requests carry a request id, which the background removal follow-up names.
 describe("useWorkspaceArchive running-agent confirmations", () => {
   it("archives an idle local-directory workspace without prompting", async () => {
     const confirmSpy = vi.spyOn(window, "confirm");
@@ -448,7 +449,11 @@ describe("useWorkspaceArchive running-agent confirmations", () => {
     await expect.poll(() => archiveWorkspace.mock.calls.length).toBe(1);
     expect(confirmSpy).toHaveBeenCalledTimes(1);
     const message = confirmSpy.mock.calls[0]?.[0] ?? "";
-    expect(archiveWorkspace.mock.calls[0]).toEqual([WORKSPACE_ID, undefined, { force: true }]);
+    expect(archiveWorkspace.mock.calls[0]).toEqual([
+      WORKSPACE_ID,
+      expect.any(String),
+      { force: true },
+    ]);
     expect(message).toContain("Uncommitted changes (5 added lines, 1 deleted line)");
     expect(message).toContain("2 unpushed commits");
     expect(message).toContain("2 running agents will be stopped");
@@ -563,7 +568,7 @@ describe("useWorkspaceArchive running-agent confirmations", () => {
       await page.getByTestId("workspace-header-archive-workspace").click();
 
       await expect.poll(() => archiveWorkspace.mock.calls.length).toBe(1);
-      expect(archiveWorkspace).toHaveBeenCalledWith(WORKSPACE_ID);
+      expect(archiveWorkspace).toHaveBeenCalledWith(WORKSPACE_ID, expect.any(String));
     } finally {
       unregisterNavRef();
       queryClient.clear();
@@ -606,7 +611,7 @@ describe("useWorkspaceArchive on a host that checks archives", () => {
       confirms: 0,
       inspected: [[[WORKSPACE_ID]]],
       checkoutStatusReads: 0,
-      archive: [WORKSPACE_ID],
+      archive: [WORKSPACE_ID, expect.any(String)],
     });
   });
 
@@ -652,7 +657,11 @@ describe("useWorkspaceArchive on a host that checks archives", () => {
     });
 
     await expect.poll(() => hook.archiveWorkspace.mock.calls.length).toBe(1);
-    expect(hook.archiveWorkspace.mock.calls[0]).toEqual([WORKSPACE_ID, undefined, { force: true }]);
+    expect(hook.archiveWorkspace.mock.calls[0]).toEqual([
+      WORKSPACE_ID,
+      expect.any(String),
+      { force: true },
+    ]);
   });
 
   it("puts the row back and asks again when the host blocks an archive that inspected clean", async () => {
@@ -677,7 +686,10 @@ describe("useWorkspaceArchive on a host that checks archives", () => {
         "",
         "3 uncommitted files will be permanently deleted (5 added lines, 1 deleted line)",
       ].join("\n"),
-      archives: [[WORKSPACE_ID], [WORKSPACE_ID, undefined, { force: true }]],
+      archives: [
+        [WORKSPACE_ID, expect.any(String)],
+        [WORKSPACE_ID, expect.any(String), { force: true }],
+      ],
     });
   });
 
