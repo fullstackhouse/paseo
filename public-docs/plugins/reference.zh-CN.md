@@ -1537,6 +1537,30 @@ import { Menu } from "@getpaseo/plugin/client/ui";
 
 早于此导出的主机上 `Menu` 为 undefined。请检查 `Menu !== undefined`，缺失时渲染你自己的替代方案，例如单独的按钮。
 
+### Link {#link}
+
+`Link` 让任意视图成为带有 Paseo 链接菜单的链接，与 Markdown 链接的菜单相同。长按，或在 Web 和桌面端右键单击，会列出能打开该 URL 的插件、**在浏览器中打开**和**复制链接**。为你自己绘制的链接（例如标签条）使用它，这样在手机上也能复制 URL。
+
+```tsx
+import { Link } from "@getpaseo/plugin/client/ui";
+
+<Link url={pr.url} onPress={() => openInInbox(pr)} accessibilityHint="Opens in Inbox">
+  <Text style={styles.chip}>PR #12</Text>
+</Link>;
+```
+
+| 属性                 | 类型                   | 默认值     | 行为                                                       |
+| -------------------- | ---------------------- | ---------- | ---------------------------------------------------------- |
+| `url`                | `string`               | 必填       | 菜单打开和复制的内容。                                     |
+| `onPress`            | `() => void`           | 打开 `url` | 点按。默认由处理 `url` 的插件打开，否则在 Paseo 之外打开。 |
+| `children`           | `ReactNode`            | 必填       | 链接的外观。宿主不添加任何样式。                           |
+| `style`              | `StyleProp<ViewStyle>` | —          | 设置在可按压元素上。                                       |
+| `accessibilityLabel` | `string`               | —          | 覆盖从内容推导出的名称。                                   |
+| `accessibilityHint`  | `string`               | —          | 当点按不打开 URL 时，说明它会去哪里。                      |
+| `testID`             | `string`               | —          | 设置在可按压元素上。                                       |
+
+早于此导出的主机上 `Link` 为 undefined。请检查 `Link !== undefined`，缺失时回退为 `Pressable`，并在长按时调用 `copyText(url)`。
+
 ### 滚动 {#scrolling}
 
 当 React Native 的滚动组件会与 Paseo 的手势冲突时，请从 `@getpaseo/plugin/client/ui` 导入 `ScrollView` 和 `FlatList`。它们接受 React Native 的属性和 ref。

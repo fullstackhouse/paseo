@@ -2031,6 +2031,34 @@ once the menu has gone; don't add a delay of your own.
 Hosts older than this export leave `Menu` undefined. Check `Menu !== undefined` and render your own
 fallback, such as separate buttons, when it is missing.
 
+### Link
+
+`Link` makes any view a link with Paseo's link menu, the one Markdown links have. A long press, or
+a right click on web and desktop, offers the plugin that opens the URL, **Open in browser** and
+**Copy link**. Use it for links you draw yourself, such as chips, so the URL can be copied on a
+phone.
+
+```tsx
+import { Link } from "@getpaseo/plugin/client/ui";
+
+<Link url={pr.url} onPress={() => openInInbox(pr)} accessibilityHint="Opens in Inbox">
+  <Text style={styles.chip}>PR #12</Text>
+</Link>;
+```
+
+| Prop                 | Type                   | Default     | Behavior                                                                               |
+| -------------------- | ---------------------- | ----------- | -------------------------------------------------------------------------------------- |
+| `url`                | `string`               | Required    | What the menu opens and copies.                                                        |
+| `onPress`            | `() => void`           | Opens `url` | A tap. By default the plugin that handles `url` opens it, else it opens outside Paseo. |
+| `children`           | `ReactNode`            | Required    | What the link looks like. The host adds no styling.                                    |
+| `style`              | `StyleProp<ViewStyle>` | —           | On the pressable.                                                                      |
+| `accessibilityLabel` | `string`               | —           | Overrides the name derived from the content.                                           |
+| `accessibilityHint`  | `string`               | —           | Says where a tap goes when it isn't the URL.                                           |
+| `testID`             | `string`               | —           | On the pressable.                                                                      |
+
+Hosts older than this export leave `Link` undefined. Check `Link !== undefined` and fall back to a
+`Pressable`, with `copyText(url)` on its long press.
+
 ### Scrolling
 
 Import `ScrollView` and `FlatList` from `@getpaseo/plugin/client/ui` where a React Native scroller

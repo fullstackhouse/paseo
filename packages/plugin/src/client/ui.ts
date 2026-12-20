@@ -125,6 +125,26 @@ export interface MenuProps {
  * check `Menu !== undefined` before rendering it.
  */
 export declare const Menu: ComponentType<MenuProps>;
+
+export interface LinkProps {
+  /** What the link's menu opens and copies. */
+  url: string;
+  /** What a tap does. Defaults to opening `url`: in the plugin that handles it, else outside Paseo. */
+  onPress?(): void;
+  /** Drawn by the plugin: text, a chip, any view. The host adds no styling. */
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
+  testID?: string;
+}
+
+/**
+ * A pressable link with Paseo's link menu, the one Markdown links have: long press (touch) or right
+ * click (web) offers the plugin that opens the URL, Open in browser and Copy link. Undefined on hosts
+ * older than the export; check `Link !== undefined` before rendering it.
+ */
+export declare const Link: ComponentType<LinkProps>;
 export declare function useToast(): ToastApi;
 export interface StreamedTextProps extends Omit<TextProps, "children"> {
   text: string;
