@@ -61,6 +61,8 @@ interface PluginAttachmentPickerInput {
   anchorRef: RefObject<View | null>;
   /** Where an attachment action's text goes: the composer's cursor. */
   insertText: (text: string) => void;
+  /** Sends the composer's message, as pressing Enter would. */
+  submit: () => void;
   /** The running agent behind this composer; undefined in a draft or New workspace composer. */
   agentId: string | undefined;
 }
@@ -111,12 +113,14 @@ function AttachmentActionHost({
   entry,
   agentId,
   insertText,
+  submit,
   close,
   theme,
 }: {
   entry: InstalledAttachmentAction;
   agentId: string | undefined;
   insertText: (text: string) => void;
+  submit: () => void;
   close: () => void;
   theme: PluginHostProps["theme"];
 }) {
@@ -130,7 +134,13 @@ function AttachmentActionHost({
         Surface={Component}
         renderError={renderError}
       >
-        <Component {...props} agentId={agentId} insertText={insertText} close={close} />
+        <Component
+          {...props}
+          agentId={agentId}
+          insertText={insertText}
+          submit={submit}
+          close={close}
+        />
       </SurfaceErrorBoundary>
     </PluginEnvironmentProvider>
   );
@@ -258,6 +268,7 @@ export function usePluginAttachmentPicker(
           entry={activeAction}
           agentId={input.agentId}
           insertText={input.insertText}
+          submit={input.submit}
           close={closeAction}
           uniProps={pluginThemeMapping}
         />

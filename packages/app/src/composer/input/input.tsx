@@ -254,6 +254,8 @@ export interface MessageInputRef {
   /** Clamped to the text the input holds. */
   setSelection: (selection: { start: number; end: number }) => void;
   runKeyboardAction: (action: MessageInputKeyboardActionKind) => boolean;
+  /** Sends what the input holds, as pressing Enter would. */
+  submit: () => void;
   /**
    * Web-only: return the underlying DOM element for focus assertions/retries.
    * May return null if not mounted or on native.
@@ -1557,6 +1559,8 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       [editingSession, replaceText],
     );
 
+    // Set below, once the send action exists.
+    const submitRef = useRef<() => void>(() => {});
     useImperativeHandle(ref, () => ({
       focus: () => {
         textInputRef.current?.focus();
@@ -1590,6 +1594,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
           isRealtimeVoiceActive: isRealtimeVoiceForCurrentAgent,
           toggleRealtimeVoiceMute: () => voice?.toggleMute(),
         }),
+      submit: () => submitRef.current(),
       getNativeElement: () => (isWeb ? getTextInputNativeElement(textInputRef.current) : null),
     }));
     const sendAfterTranscriptRef = useRef(false);
@@ -1941,6 +1946,8 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         textInputRef.current?.focus();
       }
     }, [defaultSendBehavior, isAgentRunning, onQueue, handleQueueMessage, handleSendMessage]);
+
+    submitRef.current = handleDefaultSendAction;
 
     const handleAlternateSendAction = useCallback(() => {
       runAlternateSendAction({
