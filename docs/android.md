@@ -115,12 +115,15 @@ From repo root:
 ```bash
 npm run build:apk       # Universal dogfood APK: 32/64-bit ARM and x86
 npm run build:apk:arm64 # Smaller dogfood APK for ARM64 phones
+npm run build:apk:x86_64 # x86_64 only, for Redroid and x86 emulators
 npm run dev:android     # Build/install the debug app and start development
 npm run dev:ios         # Build/install the iOS development app
 ```
 
-`build:apk` writes `artifacts/paseo-dogfood-universal.apk`; `build:apk:arm64` writes
-`artifacts/paseo-dogfood-arm64.apk`. Neither command launches or installs on a device. Both enable
+`build:apk` writes `artifacts/paseo-dogfood-<target>.apk` (`universal`, `arm64`, `x86_64`). The
+script stamps the build with `git rev-parse` and `git status`, so a container building a git
+worktree needs the main repository's `.git` mounted too; the worktree's `.git` file points there.
+None of them launches or installs on a device. All enable
 `PASEO_WATCHDOG_BUILD=1`, the production React profiling renderer, and Android's shell-profileable
 flag. These builds keep the production package ID (`sh.paseo`) and release optimizations. Use this APK for
 personal dogfooding. Android system-trace spans require the separate `PASEO_PROFILE_BUILD=1` flag;
