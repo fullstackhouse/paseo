@@ -635,3 +635,4 @@
 .ip-mobile .oa-error { margin-left: 0; }
 .oa-toast { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 10px; background: var(--app-surface1); border: 1px solid var(--app-line); font-size: 13px; }
 .oa-toast span { flex: 1; }
+.oa-toast.is-error span { color: var(--app-danger); }
