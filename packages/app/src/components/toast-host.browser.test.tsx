@@ -3,6 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  ACTION_TOAST_DURATION_MS,
   TOAST_FADE_MS,
   ToastViewport,
   useRegisterAppShellToastChrome,
@@ -77,6 +78,26 @@ function makePersistentToast(content: string): ToastState {
 }
 
 describe("ToastViewport", () => {
+  it("keeps an action toast up long enough to reach its button", () => {
+    vi.useFakeTimers();
+    const { api: toast } = mountToastHost();
+    const onDismiss = vi.fn();
+    act(() => {
+      toast.show("Archived", { layout: "action", onDismiss });
+    });
+    act(() => {
+      vi.advanceTimersByTime(ACTION_TOAST_DURATION_MS - 1);
+    });
+    expect({ shown: shownMessage(), dismissed: onDismiss.mock.calls.length }).toEqual({
+      shown: "Archived",
+      dismissed: 0,
+    });
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(onDismiss).toHaveBeenCalledWith("dismissed");
+  });
+
   it("keeps a new toast when the toast it replaced times out before the next render", () => {
     vi.useFakeTimers();
     const { api: toast } = mountToastHost();

@@ -7,8 +7,11 @@ import type { SidebarWorkspaceEntry } from "@/hooks/use-sidebar-workspaces-list"
 import {
   archiveSelectedWorkspaces,
   type BulkArchiveClient,
+  type BulkArchivePullRequests,
   type BulkArchiveWorkspacesDeps,
 } from "./archive-selected";
+import type { ArchiveOpenPullRequest } from "@/workspace/archive-open-pr";
+import type { ArchivePrDecision } from "@/workspace/archive-pr-confirmation";
 
 function makeEntry(
   overrides: Partial<SidebarWorkspaceEntry> & { workspaceId: string },
@@ -88,6 +91,18 @@ function createFakeClient(): BulkArchiveClient {
   };
 }
 
+/** A selection whose workspaces have no open PR: bulk archive as before SPEC-015. */
+const NO_OPEN_PULL_REQUESTS: BulkArchiveWorkspacesDeps["pullRequests"] = {
+  read: () => [],
+  closeBlock: () => null,
+  confirm: async () => {
+    throw new Error("No open PR: the PR sheet never opens");
+  },
+  sendClose: async () => {
+    throw new Error("No open PR: no agent is asked to close one");
+  },
+};
+
 describe("archiveSelectedWorkspaces", () => {
   it("archives multiple workspaces with one undo batch and redirects active workspace first", async () => {
     const order: string[] = [];
@@ -95,6 +110,7 @@ describe("archiveSelectedWorkspaces", () => {
     const { toast, errors } = createFakeToast();
     const confirmArchiveWarnings = vi.fn(async () => true);
     const deps: BulkArchiveWorkspacesDeps = {
+      pullRequests: NO_OPEN_PULL_REQUESTS,
       getClient: () => client,
       supportsUndo: () => true,
       supportsArchiveWarnings: () => false,
@@ -142,6 +158,7 @@ describe("archiveSelectedWorkspaces", () => {
       toast,
       onArchiveStarted,
       deps: {
+        pullRequests: NO_OPEN_PULL_REQUESTS,
         getClient: () => client,
         supportsUndo: () => true,
         supportsArchiveWarnings: () => false,
@@ -176,6 +193,7 @@ describe("archiveSelectedWorkspaces", () => {
       toast,
       onArchiveStarted,
       deps: {
+        pullRequests: NO_OPEN_PULL_REQUESTS,
         getClient: () => null,
         supportsUndo: () => true,
         supportsArchiveWarnings: () => false,
@@ -203,6 +221,7 @@ describe("archiveSelectedWorkspaces", () => {
       toast,
       onArchiveStarted: vi.fn(),
       deps: {
+        pullRequests: NO_OPEN_PULL_REQUESTS,
         getClient: () => client,
         supportsUndo: () => true,
         supportsArchiveWarnings: () => false,
@@ -236,6 +255,7 @@ describe("archiveSelectedWorkspaces", () => {
       toast,
       onArchiveStarted: vi.fn(),
       deps: {
+        pullRequests: NO_OPEN_PULL_REQUESTS,
         getClient: () => client,
         supportsUndo: () => true,
         supportsArchiveWarnings: () => false,
@@ -343,6 +363,7 @@ describe("archiveSelectedWorkspaces", () => {
         toast,
         onArchiveStarted: vi.fn(),
         deps: {
+          pullRequests: NO_OPEN_PULL_REQUESTS,
           getClient: () => client,
           supportsUndo: () => true,
           supportsArchiveWarnings: () => false,
@@ -383,6 +404,7 @@ describe("archiveSelectedWorkspaces", () => {
       fallbackErrorToast: app.toast,
       onArchiveStarted: vi.fn(),
       deps: {
+        pullRequests: NO_OPEN_PULL_REQUESTS,
         getClient: () => client,
         supportsUndo: () => true,
         supportsArchiveWarnings: () => false,
@@ -486,6 +508,7 @@ function inspectingDeps(input: {
   archiveWithUndo: BulkArchiveWorkspacesDeps["archiveWithUndo"];
 }): BulkArchiveWorkspacesDeps {
   return {
+    pullRequests: NO_OPEN_PULL_REQUESTS,
     getClient: () => input.client,
     supportsUndo: () => true,
     supportsArchiveWarnings: () => true,
@@ -630,6 +653,7 @@ describe("archiveSelectedWorkspaces on a host that checks archives", () => {
           confirmArchiveWarnings: async () => true,
           archiveWithUndo,
         }),
+        pullRequests: NO_OPEN_PULL_REQUESTS,
         getClient: (serverId) => (serverId === "srv-a" ? first.client : second.client),
       },
     });
@@ -837,5 +861,276 @@ describe("archiveSelectedWorkspaces on a host that does not check archives", () 
         ],
       ],
     });
+  });
+});
+
+function openPr(number: number): ArchiveOpenPullRequest {
+  const url = `https://github.com/acme/shop/pull/${number}`;
+  return {
+    key: url,
+    number,
+    url,
+    forge: "github",
+    ref: `#${number}`,
+    title: null,
+    facts: "",
+    tone: "muted",
+  };
+}
+
+/** Open PRs per workspace id; `w-no-agent` has no agent to close them. */
+function pullRequestDeps(input: {
+  open: Record<string, ArchiveOpenPullRequest[]>;
+  answer: (request: Parameters<BulkArchivePullRequests["confirm"]>[0]) => ArchivePrDecision;
+  /** Workspaces whose close request fails. */
+  failFor?: string[];
+}) {
+  const requests: Parameters<BulkArchivePullRequests["confirm"]>[0][] = [];
+  const askAgentToClose = vi.fn<BulkArchivePullRequests["sendClose"]>(async ({ workspace }) =>
+    input.failFor?.includes(workspace.workspaceId)
+      ? { kind: "failed", message: `No agent can close ${workspace.workspaceId}'s PRs` }
+      : { kind: "sent", agentId: `agent-${workspace.workspaceId}` },
+  );
+  const pullRequests: BulkArchivePullRequests = {
+    read: (workspace) => input.open[workspace.workspaceId] ?? [],
+    closeBlock: (workspace) => (workspace.workspaceId === "w-no-agent" ? "noAgent" : null),
+    confirm: async (request) => {
+      requests.push(request);
+      return input.answer(request);
+    },
+    sendClose: askAgentToClose,
+  };
+  return { pullRequests, requests, askAgentToClose };
+}
+
+// SPEC-015 A4-s6.
+describe("archiveSelectedWorkspaces with open PRs in the selection", () => {
+  it("lists each workspace's PRs under its name, in selection order, with the warnings", async () => {
+    const host = createInspectingHost({ w2: [DIRTY_WORKTREE] });
+    const { batches, archiveWithUndo } = recordArchiveBatches();
+    const confirmArchiveWarnings = vi.fn(async () => true);
+    const prs = pullRequestDeps({
+      open: { w3: [openPr(402)], w1: [openPr(318), openPr(319)] },
+      answer: () => ({ kind: "confirm", ticked: new Map() }),
+    });
+
+    const ok = await archiveSelectedWorkspaces({
+      workspaces: FIVE_SELECTED,
+      toast: createFakeToast().toast,
+      onArchiveStarted: vi.fn(),
+      deps: {
+        ...inspectingDeps({ client: host.client, confirmArchiveWarnings, archiveWithUndo }),
+        pullRequests: prs.pullRequests,
+      },
+    });
+
+    const [request] = prs.requests;
+    expect({
+      title: request?.title,
+      reasons: request?.reasons,
+      groups: request?.groups.map((group) => [group.heading, group.pullRequests.length]),
+      plainDialogs: confirmArchiveWarnings.mock.calls.length,
+    }).toEqual({
+      title: "Archive 5 workspaces?",
+      reasons: [
+        "w2: 2 uncommitted files will be permanently deleted (4 added lines, 1 deleted line)",
+      ],
+      groups: [
+        ["w1", 2],
+        ["w3", 1],
+      ],
+      // The sheet holds the warnings, so the plain dialog doesn't ask again.
+      plainDialogs: 0,
+    });
+    // Nothing ticked: every workspace archives as bulk does, the warned one forced.
+    expect({ ok, batches }).toEqual({
+      ok: true,
+      batches: [
+        [
+          ["w1", false],
+          ["w2", true],
+          ["w3", false],
+          ["w4", false],
+          ["w5", false],
+        ],
+      ],
+    });
+  });
+
+  it("sends a workspace with ticked PRs to its agent and archives the rest", async () => {
+    const host = createInspectingHost({ w1: [DIRTY_WORKTREE] });
+    const { batches, archiveWithUndo } = recordArchiveBatches();
+    const prs = pullRequestDeps({
+      open: { w1: [openPr(318), openPr(319)], w2: [openPr(320)] },
+      answer: () => ({ kind: "confirm", ticked: new Map([["srv:w1", [openPr(319)]]]) }),
+    });
+
+    const ok = await archiveSelectedWorkspaces({
+      workspaces: FIVE_SELECTED.slice(0, 3),
+      toast: createFakeToast().toast,
+      onArchiveStarted: vi.fn(),
+      deps: {
+        ...inspectingDeps({
+          client: host.client,
+          confirmArchiveWarnings: vi.fn(),
+          archiveWithUndo,
+        }),
+        pullRequests: prs.pullRequests,
+      },
+    });
+
+    expect(prs.askAgentToClose).toHaveBeenCalledTimes(1);
+    expect(prs.askAgentToClose.mock.calls[0]?.[0]).toMatchObject({
+      workspace: { serverId: "srv", workspaceId: "w1" },
+      pullRequests: [openPr(319)],
+      // Its warnings were shown, so its agent archives with force.
+      force: true,
+    });
+    expect({ ok, batches }).toEqual({
+      ok: true,
+      batches: [
+        [
+          ["w2", false],
+          ["w3", false],
+        ],
+      ],
+    });
+  });
+
+  it("archives nothing itself when every workspace goes to its agent", async () => {
+    const host = createInspectingHost({});
+    const { batches, archiveWithUndo } = recordArchiveBatches();
+    const onArchiveStarted = vi.fn();
+    const prs = pullRequestDeps({
+      open: { w1: [openPr(318)] },
+      answer: () => ({ kind: "confirm", ticked: new Map([["srv:w1", [openPr(318)]]]) }),
+    });
+
+    const ok = await archiveSelectedWorkspaces({
+      workspaces: FIVE_SELECTED.slice(0, 1),
+      toast: createFakeToast().toast,
+      onArchiveStarted,
+      deps: {
+        ...inspectingDeps({
+          client: host.client,
+          confirmArchiveWarnings: vi.fn(),
+          archiveWithUndo,
+        }),
+        pullRequests: prs.pullRequests,
+      },
+    });
+
+    expect({ ok, batches, started: onArchiveStarted.mock.calls.length }).toEqual({
+      ok: true,
+      batches: [],
+      started: 0,
+    });
+  });
+
+  it("marks a workspace without an agent so its PRs can't be ticked", async () => {
+    const host = createInspectingHost({});
+    const prs = pullRequestDeps({
+      open: { "w-no-agent": [openPr(402)] },
+      answer: () => ({ kind: "cancel" }),
+    });
+    const { batches, archiveWithUndo } = recordArchiveBatches();
+
+    const ok = await archiveSelectedWorkspaces({
+      workspaces: [makeEntry({ workspaceId: "w-no-agent" }), FIVE_SELECTED[0]!],
+      toast: createFakeToast().toast,
+      onArchiveStarted: vi.fn(),
+      deps: {
+        ...inspectingDeps({
+          client: host.client,
+          confirmArchiveWarnings: vi.fn(),
+          archiveWithUndo,
+        }),
+        pullRequests: prs.pullRequests,
+      },
+    });
+
+    expect(prs.requests[0]?.groups.map((group) => group.closeBlock)).toEqual(["noAgent"]);
+    // Cancel leaves everything as it was.
+    expect({ ok, batches, asked: prs.askAgentToClose.mock.calls.length }).toEqual({
+      ok: false,
+      batches: [],
+      asked: 0,
+    });
+  });
+
+  it("keeps the plain warnings dialog when nothing in the selection has an open PR", async () => {
+    const host = createInspectingHost({ w2: [DIRTY_WORKTREE] });
+    const confirmArchiveWarnings = vi.fn(async () => true);
+    const { archiveWithUndo } = recordArchiveBatches();
+    const prs = pullRequestDeps({
+      open: {},
+      answer: () => {
+        throw new Error("No open PR: the sheet never opens");
+      },
+    });
+
+    const ok = await archiveSelectedWorkspaces({
+      workspaces: FIVE_SELECTED.slice(0, 2),
+      toast: createFakeToast().toast,
+      onArchiveStarted: vi.fn(),
+      deps: {
+        ...inspectingDeps({ client: host.client, confirmArchiveWarnings, archiveWithUndo }),
+        pullRequests: prs.pullRequests,
+      },
+    });
+
+    expect({ ok, plainDialogs: confirmArchiveWarnings.mock.calls.length }).toEqual({
+      ok: true,
+      plainDialogs: 1,
+    });
+  });
+
+  it("tells the owner a workspace stayed because its close failed, after the archive's own result", async () => {
+    const host = createInspectingHost({});
+    const { batches, archiveWithUndo } = recordArchiveBatches();
+    const { toast, errors } = createFakeToast();
+    const shown: string[] = [];
+    const appToast: ToastApi = {
+      show: (message) => {
+        shown.push(String(message));
+        return () => {};
+      },
+      copied: () => {},
+      error: (message) => shown.push(`error: ${message}`),
+    };
+    const prs = pullRequestDeps({
+      open: { w1: [openPr(318)], w2: [openPr(320)], w3: [openPr(402)] },
+      answer: () => ({
+        kind: "confirm",
+        ticked: new Map([
+          ["srv:w1", [openPr(318)]],
+          ["srv:w3", [openPr(402)]],
+        ]),
+      }),
+      failFor: ["w1"],
+    });
+
+    const ok = await archiveSelectedWorkspaces({
+      workspaces: FIVE_SELECTED.slice(0, 3),
+      toast,
+      fallbackErrorToast: appToast,
+      onArchiveStarted: vi.fn(),
+      deps: {
+        ...inspectingDeps({
+          client: host.client,
+          confirmArchiveWarnings: vi.fn(),
+          archiveWithUndo,
+        }),
+        pullRequests: prs.pullRequests,
+      },
+    });
+
+    // Both requests went out together; w2, unticked, archived as bulk does.
+    expect(prs.askAgentToClose).toHaveBeenCalledTimes(2);
+    expect({ ok, batches }).toEqual({ ok: false, batches: [[["w2", false]]] });
+    // w1's failure reaches the owner once the Undo batch is in, not before it, where Undo would
+    // replace it; w3's request is one combined line on the app's toast.
+    expect(errors).toEqual(["No agent can close w1's PRs"]);
+    expect(shown).toEqual(["Your agents are closing 1 PR, then archiving their workspaces"]);
   });
 });

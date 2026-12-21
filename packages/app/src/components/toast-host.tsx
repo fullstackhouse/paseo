@@ -108,6 +108,8 @@ export interface ToastApi {
 type ToastViewportPlacement = "app-shell" | "panel" | "sidebar";
 
 const DEFAULT_DURATION_MS = 2200;
+/** An action toast stays long enough to reach its button, as the archive's Undo does. */
+export const ACTION_TOAST_DURATION_MS = 6000;
 const noopDismiss: DismissToast = () => {};
 const TOAST_MAX_WIDTH = 480;
 /** How long a toast takes to fade in or out. */
@@ -227,7 +229,8 @@ function isInPlaceToastUpdate(current: ToastState | null, updateKey: object | un
 }
 
 function resolveToastDuration(options?: ToastShowOptions): number | null {
-  return options?.durationMs === undefined ? DEFAULT_DURATION_MS : options.durationMs;
+  if (options?.durationMs !== undefined) return options.durationMs;
+  return options?.layout === "action" ? ACTION_TOAST_DURATION_MS : DEFAULT_DURATION_MS;
 }
 
 export function useToastHost(): {

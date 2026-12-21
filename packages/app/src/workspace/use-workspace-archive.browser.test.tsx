@@ -30,9 +30,14 @@ import type { HostProfile } from "@/types/host-connection";
 import {
   answerArchivePrConfirmation,
   getArchivePrConfirmation,
+  requestArchivePrConfirmation,
 } from "@/workspace/archive-pr-confirmation";
+import type { ArchiveOpenPullRequest } from "@/workspace/archive-open-pr";
 import { ArchivePrConfirmationSheet } from "@/workspace/archive-pr-confirmation-sheet";
-import { resetArchiveCloseRequests, useWorkspaceArchive } from "@/workspace/use-workspace-archive";
+import { resetArchiveCloseRequests } from "@/workspace/archive-close-request";
+import { useWorkspaceArchive } from "@/workspace/use-workspace-archive";
+import type { PluginWorkspacePullRequest } from "@getpaseo/plugin/client";
+import { workspaceSummaryStore } from "@/plugins/workspace-summary/store";
 import { workspaceRef } from "@/workspace/ref";
 
 beforeEach(() => {
@@ -207,10 +212,30 @@ function OverlayTestProviders({ children }: { children: ReactNode }) {
 
 const mounted: Array<{ root: Root; container: HTMLDivElement }> = [];
 const unsubscribers: Array<() => void> = [];
+const summaryItems: Array<{ remove: () => void }> = [];
+
+/** paseo-prs's Pull requests list for the test workspace: the branch's stack and linked PRs. */
+function seedPluginPullRequests(pullRequests: PluginWorkspacePullRequest[]): void {
+  summaryItems.push(
+    workspaceSummaryStore.add(
+      { serverId: SERVER_ID, pluginId: "paseo-prs", resolveText: (text) => String(text) },
+      { id: "prs", workspaceId: WORKSPACE_ID, title: "Pull requests", pullRequests },
+    ),
+  );
+}
+
+function stackPr(
+  number: number,
+  overrides: Partial<PluginWorkspacePullRequest> = {},
+): PluginWorkspacePullRequest {
+  const url = `https://github.com/acme/shop/pull/${number}`;
+  return { id: url, number, title: `PR ${number}`, url, state: "open", ...overrides };
+}
 
 afterEach(() => {
   vi.restoreAllMocks();
   for (const unsubscribe of unsubscribers.splice(0)) unsubscribe();
+  for (const registration of summaryItems.splice(0)) registration.remove();
   for (const entry of mounted.splice(0)) {
     act(() => entry.root.unmount());
     entry.container.remove();
@@ -262,6 +287,8 @@ async function mountArchiveHook(input: {
   forge?: WorkspaceDescriptor["forge"];
   /** Mounts the app root's archive confirmation for an open PR. */
   withPrSheet?: boolean;
+  /** A host before v0.18.2, which can't queue a message behind a running turn. */
+  hostCannotQueue?: boolean;
 }) {
   const archiveResponses = [...(input.archiveResponses ?? [])];
   const archiveWorkspace = vi.fn(
@@ -334,6 +361,7 @@ async function mountArchiveHook(input: {
       features: {
         workspaceArchiveUndo: true,
         ...(input.hostWarnings ? { workspaceArchiveWarnings: true } : {}),
+        ...(input.hostCannotQueue ? {} : { nonAgentMessageQueue: true }),
       },
     });
     seedSessionWorkspaces(SERVER_ID, new Map([[workspace.id, workspace]]));
@@ -1160,5 +1188,225 @@ describe("useWorkspaceArchive with an open PR on a host that does not check arch
 
     await expect.poll(() => hook.archiveWorkspace.mock.calls.length).toBe(1);
     expect(hook.archiveWorkspace.mock.calls[0]?.[2]?.force ?? false).toBe(false);
+  });
+});
+
+// SPEC-015 A4-s3: the checklist lists every open PR Overview lists, the stack and linked PRs too.
+describe("useWorkspaceArchive with a stack of open PRs", () => {
+  it("asks the agent to close the two ticked PRs of three in one message and archives nothing", async () => {
+    seedPluginPullRequests([
+      stackPr(318, { facts: "2 failing", tone: "danger" }),
+      stackPr(319, { facts: "review requested" }),
+      stackPr(320, { facts: "checks running" }),
+    ]);
+    const hook = await mountArchiveHook({
+      workspaceKind: "worktree",
+      hostWarnings: [],
+      githubRuntime: OPEN_PR,
+      agents: [makeAgent({ id: "a-done" })],
+      withPrSheet: true,
+    });
+    await act(async () => {
+      hook.trigger();
+    });
+
+    await expect.element(page.getByTestId("archive-pr-confirmation-pr-320")).toBeVisible();
+    // The branch PR shows once, as the plugin lists it.
+    expect(
+      document.querySelectorAll('[data-testid="archive-pr-confirmation-pr-318"]'),
+    ).toHaveLength(1);
+    await page.getByTestId("archive-pr-confirmation-pr-318").click();
+    await page.getByTestId("archive-pr-confirmation-pr-320").click();
+    await expect
+      .element(page.getByTestId("archive-pr-confirmation-confirm"))
+      .toHaveTextContent("Close 2 PRs, then archive");
+    await page.getByTestId("archive-pr-confirmation-confirm").click();
+
+    await expect.poll(() => hook.sendAgentMessage.mock.calls.length).toBe(1);
+    const [, message] = hook.sendAgentMessage.mock.calls[0] as unknown as [string, string];
+    expect(message).toContain("`gh pr close https://github.com/acme/shop/pull/318`");
+    expect(message).toContain("`gh pr close https://github.com/acme/shop/pull/320`");
+    expect(message).not.toContain("pull/319");
+    expect(hook.archiveWorkspace.mock.calls.length).toBe(0);
+  });
+
+  it("closes a linked PR in another repository by its URL", async () => {
+    seedPluginPullRequests([
+      stackPr(58, {
+        repo: "paseo-prs",
+        url: "https://github.com/acme/paseo-prs/pull/58",
+        title: "feat: badge plugin hook",
+      }),
+    ]);
+    const hook = await mountArchiveHook({
+      workspaceKind: "worktree",
+      hostWarnings: [],
+      githubRuntime: OPEN_PR,
+      agents: [makeAgent({ id: "a-done" })],
+      withPrSheet: true,
+    });
+    await act(async () => {
+      hook.trigger();
+    });
+
+    await expect.element(page.getByTestId("archive-pr-confirmation-pr-58")).toBeVisible();
+    expect(document.body.textContent).toContain("paseo-prs#58 feat: badge plugin hook");
+    await page.getByTestId("archive-pr-confirmation-pr-58").click();
+    await page.getByTestId("archive-pr-confirmation-confirm").click();
+
+    await expect.poll(() => hook.sendAgentMessage.mock.calls.length).toBe(1);
+    const [, message] = hook.sendAgentMessage.mock.calls[0] as unknown as [string, string];
+    expect(message).toContain(
+      "Close PR paseo-prs#58 (https://github.com/acme/paseo-prs/pull/58) with " +
+        "`gh pr close https://github.com/acme/paseo-prs/pull/58`.",
+    );
+    expect(message).not.toContain("pull/318");
+    expect(hook.archiveWorkspace.mock.calls.length).toBe(0);
+  });
+});
+
+describe("useWorkspaceArchive's close request, kept honest", () => {
+  async function openAndTick(hook: Awaited<ReturnType<typeof mountArchiveHook>>) {
+    await act(async () => {
+      hook.trigger();
+    });
+    await expect.element(page.getByTestId("archive-pr-confirmation-pr-318")).toBeVisible();
+    await page.getByTestId("archive-pr-confirmation-pr-318").click();
+  }
+
+  it("asks to update a host that can't queue the message, instead of failing on send", async () => {
+    const hook = await mountArchiveHook({
+      workspaceKind: "worktree",
+      hostWarnings: [],
+      githubRuntime: OPEN_PR,
+      agents: [makeAgent({ id: "a-done" })],
+      withPrSheet: true,
+      hostCannotQueue: true,
+    });
+    await act(async () => {
+      hook.trigger();
+    });
+
+    await expect.element(page.getByTestId("archive-pr-confirmation-pr-318")).toBeDisabled();
+    expect(document.body.textContent).toContain(
+      "Update Paseo on this host so your agent can close PRs here.",
+    );
+    await page.getByTestId("archive-pr-confirmation-confirm").click();
+    await expect.poll(() => hook.archiveWorkspace.mock.calls.length).toBe(1);
+    expect(hook.sendAgentMessage.mock.calls.length).toBe(0);
+  });
+
+  it("doesn't send the close again while the agent's turn still runs, a minute on", async () => {
+    const realNow = Date.now.bind(Date);
+    let offsetMs = 0;
+    vi.spyOn(Date, "now").mockImplementation(() => realNow() + offsetMs);
+    const running = makeAgent({ id: "a-done", status: "running" });
+    const hook = await mountArchiveHook({
+      workspaceKind: "worktree",
+      hostWarnings: [],
+      githubRuntime: OPEN_PR,
+      agents: [running],
+      withPrSheet: true,
+    });
+    await openAndTick(hook);
+    await page.getByTestId("archive-pr-confirmation-confirm").click();
+    await expect.poll(() => hook.sendAgentMessage.mock.calls.length).toBe(1);
+
+    // Two minutes on, the queued close still waits behind the running turn.
+    offsetMs = 120_000;
+    await openAndTick(hook);
+    await page.getByTestId("archive-pr-confirmation-confirm").click();
+    await expect
+      .poll(() => document.body.textContent ?? "")
+      .toContain("Your agent is already closing the PR");
+    expect(hook.sendAgentMessage.mock.calls.length).toBe(1);
+
+    // The turn ended without archiving (it couldn't close the PR): the next confirm sends again.
+    act(() => {
+      useSessionStore
+        .getState()
+        .setAgents(SERVER_ID, new Map([["a-done", makeAgent({ id: "a-done" })]]));
+    });
+    await openAndTick(hook);
+    await page.getByTestId("archive-pr-confirmation-confirm").click();
+    await expect.poll(() => hook.sendAgentMessage.mock.calls.length).toBe(2);
+  });
+
+  it("says there's no agent when it was archived while the sheet was open", async () => {
+    const hook = await mountArchiveHook({
+      workspaceKind: "worktree",
+      hostWarnings: [],
+      githubRuntime: OPEN_PR,
+      agents: [makeAgent({ id: "a-done" })],
+      withPrSheet: true,
+    });
+    await openAndTick(hook);
+    act(() => {
+      useSessionStore
+        .getState()
+        .setAgents(
+          SERVER_ID,
+          new Map([["a-done", { ...makeAgent({ id: "a-done" }), archivedAt: new Date() }]]),
+        );
+    });
+    await page.getByTestId("archive-pr-confirmation-confirm").click();
+
+    await expect
+      .poll(() => document.body.textContent ?? "")
+      .toContain("No agent in this workspace to close it. Open it to close it on GitHub.");
+    expect({
+      messages: hook.sendAgentMessage.mock.calls.length,
+      archives: hook.archiveWorkspace.mock.calls.length,
+    }).toEqual({ messages: 0, archives: 0 });
+  });
+});
+
+// SPEC-015 A4-s6: a bulk archive's sheet groups the PRs under each workspace.
+describe("ArchivePrConfirmationSheet for a bulk archive", () => {
+  function row(number: number): ArchiveOpenPullRequest {
+    const url = `https://github.com/acme/shop/pull/${number}`;
+    return {
+      key: url,
+      number,
+      url,
+      forge: "github",
+      ref: `#${number}`,
+      title: `PR ${number}`,
+      facts: "",
+      tone: "muted",
+    };
+  }
+
+  it("ticks per workspace, and a workspace without an agent can't be ticked", async () => {
+    await mountArchiveHook({ workspaceKind: "worktree", withPrSheet: true });
+    const decision = requestArchivePrConfirmation({
+      title: "Archive 3 workspaces?",
+      reasons: ["Fix cart rounding: 1 running agent will be stopped"],
+      groups: [
+        { key: "srv:badge", heading: "Warranty badge", pullRequests: [row(318)], closeBlock: null },
+        {
+          key: "srv:cart",
+          heading: "Fix cart rounding",
+          pullRequests: [row(402)],
+          closeBlock: "noAgent",
+        },
+      ],
+    });
+
+    await expect.element(page.getByTestId("archive-pr-confirmation-pr-402")).toBeDisabled();
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("Archive 3 workspaces?");
+    expect(text).toContain("Warranty badge");
+    expect(text).toContain("No agent in this workspace to close it.");
+    await page.getByTestId("archive-pr-confirmation-pr-318").click();
+    await expect
+      .element(page.getByTestId("archive-pr-confirmation-confirm"))
+      .toHaveTextContent("Close 1 PR, then archive");
+    await page.getByTestId("archive-pr-confirmation-confirm").click();
+
+    const answer = await decision;
+    expect(answer.kind === "confirm" ? [...answer.ticked.keys()] : answer.kind).toEqual([
+      "srv:badge",
+    ]);
   });
 });

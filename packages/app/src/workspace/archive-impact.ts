@@ -28,7 +28,7 @@ export interface ProjectImpactTarget {
   projectId: string;
 }
 
-function isAgentTurnActive(agent: Pick<AgentImpactEntry, "status" | "turn">): boolean {
+export function isAgentTurnActive(agent: Pick<AgentImpactEntry, "status" | "turn">): boolean {
   if (agent.turn) {
     return agent.turn.phase !== "idle";
   }
