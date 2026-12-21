@@ -564,7 +564,8 @@ const PLUGIN_TONES: Record<NonNullable<PluginWorkspacePullRequest["tone"]>, Pull
   muted: "muted",
 };
 
-function hostTone(pr: HostPullRequest): PullRequestTone {
+/** A PR's tone from its state: red for failing checks or changes requested, green when ready. */
+export function pullRequestTone(pr: PullRequestFacts): PullRequestTone {
   if (pr.isMerged) return "merged";
   if (pr.checksStatus === "failure" || pr.reviewDecision === "changes_requested") return "danger";
   if (pr.checksStatus === "pending") return "run";
@@ -625,7 +626,7 @@ export function derivePullRequests(input: {
     ref: host.number ? `#${host.number}` : "",
     title: host.title,
     facts: hostFacts(host, closed, t),
-    tone: closed ? "muted" : hostTone(host),
+    tone: closed ? "muted" : pullRequestTone(host),
     url: host.url,
     isBranchPr: true,
   };

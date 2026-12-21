@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
+import { pullRequestTone, type PullRequestTone } from "@/panels/overview/model";
 import { useTranslation } from "react-i18next";
 import { AdaptiveModalSheet, type SheetHeader } from "@/components/adaptive-modal-sheet";
 import { Button } from "@/components/ui/button";
@@ -31,21 +32,22 @@ export function ArchivePrConfirmationSheet() {
     getArchivePrConfirmation,
     getArchivePrConfirmation,
   );
-  const [ticked, setTicked] = useState<ReadonlySet<number>>(() => new Set());
-
+  // Ticks belong to one request: a new one starts with none, with no stale frame in between.
+  const [ticks, setTicks] = useState<Ticks>(NO_TICKS);
   const requestId = request?.id ?? null;
-  useEffect(() => {
-    setTicked(new Set());
-  }, [requestId]);
+  const ticked = ticks.requestId === requestId ? ticks.numbers : NO_TICKS.numbers;
 
-  const toggle = useCallback((number: number) => {
-    setTicked((current) => {
-      const next = new Set(current);
-      if (next.has(number)) next.delete(number);
-      else next.add(number);
-      return next;
-    });
-  }, []);
+  const toggle = useCallback(
+    (number: number) => {
+      setTicks((current) => {
+        const next = new Set(current.requestId === requestId ? current.numbers : []);
+        if (next.has(number)) next.delete(number);
+        else next.add(number);
+        return { requestId, numbers: next };
+      });
+    },
+    [requestId],
+  );
 
   const cancel = useCallback(() => {
     if (requestId !== null) answerArchivePrConfirmation(requestId, { kind: "cancel" });
@@ -86,12 +88,17 @@ export function ArchivePrConfirmationSheet() {
   );
 
   return (
-    <AdaptiveModalSheet header={header} visible onClose={cancel} testID="archive-pr-confirmation">
-      {request.reasons.map((reason) => (
-        <Text key={reason} style={styles.reason}>
-          {reason}
-        </Text>
-      ))}
+    <AdaptiveModalSheet
+      header={header}
+      visible
+      onClose={cancel}
+      snapPoints={SNAP_POINTS}
+      testID="archive-pr-confirmation"
+    >
+      {request.reasons.length > 0 ? (
+        // One text, a line per warning: two warnings can read the same, so they can't be keys.
+        <Text style={styles.reason}>{request.reasons.join("\n")}</Text>
+      ) : null}
       <View style={styles.list}>
         <Text style={styles.listTitle}>
           {t("workspace.git.actions.archiveWarning.openPullRequests", { context })}
@@ -110,20 +117,10 @@ export function ArchivePrConfirmationSheet() {
         </Text>
       </View>
       <View style={styles.actions}>
-        <Button
-          variant="secondary"
-          style={FLEX_1_STYLE}
-          onPress={cancel}
-          testID="archive-pr-confirmation-cancel"
-        >
+        <Button variant="secondary" onPress={cancel} testID="archive-pr-confirmation-cancel">
           {t("workspace.git.actions.archiveWarning.cancel")}
         </Button>
-        <Button
-          variant="destructive"
-          style={FLEX_1_STYLE}
-          onPress={confirm}
-          testID="archive-pr-confirmation-confirm"
-        >
+        <Button variant="destructive" onPress={confirm} testID="archive-pr-confirmation-confirm">
           {archiveConfirmLabel(tickedCount, forge, t)}
         </Button>
       </View>
@@ -149,10 +146,11 @@ function PullRequestRow({
     void openExternalUrl(pr.url);
   }, [pr.url]);
   const facts = archivePullRequestFacts(pr, t);
+  const tone = pullRequestTone({ ...pr, isMerged: false });
   const ref = archivePullRequestRef(pr);
   const context = changeRequestContext(pr.forge);
   return (
-    <View style={styles.row}>
+    <View style={disabled ? styles.rowDisabled : styles.row}>
       <CheckboxRow
         checked={checked && !disabled}
         onToggle={handleToggle}
@@ -165,11 +163,11 @@ function PullRequestRow({
         testID={`archive-pr-confirmation-pr-${pr.number}`}
       >
         <View style={styles.rowText}>
-          <Text style={disabled ? styles.rowTitleDisabled : styles.rowTitle} numberOfLines={1}>
+          <Text style={styles.rowTitle} numberOfLines={1}>
             {pr.title ? `${ref} ${pr.title}` : ref}
           </Text>
           {facts ? (
-            <Text style={styles.rowFacts} numberOfLines={1}>
+            <Text style={factsStyle(tone)} numberOfLines={1}>
               {facts}
             </Text>
           ) : null}
@@ -179,12 +177,42 @@ function PullRequestRow({
         variant="outline"
         size="sm"
         onPress={handleOpen}
+        accessibilityLabel={t("workspace.git.actions.archiveWarning.openPrLabel", {
+          number: pr.number,
+          context,
+        })}
         testID={`archive-pr-confirmation-open-${pr.number}`}
       >
         {t("workspace.git.actions.archiveWarning.openPr")}
       </Button>
     </View>
   );
+}
+
+interface Ticks {
+  requestId: number | null;
+  numbers: ReadonlySet<number>;
+}
+
+const NO_TICKS: Ticks = { requestId: null, numbers: new Set() };
+
+// The content is a few lines and one row; the second point holds a long list of warnings.
+const SNAP_POINTS = ["50%", "90%"];
+
+/** The facts in the tone Overview's Pull requests row gives them. */
+function factsStyle(tone: PullRequestTone) {
+  switch (tone) {
+    case "danger":
+      return styles.factsDanger;
+    case "warn":
+      return styles.factsWarn;
+    case "run":
+      return styles.factsRun;
+    case "ok":
+      return styles.factsOk;
+    default:
+      return styles.facts;
+  }
 }
 
 const styles = StyleSheet.create((theme) => ({
@@ -206,14 +234,21 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     gap: theme.spacing[2],
   },
+  // Disabled is dimmer, not another colour (docs/design.md).
+  rowDisabled: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[2],
+    opacity: theme.opacity[50],
+  },
   checkRow: {
     flex: 1,
     minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
     gap: theme.spacing[3],
+    // No inset: the checkbox sits on the heading's and the hint's rail.
     paddingVertical: theme.spacing[2],
-    paddingHorizontal: theme.spacing[2],
     borderRadius: theme.borderRadius.md,
   },
   rowText: {
@@ -224,24 +259,36 @@ const styles = StyleSheet.create((theme) => ({
     color: theme.colors.foreground,
     fontSize: theme.fontSize.base,
   },
-  rowTitleDisabled: {
+  facts: {
     color: theme.colors.foregroundMuted,
-    fontSize: theme.fontSize.base,
+    fontSize: theme.fontSize.sm,
   },
-  rowFacts: {
-    color: theme.colors.foregroundMuted,
+  factsDanger: {
+    color: theme.colors.statusDanger,
+    fontSize: theme.fontSize.sm,
+  },
+  factsWarn: {
+    color: theme.colors.statusWarning,
+    fontSize: theme.fontSize.sm,
+  },
+  factsRun: {
+    color: theme.colors.statusRunning,
+    fontSize: theme.fontSize.sm,
+  },
+  factsOk: {
+    color: theme.colors.statusSuccess,
     fontSize: theme.fontSize.sm,
   },
   hint: {
     color: theme.colors.foregroundMuted,
     fontSize: theme.fontSize.sm,
   },
+  // Buttons keep their own width, so the confirm's label stays on one line on a phone.
   actions: {
     flexDirection: "row",
+    justifyContent: "flex-end",
     alignItems: "center",
     gap: theme.spacing[2],
     marginTop: theme.spacing[4],
   },
 }));
-
-const FLEX_1_STYLE = { flex: 1 };
