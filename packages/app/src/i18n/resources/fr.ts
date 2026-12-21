@@ -1270,6 +1270,10 @@ export const fr: TranslationResources = {
             "Mettez à jour Paseo sur cet hôte pour que votre agent puisse fermer les PR ici.",
           updateHostToClose_mr:
             "Mettez à jour Paseo sur cet hôte pour que votre agent puisse fermer les MR ici.",
+          closeSentBulk_one:
+            "Vos agents ferment {{count}} PR, puis archiveront leurs espaces de travail",
+          closeSentBulk_other:
+            "Vos agents ferment {{count}} PR, puis archiveront leurs espaces de travail",
         },
       },
       sync: {

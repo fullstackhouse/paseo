@@ -98,7 +98,7 @@ const NO_OPEN_PULL_REQUESTS: BulkArchiveWorkspacesDeps["pullRequests"] = {
   confirm: async () => {
     throw new Error("No open PR: the PR sheet never opens");
   },
-  askAgentToClose: async () => {
+  sendClose: async () => {
     throw new Error("No open PR: no agent is asked to close one");
   },
 };
@@ -882,9 +882,15 @@ function openPr(number: number): ArchiveOpenPullRequest {
 function pullRequestDeps(input: {
   open: Record<string, ArchiveOpenPullRequest[]>;
   answer: (request: Parameters<BulkArchivePullRequests["confirm"]>[0]) => ArchivePrDecision;
+  /** Workspaces whose close request fails. */
+  failFor?: string[];
 }) {
   const requests: Parameters<BulkArchivePullRequests["confirm"]>[0][] = [];
-  const askAgentToClose = vi.fn<BulkArchivePullRequests["askAgentToClose"]>(async () => {});
+  const askAgentToClose = vi.fn<BulkArchivePullRequests["sendClose"]>(async ({ workspace }) =>
+    input.failFor?.includes(workspace.workspaceId)
+      ? { kind: "failed", message: `No agent can close ${workspace.workspaceId}'s PRs` }
+      : { kind: "sent", agentId: `agent-${workspace.workspaceId}` },
+  );
   const pullRequests: BulkArchivePullRequests = {
     read: (workspace) => input.open[workspace.workspaceId] ?? [],
     closeBlock: (workspace) => (workspace.workspaceId === "w-no-agent" ? "noAgent" : null),
@@ -892,7 +898,7 @@ function pullRequestDeps(input: {
       requests.push(request);
       return input.answer(request);
     },
-    askAgentToClose,
+    sendClose: askAgentToClose,
   };
   return { pullRequests, requests, askAgentToClose };
 }
@@ -1077,5 +1083,54 @@ describe("archiveSelectedWorkspaces with open PRs in the selection", () => {
       ok: true,
       plainDialogs: 1,
     });
+  });
+
+  it("tells the owner a workspace stayed because its close failed, after the archive's own result", async () => {
+    const host = createInspectingHost({});
+    const { batches, archiveWithUndo } = recordArchiveBatches();
+    const { toast, errors } = createFakeToast();
+    const shown: string[] = [];
+    const appToast: ToastApi = {
+      show: (message) => {
+        shown.push(String(message));
+        return () => {};
+      },
+      copied: () => {},
+      error: (message) => shown.push(`error: ${message}`),
+    };
+    const prs = pullRequestDeps({
+      open: { w1: [openPr(318)], w2: [openPr(320)], w3: [openPr(402)] },
+      answer: () => ({
+        kind: "confirm",
+        ticked: new Map([
+          ["srv:w1", [openPr(318)]],
+          ["srv:w3", [openPr(402)]],
+        ]),
+      }),
+      failFor: ["w1"],
+    });
+
+    const ok = await archiveSelectedWorkspaces({
+      workspaces: FIVE_SELECTED.slice(0, 3),
+      toast,
+      fallbackErrorToast: appToast,
+      onArchiveStarted: vi.fn(),
+      deps: {
+        ...inspectingDeps({
+          client: host.client,
+          confirmArchiveWarnings: vi.fn(),
+          archiveWithUndo,
+        }),
+        pullRequests: prs.pullRequests,
+      },
+    });
+
+    // Both requests went out together; w2, unticked, archived as bulk does.
+    expect(prs.askAgentToClose).toHaveBeenCalledTimes(2);
+    expect({ ok, batches }).toEqual({ ok: false, batches: [[["w2", false]]] });
+    // w1's failure reaches the owner once the Undo batch is in, not before it, where Undo would
+    // replace it; w3's request is one combined line on the app's toast.
+    expect(errors).toEqual(["No agent can close w1's PRs"]);
+    expect(shown).toEqual(["Your agents are closing 1 PR, then archiving their workspaces"]);
   });
 });

@@ -1273,6 +1273,12 @@ export const ar: TranslationResources = {
           closeAlreadySent_mr: "وكيلك يغلق الـ MR بالفعل",
           updateHostToClose: "حدّث Paseo على هذا المضيف ليتمكن وكيلك من إغلاق طلبات السحب هنا.",
           updateHostToClose_mr: "حدّث Paseo على هذا المضيف ليتمكن وكيلك من إغلاق طلبات الدمج هنا.",
+          closeSentBulk_zero: "يغلق وكلاؤك {{count}} PR، ثم يؤرشفون مساحات عملهم",
+          closeSentBulk_one: "يغلق وكلاؤك {{count}} PR، ثم يؤرشفون مساحات عملهم",
+          closeSentBulk_two: "يغلق وكلاؤك {{count}} PR، ثم يؤرشفون مساحات عملهم",
+          closeSentBulk_few: "يغلق وكلاؤك {{count}} PR، ثم يؤرشفون مساحات عملهم",
+          closeSentBulk_many: "يغلق وكلاؤك {{count}} PR، ثم يؤرشفون مساحات عملهم",
+          closeSentBulk_other: "يغلق وكلاؤك {{count}} PR، ثم يؤرشفون مساحات عملهم",
         },
       },
       sync: {

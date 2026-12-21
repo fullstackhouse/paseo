@@ -1267,6 +1267,10 @@ export const ptBR: TranslationResources = {
             "Atualize o Paseo neste host para que seu agente possa fechar PRs aqui.",
           updateHostToClose_mr:
             "Atualize o Paseo neste host para que seu agente possa fechar MRs aqui.",
+          closeSentBulk_one:
+            "Seus agentes estão fechando {{count}} PR e depois vão arquivar os workspaces",
+          closeSentBulk_other:
+            "Seus agentes estão fechando {{count}} PRs e depois vão arquivar os workspaces",
         },
       },
       sync: {

@@ -35,9 +35,10 @@ export interface ArchiveOpenPullRequest {
 }
 
 /**
- * Every open PR Overview lists for the workspace (SPEC-015 A4-s3): a plugin's list (paseo-prs: the
- * branch's PRs, their stack, linked PRs) in its order, drafts included, and the host's branch PR
- * first when the list doesn't hold it. The branch PR shows once.
+ * Every open PR Overview lists for the workspace (SPEC-015 A4-s3). As in `derivePullRequests`, a
+ * plugin's list (paseo-prs: the branch's PRs, their stack, linked PRs) wins over the host's one
+ * branch PR: its open and draft rows in its order, and an empty list says there are none. The
+ * branch PR the host reports counts only when no plugin lists PRs.
  */
 export function readArchiveOpenPullRequests(input: {
   status: PullRequestStatus | null | undefined;
@@ -46,15 +47,14 @@ export function readArchiveOpenPullRequests(input: {
   t: Translate;
 }): ArchiveOpenPullRequest[] {
   const forge = normalizeForge(input.forge);
+  if (input.plugin === null) {
+    const host = readHostPullRequest(input.status, forge, input.t);
+    return host ? [host] : [];
+  }
   const prefix = getForgePresentation(forge).numberPrefix;
-  const host = readHostPullRequest(input.status, forge, input.t);
   const rows: ArchiveOpenPullRequest[] = [];
-  let hostListed = false;
-  for (const pr of input.plugin ?? []) {
+  for (const pr of input.plugin) {
     if (pr.state !== "open" && pr.state !== "draft") continue;
-    if (host && (pr.url === host.url || (!pr.repo && pr.number === host.number))) {
-      hostListed = true;
-    }
     rows.push({
       key: pr.url,
       number: pr.number,
@@ -66,7 +66,6 @@ export function readArchiveOpenPullRequests(input: {
       tone: pluginPullRequestTone(pr.tone),
     });
   }
-  if (host && !hostListed) rows.unshift(host);
   return rows;
 }
 
@@ -167,7 +166,7 @@ export function buildCloseAndArchiveMessage(input: {
     : `Once all of them are closed, archive this workspace with the \`archive_workspace\` tool, workspaceId \`${input.workspaceId}\`, without force. If the archive is blocked, report its warnings in your status and don't retry with force.`;
   return [
     ...closes,
-    "Keep the branches and add no comments.",
+    "Keep the branches and add no comments. A PR that is already merged or closed counts as closed.",
     archive,
     "If you can't close every one of them, say which in your status and don't archive.",
   ].join(" ");

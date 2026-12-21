@@ -108,19 +108,20 @@ describe("readArchiveOpenPullRequests", () => {
       repo: "paseo-prs",
       url: "https://github.com/acme/paseo-prs/pull/58",
     });
-    const rows = read({ plugin: [linked] });
+    const rows = read({ plugin: [pluginPr(318), linked] });
     expect(rows.map((row) => [row.ref, row.url])).toEqual([
-      // The branch PR isn't in the plugin's list, so it leads.
       ["#318", URL_318],
       ["paseo-prs#58", "https://github.com/acme/paseo-prs/pull/58"],
     ]);
   });
 
-  it("keeps a same-numbered PR from another repository apart from the branch PR", () => {
-    const rows = read({
-      plugin: [pluginPr(318, { repo: "other", url: "https://github.com/acme/other/pull/318" })],
-    });
-    expect(rows.map((row) => row.ref)).toEqual(["#318", "other#318"]);
+  it("lets the plugin's list win over the host's branch PR, as Overview does", () => {
+    // The host's poll still says OPEN; paseo-prs already saw it merged.
+    expect(read({ plugin: [pluginPr(318, { state: "merged" })] })).toEqual([]);
+    // An empty list says there are none.
+    expect(read({ plugin: [] })).toEqual([]);
+    // No plugin list: the host's branch PR.
+    expect(read({ plugin: null }).map((row) => row.ref)).toEqual(["#318"]);
   });
 
   it("lists the plugin's PRs when the host has no open PR", () => {
@@ -180,6 +181,7 @@ describe("buildCloseAndArchiveMessage", () => {
       "Close PR #318 (https://github.com/acme/shop/pull/318) with " +
         "`gh pr close https://github.com/acme/shop/pull/318`. " +
         "Keep the branches and add no comments. " +
+        "A PR that is already merged or closed counts as closed. " +
         "Once all of them are closed, archive this workspace with the `archive_workspace` tool, " +
         "workspaceId `ws-7`, force: true — the owner confirmed the archive and its warnings. " +
         "If you can't close every one of them, say which in your status and don't archive.",

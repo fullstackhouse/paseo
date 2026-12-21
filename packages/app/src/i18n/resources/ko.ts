@@ -1248,6 +1248,8 @@ export const ko: TranslationResources = {
             "에이전트가 여기서 PR을 닫을 수 있도록 이 호스트의 Paseo를 업데이트하세요.",
           updateHostToClose_mr:
             "에이전트가 여기서 MR을 닫을 수 있도록 이 호스트의 Paseo를 업데이트하세요.",
+          closeSentBulk_one: "에이전트가 PR {{count}}개를 닫은 다음 각 워크스페이스를 보관합니다",
+          closeSentBulk_other: "에이전트가 PR {{count}}개를 닫은 다음 각 워크스페이스를 보관합니다",
         },
       },
       sync: {

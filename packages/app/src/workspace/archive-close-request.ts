@@ -93,39 +93,41 @@ export function resetArchiveCloseRequests(): void {
   recentCloses.clear();
 }
 
+/** How a close request went, for the caller to report. */
+export type CloseRequestOutcome =
+  | { kind: "sent"; agentId: string }
+  | { kind: "alreadySent" }
+  | { kind: "failed"; message: string };
+
 /**
  * Sends the workspace's agent the message to close `pullRequests`, then archive the workspace
- * itself, `force` only when the owner saw warnings. The app archives nothing. Resolves once sent.
+ * itself, `force` only when the owner saw warnings. The app archives nothing. Shows nothing: the
+ * caller reports the outcome (`askAgentToCloseAndArchive` for one workspace, bulk archive once for
+ * the whole selection).
  */
-export async function askAgentToCloseAndArchive(input: {
+export async function sendCloseRequest(input: {
   workspace: WorkspaceArchiveTarget;
   pullRequests: readonly ArchiveOpenPullRequest[];
   force: boolean;
-  toast: ToastApi;
-}): Promise<void> {
-  const { workspace, pullRequests, force, toast } = input;
+}): Promise<CloseRequestOutcome> {
+  const { workspace, pullRequests, force } = input;
   const forge = pullRequests[0]?.forge ?? "github";
-  const context = changeRequestContext(forge);
   const sendKey = archiveGroupKey(workspace);
-  if (recentCloses.isRecent(sendKey)) {
-    toast.show(i18n.t("workspace.git.actions.archiveWarning.closeAlreadySent", { context }));
-    return;
-  }
+  if (recentCloses.isRecent(sendKey)) return { kind: "alreadySent" };
   const client = getHostRuntimeStore().getClient(workspace.serverId);
   if (!client) {
-    toast.error(i18n.t("sidebar.workspace.toasts.hostDisconnected"));
-    return;
+    return { kind: "failed", message: i18n.t("sidebar.workspace.toasts.hostDisconnected") };
   }
   // Picked again now: the agent may have been archived while the sheet was open.
   const agentId = findCloseAgentId(workspace);
   if (!agentId) {
-    toast.error(
-      i18n.t("workspace.git.actions.archiveWarning.noAgentToClose", {
+    return {
+      kind: "failed",
+      message: i18n.t("workspace.git.actions.archiveWarning.noAgentToClose", {
         count: pullRequests.length,
         forge: getForgePresentation(forge).brandLabel,
       }),
-    );
-    return;
+    };
   }
   const message = buildCloseAndArchiveMessage({
     pullRequests,
@@ -138,11 +140,34 @@ export async function askAgentToCloseAndArchive(input: {
     await client.sendAgentMessage(agentId, message, { activeTurnBehavior: "queue" });
   } catch (error) {
     recentCloses.forget(sendKey);
-    toast.error(
-      error instanceof Error ? error.message : i18n.t("sidebar.workspace.toasts.archiveFailed"),
-    );
+    return {
+      kind: "failed",
+      message:
+        error instanceof Error ? error.message : i18n.t("sidebar.workspace.toasts.archiveFailed"),
+    };
+  }
+  return { kind: "sent", agentId };
+}
+
+/** `sendCloseRequest` for one workspace, with its outcome on `toast`. */
+export async function askAgentToCloseAndArchive(input: {
+  workspace: WorkspaceArchiveTarget;
+  pullRequests: readonly ArchiveOpenPullRequest[];
+  force: boolean;
+  toast: ToastApi;
+}): Promise<void> {
+  const { workspace, pullRequests, toast } = input;
+  const context = changeRequestContext(pullRequests[0]?.forge ?? "github");
+  const outcome = await sendCloseRequest(input);
+  if (outcome.kind === "alreadySent") {
+    toast.show(i18n.t("workspace.git.actions.archiveWarning.closeAlreadySent", { context }));
     return;
   }
+  if (outcome.kind === "failed") {
+    toast.error(outcome.message);
+    return;
+  }
+  const { agentId } = outcome;
   // "Your agent is closing the PR, then archiving this workspace", with a button to that agent.
   showActionToast(
     toast,

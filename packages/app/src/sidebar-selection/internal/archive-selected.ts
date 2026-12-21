@@ -38,9 +38,10 @@ import {
 import { getCurrentWorkspaceArchiveImpact } from "@/workspace/archive-impact";
 import {
   archiveGroupKey,
-  askAgentToCloseAndArchive,
   readCloseBlock,
   readWorkspaceOpenPullRequests,
+  sendCloseRequest,
+  type CloseRequestOutcome,
 } from "@/workspace/archive-close-request";
 import type { ArchiveCloseBlock, ArchiveOpenPullRequest } from "@/workspace/archive-open-pr";
 import {
@@ -56,7 +57,7 @@ export interface BulkArchivePullRequests {
   read: (workspace: WorkspaceArchiveTarget) => ArchiveOpenPullRequest[];
   closeBlock: (workspace: WorkspaceArchiveTarget) => ArchiveCloseBlock | null;
   confirm: typeof requestArchivePrConfirmation;
-  askAgentToClose: typeof askAgentToCloseAndArchive;
+  sendClose: typeof sendCloseRequest;
 }
 
 export interface BulkArchiveWorkspacesDeps {
@@ -104,7 +105,7 @@ export function createDefaultBulkArchiveDeps(
       read: readWorkspaceOpenPullRequests,
       closeBlock: readCloseBlock,
       confirm: requestArchivePrConfirmation,
-      askAgentToClose: askAgentToCloseAndArchive,
+      sendClose: sendCloseRequest,
     },
   };
 }
@@ -237,15 +238,19 @@ function toTarget(entry: SidebarWorkspaceEntry): WorkspaceArchiveTarget {
  * SPEC-015 A4-s6: with open PRs in the selection, the archive asks in the PR sheet instead: every
  * workspace's warnings as today, then the open PRs under each workspace's name, in selection order.
  * A workspace with PRs ticked goes to its own agent, which closes them and archives it, so the app
- * leaves it out. Resolves the workspaces the app still archives, or null when the owner cancels;
- * the selection unchanged when nothing is open, for the plain warnings dialog.
+ * leaves it out. Resolves the workspaces the app still archives and how each close request went
+ * (reported once the archive's own result is in), or null when the owner cancels; the selection
+ * unchanged when nothing is open, for the plain warnings dialog.
  */
 async function confirmWithOpenPullRequests(input: {
   planned: readonly PlannedWorkspaceArchive[];
-  toast: ToastApi;
   deps: BulkArchiveWorkspacesDeps;
-}): Promise<{ toArchive: PlannedWorkspaceArchive[]; asked: boolean } | null> {
-  const { planned, toast, deps } = input;
+}): Promise<{
+  toArchive: PlannedWorkspaceArchive[];
+  asked: boolean;
+  closes: PlannedClose[];
+} | null> {
+  const { planned, deps } = input;
   const groups: ArchivePrGroup[] = [];
   for (const item of planned) {
     const workspace = toTarget(item.entry);
@@ -258,7 +263,7 @@ async function confirmWithOpenPullRequests(input: {
       closeBlock: deps.pullRequests.closeBlock(workspace),
     });
   }
-  if (groups.length === 0) return { toArchive: [...planned], asked: false };
+  if (groups.length === 0) return { toArchive: [...planned], asked: false, closes: [] };
   const decision = await deps.pullRequests.confirm({
     title: i18n.t("workspace.git.actions.archiveWarning.bulkTitle", { count: planned.length }),
     reasons: listWarnedWorkspaces(planned).map((workspace) =>
@@ -271,6 +276,7 @@ async function confirmWithOpenPullRequests(input: {
   });
   if (decision.kind === "cancel") return null;
   const toArchive: PlannedWorkspaceArchive[] = [];
+  const sends: Promise<PlannedClose>[] = [];
   for (const item of planned) {
     const workspace = toTarget(item.entry);
     const ticked = decision.ticked.get(archiveGroupKey(workspace));
@@ -278,14 +284,49 @@ async function confirmWithOpenPullRequests(input: {
       toArchive.push(item);
       continue;
     }
-    await deps.pullRequests.askAgentToClose({
-      workspace,
-      pullRequests: ticked,
-      force: item.force,
-      toast,
-    });
+    sends.push(
+      deps.pullRequests
+        .sendClose({ workspace, pullRequests: ticked, force: item.force })
+        .then((outcome) => ({ item, prCount: ticked.length, outcome })),
+    );
   }
-  return { toArchive, asked: true };
+  return { toArchive, asked: true, closes: await Promise.all(sends) };
+}
+
+/** A workspace whose ticked PRs went to its agent, and how that went. */
+interface PlannedClose {
+  item: PlannedWorkspaceArchive;
+  prCount: number;
+  outcome: CloseRequestOutcome;
+}
+
+/** Failed close requests, as archive failures: the workspace stayed, so the owner must hear why. */
+function closeFailures(closes: readonly PlannedClose[]): PlannedArchiveFailure[] {
+  const failures: PlannedArchiveFailure[] = [];
+  for (const { item, outcome } of closes) {
+    if (outcome.kind === "failed") failures.push({ item, error: new Error(outcome.message) });
+  }
+  return failures;
+}
+
+/**
+ * One line for every close request that went out (or already had), on the app's toast while the
+ * sidebar's shows the archive's Undo.
+ */
+function reportCloseRequests(input: {
+  closes: readonly PlannedClose[];
+  toast: ToastApi;
+  fallbackErrorToast?: ToastApi;
+}): void {
+  let prCount = 0;
+  for (const { prCount: count, outcome } of input.closes) {
+    if (outcome.kind !== "failed") prCount += count;
+  }
+  if (prCount === 0) return;
+  (input.fallbackErrorToast ?? input.toast).show(
+    i18n.t("workspace.git.actions.archiveWarning.closeSentBulk", { count: prCount }),
+    { variant: "success" },
+  );
 }
 
 type ArchiveWithUndo = (
@@ -439,7 +480,7 @@ export async function archiveSelectedWorkspaces(input: {
     return false;
   }
 
-  const withPullRequests = await confirmWithOpenPullRequests({ planned, toast, deps });
+  const withPullRequests = await confirmWithOpenPullRequests({ planned, deps });
   if (!withPullRequests) return false;
   const warned = listWarnedWorkspaces(planned);
   if (!withPullRequests.asked && warned.length > 0) {
@@ -452,7 +493,19 @@ export async function archiveSelectedWorkspaces(input: {
     }
   }
   planned = withPullRequests.toArchive;
-  if (planned.length === 0) return true;
+  const { closes } = withPullRequests;
+  const failedCloses = closeFailures(closes);
+  reportCloseRequests({ closes, toast, fallbackErrorToast });
+  if (planned.length === 0) {
+    reportArchiveFailures({
+      failures: failedCloses,
+      showPartialFailure: () => false,
+      toast,
+      fallbackErrorToast,
+      deps,
+    });
+    return failedCloses.length === 0;
+  }
 
   // Redirect before optimistic removal hides the active workspace from the session store.
   for (const { entry } of planned) {
@@ -468,7 +521,9 @@ export async function archiveSelectedWorkspaces(input: {
     deps,
   });
   const blocked: PlannedWorkspaceArchive[] = [];
-  const failed: PlannedArchiveFailure[] = [];
+  // A close request that failed left its workspace in place: report it with the archive's own
+  // failures, after the Undo toast is up, so that toast can't hide it.
+  const failed: PlannedArchiveFailure[] = [...failedCloses];
   for (const failure of first.failures) {
     if (failure.error instanceof WorkspaceArchiveBlockedError) {
       blocked.push({
