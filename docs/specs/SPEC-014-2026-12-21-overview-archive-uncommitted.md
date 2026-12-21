@@ -1,7 +1,7 @@
 # SPEC-014: Archive from Overview when leftover changes remain
 
 **Status**: Draft
-**Owner**: Jacek · **Date**: 2026-12-21 · **Upstreamable**: no, Overview's Your move is FSH-only
+**Owner**: FSH · **Date**: 2026-12-21 · **Upstreamable**: no, Overview's Your move is FSH-only
 
 ## TLDR
 
