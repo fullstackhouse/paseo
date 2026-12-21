@@ -1,6 +1,6 @@
 # SPEC-015: Archive suggests what to do with an open PR
 
-**Status**: Design approved (area A, A4, 2026-12-21)
+**Status**: Phases 1 and 2 implemented (#492, phase 2 PR); A1's stack line open
 **Owner**: FSH · **Date**: 2026-12-21 · **Upstreamable**: no, Overview's Your move is FSH-only
 **Builds on**: [SPEC-014](./SPEC-014-2026-12-21-overview-archive-uncommitted.md) Decision 3 (#490)
 
@@ -26,29 +26,36 @@ Atlas in `.ai/prototypes/archive-open-pr/`, generated from the sections below.
 
 ### Mechanism
 
-- **The PRs come from the app.** Single-workspace archive already adds the branch PR to the
-  confirmation from the app's PR hint (`confirmHostWarnings`,
-  `packages/app/src/workspace/use-workspace-archive.ts`), because the host doesn't know PRs. The
-  checklist uses the same hint: no host check, no protocol change.
+- **The PRs come from the app.** The host doesn't know PRs, so the checklist reads them from the
+  app's state when Archive is pressed (`readWorkspaceOpenPullRequests`,
+  `packages/app/src/workspace/archive-close-request.ts`): every open PR Overview lists, the
+  host's branch PR and a plugin's Pull requests list (paseo-prs: stack and linked PRs), the branch
+  PR once. No host check, no protocol change. Single and bulk archive share it.
 - **The dialog is the app's own.** `confirmDialog` is a native alert on iOS/Android and an OS
   dialog in Electron; neither holds checkboxes. With an open PR, archive opens an
   `AdaptiveModalSheet` instead (a modal on desktop, a bottom sheet on compact screens); without
   one, `confirmDialog` as today.
 - **Closing is the agent's job.** Confirming with PRs ticked doesn't archive: the app sends the
-  workspace's agent a message to close the PR with `gh pr close <url>` (keep the branch, no
-  comment), then archive this workspace with `archive_workspace`. By URL, because a bare number
+  workspace's agent one message to close every ticked PR with `gh pr close <url>` (keep the
+  branches, no comments), then, once all are closed, archive this workspace with
+  `archive_workspace`; if one can't be closed it says so and doesn't archive. By URL, because a bare number
   resolves against gh's default repo, which in a fork clone is the upstream. `force: true` only
   when the confirmation listed warnings the owner accepted; otherwise the agent archives without
   force, so the host still blocks a risk that appeared meanwhile, and the agent reports it. No new
   daemon RPC. The agent is the one whose status card said Done, else the most recent unarchived
-  agent.
+  agent, picked again after the owner answers. The message is queued behind a running turn, so a
+  host before v0.18.2, which can't queue it, gets no checkboxes and an "update Paseo" line. A
+  second confirm isn't sent again while the first is in hand: for a minute, and for as long as the
+  agent's turn runs and the workspace is listed.
 
 ### Phases
 
-1. **This PR:** the branch PR, on single-workspace archive (Overview, the header's git menu, the
-   sidebar row's menu): A1's line and A4-s1, s2, s4, s5, s7.
-2. **Later:** stacked and linked PRs from paseo-prs (A4-s3) and bulk archive from the sidebar
+1. **Done (#492):** the branch PR, on single-workspace archive (Overview, the header's git menu,
+   the sidebar row's menu): A1's line and A4-s1, s2, s4, s5, s7.
+2. **Done:** stacked and linked PRs from paseo-prs (A4-s3) and bulk archive from the sidebar
    (A4-s6).
+3. **Open:** A1-s9, Your move's line for a stack ("PR #318 and 2 more open"). The line still names
+   only the branch PR; the checklist lists the whole stack.
 
 ## Baseline
 
@@ -128,12 +135,16 @@ toast, dropped by Decision 4).
 - **Edge cases.** Nothing ticked → Archive, as today: the PRs stay open. Uncommitted files too →
   the files line sits above the checklist. No agent in the workspace → the checkboxes are off and
   the line reads "No agent in this workspace to close them. Open them to close on GitHub." Bulk
-  archive from the sidebar → the checklist groups PRs under each workspace; each workspace's agent
-  gets its own message. The PR service has no state yet → no checklist; the archive doesn't wait
+  archive from the sidebar → "Archive N workspaces?", the warnings as "name: reasons" lines, then
+  the PRs under each workspace's name in selection order; each workspace with PRs ticked gets its
+  own agent message and the app leaves it out, the rest archive as bulk does (one Undo); a
+  workspace without an agent can't be ticked. A stack or linked PRs → each its own row (`#319`,
+  `paseo-prs#58` for another repository), closed by its own URL. A host too old to queue the
+  message → no checkboxes, and a line asks to update Paseo there. The PR service has no state yet → no checklist; the archive doesn't wait
   for GitHub. Open doesn't close the dialog. Cancel leaves everything as it was. On GitLab the
   list, the numbers and the button say merge request, `!7` and MR. The agent's message waits for
-  a running turn instead of interrupting it, and a second confirm within a minute isn't sent
-  again. Accepted limits: an agent-driven archive has no Undo toast, and an agent without
+  a running turn instead of interrupting it, and a second confirm isn't sent again while the
+  first is in hand. Accepted limits: an agent-driven archive has no Undo toast, and an agent without
   Paseo's orchestration tools closes but doesn't archive, saying so in its status.
 - **Permission.** None, as A1.
 - **Get here.** Archive in Your move, the header's git menu or the sidebar's workspace menu, on a
