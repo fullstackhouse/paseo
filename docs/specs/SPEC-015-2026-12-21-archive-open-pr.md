@@ -35,11 +35,13 @@ Atlas in `.ai/prototypes/archive-open-pr/`, generated from the sections below.
   `AdaptiveModalSheet` instead (a modal on desktop, a bottom sheet on compact screens); without
   one, `confirmDialog` as today.
 - **Closing is the agent's job.** Confirming with PRs ticked doesn't archive: the app sends the
-  workspace's agent "Close PR #318 (keep the branch, no comment), then archive this workspace
-  with `archive_workspace` and `force: true`; the owner confirmed the archive." The agent closes
-  with `gh pr close` and archives through its MCP tool; `force` because the owner already saw the
-  warnings. No new daemon RPC. The agent is the one whose status card said Done, else the most
-  recent unarchived agent.
+  workspace's agent a message to close the PR with `gh pr close <url>` (keep the branch, no
+  comment), then archive this workspace with `archive_workspace`. By URL, because a bare number
+  resolves against gh's default repo, which in a fork clone is the upstream. `force: true` only
+  when the confirmation listed warnings the owner accepted; otherwise the agent archives without
+  force, so the host still blocks a risk that appeared meanwhile, and the agent reports it. No new
+  daemon RPC. The agent is the one whose status card said Done, else the most recent unarchived
+  agent.
 
 ### Phases
 
