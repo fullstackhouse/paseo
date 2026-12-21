@@ -287,7 +287,7 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     gap: theme.spacing[2],
   },
-  // Disabled is dimmer, not another colour (docs/design.md); only the checkbox, since Open still works.
+  // Disabled is dimmer, not another colour (docs/design.md); the checkbox row, not Open, which still works.
   checkRowDisabled: {
     opacity: theme.opacity[50],
   },

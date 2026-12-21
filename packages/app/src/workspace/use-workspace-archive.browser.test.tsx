@@ -903,6 +903,27 @@ describe("useWorkspaceArchive with an open PR", () => {
     expect(document.body.textContent).toContain(
       "No agent in this workspace to close it. Open it to close it on GitHub.",
     );
+    // Only the checkbox row dims: Open is what the hint points to, so it must look enabled.
+    // Walk up to the row both share, so the sheet's own fade-in doesn't count.
+    const checkbox = document.querySelector<HTMLElement>(
+      '[data-testid="archive-pr-confirmation-pr-318"]',
+    );
+    const open = document.querySelector<HTMLElement>(
+      '[data-testid="archive-pr-confirmation-open-318"]',
+    );
+    let row = checkbox?.parentElement ?? null;
+    expect(open).not.toBeNull();
+    while (row && !row.contains(open)) row = row.parentElement;
+    const dimmedWithinRow = (node: HTMLElement | null) => {
+      let dimmed = false;
+      for (let at = node; at && at !== row; at = at.parentElement) {
+        if (Number(getComputedStyle(at).opacity) < 1) dimmed = true;
+      }
+      return dimmed || Number(getComputedStyle(row as HTMLElement).opacity) < 1;
+    };
+    expect(row).not.toBeNull();
+    expect(dimmedWithinRow(checkbox)).toBe(true);
+    expect(dimmedWithinRow(open)).toBe(false);
     await page.getByTestId("archive-pr-confirmation-cancel").click();
     await expect
       .poll(() => document.querySelector('[data-testid="archive-pr-confirmation-confirm"]'))
@@ -964,6 +985,26 @@ describe("useWorkspaceArchive with an open PR, more paths", () => {
       .poll(() => document.body.textContent ?? "")
       .toContain("Your agent is already closing the PR");
     expect(hook.sendAgentMessage.mock.calls.length).toBe(1);
+  });
+
+  it("keeps the close-sent toast up past the 2.2 s default, so Open agent can be reached", async () => {
+    const hook = await mountArchiveHook({
+      workspaceKind: "worktree",
+      hostWarnings: [],
+      githubRuntime: OPEN_PR,
+      agents: [AGENT()],
+      withPrSheet: true,
+    });
+    await openSheet(hook);
+    await tickAndConfirm();
+    await expect
+      .poll(() => document.body.textContent ?? "")
+      .toContain("Your agent is closing the PR, then archiving this workspace");
+
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    expect(document.body.textContent).toContain(
+      "Your agent is closing the PR, then archiving this workspace",
+    );
   });
 
   it("reports a failed send and archives nothing", async () => {
