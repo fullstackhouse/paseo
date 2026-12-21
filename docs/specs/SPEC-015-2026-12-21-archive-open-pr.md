@@ -111,7 +111,9 @@ toast, dropped by Decision 4).
   are deleted on archive" and Review changes shows. After the owner ticks PRs and confirms → the
   row goes and In progress shows the agent "Closing 1 PR, then archiving"; the agent can't close
   one → it says so in its status card and doesn't archive, and the row returns. The PR merges
-  elsewhere first → SPEC-014's merged row.
+  elsewhere first → SPEC-014's merged row. Accepted limits: the agent archives through its
+  `archive_workspace` tool, so that archive has no Undo toast; an agent without Paseo's
+  orchestration tools can close the PR but not archive, and says so in its status.
 - **Permission.** None: whoever sees the workspace can archive it, as in the header. The agent
   closes PRs with the host's GitHub login.
 - **Get here.** Explorer → Overview, on a workspace whose status card says Done and whose PR is
@@ -128,7 +130,11 @@ toast, dropped by Decision 4).
   the line reads "No agent in this workspace to close them. Open them to close on GitHub." Bulk
   archive from the sidebar → the checklist groups PRs under each workspace; each workspace's agent
   gets its own message. The PR service has no state yet → no checklist; the archive doesn't wait
-  for GitHub. Open doesn't close the dialog. Cancel leaves everything as it was.
+  for GitHub. Open doesn't close the dialog. Cancel leaves everything as it was. On GitLab the
+  list, the numbers and the button say merge request, `!7` and MR. The agent's message waits for
+  a running turn instead of interrupting it, and a second confirm within a minute isn't sent
+  again. Accepted limits: an agent-driven archive has no Undo toast, and an agent without
+  Paseo's orchestration tools closes but doesn't archive, saying so in its status.
 - **Permission.** None, as A1.
 - **Get here.** Archive in Your move, the header's git menu or the sidebar's workspace menu, on a
   workspace with an open PR.
