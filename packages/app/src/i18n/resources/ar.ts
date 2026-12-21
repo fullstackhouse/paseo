@@ -1271,6 +1271,8 @@ export const ar: TranslationResources = {
           closeSent_mr_other: "يغلق وكيلك {{count}} MR، ثم يؤرشف مساحة العمل هذه",
           closeAlreadySent: "وكيلك يغلق الـ PR بالفعل",
           closeAlreadySent_mr: "وكيلك يغلق الـ MR بالفعل",
+          updateHostToClose: "حدّث Paseo على هذا المضيف ليتمكن وكيلك من إغلاق طلبات السحب هنا.",
+          updateHostToClose_mr: "حدّث Paseo على هذا المضيف ليتمكن وكيلك من إغلاق طلبات الدمج هنا.",
         },
       },
       sync: {

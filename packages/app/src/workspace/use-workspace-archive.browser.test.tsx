@@ -285,6 +285,8 @@ async function mountArchiveHook(input: {
   forge?: WorkspaceDescriptor["forge"];
   /** Mounts the app root's archive confirmation for an open PR. */
   withPrSheet?: boolean;
+  /** A host before v0.18.2, which can't queue a message behind a running turn. */
+  hostCannotQueue?: boolean;
 }) {
   const archiveResponses = [...(input.archiveResponses ?? [])];
   const archiveWorkspace = vi.fn(
@@ -357,6 +359,7 @@ async function mountArchiveHook(input: {
       features: {
         workspaceArchiveUndo: true,
         ...(input.hostWarnings ? { workspaceArchiveWarnings: true } : {}),
+        ...(input.hostCannotQueue ? {} : { nonAgentMessageQueue: true }),
       },
     });
     seedSessionWorkspaces(SERVER_ID, new Map([[workspace.id, workspace]]));
@@ -1257,5 +1260,101 @@ describe("useWorkspaceArchive with a stack of open PRs", () => {
     );
     expect(message).not.toContain("pull/318");
     expect(hook.archiveWorkspace.mock.calls.length).toBe(0);
+  });
+});
+
+describe("useWorkspaceArchive's close request, kept honest", () => {
+  async function openAndTick(hook: Awaited<ReturnType<typeof mountArchiveHook>>) {
+    await act(async () => {
+      hook.trigger();
+    });
+    await expect.element(page.getByTestId("archive-pr-confirmation-pr-318")).toBeVisible();
+    await page.getByTestId("archive-pr-confirmation-pr-318").click();
+  }
+
+  it("asks to update a host that can't queue the message, instead of failing on send", async () => {
+    const hook = await mountArchiveHook({
+      workspaceKind: "worktree",
+      hostWarnings: [],
+      githubRuntime: OPEN_PR,
+      agents: [makeAgent({ id: "a-done" })],
+      withPrSheet: true,
+      hostCannotQueue: true,
+    });
+    await act(async () => {
+      hook.trigger();
+    });
+
+    await expect.element(page.getByTestId("archive-pr-confirmation-pr-318")).toBeDisabled();
+    expect(document.body.textContent).toContain(
+      "Update Paseo on this host so your agent can close PRs here.",
+    );
+    await page.getByTestId("archive-pr-confirmation-confirm").click();
+    await expect.poll(() => hook.archiveWorkspace.mock.calls.length).toBe(1);
+    expect(hook.sendAgentMessage.mock.calls.length).toBe(0);
+  });
+
+  it("doesn't send the close again while the agent's turn still runs, a minute on", async () => {
+    const realNow = Date.now.bind(Date);
+    let offsetMs = 0;
+    vi.spyOn(Date, "now").mockImplementation(() => realNow() + offsetMs);
+    const running = makeAgent({ id: "a-done", status: "running" });
+    const hook = await mountArchiveHook({
+      workspaceKind: "worktree",
+      hostWarnings: [],
+      githubRuntime: OPEN_PR,
+      agents: [running],
+      withPrSheet: true,
+    });
+    await openAndTick(hook);
+    await page.getByTestId("archive-pr-confirmation-confirm").click();
+    await expect.poll(() => hook.sendAgentMessage.mock.calls.length).toBe(1);
+
+    // Two minutes on, the queued close still waits behind the running turn.
+    offsetMs = 120_000;
+    await openAndTick(hook);
+    await page.getByTestId("archive-pr-confirmation-confirm").click();
+    await expect
+      .poll(() => document.body.textContent ?? "")
+      .toContain("Your agent is already closing the PR");
+    expect(hook.sendAgentMessage.mock.calls.length).toBe(1);
+
+    // The turn ended without archiving (it couldn't close the PR): the next confirm sends again.
+    act(() => {
+      useSessionStore
+        .getState()
+        .setAgents(SERVER_ID, new Map([["a-done", makeAgent({ id: "a-done" })]]));
+    });
+    await openAndTick(hook);
+    await page.getByTestId("archive-pr-confirmation-confirm").click();
+    await expect.poll(() => hook.sendAgentMessage.mock.calls.length).toBe(2);
+  });
+
+  it("says there's no agent when it was archived while the sheet was open", async () => {
+    const hook = await mountArchiveHook({
+      workspaceKind: "worktree",
+      hostWarnings: [],
+      githubRuntime: OPEN_PR,
+      agents: [makeAgent({ id: "a-done" })],
+      withPrSheet: true,
+    });
+    await openAndTick(hook);
+    act(() => {
+      useSessionStore
+        .getState()
+        .setAgents(
+          SERVER_ID,
+          new Map([["a-done", { ...makeAgent({ id: "a-done" }), archivedAt: new Date() }]]),
+        );
+    });
+    await page.getByTestId("archive-pr-confirmation-confirm").click();
+
+    await expect
+      .poll(() => document.body.textContent ?? "")
+      .toContain("No agent in this workspace to close it. Open it to close it on GitHub.");
+    expect({
+      messages: hook.sendAgentMessage.mock.calls.length,
+      archives: hook.archiveWorkspace.mock.calls.length,
+    }).toEqual({ messages: 0, archives: 0 });
   });
 });

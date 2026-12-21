@@ -165,6 +165,11 @@ describe("archiveCloseBlockLine", () => {
       'noAgentToClose{"count":1,"forge":"GitHub"}',
     );
   });
+  it("asks to update a host that can't queue the message", () => {
+    expect(archiveCloseBlockLine({ block: "updateHost", prCount: 1, forge: "gitlab" }, t)).toBe(
+      'updateHostToClose{"context":"mr"}',
+    );
+  });
 });
 
 describe("buildCloseAndArchiveMessage", () => {

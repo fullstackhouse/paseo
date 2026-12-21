@@ -1266,6 +1266,10 @@ export const fr: TranslationResources = {
             "Votre agent ferme {{count}} MR, puis archivera cet espace de travail",
           closeAlreadySent: "Votre agent ferme déjà la PR",
           closeAlreadySent_mr: "Votre agent ferme déjà la MR",
+          updateHostToClose:
+            "Mettez à jour Paseo sur cet hôte pour que votre agent puisse fermer les PR ici.",
+          updateHostToClose_mr:
+            "Mettez à jour Paseo sur cet hôte pour que votre agent puisse fermer les MR ici.",
         },
       },
       sync: {

@@ -18,7 +18,8 @@ import {
   type ArchiveCloseBlock,
   type ArchiveOpenPullRequest,
 } from "@/workspace/archive-open-pr";
-import type { WorkspaceArchiveTarget } from "@/workspace/workspace-archive";
+import { isAgentTurnActive } from "@/workspace/archive-impact";
+import { isWorkspaceListed, type WorkspaceArchiveTarget } from "@/workspace/workspace-archive";
 
 // SPEC-015 A4: what the archive confirmation needs from the app's state, and the message that has
 // a workspace's agent close its ticked PRs and archive. Single and bulk archive share it.
@@ -63,11 +64,27 @@ export function findCloseAgentId(target: WorkspaceArchiveTarget): string | null 
 
 /** Why the workspace's PRs can't be ticked, or null when its agent can close them. */
 export function readCloseBlock(target: WorkspaceArchiveTarget): ArchiveCloseBlock | null {
-  return findCloseAgentId(target) === null ? "noAgent" : null;
+  if (findCloseAgentId(target) === null) return "noAgent";
+  // COMPAT(nonAgentMessageQueue): added in v0.18.2, remove after 2027-06-01 once daemon floor >=
+  // v0.18.2. The close waits behind a running turn, which older hosts can't queue: update first.
+  const features = useSessionStore.getState().sessions[target.serverId]?.serverInfo?.features;
+  if (features?.nonAgentMessageQueue !== true) return "updateHost";
+  return null;
+}
+
+/**
+ * The close request is still in hand while the agent's turn runs (it may be the one that took the
+ * message, or the one it waits behind) and the workspace is still listed: pressing Archive again
+ * then would send it twice.
+ */
+function isCloseInHand(workspace: WorkspaceArchiveTarget, agentId: string): boolean {
+  if (!isWorkspaceListed(workspace)) return false;
+  const agent = useSessionStore.getState().sessions[workspace.serverId]?.agents.get(agentId);
+  return agent !== undefined && !agent.archivedAt && isAgentTurnActive(agent);
 }
 
 // The agent takes a while to close and archive, and Archive stays pressable meanwhile: a second
-// press within this window would send the same request twice.
+// press within this window, or while the agent's turn still runs, would send the request twice.
 const REPEAT_CLOSE_WINDOW_MS = 60_000;
 const recentCloses = createRecentSends(REPEAT_CLOSE_WINDOW_MS);
 
@@ -115,7 +132,7 @@ export async function askAgentToCloseAndArchive(input: {
     workspaceId: workspace.workspaceId,
     force,
   });
-  recentCloses.mark(sendKey);
+  recentCloses.mark(sendKey, () => isCloseInHand(workspace, agentId));
   try {
     // Queued: a running turn finishes first instead of being interrupted.
     await client.sendAgentMessage(agentId, message, { activeTurnBehavior: "queue" });

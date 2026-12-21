@@ -113,14 +113,19 @@ export function archiveConfirmLabel(tickedCount: number, forge: Forge, t: Transl
   });
 }
 
-/** Why a workspace's PRs can't be ticked: no agent to close them. */
-export type ArchiveCloseBlock = "noAgent";
+/** Why a workspace's PRs can't be ticked: no agent to close them, or a host too old to queue. */
+export type ArchiveCloseBlock = "noAgent" | "updateHost";
 
 /** The line under a workspace's PRs that can't be ticked, saying why and what to do instead. */
 export function archiveCloseBlockLine(
   input: { block: ArchiveCloseBlock; prCount: number; forge: Forge },
   t: Translate,
 ): string {
+  if (input.block === "updateHost") {
+    return t("workspace.git.actions.archiveWarning.updateHostToClose", {
+      context: changeRequestContext(input.forge),
+    });
+  }
   return t("workspace.git.actions.archiveWarning.noAgentToClose", {
     count: input.prCount,
     forge: getForgePresentation(input.forge).brandLabel,

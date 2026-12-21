@@ -1256,6 +1256,10 @@ export const ja: TranslationResources = {
             "エージェントが MR {{count}} 件をクローズしてから、このワークスペースをアーカイブします",
           closeAlreadySent: "エージェントはすでに PR をクローズしています",
           closeAlreadySent_mr: "エージェントはすでに MR をクローズしています",
+          updateHostToClose:
+            "エージェントがここで PR をクローズできるよう、このホストの Paseo を更新してください。",
+          updateHostToClose_mr:
+            "エージェントがここで MR をクローズできるよう、このホストの Paseo を更新してください。",
         },
       },
       sync: {

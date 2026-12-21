@@ -1226,6 +1226,8 @@ export const zhCN: TranslationResources = {
           closeSent_mr_other: "Agent 正在关闭 {{count}} 个 MR，之后会归档这个工作区",
           closeAlreadySent: "Agent 已经在关闭这个 PR",
           closeAlreadySent_mr: "Agent 已经在关闭这个 MR",
+          updateHostToClose: "请更新此主机上的 Paseo，让 Agent 能在这里关闭 PR。",
+          updateHostToClose_mr: "请更新此主机上的 Paseo，让 Agent 能在这里关闭 MR。",
         },
       },
       sync: {

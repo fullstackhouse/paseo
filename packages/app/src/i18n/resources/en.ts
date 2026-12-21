@@ -1248,6 +1248,8 @@ export const en = {
           closeSent_mr_other: "Your agent is closing {{count}} MRs, then archiving this workspace",
           closeAlreadySent: "Your agent is already closing the PR",
           closeAlreadySent_mr: "Your agent is already closing the MR",
+          updateHostToClose: "Update Paseo on this host so your agent can close PRs here.",
+          updateHostToClose_mr: "Update Paseo on this host so your agent can close MRs here.",
         },
       },
       sync: {
