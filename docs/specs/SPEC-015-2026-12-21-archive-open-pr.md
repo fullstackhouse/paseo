@@ -24,23 +24,29 @@ commits, and the confirmation only what would be deleted.
 
 Atlas in `.ai/prototypes/archive-open-pr/`, generated from the sections below.
 
-### Mechanism (proposal)
+### Mechanism
 
-- **PR facts** come from what Overview already has: the branch PR's state, draft flag, checks and
-  review decision (`pullRequestFacts`), and paseo-prs's list for linked or stacked PRs. Nothing new
-  calls GitHub; the PR service owns polling (`docs/pr-service.md`).
-- **The checklist** comes from the host's archive check (`workspace.archive.inspect`,
-  `packages/server/src/server/workspace-archive/internal/checks.ts`): a new warning
-  `pull_request.open` per open PR, with repository, number, title, URL and facts, read from the PR
-  service's cache. Every archive surface (Your move, header, sidebar, bulk) gets it; a host
-  without it shows no checklist.
-- **The dialog** replaces `confirmDialog` for archive: a native `Alert` can't hold checkboxes, so
-  it is an app dialog on web and a bottom sheet on mobile.
-- **Closing is the agent's job.** Confirming with PRs ticked doesn't archive: it sends the
-  workspace's agent "Close PR #318 and PR #320 (keep the branches, no comment), then archive this
-  workspace." The agent closes them with `gh pr close` and archives through the `archive_workspace`
-  MCP tool. No new daemon RPC. The agent is the one whose status card said Done, else the most
+- **The PRs come from the app.** Single-workspace archive already adds the branch PR to the
+  confirmation from the app's PR hint (`confirmHostWarnings`,
+  `packages/app/src/workspace/use-workspace-archive.ts`), because the host doesn't know PRs. The
+  checklist uses the same hint: no host check, no protocol change.
+- **The dialog is the app's own.** `confirmDialog` is a native alert on iOS/Android and an OS
+  dialog in Electron; neither holds checkboxes. With an open PR, archive opens an
+  `AdaptiveModalSheet` instead (a modal on desktop, a bottom sheet on compact screens); without
+  one, `confirmDialog` as today.
+- **Closing is the agent's job.** Confirming with PRs ticked doesn't archive: the app sends the
+  workspace's agent "Close PR #318 (keep the branch, no comment), then archive this workspace
+  with `archive_workspace` and `force: true`; the owner confirmed the archive." The agent closes
+  with `gh pr close` and archives through its MCP tool; `force` because the owner already saw the
+  warnings. No new daemon RPC. The agent is the one whose status card said Done, else the most
   recent unarchived agent.
+
+### Phases
+
+1. **This PR:** the branch PR, on single-workspace archive (Overview, the header's git menu, the
+   sidebar row's menu): A1's line and A4-s1, s2, s4, s5, s7.
+2. **Later:** stacked and linked PRs from paseo-prs (A4-s3) and bulk archive from the sidebar
+   (A4-s6).
 
 ## Baseline
 
@@ -49,8 +55,9 @@ whatever git step is left, an open PR included (SPEC-014 Decision 3). The Archiv
 (`archiveFacts`, `packages/app/src/panels/overview/model.ts`) names a merged PR, uncommitted
 changes and unpushed commits; an open PR shows only in Pull requests. The header's git menu
 offers Merge PR (squash, merge, rebase) and auto-merge when GitHub allows. No surface closes a PR.
-Archive's confirmation (`packages/app/src/workspace/archive-warnings.ts`) shows only when the
-host's check warns: running agents, uncommitted files, a non-empty folder, plugin warnings.
+Archive's confirmation (`packages/app/src/workspace/archive-warnings.ts`) shows when the host's
+check warns (running agents, uncommitted files, a non-empty folder, plugin warnings) or, on a
+single-workspace archive, when the branch PR is open: the app adds "PR #318 is open".
 
 ## Navigation
 
@@ -110,8 +117,8 @@ toast, dropped by Decision 4).
 
 ### A4 Archive confirmation
 
-- **Change.** Changed — the dialog shows whenever the workspace has open PRs, from every archive
-  surface. Under "Open pull requests" each PR is a row: checkbox (unticked), number, title, its
+- **Change.** Changed — the "PR #318 is open" line becomes a checklist. Under "Open pull
+  requests" each PR is a row: checkbox (unticked), number, title, its
   facts and Open, which opens it in the browser. With PRs ticked, the confirm button reads "Close
   2 PRs, then archive" and a line says "Your agent closes them, then archives this workspace."
 - **Edge cases.** Nothing ticked → Archive, as today: the PRs stay open. Uncommitted files too →
