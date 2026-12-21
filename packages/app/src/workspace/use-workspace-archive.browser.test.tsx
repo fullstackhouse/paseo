@@ -30,7 +30,9 @@ import type { HostProfile } from "@/types/host-connection";
 import {
   answerArchivePrConfirmation,
   getArchivePrConfirmation,
+  requestArchivePrConfirmation,
 } from "@/workspace/archive-pr-confirmation";
+import type { ArchiveOpenPullRequest } from "@/workspace/archive-open-pr";
 import { ArchivePrConfirmationSheet } from "@/workspace/archive-pr-confirmation-sheet";
 import { resetArchiveCloseRequests } from "@/workspace/archive-close-request";
 import { useWorkspaceArchive } from "@/workspace/use-workspace-archive";
@@ -1356,5 +1358,55 @@ describe("useWorkspaceArchive's close request, kept honest", () => {
       messages: hook.sendAgentMessage.mock.calls.length,
       archives: hook.archiveWorkspace.mock.calls.length,
     }).toEqual({ messages: 0, archives: 0 });
+  });
+});
+
+// SPEC-015 A4-s6: a bulk archive's sheet groups the PRs under each workspace.
+describe("ArchivePrConfirmationSheet for a bulk archive", () => {
+  function row(number: number): ArchiveOpenPullRequest {
+    const url = `https://github.com/acme/shop/pull/${number}`;
+    return {
+      key: url,
+      number,
+      url,
+      forge: "github",
+      ref: `#${number}`,
+      title: `PR ${number}`,
+      facts: "",
+      tone: "muted",
+    };
+  }
+
+  it("ticks per workspace, and a workspace without an agent can't be ticked", async () => {
+    await mountArchiveHook({ workspaceKind: "worktree", withPrSheet: true });
+    const decision = requestArchivePrConfirmation({
+      title: "Archive 3 workspaces?",
+      reasons: ["Fix cart rounding: 1 running agent will be stopped"],
+      groups: [
+        { key: "srv:badge", heading: "Warranty badge", pullRequests: [row(318)], closeBlock: null },
+        {
+          key: "srv:cart",
+          heading: "Fix cart rounding",
+          pullRequests: [row(402)],
+          closeBlock: "noAgent",
+        },
+      ],
+    });
+
+    await expect.element(page.getByTestId("archive-pr-confirmation-pr-402")).toBeDisabled();
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("Archive 3 workspaces?");
+    expect(text).toContain("Warranty badge");
+    expect(text).toContain("No agent in this workspace to close it.");
+    await page.getByTestId("archive-pr-confirmation-pr-318").click();
+    await expect
+      .element(page.getByTestId("archive-pr-confirmation-confirm"))
+      .toHaveTextContent("Close 1 PR, then archive");
+    await page.getByTestId("archive-pr-confirmation-confirm").click();
+
+    const answer = await decision;
+    expect(answer.kind === "confirm" ? [...answer.ticked.keys()] : answer.kind).toEqual([
+      "srv:badge",
+    ]);
   });
 });

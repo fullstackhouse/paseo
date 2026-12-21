@@ -36,9 +36,28 @@ import {
   onDirectoryLeftBehindLater,
 } from "@/workspace/workspace-archive";
 import { getCurrentWorkspaceArchiveImpact } from "@/workspace/archive-impact";
+import {
+  archiveGroupKey,
+  askAgentToCloseAndArchive,
+  readCloseBlock,
+  readWorkspaceOpenPullRequests,
+} from "@/workspace/archive-close-request";
+import type { ArchiveCloseBlock, ArchiveOpenPullRequest } from "@/workspace/archive-open-pr";
+import {
+  requestArchivePrConfirmation,
+  type ArchivePrGroup,
+} from "@/workspace/archive-pr-confirmation";
 
 export interface BulkArchiveClient
   extends UndoableWorkspaceArchiveClient, CheckoutStatusClient, WorkspaceArchiveInspectClient {}
+
+/** SPEC-015 A4-s6: the selection's open PRs, the sheet that lists them, and the agent's close. */
+export interface BulkArchivePullRequests {
+  read: (workspace: WorkspaceArchiveTarget) => ArchiveOpenPullRequest[];
+  closeBlock: (workspace: WorkspaceArchiveTarget) => ArchiveCloseBlock | null;
+  confirm: typeof requestArchivePrConfirmation;
+  askAgentToClose: typeof askAgentToCloseAndArchive;
+}
 
 export interface BulkArchiveWorkspacesDeps {
   getClient: (serverId: string) => BulkArchiveClient | null;
@@ -51,6 +70,7 @@ export interface BulkArchiveWorkspacesDeps {
   hasActiveUndo: () => boolean;
   purgeWorkspaceState: (workspace: WorkspaceArchiveTarget) => void;
   redirectActiveWorkspace: (workspace: WorkspaceArchiveTarget) => void;
+  pullRequests: BulkArchivePullRequests;
 }
 
 function defaultPurgeWorkspaceState(workspace: WorkspaceArchiveTarget): void {
@@ -79,6 +99,12 @@ export function createDefaultBulkArchiveDeps(
         workspaceId: workspace.workspaceId,
         activeWorkspaceSelection: getActiveWorkspaceSelection(),
       });
+    },
+    pullRequests: {
+      read: readWorkspaceOpenPullRequests,
+      closeBlock: readCloseBlock,
+      confirm: requestArchivePrConfirmation,
+      askAgentToClose: askAgentToCloseAndArchive,
     },
   };
 }
@@ -205,6 +231,61 @@ function listWarnedWorkspaces(items: readonly PlannedWorkspaceArchive[]) {
 
 function toTarget(entry: SidebarWorkspaceEntry): WorkspaceArchiveTarget {
   return { serverId: entry.serverId, workspaceId: entry.workspaceId };
+}
+
+/**
+ * SPEC-015 A4-s6: with open PRs in the selection, the archive asks in the PR sheet instead: every
+ * workspace's warnings as today, then the open PRs under each workspace's name, in selection order.
+ * A workspace with PRs ticked goes to its own agent, which closes them and archives it, so the app
+ * leaves it out. Resolves the workspaces the app still archives, or null when the owner cancels;
+ * the selection unchanged when nothing is open, for the plain warnings dialog.
+ */
+async function confirmWithOpenPullRequests(input: {
+  planned: readonly PlannedWorkspaceArchive[];
+  toast: ToastApi;
+  deps: BulkArchiveWorkspacesDeps;
+}): Promise<{ toArchive: PlannedWorkspaceArchive[]; asked: boolean } | null> {
+  const { planned, toast, deps } = input;
+  const groups: ArchivePrGroup[] = [];
+  for (const item of planned) {
+    const workspace = toTarget(item.entry);
+    const pullRequests = deps.pullRequests.read(workspace);
+    if (pullRequests.length === 0) continue;
+    groups.push({
+      key: archiveGroupKey(workspace),
+      heading: item.entry.name,
+      pullRequests,
+      closeBlock: deps.pullRequests.closeBlock(workspace),
+    });
+  }
+  if (groups.length === 0) return { toArchive: [...planned], asked: false };
+  const decision = await deps.pullRequests.confirm({
+    title: i18n.t("workspace.git.actions.archiveWarning.bulkTitle", { count: planned.length }),
+    reasons: listWarnedWorkspaces(planned).map((workspace) =>
+      i18n.t("workspace.git.actions.archiveWarning.bulkWorkspaceReason", {
+        workspaceName: workspace.workspaceName,
+        reason: workspace.reasons.join(", "),
+      }),
+    ),
+    groups,
+  });
+  if (decision.kind === "cancel") return null;
+  const toArchive: PlannedWorkspaceArchive[] = [];
+  for (const item of planned) {
+    const workspace = toTarget(item.entry);
+    const ticked = decision.ticked.get(archiveGroupKey(workspace));
+    if (!ticked) {
+      toArchive.push(item);
+      continue;
+    }
+    await deps.pullRequests.askAgentToClose({
+      workspace,
+      pullRequests: ticked,
+      force: item.force,
+      toast,
+    });
+  }
+  return { toArchive, asked: true };
 }
 
 type ArchiveWithUndo = (
@@ -358,8 +439,10 @@ export async function archiveSelectedWorkspaces(input: {
     return false;
   }
 
+  const withPullRequests = await confirmWithOpenPullRequests({ planned, toast, deps });
+  if (!withPullRequests) return false;
   const warned = listWarnedWorkspaces(planned);
-  if (warned.length > 0) {
+  if (!withPullRequests.asked && warned.length > 0) {
     const confirmed = await deps.confirmArchiveWarnings({
       totalCount: planned.length,
       workspaces: warned,
@@ -368,6 +451,8 @@ export async function archiveSelectedWorkspaces(input: {
       return false;
     }
   }
+  planned = withPullRequests.toArchive;
+  if (planned.length === 0) return true;
 
   // Redirect before optimistic removal hides the active workspace from the session store.
   for (const { entry } of planned) {
