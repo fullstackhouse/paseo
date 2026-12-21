@@ -130,10 +130,9 @@ export function ArchivePrConfirmationSheet() {
   );
 }
 
-/**
- * "Your agent is closing the PR, then archiving this workspace", with a button to the agent, as
- * Create PR's toast leads to the agent it asked.
- */
+const CLOSE_SENT_TOAST_MS = 6000;
+
+/** "Your agent is closing the PR, then archiving this workspace", with a button to that agent. */
 export function presentArchiveCloseSent(
   toast: ToastApi,
   input: { message: string; actionLabel: string; onAction: () => void },
@@ -142,6 +141,8 @@ export function presentArchiveCloseSent(
   handle.dismiss = toast.show(<CloseSentToast {...input} handle={handle} />, {
     variant: "success",
     layout: "action",
+    // Long enough to reach Open agent, like the other action toasts (Undo).
+    durationMs: CLOSE_SENT_TOAST_MS,
     testID: "archive-pr-close-sent",
   });
 }
@@ -202,7 +203,7 @@ function PullRequestRow({
   const ref = archivePullRequestRef(pr);
   const context = changeRequestContext(pr.forge);
   return (
-    <View style={disabled ? styles.rowDisabled : styles.row}>
+    <View style={styles.row}>
       <CheckboxRow
         checked={checked && !disabled}
         onToggle={handleToggle}
@@ -211,7 +212,7 @@ function PullRequestRow({
           number: pr.number,
           context,
         })}
-        style={styles.checkRow}
+        style={disabled ? [styles.checkRow, styles.checkRowDisabled] : styles.checkRow}
         testID={`archive-pr-confirmation-pr-${pr.number}`}
       >
         <View style={styles.rowText}>
@@ -286,11 +287,8 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     gap: theme.spacing[2],
   },
-  // Disabled is dimmer, not another colour (docs/design.md).
-  rowDisabled: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: theme.spacing[2],
+  // Disabled is dimmer, not another colour (docs/design.md); only the checkbox, since Open still works.
+  checkRowDisabled: {
     opacity: theme.opacity[50],
   },
   checkRow: {
