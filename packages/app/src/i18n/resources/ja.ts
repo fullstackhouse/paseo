@@ -1226,6 +1226,24 @@ export const ja: TranslationResources = {
           pluginWarning: "{{plugin}}: {{warning}}",
           openPullRequest: "オープン中のプルリクエスト#{{number}}",
           openPullRequest_mr: "オープン中のマージリクエスト !{{number}}",
+          openPullRequests: "オープン中のプルリクエスト",
+          openPr: "開く",
+          closePullRequest: "PR #{{number}} を閉じる",
+          tickToClose: "PR にチェックを入れると、エージェントが先にクローズします。",
+          agentCloses_one:
+            "エージェントが PR をクローズしてから、このワークスペースをアーカイブします。",
+          agentCloses_other:
+            "エージェントが PR をクローズしてから、このワークスペースをアーカイブします。",
+          noAgentToClose_one:
+            "このワークスペースには PR をクローズするエージェントがいません。開いて {{forge}} でクローズしてください。",
+          noAgentToClose_other:
+            "このワークスペースには PR をクローズするエージェントがいません。開いて {{forge}} でクローズしてください。",
+          closeThenArchive_one: "PR {{count}} 件をクローズしてアーカイブ",
+          closeThenArchive_other: "PR {{count}} 件をクローズしてアーカイブ",
+          closeSent_one:
+            "エージェントが PR をクローズしてから、このワークスペースをアーカイブします",
+          closeSent_other:
+            "エージェントが PR {{count}} 件をクローズしてから、このワークスペースをアーカイブします",
         },
       },
       sync: {
@@ -2875,6 +2893,8 @@ export const ja: TranslationResources = {
       permissionTitle: "権限リクエスト",
       open: "開く",
       prMergedTitle: "PR #{{number}} マージ済み",
+      prOpenTitle: "PR #{{number}} オープン中",
+      prDraftTitle: "PR #{{number}} ドラフト",
       outdated: "{{time}}に返信しました。エージェントはその後これを更新していません。",
       readyToArchive: "アーカイブできます",
       archiveDeletesUncommitted: "アーカイブすると未コミットの変更は削除されます",

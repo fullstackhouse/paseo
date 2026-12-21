@@ -1246,6 +1246,21 @@ export const es: TranslationResources = {
           pluginWarning: "{{plugin}}: {{warning}}",
           openPullRequest: "Solicitud de extracción abierta n.°{{number}}",
           openPullRequest_mr: "Solicitud de fusión abierta !{{number}}",
+          openPullRequests: "Solicitudes de extracción abiertas",
+          openPr: "Abrir",
+          closePullRequest: "Cerrar la PR #{{number}}",
+          tickToClose: "Marca una PR para que tu agente la cierre antes.",
+          agentCloses_one: "Tu agente la cierra y luego archiva este espacio de trabajo.",
+          agentCloses_other: "Tu agente las cierra y luego archiva este espacio de trabajo.",
+          noAgentToClose_one:
+            "No hay ningún agente en este espacio de trabajo para cerrarla. Ábrela para cerrarla en {{forge}}.",
+          noAgentToClose_other:
+            "No hay ningún agente en este espacio de trabajo para cerrarlas. Ábrelas para cerrarlas en {{forge}}.",
+          closeThenArchive_one: "Cerrar {{count}} PR y archivar",
+          closeThenArchive_other: "Cerrar {{count}} PR y archivar",
+          closeSent_one: "Tu agente está cerrando la PR y luego archivará este espacio de trabajo",
+          closeSent_other:
+            "Tu agente está cerrando {{count}} PR y luego archivará este espacio de trabajo",
         },
       },
       sync: {
@@ -2909,6 +2924,8 @@ export const es: TranslationResources = {
       permissionTitle: "Solicitud de permiso",
       open: "Abrir",
       prMergedTitle: "PR #{{number}} fusionada",
+      prOpenTitle: "PR #{{number}} abierta",
+      prDraftTitle: "PR #{{number}} en borrador",
       outdated: "Respondiste {{time}}; el agente no lo ha actualizado desde entonces.",
       readyToArchive: "Listo para archivar",
       archiveDeletesUncommitted: "Los cambios sin confirmar se eliminan al archivar",

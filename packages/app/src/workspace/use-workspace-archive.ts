@@ -5,6 +5,7 @@ import type { ToastApi } from "@/components/toast-host";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
 import { useToast } from "@/contexts/toast-context";
 import {
+  buildWorktreeArchiveRiskReasons,
   confirmRiskyWorktreeArchive,
   createWorktreeArchiveWarningLabels,
   readWorktreeArchiveRisk,
@@ -12,10 +13,20 @@ import {
   type WorktreeArchiveWarningLabels,
 } from "@/git/worktree-archive-warning";
 import { i18n } from "@/i18n/i18next";
-import type { WorkspaceDescriptor } from "@/stores/session-store";
+import { workspaceSummaryStore } from "@/plugins/workspace-summary/store";
+import { useSessionStore, type WorkspaceDescriptor } from "@/stores/session-store";
+import { selectWorkspace } from "@/stores/session-store-hooks/selectors";
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
 import { getCurrentWorkspaceArchiveImpact } from "@/workspace/archive-impact";
+import {
+  buildCloseAndArchiveMessage,
+  latestDoneCardAgentId,
+  pickCloseAgentId,
+  readArchiveOpenPullRequest,
+  type ArchiveOpenPullRequest,
+} from "@/workspace/archive-open-pr";
+import { requestArchivePrConfirmation } from "@/workspace/archive-pr-confirmation";
 import {
   archiveWorkspaceWithUndo,
   presentWorkspaceDirectoryLeftBehindNotice,
@@ -87,6 +98,77 @@ function reportArchiveError(request: WorkspaceArchiveRequest, error: unknown): v
   );
 }
 
+/** The workspace's open branch PR, read when the archive asks, so every Archive button sees it. */
+function readOpenPullRequest(request: WorkspaceArchiveRequest): ArchiveOpenPullRequest | null {
+  const workspace = selectWorkspace(
+    useSessionStore.getState(),
+    request.serverId,
+    request.workspaceId,
+  );
+  return readArchiveOpenPullRequest(workspace?.githubRuntime?.pullRequest, workspace?.forge);
+}
+
+/**
+ * SPEC-015 A4: the other warnings, then the open PR with a checkbox. Nothing ticked archives with
+ * `force`, as the plain confirmation does. Ticked PRs go to the workspace's agent, which closes
+ * them and archives itself, so this resolves null and archives nothing.
+ */
+async function confirmWithOpenPullRequest(
+  request: WorkspaceArchiveRequest,
+  input: { reasons: readonly string[]; pullRequest: ArchiveOpenPullRequest; force: boolean },
+  context: WorkspaceArchiveConfirmContext,
+): Promise<{ force: boolean } | null> {
+  const session = useSessionStore.getState().sessions[request.serverId];
+  const agentId = session
+    ? pickCloseAgentId({
+        agents: session.agents.values(),
+        workspaceId: request.workspaceId,
+        doneAgentId: latestDoneCardAgentId(workspaceSummaryStore.getSnapshot(), request),
+      })
+    : null;
+  context.onAwaitingConfirmation();
+  const decision = await requestArchivePrConfirmation({
+    workspaceName: request.name,
+    reasons: input.reasons,
+    pullRequests: [input.pullRequest],
+    canClose: agentId !== null,
+  });
+  if (decision.kind === "cancel") return null;
+  if (decision.kind === "archive" || !agentId) return { force: input.force };
+  await askAgentToCloseAndArchive(request, agentId, decision.pullRequests);
+  return null;
+}
+
+async function askAgentToCloseAndArchive(
+  request: WorkspaceArchiveRequest,
+  agentId: string,
+  pullRequests: readonly ArchiveOpenPullRequest[],
+): Promise<void> {
+  const client = getHostRuntimeStore().getClient(request.serverId);
+  if (!client) {
+    request.toast.error(i18n.t("sidebar.workspace.toasts.hostDisconnected"));
+    return;
+  }
+  const workspace = selectWorkspace(
+    useSessionStore.getState(),
+    request.serverId,
+    request.workspaceId,
+  );
+  const message = buildCloseAndArchiveMessage({
+    pullRequests,
+    workspaceId: workspace?.id ?? request.workspaceId,
+  });
+  try {
+    await client.sendAgentMessage(agentId, message);
+    request.toast.show(
+      i18n.t("workspace.git.actions.archiveWarning.closeSent", { count: pullRequests.length }),
+      { variant: "success" },
+    );
+  } catch (error) {
+    reportArchiveError(request, error);
+  }
+}
+
 /** Lists the host's warnings, plus an open PR. Confirming archives anyway, with `force`. */
 async function confirmHostWarnings(
   request: WorkspaceArchiveRequest,
@@ -94,6 +176,14 @@ async function confirmHostWarnings(
   context: WorkspaceArchiveConfirmContext,
 ): Promise<{ force: boolean } | null> {
   const reasons = warnings.map(describeWorkspaceArchiveWarning);
+  const openPullRequest = readOpenPullRequest(request);
+  if (openPullRequest) {
+    return confirmWithOpenPullRequest(
+      request,
+      { reasons, pullRequest: openPullRequest, force: warnings.length > 0 },
+      context,
+    );
+  }
   // FSH: the host does not know about the PR, so the app adds it to the list.
   if (request.pullRequest?.state === "open") {
     reasons.push(request.warningLabels.openPullRequest(request.pullRequest));
@@ -147,7 +237,16 @@ async function confirmWithClientChecks(
   context: WorkspaceArchiveConfirmContext,
 ): Promise<{ force: boolean } | null> {
   const { runningAgentCount } = getCurrentWorkspaceArchiveImpact(request);
+  const openPullRequest = readOpenPullRequest(request);
   if (request.workspaceKind !== "worktree") {
+    if (openPullRequest) {
+      const reasons = buildWorktreeArchiveRiskReasons({ runningAgentCount }, request.warningLabels);
+      return confirmWithOpenPullRequest(
+        request,
+        { reasons, pullRequest: openPullRequest, force: false },
+        context,
+      );
+    }
     if (runningAgentCount === 0 && request.pullRequest?.state !== "open") {
       return { force: false };
     }
@@ -171,6 +270,21 @@ async function confirmWithClientChecks(
   );
   if (!risk) {
     return null;
+  }
+  if (openPullRequest) {
+    const reasons = buildWorktreeArchiveRiskReasons(
+      {
+        diffStat: request.diffStat,
+        ...risk,
+        ...(runningAgentCount > 0 ? { runningAgentCount } : {}),
+      },
+      request.warningLabels,
+    );
+    return confirmWithOpenPullRequest(
+      request,
+      { reasons, pullRequest: openPullRequest, force: risk.isDirty === true },
+      context,
+    );
   }
   const confirmed = await confirmRiskyWorktreeArchive(
     {

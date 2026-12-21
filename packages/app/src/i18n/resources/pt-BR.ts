@@ -1236,6 +1236,21 @@ export const ptBR: TranslationResources = {
           pluginWarning: "{{plugin}}: {{warning}}",
           openPullRequest: "Pull request aberto #{{number}}",
           openPullRequest_mr: "Merge request aberto !{{number}}",
+          openPullRequests: "Pull requests abertos",
+          openPr: "Abrir",
+          closePullRequest: "Fechar o PR #{{number}}",
+          tickToClose: "Marque um PR para que seu agente o feche antes.",
+          agentCloses_one: "Seu agente o fecha e depois arquiva este workspace.",
+          agentCloses_other: "Seu agente os fecha e depois arquiva este workspace.",
+          noAgentToClose_one:
+            "Nenhum agente neste workspace para fechá-lo. Abra-o para fechá-lo no {{forge}}.",
+          noAgentToClose_other:
+            "Nenhum agente neste workspace para fechá-los. Abra-os para fechá-los no {{forge}}.",
+          closeThenArchive_one: "Fechar {{count}} PR e arquivar",
+          closeThenArchive_other: "Fechar {{count}} PRs e arquivar",
+          closeSent_one: "Seu agente está fechando o PR e depois vai arquivar este workspace",
+          closeSent_other:
+            "Seu agente está fechando {{count}} PRs e depois vai arquivar este workspace",
         },
       },
       sync: {
@@ -2891,6 +2906,8 @@ export const ptBR: TranslationResources = {
       permissionTitle: "Pedido de permissão",
       open: "Abrir",
       prMergedTitle: "PR #{{number}} mesclado",
+      prOpenTitle: "PR #{{number}} aberto",
+      prDraftTitle: "PR #{{number}} em rascunho",
       outdated: "Você respondeu {{time}}; o agente não atualizou isto desde então.",
       readyToArchive: "Pronto para arquivar",
       archiveDeletesUncommitted: "Alterações não commitadas são apagadas ao arquivar",

@@ -1233,6 +1233,21 @@ export const ru: TranslationResources = {
           pluginWarning: "{{plugin}}: {{warning}}",
           openPullRequest: "Открытый PR #{{number}}",
           openPullRequest_mr: "Открытый MR !{{number}}",
+          openPullRequests: "Открытые PR",
+          openPr: "Открыть",
+          closePullRequest: "Закрыть PR #{{number}}",
+          tickToClose: "Отметьте PR, чтобы агент сначала закрыл его.",
+          agentCloses_one: "Агент закроет его, а затем заархивирует это рабочее пространство.",
+          agentCloses_other: "Агент закроет их, а затем заархивирует это рабочее пространство.",
+          noAgentToClose_one:
+            "В этом рабочем пространстве нет агента, чтобы закрыть его. Откройте PR и закройте его в {{forge}}.",
+          noAgentToClose_other:
+            "В этом рабочем пространстве нет агента, чтобы закрыть их. Откройте их и закройте в {{forge}}.",
+          closeThenArchive_one: "Закрыть {{count}} PR и архивировать",
+          closeThenArchive_other: "Закрыть {{count}} PR и архивировать",
+          closeSent_one: "Агент закрывает PR, а затем заархивирует это рабочее пространство",
+          closeSent_other:
+            "Агент закрывает PR ({{count}}), а затем заархивирует это рабочее пространство",
         },
       },
       sync: {
@@ -2900,6 +2915,8 @@ export const ru: TranslationResources = {
       permissionTitle: "Запрос разрешения",
       open: "Открыть",
       prMergedTitle: "PR #{{number}} слит",
+      prOpenTitle: "PR #{{number}} открыт",
+      prDraftTitle: "PR #{{number}} — черновик",
       outdated: "Вы ответили {{time}}; агент с тех пор это не обновлял.",
       readyToArchive: "Можно архивировать",
       archiveDeletesUncommitted: "Незакоммиченные изменения будут удалены при архивации",
