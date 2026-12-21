@@ -1,3 +1,5 @@
+import { writeFile } from "node:fs/promises";
+import path from "node:path";
 import type { Page } from "@playwright/test";
 import { expect, test } from "../support/fixtures";
 import {
@@ -19,9 +21,17 @@ import {
 import { startIsolatedHostDaemon } from "../support/helpers/isolated-host-daemon";
 import { gotoWorkspace } from "../support/helpers/launcher";
 import { seedMockAgentWorkspace, type MockAgentWorkspace } from "../support/helpers/mock-agent";
-import { seedWorkspace } from "../support/helpers/seed-client";
+import {
+  archiveWorkspaceFromDaemon,
+  connectNewWorkspaceDaemonClient,
+  createWorktreeViaDaemon,
+  openProjectViaDaemon,
+} from "../support/helpers/new-workspace";
+import { connectSeedClient, seedWorkspace } from "../support/helpers/seed-client";
 import { getServerId } from "../support/helpers/server-id";
 import { selectSidebarStatusGrouping } from "../support/helpers/sidebar";
+import { createTempGitRepo } from "../support/helpers/workspace";
+import { answerArchiveWarning } from "../support/helpers/workspace-archive-undo";
 import { waitForSidebarHydration } from "../support/helpers/workspace-ui";
 import { openOverviewPanel } from "../support/helpers/workspace-tabs";
 
@@ -173,6 +183,63 @@ test("each agent waiting without an ask gets its own named Sync asks row until i
     expect(askId).toMatch(/^A\d+$/);
   } finally {
     await font.cleanup();
+  }
+});
+
+test("a done worktree with leftover files offers Archive beside Review changes", async ({
+  page,
+}) => {
+  // SPEC-014: the agent is done, its PR closed unmerged, and a stray file is left in the worktree.
+  const repo = await createTempGitRepo("attention-leftovers-");
+  const daemon = await connectNewWorkspaceDaemonClient();
+  const seed = await connectSeedClient();
+  let worktreeDirectory: string | null = null;
+  try {
+    await openProjectViaDaemon(daemon, repo.path);
+    const worktree = await createWorktreeViaDaemon(daemon, {
+      cwd: repo.path,
+      slug: `leftovers-${Date.now()}`,
+    });
+    worktreeDirectory = worktree.workspaceDirectory;
+    const created = await seed.createAgent({
+      provider: "mock",
+      cwd: worktreeDirectory,
+      workspaceId: worktree.workspaceId,
+      title: "Leftover files",
+      modeId: "load-test",
+      model: "e2e-fast-stream",
+    });
+    const agent = { agentId: created.id, cwd: worktreeDirectory };
+    await callAgentTool("paseo-status", agent, "status_set", {
+      state: "done",
+      tldr: "The badge is on prod by hand; PR #312 is closed unmerged.",
+    });
+    await writeFile(path.join(worktreeDirectory, "qa-shot.png"), "not really a png\n");
+    const refreshed = await daemon.checkoutRefresh(worktreeDirectory);
+    expect(refreshed.success).toBe(true);
+
+    await gotoAppShell(page);
+    await approveAttentionPluginsInUi(page);
+    await waitForSidebarHydration(page);
+    const overview = await openOverview(page, worktree.workspaceId);
+    const row = overview.getByTestId("overview-move-archive");
+    await expect(row).toContainText("Ready to archive", { timeout: 30_000 });
+    await expect(row).toContainText("Uncommitted changes are deleted on archive");
+    await expect(row.getByRole("button", { name: "Review changes" })).toBeVisible();
+
+    // Archive asks before deleting the file; cancelling keeps the workspace and the row.
+    const warning = await answerArchiveWarning(page, "dismiss", () =>
+      row.getByRole("button", { name: "Archive workspace" }).click(),
+    );
+    expect(warning.message()).toContain("1 uncommitted file will be permanently deleted");
+    await expect(row).toBeVisible();
+  } finally {
+    if (worktreeDirectory) {
+      await archiveWorkspaceFromDaemon(daemon, worktreeDirectory).catch(() => undefined);
+    }
+    await seed.close().catch(() => undefined);
+    await daemon.close().catch(() => undefined);
+    await repo.cleanup().catch(() => undefined);
   }
 });
 

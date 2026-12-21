@@ -12,7 +12,6 @@ const WS_NAME = 'Show warranty badge on product page'
 const GOAL = 'Show the warranty badge at the top of the product page. Done by hand on prod by the owner.'
 const DONE = { word: 'Done', tone: 'ok', age: '4m', summary: 'You added the badge on prod by hand; PR #312 is closed unmerged and its branch deleted.' }
 const MERGED = { word: 'Done', tone: 'ok', age: '12m', summary: 'PR #318 is merged. Nothing left for the agent.' }
-const DIFF = '+468 −0'
 const PUSHLESS = { word: 'Done', tone: 'ok', age: '6m', summary: 'The badge is on prod. Two commits on this branch were never pushed.' }
 
 export function overviewStates(kit) {
@@ -26,7 +25,7 @@ export function overviewStates(kit) {
   </div>`
   // The proposed row. sub: the facts line; archive: the Archive button's label.
   // review: the Review changes button, only with uncommitted changes.
-  const row = ({ sub = `Uncommitted changes (${DIFF}) are deleted on archive`, archive = 'Archive', review = true } = {}) => `<div class="ip-item is-lead" style="--lead: var(--app-merged)"${change('changed')}>
+  const row = ({ sub = `Uncommitted changes are deleted on archive`, archive = 'Archive', review = true } = {}) => `<div class="ip-item is-lead" style="--lead: var(--app-merged)"${change('changed')}>
     <div class="ip-item-head"><span class="ip-item-icon ip-t-merged">${ic('archive')}</span><div class="ip-item-text"><div class="ip-item-title">Ready to archive</div><div class="ip-item-sub">${esc(sub)}</div></div></div>
     <div class="ip-actions"><button type="button" class="ip-btn is-primary"${change('new')}>${esc(archive)}</button>${review ? '<button type="button" class="ip-btn">Review changes</button>' : ''}</div>
   </div>`
@@ -55,7 +54,7 @@ export function overviewStates(kit) {
         {
           id: 's4',
           caption: 'PR merged, leftover files',
-          html: p.desktop([p.identity(), p.status(MERGED), p.move([row({ sub: `PR #318 merged · uncommitted changes (${DIFF}) are deleted on archive` })])]),
+          html: p.desktop([p.identity(), p.status(MERGED), p.move([row({ sub: `PR #318 merged · uncommitted changes are deleted on archive` })])]),
         },
         {
           id: 's5',
@@ -76,7 +75,7 @@ export function overviewStates(kit) {
         {
           id: 's8',
           caption: 'Uncommitted changes and unpushed commits',
-          html: p.desktop([p.identity(), p.status(PUSHLESS), p.move([row({ sub: `Uncommitted changes (${DIFF}) are deleted on archive · 2 commits not pushed, kept on branch warranty-badge` })])]),
+          html: p.desktop([p.identity(), p.status(PUSHLESS), p.move([row({ sub: `Uncommitted changes are deleted on archive · 2 commits not pushed, kept on branch warranty-badge` })])]),
         },
       ],
     },

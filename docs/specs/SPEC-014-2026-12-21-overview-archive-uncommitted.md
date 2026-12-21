@@ -57,8 +57,9 @@ lost. Archive never shows while an agent runs, an ask is open, or work is still 
 ### A1 Ready to archive
 
 - **Change.** Changed — the Uncommitted changes row becomes Ready to archive with a filled
-  Archive button and Review changes beside it; its line says what is left (uncommitted diff,
-  unpushed commits). It also shows when the git step is Push or Create PR, with Archive alone.
+  Archive button and Review changes beside it; its line says what is left ("Uncommitted changes are
+  deleted on archive", unpushed commits). No line counts: the workspace's diff stat is against
+  the base branch, not the uncommitted diff; the confirmation gives the exact counts. It also shows when the git step is Push or Create PR, with Archive alone.
 - **Edge cases.** Uncommitted files → Archive asks first: 'Archive "Show warranty badge on
   product page"?' listing "3 uncommitted files will be permanently deleted (468 added lines)".
   Cancel leaves the row as it was. Only unpushed commits → the line reads "2 commits not pushed ·

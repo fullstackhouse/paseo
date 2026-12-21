@@ -19,18 +19,6 @@ import { isEntryMoving, movementOf } from "@/workspace-status/moving";
 
 const ARCHIVE_ACTION_ID: GitActionId = "archive-workspace";
 
-/**
- * Git steps that only sync a branch. Once the work shipped, Archive is offered over them; a commit or
- * PR step means work that isn't in the PR yet, so Archive waits for the agent to finish it.
- */
-const ARCHIVABLE_GIT_STEPS: ReadonlySet<GitActionId> = new Set([
-  ARCHIVE_ACTION_ID,
-  "pull",
-  "push",
-  "pull-and-push",
-  "merge-from-base",
-]);
-
 export type WorkspaceStateWord =
   | "working"
   | "waiting"
@@ -72,23 +60,22 @@ export type YourMoveRow =
     }
   | { kind: "plugin"; key: string; item: WorkspaceSummaryItem }
   | { kind: "failed"; key: string; agentId: string }
-  | { kind: "archive"; key: string }
-  | { kind: "uncommitted"; key: string };
+  | { kind: "archive"; key: string };
 
 /**
  * Everything that waits on the human, in the attention ladder's order, then Archive. Git steps and
  * failing checks are not moves: the agent handles git, and the Pull requests section shows the facts.
  * Archive is only a move once the work shipped: the PR merged, or the status card says done (work whose
- * PRs live in other repos has no branch PR to merge), and never while an agent runs. Not over a commit
- * or PR step, which means work not in the PR yet. Only in a worktree, or after a merge: a regular
- * checkout doesn't offer Archive just because an agent finished, as in the header (git/policy.ts).
- * Never while other work in the workspace is still open (`isWorkStillOpen`) or an agent holds an ask
- * in progress: a merged PR finishes one agent's job, and archiving would stop the rest. In progress,
- * below Your move, says what Archive waits for, so no row here does. Nor while anything else waits on
- * the human: an open ask means the work isn't settled (a "merge or request review" ask outlives a done
- * card), and a permission prompt or failed agent outranks `running` in the workspace status, which
- * would hide another agent's live work from `isWorkStillOpen`. When only uncommitted changes hold
- * Archive back, an Uncommitted row says so, so a shipped workspace never goes quiet without a reason.
+ * PRs live in other repos has no branch PR to merge), and never while an agent runs. Whatever git step
+ * is left (SPEC-014): the row names uncommitted changes and unpushed commits, and Archive's own check
+ * asks before deleting files; it keeps the branch, so commits survive. Only in a worktree, or after a
+ * merge: a regular checkout doesn't offer Archive just because an agent finished, as in the header
+ * (git/policy.ts). Never while other work in the workspace is still open (`isWorkStillOpen`) or an
+ * agent holds an ask in progress: a merged PR finishes one agent's job, and archiving would stop the
+ * rest. In progress, below Your move, says what Archive waits for, so no row here does. Nor while
+ * anything else waits on the human: an open ask means the work isn't settled (a "merge or request
+ * review" ask outlives a done card), and a permission prompt or failed agent outranks `running` in the
+ * workspace status, which would hide another agent's live work from `isWorkStillOpen`.
  */
 export function deriveYourMove(
   input: ArchiveInput & { items: readonly AttentionItem[] },
@@ -127,17 +114,15 @@ export function deriveYourMove(
     }
   }
   if (input.agentRunning || rows.length > 0 || input.workOpen || input.inProgress) return rows;
-  if (archiveFits(input, ARCHIVABLE_GIT_STEPS)) {
+  const shipped = input.prMerged || input.statusDone;
+  if (shipped && input.canArchive && (input.isWorktree || input.prMerged)) {
     rows.push({ kind: "archive", key: `git:${ARCHIVE_ACTION_ID}` });
-  } else if (archiveFits(input, COMMIT_STEP)) {
-    rows.push({ kind: "uncommitted", key: "git:commit" });
   }
   return rows;
 }
 
 interface ArchiveInput {
   agentRunning: boolean;
-  gitPrimaryId: GitActionId | null;
   /** The archive git action exists and is enabled (or running), whether or not it is the primary. */
   canArchive: boolean;
   isWorktree: boolean;
@@ -147,23 +132,6 @@ interface ArchiveInput {
   workOpen: boolean;
   /** A plugin lists something an agent has taken on and not finished (`inProgress` entries). */
   inProgress: boolean;
-}
-
-const COMMIT_STEP: ReadonlySet<GitActionId> = new Set(["commit"]);
-
-/**
- * Whether the work shipped and Archive fits the branch once its git step is one of `steps`, before
- * anything holds it back.
- */
-function archiveFits(input: ArchiveInput, steps: ReadonlySet<GitActionId>): boolean {
-  const shipped = input.prMerged || input.statusDone;
-  return (
-    shipped &&
-    input.canArchive &&
-    (input.isWorktree || input.prMerged) &&
-    input.gitPrimaryId !== null &&
-    steps.has(input.gitPrimaryId)
-  );
 }
 
 /**
@@ -455,6 +423,24 @@ export function branchFacts(facts: BranchFactsInput | null, t: Translate): strin
       : "";
   const dirty = facts.isDirty ? t("panels.overview.uncommitted") : "";
   return [sync, diff, dirty].filter(Boolean).join(" · ");
+}
+
+/**
+ * What archiving a shipped workspace leaves behind, for the Archive row: uncommitted changes are
+ * deleted (Archive's check lists them first), unpushed commits stay on the branch, which archive keeps.
+ */
+export function archiveLeftovers(
+  facts: Pick<BranchFactsInput, "ahead" | "isDirty"> & { branch: string | null },
+  t: Translate,
+): string {
+  const parts: string[] = [];
+  if (facts.isDirty) parts.push(t("panels.overview.archiveDeletesUncommitted"));
+  if (facts.ahead && facts.branch) {
+    parts.push(
+      t("panels.overview.archiveKeepsCommits", { count: facts.ahead, branch: facts.branch }),
+    );
+  }
+  return parts.join(" · ");
 }
 
 /** Same words as the panel's row tones. */

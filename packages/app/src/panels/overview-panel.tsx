@@ -14,7 +14,6 @@ import ChevronRight from "lucide-react-native/icons/chevron-right";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import CircleDashed from "lucide-react-native/icons/circle-dashed";
 import FolderOpen from "lucide-react-native/icons/folder-open";
-import GitCommitHorizontal from "lucide-react-native/icons/git-commit-horizontal";
 import GitPullRequest from "lucide-react-native/icons/git-pull-request";
 import LayoutDashboard from "lucide-react-native/icons/layout-dashboard";
 import MessageCircleQuestion from "lucide-react-native/icons/message-circle-question-mark";
@@ -83,6 +82,7 @@ import {
   isTreeBlocker,
   orderChildren,
   deriveWorkspaceStateWord,
+  archiveLeftovers,
   deriveYourMove,
   deriveInProgress,
   hasInProgressEntries,
@@ -120,7 +120,6 @@ const ThemedAsk = withUnistyles(MessageCircleQuestion);
 const ThemedShield = withUnistyles(ShieldQuestion);
 const ThemedAlert = withUnistyles(CircleAlert);
 const ThemedPullRequest = withUnistyles(GitPullRequest);
-const ThemedCommit = withUnistyles(GitCommitHorizontal);
 const ThemedBot = withUnistyles(Bot);
 const ThemedFolder = withUnistyles(FolderOpen);
 const ThemedUser = withUnistyles(User);
@@ -337,7 +336,6 @@ function useYourMove(input: {
   return deriveYourMove({
     items,
     agentRunning: input.agentRunning,
-    gitPrimaryId: input.gitActions?.primary?.id ?? null,
     // A running archive disables the action; keep its row so it doesn't flip back to the old step.
     canArchive: Boolean(archive && (!archive.disabled || archive.status === "pending")),
     isWorktree: Boolean(input.facts?.isWorktree),
@@ -754,6 +752,8 @@ interface MoveView {
   title: string;
   facts?: string;
   press: { action: string; run: () => void };
+  /** A second, plain button beside the lead row's action. */
+  secondary?: { action: string; run: () => void };
 }
 
 function MoveRow({
@@ -828,6 +828,15 @@ function LeadActions({
       <Button variant="default" onPress={view.press.run} testID="overview-next-step-button">
         {view.press.action}
       </Button>
+      {view.secondary ? (
+        <Button
+          variant="secondary"
+          onPress={view.secondary.run}
+          testID="overview-next-step-secondary-button"
+        >
+          {view.secondary.action}
+        </Button>
+      ) : null}
     </View>
   );
 }
@@ -959,8 +968,6 @@ function useMoveView(
         const action = gitActions && findGitAction(gitActions, "archive-workspace");
         return action ? archiveMoveView(action, runGitAction, input) : null;
       }
-      case "uncommitted":
-        return uncommittedMoveView(input);
     }
   }, [agent.label, facts, gitActions, permission, row, runGitAction, serverId, t, workspaceKey]);
 }
@@ -1047,36 +1054,35 @@ function findGitAction(gitActions: GitActions, id: GitActionId): GitAction | nul
   return gitActions.secondary.find((action) => action.id === id) ?? null;
 }
 
-/** Archive is only a move once the work shipped: a merged PR, or a done status card (deriveYourMove). */
+/**
+ * Archive is only a move once the work shipped: a merged PR, or a done status card (deriveYourMove).
+ * Leftovers don't hold it back (SPEC-014): the line names them, and uncommitted changes get a way to
+ * look at them first.
+ */
 function archiveMoveView(
   action: GitAction,
   runGitAction: (action: GitAction) => void,
-  { t, facts }: MoveViewInput,
+  { t, facts, workspaceKey }: MoveViewInput,
 ): MoveView {
   const pr = facts?.pullRequest;
+  const merged =
+    pr?.isMerged && pr.number ? t("panels.overview.prMergedTitle", { number: pr.number }) : "";
+  const leftovers = facts ? archiveLeftovers(facts, t) : "";
   return {
     icon: <ThemedArchive size={ICON_SIZE} uniProps={mergedColorMapping} />,
     tone: "merged",
     title: t("panels.overview.readyToArchive"),
     facts:
-      pr?.isMerged && pr.number
-        ? t("panels.overview.prMergedTitle", { number: pr.number })
-        : branchFacts(facts, t) || undefined,
+      (leftovers
+        ? [merged, leftovers].filter(Boolean).join(" · ")
+        : merged || branchFacts(facts, t)) || undefined,
     press: { action: action.label, run: () => runGitAction(action) },
-  };
-}
-
-/** The work shipped, but uncommitted changes keep Archive back (deriveYourMove). */
-function uncommittedMoveView({ t, workspaceKey }: MoveViewInput): MoveView {
-  return {
-    icon: <ThemedCommit size={ICON_SIZE} uniProps={warningColorMapping} />,
-    tone: "warn",
-    title: t("panels.overview.uncommitted"),
-    facts: t("panels.overview.uncommittedFacts"),
-    press: {
-      action: t("panels.overview.reviewChanges"),
-      run: () => openExplorerSidebarView({ isCompact: false, workspaceKey, view: "changes" }),
-    },
+    secondary: facts?.isDirty
+      ? {
+          action: t("panels.overview.reviewChanges"),
+          run: () => openExplorerSidebarView({ isCompact: false, workspaceKey, view: "changes" }),
+        }
+      : undefined,
   };
 }
 

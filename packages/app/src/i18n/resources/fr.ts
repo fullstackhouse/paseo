@@ -2926,7 +2926,10 @@ export const fr: TranslationResources = {
       prMergedTitle: "PR #{{number}} fusionnée",
       outdated: "Vous avez répondu {{time}} ; l'agent ne l'a pas mis à jour depuis.",
       readyToArchive: "Prêt à archiver",
-      uncommittedFacts: "Validez-les ou abandonnez-les pour archiver",
+      archiveDeletesUncommitted: "Les modifications non validées seront supprimées à l'archivage",
+      archiveKeepsCommits_one: "{{count}} commit non poussé, conservé sur la branche {{branch}}",
+      archiveKeepsCommits_other:
+        "{{count}} commits non poussés, conservés sur la branche {{branch}}",
       reviewChanges: "Voir les modifications",
       inProgress: "En cours",
       nothingMoving: "rien ne bouge",

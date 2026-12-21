@@ -58,7 +58,7 @@
     <h2><span class="ka-id">A1</span> Ready to archive</h2>
     <div class="ka-tags"><span class="ka-change ka-change-changed">changed</span><span class="ka-tag">8 states · Explorer panel · 420 (mobile sheet · 390)</span><a class="ka-tag" href="../../../docs/specs/SPEC-014-2026-12-21-overview-archive-uncommitted.md#a1-ready-to-archive">spec: SPEC-014-2026-12-21-overview-archive-uncommitted.md</a></div>
   </div>
-  <div class="ka-card"><div class="ka-col"><div class="ka-field"><h4>Change</h4><div class="ka-md"><p>Changed — the Uncommitted changes row becomes Ready to archive with a filled Archive button and Review changes beside it; its line says what is left (uncommitted diff, unpushed commits). It also shows when the git step is Push or Create PR, with Archive alone.</p></div></div><div class="ka-field"><h4>Permission</h4><div class="ka-md"><p>None: whoever sees the workspace can archive it, as in the header.</p></div></div><div class="ka-field"><h4>Get here</h4><div class="ka-md"><p>Explorer → Overview, on a workspace whose status card says Done (or whose PR merged).</p></div></div></div><div class="ka-col"><div class="ka-field"><h4>Edge cases</h4><div class="ka-md"><p>Uncommitted files → Archive asks first: 'Archive &quot;Show warranty badge on product page&quot;?' listing &quot;3 uncommitted files will be permanently deleted (468 added lines)&quot;. Cancel leaves the row as it was. Only unpushed commits → the line reads &quot;2 commits not pushed · kept on branch warranty-badge&quot; and Archive goes straight through. The host check fails → the confirmation says &quot;Couldn't check this workspace: …&quot; and still lets the owner archive. While archiving the button reads &quot;Archiving…&quot; and the row stays.</p></div></div></div></div>
+  <div class="ka-card"><div class="ka-col"><div class="ka-field"><h4>Change</h4><div class="ka-md"><p>Changed — the Uncommitted changes row becomes Ready to archive with a filled Archive button and Review changes beside it; its line says what is left (&quot;Uncommitted changes are deleted on archive&quot;, unpushed commits). No line counts: the workspace's diff stat is against the base branch, not the uncommitted diff; the confirmation gives the exact counts. It also shows when the git step is Push or Create PR, with Archive alone.</p></div></div><div class="ka-field"><h4>Permission</h4><div class="ka-md"><p>None: whoever sees the workspace can archive it, as in the header.</p></div></div><div class="ka-field"><h4>Get here</h4><div class="ka-md"><p>Explorer → Overview, on a workspace whose status card says Done (or whose PR merged).</p></div></div></div><div class="ka-col"><div class="ka-field"><h4>Edge cases</h4><div class="ka-md"><p>Uncommitted files → Archive asks first: 'Archive &quot;Show warranty badge on product page&quot;?' listing &quot;3 uncommitted files will be permanently deleted (468 added lines)&quot;. Cancel leaves the row as it was. Only unpushed commits → the line reads &quot;2 commits not pushed · kept on branch warranty-badge&quot; and Archive goes straight through. The host check fails → the confirmation says &quot;Couldn't check this workspace: …&quot; and still lets the owner archive. While archiving the button reads &quot;Archiving…&quot; and the row stays.</p></div></div></div></div>
   <nav class="ka-state-index" aria-label="A1 states"><a href="#A1-s1"><code>A1-s1</code> Done, PR closed unmerged, leftover files in the worktree</a><a href="#A1-s2"><code>A1-s2</code> Archive pressed — the existing confirmation lists what is deleted</a><a href="#A1-s3"><code>A1-s3</code> Archiving</a><a href="#A1-s4"><code>A1-s4</code> PR merged, leftover files</a><a href="#A1-s5"><code>A1-s5</code> The host could not check the worktree</a><a href="#A1-s6"><code>A1-s6</code> Mobile workspace sheet</a><a href="#A1-s7"><code>A1-s7</code> Only unpushed commits left (git step Create PR)</a><a href="#A1-s8"><code>A1-s8</code> Uncommitted changes and unpushed commits</a></nav>
   <figure class="ka-state" id="A1-s1">
     <figcaption><a class="ka-sid" href="#A1-s1">A1-s1</a><span>Done, PR closed unmerged, leftover files in the worktree</span><button class="btn btn-outline btn-sm ka-zoom" type="button" title="Open this frame full screen"><svg aria-hidden="true"><use href="#ic-zoom-in"/></svg> Zoom</button></figcaption>
@@ -71,7 +71,7 @@
     <div class="ip-item-head"><span class="ip-item-icon ip-t-warn"><svg aria-hidden="true"><use href="#ic-commit"/></svg></span><div class="ip-item-text"><div class="ip-item-title">Uncommitted changes</div><div class="ip-item-sub">Commit or discard them to archive</div></div></div>
     <div class="ip-actions"><button type="button" class="ip-btn is-primary">Review changes</button></div>
   </div><div class="ip-item is-lead" style="--lead: var(--app-merged)" data-change="changed">
-    <div class="ip-item-head"><span class="ip-item-icon ip-t-merged"><svg aria-hidden="true"><use href="#ic-archive"/></svg></span><div class="ip-item-text"><div class="ip-item-title">Ready to archive</div><div class="ip-item-sub">Uncommitted changes (+468 −0) are deleted on archive</div></div></div>
+    <div class="ip-item-head"><span class="ip-item-icon ip-t-merged"><svg aria-hidden="true"><use href="#ic-archive"/></svg></span><div class="ip-item-text"><div class="ip-item-title">Ready to archive</div><div class="ip-item-sub">Uncommitted changes are deleted on archive</div></div></div>
     <div class="ip-actions"><button type="button" class="ip-btn is-primary" data-change="new">Archive</button><button type="button" class="ip-btn">Review changes</button></div>
   </div></div></section></div></div></div>
     <div class="notes"><div class="note"><b>1</b><span>Archive runs the same action as the header: the host checks the worktree and asks first.</span></div></div>
@@ -84,7 +84,7 @@
     
     
   </section><section class="ip-sec"><div class="ip-sec-title">Your move</div><div class="ip-move"><div class="ip-item is-lead" style="--lead: var(--app-merged)" data-change="changed">
-    <div class="ip-item-head"><span class="ip-item-icon ip-t-merged"><svg aria-hidden="true"><use href="#ic-archive"/></svg></span><div class="ip-item-text"><div class="ip-item-title">Ready to archive</div><div class="ip-item-sub">Uncommitted changes (+468 −0) are deleted on archive</div></div></div>
+    <div class="ip-item-head"><span class="ip-item-icon ip-t-merged"><svg aria-hidden="true"><use href="#ic-archive"/></svg></span><div class="ip-item-text"><div class="ip-item-title">Ready to archive</div><div class="ip-item-sub">Uncommitted changes are deleted on archive</div></div></div>
     <div class="ip-actions"><button type="button" class="ip-btn is-primary" data-change="new">Archive</button><button type="button" class="ip-btn">Review changes</button></div>
   </div></div></section></div><div class="oa-scrim"><div class="oa-dialog">
     <div class="oa-dialog-title">Archive &quot;Show warranty badge on product page&quot;?</div>
@@ -101,7 +101,7 @@
     
     
   </section><section class="ip-sec"><div class="ip-sec-title">Your move</div><div class="ip-move"><div class="ip-item is-lead" style="--lead: var(--app-merged)" data-change="changed">
-    <div class="ip-item-head"><span class="ip-item-icon ip-t-merged"><svg aria-hidden="true"><use href="#ic-archive"/></svg></span><div class="ip-item-text"><div class="ip-item-title">Ready to archive</div><div class="ip-item-sub">Uncommitted changes (+468 −0) are deleted on archive</div></div></div>
+    <div class="ip-item-head"><span class="ip-item-icon ip-t-merged"><svg aria-hidden="true"><use href="#ic-archive"/></svg></span><div class="ip-item-text"><div class="ip-item-title">Ready to archive</div><div class="ip-item-sub">Uncommitted changes are deleted on archive</div></div></div>
     <div class="ip-actions"><button type="button" class="ip-btn is-primary" data-change="new">Archiving…</button><button type="button" class="ip-btn">Review changes</button></div>
   </div></div></section></div></div></div>
     
@@ -114,7 +114,7 @@
     
     
   </section><section class="ip-sec"><div class="ip-sec-title">Your move</div><div class="ip-move"><div class="ip-item is-lead" style="--lead: var(--app-merged)" data-change="changed">
-    <div class="ip-item-head"><span class="ip-item-icon ip-t-merged"><svg aria-hidden="true"><use href="#ic-archive"/></svg></span><div class="ip-item-text"><div class="ip-item-title">Ready to archive</div><div class="ip-item-sub">PR #318 merged · uncommitted changes (+468 −0) are deleted on archive</div></div></div>
+    <div class="ip-item-head"><span class="ip-item-icon ip-t-merged"><svg aria-hidden="true"><use href="#ic-archive"/></svg></span><div class="ip-item-text"><div class="ip-item-title">Ready to archive</div><div class="ip-item-sub">PR #318 merged · uncommitted changes are deleted on archive</div></div></div>
     <div class="ip-actions"><button type="button" class="ip-btn is-primary" data-change="new">Archive</button><button type="button" class="ip-btn">Review changes</button></div>
   </div></div></section></div></div></div>
     
@@ -127,7 +127,7 @@
     
     
   </section><section class="ip-sec"><div class="ip-sec-title">Your move</div><div class="ip-move"><div class="ip-item is-lead" style="--lead: var(--app-merged)" data-change="changed">
-    <div class="ip-item-head"><span class="ip-item-icon ip-t-merged"><svg aria-hidden="true"><use href="#ic-archive"/></svg></span><div class="ip-item-text"><div class="ip-item-title">Ready to archive</div><div class="ip-item-sub">Uncommitted changes (+468 −0) are deleted on archive</div></div></div>
+    <div class="ip-item-head"><span class="ip-item-icon ip-t-merged"><svg aria-hidden="true"><use href="#ic-archive"/></svg></span><div class="ip-item-text"><div class="ip-item-title">Ready to archive</div><div class="ip-item-sub">Uncommitted changes are deleted on archive</div></div></div>
     <div class="ip-actions"><button type="button" class="ip-btn is-primary" data-change="new">Archive</button><button type="button" class="ip-btn">Review changes</button></div>
   </div></div></section></div><div class="oa-scrim"><div class="oa-dialog">
     <div class="oa-dialog-title">Archive &quot;Show warranty badge on product page&quot;?</div>
@@ -146,7 +146,7 @@
     
     
   </section><section class="ip-sec"><div class="ip-sec-title">Your move</div><div class="ip-move"><div class="ip-item is-lead" style="--lead: var(--app-merged)" data-change="changed">
-    <div class="ip-item-head"><span class="ip-item-icon ip-t-merged"><svg aria-hidden="true"><use href="#ic-archive"/></svg></span><div class="ip-item-text"><div class="ip-item-title">Ready to archive</div><div class="ip-item-sub">Uncommitted changes (+468 −0) are deleted on archive</div></div></div>
+    <div class="ip-item-head"><span class="ip-item-icon ip-t-merged"><svg aria-hidden="true"><use href="#ic-archive"/></svg></span><div class="ip-item-text"><div class="ip-item-title">Ready to archive</div><div class="ip-item-sub">Uncommitted changes are deleted on archive</div></div></div>
     <div class="ip-actions"><button type="button" class="ip-btn is-primary" data-change="new">Archive</button><button type="button" class="ip-btn">Review changes</button></div>
   </div></div></section></div></div></div></div>
     
@@ -172,7 +172,7 @@
     
     
   </section><section class="ip-sec"><div class="ip-sec-title">Your move</div><div class="ip-move"><div class="ip-item is-lead" style="--lead: var(--app-merged)" data-change="changed">
-    <div class="ip-item-head"><span class="ip-item-icon ip-t-merged"><svg aria-hidden="true"><use href="#ic-archive"/></svg></span><div class="ip-item-text"><div class="ip-item-title">Ready to archive</div><div class="ip-item-sub">Uncommitted changes (+468 −0) are deleted on archive · 2 commits not pushed, kept on branch warranty-badge</div></div></div>
+    <div class="ip-item-head"><span class="ip-item-icon ip-t-merged"><svg aria-hidden="true"><use href="#ic-archive"/></svg></span><div class="ip-item-text"><div class="ip-item-title">Ready to archive</div><div class="ip-item-sub">Uncommitted changes are deleted on archive · 2 commits not pushed, kept on branch warranty-badge</div></div></div>
     <div class="ip-actions"><button type="button" class="ip-btn is-primary" data-change="new">Archive</button><button type="button" class="ip-btn">Review changes</button></div>
   </div></div></section></div></div></div>
     
