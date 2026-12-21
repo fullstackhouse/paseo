@@ -42,6 +42,7 @@ export const CLAUDE_MODEL_MANIFEST = [
     id: "claude-opus-5-6",
     label: "Opus 5.6",
     description: "Opus 5.6 · Latest release",
+    defaultPriority: 4,
     minimumClaudeCodeVersion: "2.1.354",
     defaultThinkingOptionId: "medium",
     contextWindowMaxTokens: 1_000_000,
