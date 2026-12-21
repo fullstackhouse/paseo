@@ -31,7 +31,8 @@ export function archiveGroupKey(target: WorkspaceArchiveTarget): string {
 
 /**
  * Every open PR Overview lists for the workspace, read when Archive is pressed so every Archive
- * button sees the same: the host's branch PR and a plugin's list (paseo-prs).
+ * button sees the same. A plugin's list (paseo-prs) wins, as in Overview; the host's branch PR
+ * counts only without one.
  */
 export function readWorkspaceOpenPullRequests(
   target: WorkspaceArchiveTarget,

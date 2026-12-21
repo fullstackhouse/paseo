@@ -28,9 +28,12 @@ Atlas in `.ai/prototypes/archive-open-pr/`, generated from the sections below.
 
 - **The PRs come from the app.** The host doesn't know PRs, so the checklist reads them from the
   app's state when Archive is pressed (`readWorkspaceOpenPullRequests`,
-  `packages/app/src/workspace/archive-close-request.ts`): every open PR Overview lists, the
-  host's branch PR and a plugin's Pull requests list (paseo-prs: stack and linked PRs), the branch
-  PR once. No host check, no protocol change. Single and bulk archive share it.
+  `packages/app/src/workspace/archive-close-request.ts`): every open PR Overview lists, by
+  Overview's rule (`derivePullRequests`): a plugin's Pull requests list wins (paseo-prs: branch,
+  stack and linked PRs; an empty list means none), and the host's branch PR counts only without
+  one. So a PR paseo-prs already shows merged is never offered. No host check, no protocol change.
+  Single and bulk archive share it. Overview's Archive line still reads the host's branch PR, so
+  the two can differ for one poll (phase 3, with A1-s9).
 - **The dialog is the app's own.** `confirmDialog` is a native alert on iOS/Android and an OS
   dialog in Electron; neither holds checkboxes. With an open PR, archive opens an
   `AdaptiveModalSheet` instead (a modal on desktop, a bottom sheet on compact screens); without
