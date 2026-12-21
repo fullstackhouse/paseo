@@ -845,8 +845,10 @@ describe("useWorkspaceArchive with an open PR", () => {
       agentId: "a-done",
       archives: 0,
     });
-    expect(message).toContain("`gh pr close 318`");
-    expect(message).toContain(`workspaceId \`${WORKSPACE_ID}\`, force: true`);
+    expect(message).toContain("`gh pr close https://github.com/acme/shop/pull/318`");
+    // The host found nothing to warn about, so the agent's archive keeps the host's check.
+    expect(message).toContain(`workspaceId \`${WORKSPACE_ID}\`, without force.`);
+    expect(message).not.toContain("force: true");
   });
 
   it("turns the checkbox off without an agent in the workspace (A4-s5)", async () => {

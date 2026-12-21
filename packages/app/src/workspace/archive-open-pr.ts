@@ -69,21 +69,27 @@ export function archivePullRequestsHint(
 
 /**
  * The message the workspace's agent gets for "Close N PRs, then archive". English, like the app's
- * other agent prompts: it is read by the agent. `force` because the owner saw the warnings.
+ * other agent prompts: it is read by the agent. `force` only when the owner saw warnings; without
+ * them the host's own check still blocks an archive that would lose something new. gh closes by
+ * URL: by number it resolves against gh's default repo, the upstream in a fork clone.
  */
 export function buildCloseAndArchiveMessage(input: {
   pullRequests: readonly Pick<ArchiveOpenPullRequest, "number" | "url" | "forge">[];
   workspaceId: string;
+  force: boolean;
 }): string {
   const closes = input.pullRequests.map((pr) =>
     pr.forge === "github"
-      ? `Close PR #${pr.number} (${pr.url}) with \`gh pr close ${pr.number}\`.`
+      ? `Close PR #${pr.number} (${pr.url}) with \`gh pr close ${pr.url}\`.`
       : `Close PR #${pr.number} (${pr.url}).`,
   );
+  const archive = input.force
+    ? `Then archive this workspace with the \`archive_workspace\` tool, workspaceId \`${input.workspaceId}\`, force: true — the owner confirmed the archive and its warnings.`
+    : `Then archive this workspace with the \`archive_workspace\` tool, workspaceId \`${input.workspaceId}\`, without force. If the archive is blocked, report its warnings in your status and don't archive.`;
   return [
     ...closes,
     "Keep the branch and add no comment.",
-    `Then archive this workspace with the \`archive_workspace\` tool, workspaceId \`${input.workspaceId}\`, force: true — the owner confirmed the archive.`,
+    archive,
     "If you can't close a PR, say so in your status and don't archive.",
   ].join(" ");
 }

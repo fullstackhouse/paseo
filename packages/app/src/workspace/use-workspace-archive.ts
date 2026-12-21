@@ -135,7 +135,7 @@ async function confirmWithOpenPullRequest(
   });
   if (decision.kind === "cancel") return null;
   if (decision.kind === "archive" || !agentId) return { force: input.force };
-  await askAgentToCloseAndArchive(request, agentId, decision.pullRequests);
+  await askAgentToCloseAndArchive(request, agentId, decision.pullRequests, input.force);
   return null;
 }
 
@@ -143,6 +143,7 @@ async function askAgentToCloseAndArchive(
   request: WorkspaceArchiveRequest,
   agentId: string,
   pullRequests: readonly ArchiveOpenPullRequest[],
+  force: boolean,
 ): Promise<void> {
   const client = getHostRuntimeStore().getClient(request.serverId);
   if (!client) {
@@ -157,6 +158,7 @@ async function askAgentToCloseAndArchive(
   const message = buildCloseAndArchiveMessage({
     pullRequests,
     workspaceId: workspace?.id ?? request.workspaceId,
+    force,
   });
   try {
     await client.sendAgentMessage(agentId, message);

@@ -93,13 +93,30 @@ describe("archivePullRequestsHint", () => {
 });
 
 describe("buildCloseAndArchiveMessage", () => {
-  it("asks the agent to close with gh, keep the branch, then archive with force", () => {
-    expect(buildCloseAndArchiveMessage({ pullRequests: [PR], workspaceId: "ws-7" })).toBe(
-      "Close PR #318 (https://github.com/acme/shop/pull/318) with `gh pr close 318`. " +
+  it("closes by URL, keeps the branch, then archives with force after warnings", () => {
+    expect(
+      buildCloseAndArchiveMessage({ pullRequests: [PR], workspaceId: "ws-7", force: true }),
+    ).toBe(
+      "Close PR #318 (https://github.com/acme/shop/pull/318) with " +
+        "`gh pr close https://github.com/acme/shop/pull/318`. " +
         "Keep the branch and add no comment. " +
         "Then archive this workspace with the `archive_workspace` tool, workspaceId `ws-7`, " +
-        "force: true — the owner confirmed the archive. " +
+        "force: true — the owner confirmed the archive and its warnings. " +
         "If you can't close a PR, say so in your status and don't archive.",
+    );
+  });
+
+  it("archives without force when the owner saw no warnings", () => {
+    const message = buildCloseAndArchiveMessage({
+      pullRequests: [PR],
+      workspaceId: "ws-7",
+      force: false,
+    });
+    expect(message).not.toContain("force: true");
+    expect(message).toContain(
+      "Then archive this workspace with the `archive_workspace` tool, workspaceId `ws-7`, " +
+        "without force. If the archive is blocked, report its warnings in your status and " +
+        "don't archive.",
     );
   });
 
@@ -109,6 +126,7 @@ describe("buildCloseAndArchiveMessage", () => {
         { ...PR, forge: "gitlab", url: "https://gitlab.com/acme/shop/-/merge_requests/9" },
       ],
       workspaceId: "ws-7",
+      force: false,
     });
     expect(message).toContain("Close PR #318 (https://gitlab.com/acme/shop/-/merge_requests/9).");
     expect(message).not.toContain("gh pr close");
