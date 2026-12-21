@@ -131,7 +131,7 @@ describe("buildCloseAndArchiveMessage", () => {
     expect(message).toContain(
       "Then archive this workspace with the `archive_workspace` tool, workspaceId `ws-7`, " +
         "without force. If the archive is blocked, report its warnings in your status and " +
-        "don't archive.",
+        "don't retry with force.",
     );
   });
 

@@ -105,7 +105,7 @@ export function buildCloseAndArchiveMessage(input: {
   });
   const archive = input.force
     ? `Then archive this workspace with the \`archive_workspace\` tool, workspaceId \`${input.workspaceId}\`, force: true — the owner confirmed the archive and its warnings.`
-    : `Then archive this workspace with the \`archive_workspace\` tool, workspaceId \`${input.workspaceId}\`, without force. If the archive is blocked, report its warnings in your status and don't archive.`;
+    : `Then archive this workspace with the \`archive_workspace\` tool, workspaceId \`${input.workspaceId}\`, without force. If the archive is blocked, report its warnings in your status and don't retry with force.`;
   return [
     ...closes,
     "Keep the branch and add no comment.",

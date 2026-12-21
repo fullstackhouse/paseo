@@ -28,7 +28,7 @@ import { seedRuntimeWorkspaces, seedSessionWorkspaces } from "@/test/seed-sessio
 import { TURN_LIVENESS_IDLE, type TurnLiveness } from "@/timeline/turn-liveness";
 import type { HostProfile } from "@/types/host-connection";
 import { ArchivePrConfirmationSheet } from "@/workspace/archive-pr-confirmation-sheet";
-import { useWorkspaceArchive } from "@/workspace/use-workspace-archive";
+import { resetArchiveCloseRequests, useWorkspaceArchive } from "@/workspace/use-workspace-archive";
 import { workspaceRef } from "@/workspace/ref";
 
 beforeEach(() => {
@@ -208,6 +208,7 @@ afterEach(() => {
     entry.container.remove();
   }
   clearWorkspaceArchivePending({ serverId: SERVER_ID, workspaceId: WORKSPACE_ID });
+  resetArchiveCloseRequests();
   act(() => {
     const runtime = getHostRuntimeStore() as unknown as {
       setHostsAndSync: (hosts: HostProfile[]) => void;
@@ -369,6 +370,16 @@ async function mountArchiveHook(input: {
 
   return {
     trigger: () => trigger(),
+    /**
+     * Seeds the agents again. The runtime's directory sync replaces the seeded ones with the mock
+     * host's, which has none, while the sheet is open; the close re-picks its agent after that.
+     */
+    seedAgents: (agents: Agent[]) =>
+      act(() => {
+        useSessionStore
+          .getState()
+          .setAgents(SERVER_ID, new Map(agents.map((agent) => [agent.id, agent])));
+      }),
     sendAgentMessage,
     archiveWorkspace,
     inspectWorkspaceArchive,
@@ -834,13 +845,20 @@ describe("useWorkspaceArchive with an open PR", () => {
     await expect
       .element(page.getByTestId("archive-pr-confirmation-confirm"))
       .toHaveTextContent("Close 1 PR, then archive");
+    hook.seedAgents([makeAgent({ id: "a-done" })]);
     expect(document.body.textContent).toContain(
       "Your agent closes it, then archives this workspace.",
     );
     await page.getByTestId("archive-pr-confirmation-confirm").click();
 
     await expect.poll(() => hook.sendAgentMessage.mock.calls.length).toBe(1);
-    const [agentId, message] = hook.sendAgentMessage.mock.calls[0] as unknown as [string, string];
+    const [agentId, message, options] = hook.sendAgentMessage.mock.calls[0] as unknown as [
+      string,
+      string,
+      unknown,
+    ];
+    // Queued behind a running turn, not interrupting it.
+    expect(options).toEqual({ activeTurnBehavior: "queue" });
     expect({ agentId, archives: hook.archiveWorkspace.mock.calls.length }).toEqual({
       agentId: "a-done",
       archives: 0,

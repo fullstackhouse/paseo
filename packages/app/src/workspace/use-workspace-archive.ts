@@ -12,7 +12,9 @@ import {
   type WorktreeArchiveRisk,
   type WorktreeArchiveWarningLabels,
 } from "@/git/worktree-archive-warning";
+import { getForgePresentation } from "@/git/forge";
 import { i18n } from "@/i18n/i18next";
+import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { workspaceSummaryStore } from "@/plugins/workspace-summary/store";
 import { useSessionStore, type WorkspaceDescriptor } from "@/stores/session-store";
 import { selectWorkspace } from "@/stores/session-store-hooks/selectors";
@@ -28,6 +30,7 @@ import {
   type ArchiveOpenPullRequest,
 } from "@/workspace/archive-open-pr";
 import { requestArchivePrConfirmation } from "@/workspace/archive-pr-confirmation";
+import { presentArchiveCloseSent } from "@/workspace/archive-pr-confirmation-sheet";
 import {
   archiveWorkspaceWithUndo,
   presentWorkspaceDirectoryLeftBehindNotice,
@@ -109,6 +112,17 @@ function readOpenPullRequest(request: WorkspaceArchiveRequest): ArchiveOpenPullR
   return readArchiveOpenPullRequest(workspace?.githubRuntime?.pullRequest, workspace?.forge);
 }
 
+/** The agent to close the workspace's PRs, or null when it has none (`pickCloseAgentId`). */
+function findCloseAgentId(request: WorkspaceArchiveRequest): string | null {
+  const session = useSessionStore.getState().sessions[request.serverId];
+  if (!session) return null;
+  return pickCloseAgentId({
+    agents: session.agents.values(),
+    workspaceId: request.workspaceId,
+    doneAgentId: latestDoneCardAgentId(workspaceSummaryStore.getSnapshot(), request),
+  });
+}
+
 /**
  * SPEC-015 A4: the other warnings, then the open PR with a checkbox. Nothing ticked archives with
  * `force`, as the plain confirmation does. Ticked PRs go to the workspace's agent, which closes
@@ -119,60 +133,86 @@ async function confirmWithOpenPullRequest(
   input: { reasons: readonly string[]; pullRequest: ArchiveOpenPullRequest; force: boolean },
   context: WorkspaceArchiveConfirmContext,
 ): Promise<{ force: boolean } | null> {
-  const session = useSessionStore.getState().sessions[request.serverId];
-  const agentId = session
-    ? pickCloseAgentId({
-        agents: session.agents.values(),
-        workspaceId: request.workspaceId,
-        doneAgentId: latestDoneCardAgentId(workspaceSummaryStore.getSnapshot(), request),
-      })
-    : null;
   context.onAwaitingConfirmation();
   const decision = await requestArchivePrConfirmation({
     workspaceName: request.name,
     reasons: input.reasons,
     pullRequests: [input.pullRequest],
-    canClose: agentId !== null,
+    canClose: findCloseAgentId(request) !== null,
   });
   if (decision.kind === "cancel") return null;
-  if (decision.kind === "archive" || !agentId) return { force: input.force };
-  await askAgentToCloseAndArchive(request, agentId, decision.pullRequests, input.force);
+  if (decision.kind === "archive") return { force: input.force };
+  await askAgentToCloseAndArchive(request, decision.pullRequests, input.force);
   return null;
+}
+
+// The agent takes a while to close and archive, and Archive stays pressable meanwhile: a second
+// press within this window would send the same request twice.
+const REPEAT_CLOSE_WINDOW_MS = 60_000;
+const lastCloseSentAt = new Map<string, number>();
+
+/** Forgets the close requests sent, so a test starts from none. */
+export function resetArchiveCloseRequests(): void {
+  lastCloseSentAt.clear();
 }
 
 async function askAgentToCloseAndArchive(
   request: WorkspaceArchiveRequest,
-  agentId: string,
   pullRequests: readonly ArchiveOpenPullRequest[],
   force: boolean,
 ): Promise<void> {
+  const context = changeRequestContext(pullRequests[0]?.forge ?? "github");
+  const sendKey = `${request.serverId}:${request.workspaceId}`;
+  const lastSentAt = lastCloseSentAt.get(sendKey);
+  if (lastSentAt !== undefined && Date.now() - lastSentAt < REPEAT_CLOSE_WINDOW_MS) {
+    request.toast.show(
+      i18n.t("workspace.git.actions.archiveWarning.closeAlreadySent", { context }),
+    );
+    return;
+  }
   const client = getHostRuntimeStore().getClient(request.serverId);
   if (!client) {
     request.toast.error(i18n.t("sidebar.workspace.toasts.hostDisconnected"));
     return;
   }
-  const workspace = selectWorkspace(
-    useSessionStore.getState(),
-    request.serverId,
-    request.workspaceId,
-  );
+  // Picked again now: the agent may have been archived while the sheet was open.
+  const agentId = findCloseAgentId(request);
+  if (!agentId) {
+    request.toast.error(
+      i18n.t("workspace.git.actions.archiveWarning.noAgentToClose", {
+        count: pullRequests.length,
+        forge: getForgePresentation(pullRequests[0]?.forge ?? "github").brandLabel,
+      }),
+    );
+    return;
+  }
   const message = buildCloseAndArchiveMessage({
     pullRequests,
-    workspaceId: workspace?.id ?? request.workspaceId,
+    workspaceId: request.workspaceId,
     force,
   });
+  lastCloseSentAt.set(sendKey, Date.now());
   try {
-    await client.sendAgentMessage(agentId, message);
-    request.toast.show(
-      i18n.t("workspace.git.actions.archiveWarning.closeSent", {
-        count: pullRequests.length,
-        context: changeRequestContext(pullRequests[0]?.forge ?? "github"),
-      }),
-      { variant: "success" },
-    );
+    // Queued: a running turn finishes first instead of being interrupted.
+    await client.sendAgentMessage(agentId, message, { activeTurnBehavior: "queue" });
   } catch (error) {
+    lastCloseSentAt.delete(sendKey);
     reportArchiveError(request, error);
+    return;
   }
+  presentArchiveCloseSent(request.toast, {
+    message: i18n.t("workspace.git.actions.archiveWarning.closeSent", {
+      count: pullRequests.length,
+      context,
+    }),
+    actionLabel: i18n.t("panels.overview.openAgent"),
+    onAction: () =>
+      navigateToWorkspace({
+        serverId: request.serverId,
+        workspaceId: request.workspaceId,
+        target: { kind: "agent", agentId },
+      }),
+  });
 }
 
 /** Lists the host's warnings, plus an open PR. Confirming archives anyway, with `force`. */

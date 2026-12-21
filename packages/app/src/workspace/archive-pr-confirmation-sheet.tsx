@@ -3,7 +3,9 @@ import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { pullRequestTone, type PullRequestTone } from "@/panels/overview/model";
 import { useTranslation } from "react-i18next";
+import { ActionToast } from "@/components/action-toast";
 import { AdaptiveModalSheet, type SheetHeader } from "@/components/adaptive-modal-sheet";
+import type { ToastApi } from "@/components/toast-host";
 import { Button } from "@/components/ui/button";
 import { CheckboxRow } from "@/components/ui/checkbox";
 import { openExternalUrl } from "@/utils/open-external-url";
@@ -125,6 +127,56 @@ export function ArchivePrConfirmationSheet() {
         </Button>
       </View>
     </AdaptiveModalSheet>
+  );
+}
+
+/**
+ * "Your agent is closing the PR, then archiving this workspace", with a button to the agent, as
+ * Create PR's toast leads to the agent it asked.
+ */
+export function presentArchiveCloseSent(
+  toast: ToastApi,
+  input: { message: string; actionLabel: string; onAction: () => void },
+): void {
+  const handle = dismissHandle();
+  handle.dismiss = toast.show(<CloseSentToast {...input} handle={handle} />, {
+    variant: "success",
+    layout: "action",
+    testID: "archive-pr-close-sent",
+  });
+}
+
+/** Filled in once the toast is up, so its button can close it. */
+interface DismissHandle {
+  dismiss: () => void;
+}
+
+function dismissHandle(): DismissHandle {
+  return { dismiss: () => {} };
+}
+
+function CloseSentToast({
+  message,
+  actionLabel,
+  onAction,
+  handle,
+}: {
+  message: string;
+  actionLabel: string;
+  onAction: () => void;
+  handle: DismissHandle;
+}) {
+  const press = useCallback(() => {
+    handle.dismiss();
+    onAction();
+  }, [handle, onAction]);
+  return (
+    <ActionToast
+      message={message}
+      actionLabel={actionLabel}
+      onAction={press}
+      actionTestID="archive-pr-close-sent-open-agent"
+    />
   );
 }
 
