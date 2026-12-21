@@ -1,5 +1,4 @@
-import { useCallback, useMemo } from "react";
-import { selectPrHintFromStatus } from "@/git/pr-hint";
+import { useCallback } from "react";
 import type { ActiveWorkspaceSelection } from "@/stores/last-workspace-selection";
 import { getFocusedWorkspaceSelection } from "@/navigation/workspace-route-navigation";
 import { useSessionStore } from "@/stores/session-store";
@@ -48,15 +47,7 @@ export function useWorkspaceArchiveAction(
     name: descriptor.name,
     archivingAt: descriptor.archivingAt,
     diffStat: descriptor.diffStat,
-    pullRequestStatus: descriptor.githubRuntime?.pullRequest,
-    forge: descriptor.forge,
   }));
-  const pullRequestStatus = fields?.pullRequestStatus;
-  const forge = fields?.forge;
-  const pullRequest = useMemo(
-    () => selectPrHintFromStatus(pullRequestStatus, forge),
-    [forge, pullRequestStatus],
-  );
 
   // The archive starts after the host answers and you confirm, by which time the caller that began
   // it may be gone (a resize swaps it, and on native switching workspaces unmounts it), and you may
@@ -77,7 +68,6 @@ export function useWorkspaceArchiveAction(
           workspaceDirectory: fields.workspaceDirectory,
           name: fields.name,
           diffStat: fields.diffStat,
-          pullRequest,
           onArchiveStarted: redirectAfterArchive,
         }
       : null,

@@ -478,6 +478,46 @@ describe("archiveFacts", () => {
     ).toBe('prMergedTitle{"number":318}');
   });
 
+  it("opens with the open PR and its state (SPEC-015 A1)", () => {
+    const open = { isMerged: false, number: 318, state: "OPEN" };
+    // A1-s1: checks failing.
+    expect(archiveFacts({ ...clean, pullRequest: { ...open, checksStatus: "failure" } }, t)).toBe(
+      'prOpenTitle{"number":318} · checksFailing',
+    );
+    // A1-s2: green and approved.
+    expect(
+      archiveFacts(
+        {
+          ...clean,
+          pullRequest: { ...open, checksStatus: "success", reviewDecision: "approved" },
+        },
+        t,
+      ),
+    ).toBe('prOpenTitle{"number":318} · checksPassed · approved');
+    // A1-s7: a draft names its state instead of "open".
+    expect(archiveFacts({ ...clean, pullRequest: { ...open, isDraft: true } }, t)).toBe(
+      'prDraftTitle{"number":318}',
+    );
+    // A1-s8: changes requested, and the uncommitted files archive deletes.
+    expect(
+      archiveFacts(
+        {
+          ...clean,
+          isDirty: true,
+          pullRequest: { ...open, reviewDecision: "changes_requested" },
+        },
+        t,
+      ),
+    ).toBe('prOpenTitle{"number":318} · changesRequested · archiveDeletesUncommitted');
+  });
+
+  it("names no PR that is closed, or whose state it doesn't know", () => {
+    expect(
+      archiveFacts({ ...clean, pullRequest: { isMerged: false, number: 318, state: "closed" } }, t),
+    ).toBe("");
+    expect(archiveFacts({ ...clean, pullRequest: { isMerged: false, number: 318 } }, t)).toBe("");
+  });
+
   it("leaves out commits it can't place on a branch", () => {
     // Detached HEAD: only the branch facts' count remains.
     expect(archiveFacts({ ...clean, ahead: 2, branch: null }, t)).toBe("↑2");
