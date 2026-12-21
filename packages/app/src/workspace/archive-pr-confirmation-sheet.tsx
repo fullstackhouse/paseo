@@ -9,6 +9,8 @@ import { openExternalUrl } from "@/utils/open-external-url";
 import {
   archiveConfirmLabel,
   archivePullRequestFacts,
+  archivePullRequestRef,
+  changeRequestContext,
   archivePullRequestsHint,
   type ArchiveOpenPullRequest,
 } from "@/workspace/archive-open-pr";
@@ -68,6 +70,8 @@ export function ArchivePrConfirmationSheet() {
 
   if (!request) return null;
 
+  const forge = request.pullRequests[0]?.forge ?? "github";
+  const context = changeRequestContext(forge);
   const tickedCount = request.canClose
     ? request.pullRequests.filter((pr) => ticked.has(pr.number)).length
     : 0;
@@ -76,7 +80,7 @@ export function ArchivePrConfirmationSheet() {
       canClose: request.canClose,
       tickedCount,
       prCount: request.pullRequests.length,
-      forge: request.pullRequests[0]?.forge ?? "github",
+      forge,
     },
     t,
   );
@@ -90,7 +94,7 @@ export function ArchivePrConfirmationSheet() {
       ))}
       <View style={styles.list}>
         <Text style={styles.listTitle}>
-          {t("workspace.git.actions.archiveWarning.openPullRequests")}
+          {t("workspace.git.actions.archiveWarning.openPullRequests", { context })}
         </Text>
         {request.pullRequests.map((pr) => (
           <PullRequestRow
@@ -120,7 +124,7 @@ export function ArchivePrConfirmationSheet() {
           onPress={confirm}
           testID="archive-pr-confirmation-confirm"
         >
-          {archiveConfirmLabel(tickedCount, t)}
+          {archiveConfirmLabel(tickedCount, forge, t)}
         </Button>
       </View>
     </AdaptiveModalSheet>
@@ -145,6 +149,8 @@ function PullRequestRow({
     void openExternalUrl(pr.url);
   }, [pr.url]);
   const facts = archivePullRequestFacts(pr, t);
+  const ref = archivePullRequestRef(pr);
+  const context = changeRequestContext(pr.forge);
   return (
     <View style={styles.row}>
       <CheckboxRow
@@ -153,13 +159,14 @@ function PullRequestRow({
         disabled={disabled}
         accessibilityLabel={t("workspace.git.actions.archiveWarning.closePullRequest", {
           number: pr.number,
+          context,
         })}
         style={styles.checkRow}
         testID={`archive-pr-confirmation-pr-${pr.number}`}
       >
         <View style={styles.rowText}>
           <Text style={disabled ? styles.rowTitleDisabled : styles.rowTitle} numberOfLines={1}>
-            {pr.title ? `#${pr.number} ${pr.title}` : `#${pr.number}`}
+            {pr.title ? `${ref} ${pr.title}` : ref}
           </Text>
           {facts ? (
             <Text style={styles.rowFacts} numberOfLines={1}>

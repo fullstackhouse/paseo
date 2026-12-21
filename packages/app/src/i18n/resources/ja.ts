@@ -1227,23 +1227,35 @@ export const ja: TranslationResources = {
           openPullRequest: "オープン中のプルリクエスト#{{number}}",
           openPullRequest_mr: "オープン中のマージリクエスト !{{number}}",
           openPullRequests: "オープン中のプルリクエスト",
+          openPullRequests_mr: "オープン中のマージリクエスト",
           openPr: "開く",
+          openPrLabel: "PR #{{number}} をブラウザで開く",
+          openPrLabel_mr: "MR !{{number}} をブラウザで開く",
           closePullRequest: "PR #{{number}} を閉じる",
+          closePullRequest_mr: "MR !{{number}} を閉じる",
           tickToClose: "PR にチェックを入れると、エージェントが先にクローズします。",
-          agentCloses_one:
-            "エージェントが PR をクローズしてから、このワークスペースをアーカイブします。",
+          tickToClose_mr: "MR にチェックを入れると、エージェントが先にクローズします。",
+          agentCloses_one: "エージェントがクローズしてから、このワークスペースをアーカイブします。",
           agentCloses_other:
-            "エージェントが PR をクローズしてから、このワークスペースをアーカイブします。",
+            "エージェントがすべてクローズしてから、このワークスペースをアーカイブします。",
           noAgentToClose_one:
-            "このワークスペースには PR をクローズするエージェントがいません。開いて {{forge}} でクローズしてください。",
+            "このワークスペースにはクローズするエージェントがいません。開いて {{forge}} でクローズしてください。",
           noAgentToClose_other:
-            "このワークスペースには PR をクローズするエージェントがいません。開いて {{forge}} でクローズしてください。",
+            "このワークスペースにはクローズするエージェントがいません。開いて {{forge}} で個別にクローズしてください。",
           closeThenArchive_one: "PR {{count}} 件をクローズしてアーカイブ",
           closeThenArchive_other: "PR {{count}} 件をクローズしてアーカイブ",
+          closeThenArchive_mr_one: "MR {{count}} 件をクローズしてアーカイブ",
+          closeThenArchive_mr_other: "MR {{count}} 件をクローズしてアーカイブ",
           closeSent_one:
             "エージェントが PR をクローズしてから、このワークスペースをアーカイブします",
           closeSent_other:
             "エージェントが PR {{count}} 件をクローズしてから、このワークスペースをアーカイブします",
+          closeSent_mr_one:
+            "エージェントが MR をクローズしてから、このワークスペースをアーカイブします",
+          closeSent_mr_other:
+            "エージェントが MR {{count}} 件をクローズしてから、このワークスペースをアーカイブします",
+          closeAlreadySent: "エージェントはすでに PR をクローズしています",
+          closeAlreadySent_mr: "エージェントはすでに MR をクローズしています",
         },
       },
       sync: {

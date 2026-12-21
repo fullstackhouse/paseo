@@ -1237,9 +1237,14 @@ export const ptBR: TranslationResources = {
           openPullRequest: "Pull request aberto #{{number}}",
           openPullRequest_mr: "Merge request aberto !{{number}}",
           openPullRequests: "Pull requests abertos",
+          openPullRequests_mr: "Merge requests abertos",
           openPr: "Abrir",
+          openPrLabel: "Abrir o PR #{{number}} no navegador",
+          openPrLabel_mr: "Abrir o MR !{{number}} no navegador",
           closePullRequest: "Fechar o PR #{{number}}",
+          closePullRequest_mr: "Fechar o MR !{{number}}",
           tickToClose: "Marque um PR para que seu agente o feche antes.",
+          tickToClose_mr: "Marque um MR para que seu agente o feche antes.",
           agentCloses_one: "Seu agente o fecha e depois arquiva este workspace.",
           agentCloses_other: "Seu agente os fecha e depois arquiva este workspace.",
           noAgentToClose_one:
@@ -1248,9 +1253,16 @@ export const ptBR: TranslationResources = {
             "Nenhum agente neste workspace para fechá-los. Abra-os para fechá-los no {{forge}}.",
           closeThenArchive_one: "Fechar {{count}} PR e arquivar",
           closeThenArchive_other: "Fechar {{count}} PRs e arquivar",
+          closeThenArchive_mr_one: "Fechar {{count}} MR e arquivar",
+          closeThenArchive_mr_other: "Fechar {{count}} MRs e arquivar",
           closeSent_one: "Seu agente está fechando o PR e depois vai arquivar este workspace",
           closeSent_other:
             "Seu agente está fechando {{count}} PRs e depois vai arquivar este workspace",
+          closeSent_mr_one: "Seu agente está fechando o MR e depois vai arquivar este workspace",
+          closeSent_mr_other:
+            "Seu agente está fechando {{count}} MRs e depois vai arquivar este workspace",
+          closeAlreadySent: "Seu agente já está fechando o PR",
+          closeAlreadySent_mr: "Seu agente já está fechando o MR",
         },
       },
       sync: {

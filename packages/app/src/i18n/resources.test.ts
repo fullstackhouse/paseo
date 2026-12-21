@@ -232,7 +232,7 @@ describe("translation resources", () => {
     }
   });
 
-  it("resolves all Arabic and Russian plural forms for project removal count labels", async () => {
+  it("resolves all Arabic and Russian plural forms for project removal and archive count labels", async () => {
     const i18n = createInstance();
     await i18n.init({
       compatibilityJSON: "v4",
@@ -249,6 +249,12 @@ describe("translation resources", () => {
       "sidebar.project.confirmations.agentCount",
       "sidebar.project.confirmations.runningAgentCount",
     ] as const;
+    const archiveKeys = [
+      "workspace.git.actions.archiveWarning.agentCloses",
+      "workspace.git.actions.archiveWarning.noAgentToClose",
+      "workspace.git.actions.archiveWarning.closeThenArchive",
+      "workspace.git.actions.archiveWarning.closeSent",
+    ] as const;
 
     const arabic = i18n.getFixedT("ar");
     const russian = i18n.getFixedT("ru");
@@ -258,6 +264,19 @@ describe("translation resources", () => {
         expect(arabic(key, { count }), `ar ${key} ${count}`).toMatch(/[\u0600-\u06FF]/);
         expect(russian(key, { count }), `ru ${key} ${count}`).not.toBe(english(key, { count }));
         expect(russian(key, { count }), `ru ${key} ${count}`).toMatch(/[\u0400-\u04FF]/);
+      }
+    }
+    // SPEC-015's archive confirmation, in both change-request vocabularies.
+    for (const key of archiveKeys) {
+      for (const context of [undefined, "mr"]) {
+        for (let count = 0; count <= 120; count++) {
+          const options = { count, context, forge: "GitHub" };
+          const label = `${key} ${context ?? ""} ${count}`;
+          expect(arabic(key, options), `ar ${label}`).not.toBe(english(key, options));
+          expect(arabic(key, options), `ar ${label}`).toMatch(/[\u0600-\u06FF]/);
+          expect(russian(key, options), `ru ${label}`).not.toBe(english(key, options));
+          expect(russian(key, options), `ru ${label}`).toMatch(/[\u0400-\u04FF]/);
+        }
       }
     }
   });

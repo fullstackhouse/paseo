@@ -1224,9 +1224,14 @@ export const en = {
           openPullRequest: "Open pull request #{{number}}",
           openPullRequest_mr: "Open merge request !{{number}}",
           openPullRequests: "Open pull requests",
+          openPullRequests_mr: "Open merge requests",
           openPr: "Open",
+          openPrLabel: "Open PR #{{number}} in the browser",
+          openPrLabel_mr: "Open MR !{{number}} in the browser",
           closePullRequest: "Close PR #{{number}}",
+          closePullRequest_mr: "Close MR !{{number}}",
           tickToClose: "Tick a PR to have your agent close it first.",
+          tickToClose_mr: "Tick an MR to have your agent close it first.",
           agentCloses_one: "Your agent closes it, then archives this workspace.",
           agentCloses_other: "Your agent closes them, then archives this workspace.",
           noAgentToClose_one:
@@ -1235,8 +1240,14 @@ export const en = {
             "No agent in this workspace to close them. Open them to close on {{forge}}.",
           closeThenArchive_one: "Close {{count}} PR, then archive",
           closeThenArchive_other: "Close {{count}} PRs, then archive",
+          closeThenArchive_mr_one: "Close {{count}} MR, then archive",
+          closeThenArchive_mr_other: "Close {{count}} MRs, then archive",
           closeSent_one: "Your agent is closing the PR, then archiving this workspace",
           closeSent_other: "Your agent is closing {{count}} PRs, then archiving this workspace",
+          closeSent_mr_one: "Your agent is closing the MR, then archiving this workspace",
+          closeSent_mr_other: "Your agent is closing {{count}} MRs, then archiving this workspace",
+          closeAlreadySent: "Your agent is already closing the PR",
+          closeAlreadySent_mr: "Your agent is already closing the MR",
         },
       },
       sync: {
@@ -4615,6 +4626,13 @@ type ComposerQueuePluralKey = `attachmentCount_${PluralCategory}`;
 type ComposerAttachmentsPluralKey = `kindImage_${PluralCategory}`;
 type ProjectConfirmationPluralKey =
   `${"workspaceCount" | "agentCount" | "runningAgentCount"}_${PluralCategory}`;
+type ArchiveWarningPluralKey = `${
+  | "agentCloses"
+  | "noAgentToClose"
+  | "closeThenArchive"
+  | "closeThenArchive_mr"
+  | "closeSent"
+  | "closeSent_mr"}_${PluralCategory}`;
 
 // i18next plural categories differ by locale, so locale catalogs may add the
 // explicit v4 suffixes they need while retaining the canonical fallback keys.
@@ -4630,6 +4648,14 @@ export type TranslationResources = TranslationResourcesBase & {
       Partial<Record<DurationPluralKey, string>>;
     timing: TranslationResourcesBase["providerUsage"]["timing"] &
       Partial<Record<AgoPluralKey, string>>;
+  };
+  workspace: TranslationResourcesBase["workspace"] & {
+    git: TranslationResourcesBase["workspace"]["git"] & {
+      actions: TranslationResourcesBase["workspace"]["git"]["actions"] & {
+        archiveWarning: TranslationResourcesBase["workspace"]["git"]["actions"]["archiveWarning"] &
+          Partial<Record<ArchiveWarningPluralKey, string>>;
+      };
+    };
   };
   sidebar: TranslationResourcesBase["sidebar"] &
     Partial<Record<HeartbeatCountPluralKey, string>> & {

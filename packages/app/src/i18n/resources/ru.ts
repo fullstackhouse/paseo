@@ -1234,20 +1234,50 @@ export const ru: TranslationResources = {
           openPullRequest: "Открытый PR #{{number}}",
           openPullRequest_mr: "Открытый MR !{{number}}",
           openPullRequests: "Открытые PR",
+          openPullRequests_mr: "Открытые MR",
           openPr: "Открыть",
+          openPrLabel: "Открыть PR #{{number}} в браузере",
+          openPrLabel_mr: "Открыть MR !{{number}} в браузере",
           closePullRequest: "Закрыть PR #{{number}}",
+          closePullRequest_mr: "Закрыть MR !{{number}}",
           tickToClose: "Отметьте PR, чтобы агент сначала закрыл его.",
+          tickToClose_mr: "Отметьте MR, чтобы агент сначала закрыл его.",
           agentCloses_one: "Агент закроет его, а затем заархивирует это рабочее пространство.",
+          agentCloses_few: "Агент закроет их, а затем заархивирует это рабочее пространство.",
+          agentCloses_many: "Агент закроет их, а затем заархивирует это рабочее пространство.",
           agentCloses_other: "Агент закроет их, а затем заархивирует это рабочее пространство.",
           noAgentToClose_one:
-            "В этом рабочем пространстве нет агента, чтобы закрыть его. Откройте PR и закройте его в {{forge}}.",
+            "В этом рабочем пространстве нет агента, чтобы закрыть его. Откройте его и закройте в {{forge}}.",
+          noAgentToClose_few:
+            "В этом рабочем пространстве нет агента, чтобы закрыть их. Откройте их и закройте в {{forge}}.",
+          noAgentToClose_many:
+            "В этом рабочем пространстве нет агента, чтобы закрыть их. Откройте их и закройте в {{forge}}.",
           noAgentToClose_other:
             "В этом рабочем пространстве нет агента, чтобы закрыть их. Откройте их и закройте в {{forge}}.",
           closeThenArchive_one: "Закрыть {{count}} PR и архивировать",
+          closeThenArchive_few: "Закрыть {{count}} PR и архивировать",
+          closeThenArchive_many: "Закрыть {{count}} PR и архивировать",
           closeThenArchive_other: "Закрыть {{count}} PR и архивировать",
+          closeThenArchive_mr_one: "Закрыть {{count}} MR и архивировать",
+          closeThenArchive_mr_few: "Закрыть {{count}} MR и архивировать",
+          closeThenArchive_mr_many: "Закрыть {{count}} MR и архивировать",
+          closeThenArchive_mr_other: "Закрыть {{count}} MR и архивировать",
           closeSent_one: "Агент закрывает PR, а затем заархивирует это рабочее пространство",
+          closeSent_few:
+            "Агент закрывает PR ({{count}}), а затем заархивирует это рабочее пространство",
+          closeSent_many:
+            "Агент закрывает PR ({{count}}), а затем заархивирует это рабочее пространство",
           closeSent_other:
             "Агент закрывает PR ({{count}}), а затем заархивирует это рабочее пространство",
+          closeSent_mr_one: "Агент закрывает MR, а затем заархивирует это рабочее пространство",
+          closeSent_mr_few:
+            "Агент закрывает MR ({{count}}), а затем заархивирует это рабочее пространство",
+          closeSent_mr_many:
+            "Агент закрывает MR ({{count}}), а затем заархивирует это рабочее пространство",
+          closeSent_mr_other:
+            "Агент закрывает MR ({{count}}), а затем заархивирует это рабочее пространство",
+          closeAlreadySent: "Агент уже закрывает PR",
+          closeAlreadySent_mr: "Агент уже закрывает MR",
         },
       },
       sync: {

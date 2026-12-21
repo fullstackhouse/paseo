@@ -46,10 +46,25 @@ export function archivePullRequestFacts(pr: ArchiveOpenPullRequest, t: Translate
   return [draft, pullRequestFacts({ ...pr, isMerged: false }, t)].filter(Boolean).join(" · ");
 }
 
+/** The forge's change-request vocabulary: `#318` and "PR", or `!7` and "MR" on GitLab. */
+export function changeRequestContext(forge: Forge): "mr" | undefined {
+  return getForgePresentation(forge).changeRequestContext;
+}
+
+/** `#318` on GitHub, `!7` on GitLab. */
+export function archivePullRequestRef(
+  pr: Pick<ArchiveOpenPullRequest, "number" | "forge">,
+): string {
+  return `${getForgePresentation(pr.forge).numberPrefix}${pr.number}`;
+}
+
 /** "Archive" with nothing ticked; "Close 2 PRs, then archive" with PRs ticked. */
-export function archiveConfirmLabel(tickedCount: number, t: Translate): string {
+export function archiveConfirmLabel(tickedCount: number, forge: Forge, t: Translate): string {
   if (tickedCount === 0) return t("workspace.git.actions.archiveWarning.confirm");
-  return t("workspace.git.actions.archiveWarning.closeThenArchive", { count: tickedCount });
+  return t("workspace.git.actions.archiveWarning.closeThenArchive", {
+    count: tickedCount,
+    context: changeRequestContext(forge),
+  });
 }
 
 /** The line under the PR list: what the confirm button does, or why nothing can be ticked. */
@@ -63,7 +78,11 @@ export function archivePullRequestsHint(
       forge: getForgePresentation(input.forge).brandLabel,
     });
   }
-  if (input.tickedCount === 0) return t("workspace.git.actions.archiveWarning.tickToClose");
+  if (input.tickedCount === 0) {
+    return t("workspace.git.actions.archiveWarning.tickToClose", {
+      context: changeRequestContext(input.forge),
+    });
+  }
   return t("workspace.git.actions.archiveWarning.agentCloses", { count: input.tickedCount });
 }
 
@@ -78,11 +97,12 @@ export function buildCloseAndArchiveMessage(input: {
   workspaceId: string;
   force: boolean;
 }): string {
-  const closes = input.pullRequests.map((pr) =>
-    pr.forge === "github"
-      ? `Close PR #${pr.number} (${pr.url}) with \`gh pr close ${pr.url}\`.`
-      : `Close PR #${pr.number} (${pr.url}).`,
-  );
+  const closes = input.pullRequests.map((pr) => {
+    const name = `${getForgePresentation(pr.forge).changeRequestAbbrev} ${archivePullRequestRef(pr)}`;
+    return pr.forge === "github"
+      ? `Close ${name} (${pr.url}) with \`gh pr close ${pr.url}\`.`
+      : `Close ${name} (${pr.url}).`;
+  });
   const archive = input.force
     ? `Then archive this workspace with the \`archive_workspace\` tool, workspaceId \`${input.workspaceId}\`, force: true — the owner confirmed the archive and its warnings.`
     : `Then archive this workspace with the \`archive_workspace\` tool, workspaceId \`${input.workspaceId}\`, without force. If the archive is blocked, report its warnings in your status and don't archive.`;

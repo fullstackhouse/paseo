@@ -21,6 +21,7 @@ import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
 import { getCurrentWorkspaceArchiveImpact } from "@/workspace/archive-impact";
 import {
   buildCloseAndArchiveMessage,
+  changeRequestContext,
   latestDoneCardAgentId,
   pickCloseAgentId,
   readArchiveOpenPullRequest,
@@ -163,7 +164,10 @@ async function askAgentToCloseAndArchive(
   try {
     await client.sendAgentMessage(agentId, message);
     request.toast.show(
-      i18n.t("workspace.git.actions.archiveWarning.closeSent", { count: pullRequests.length }),
+      i18n.t("workspace.git.actions.archiveWarning.closeSent", {
+        count: pullRequests.length,
+        context: changeRequestContext(pullRequests[0]?.forge ?? "github"),
+      }),
       { variant: "success" },
     );
   } catch (error) {
