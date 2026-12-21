@@ -116,7 +116,7 @@ describe("getClaudeModels", () => {
     const models = getClaudeModels();
     const defaults = models.filter((m) => m.isDefault);
     expect(defaults).toHaveLength(1);
-    expect(defaults[0].id).toBe("claude-opus-5-5");
+    expect(defaults[0].id).toBe("claude-opus-5-6");
   });
 
   it("defines context window sizes in the catalog", () => {
@@ -177,7 +177,6 @@ describe("getClaudeModels", () => {
       .map((model) => model.id);
     expect(current).toEqual([
       "claude-opus-5-6",
-      "claude-opus-5-5",
       "claude-mythos-5-2",
       "claude-fable-5-2",
       "claude-sonnet-5-6",
@@ -185,7 +184,7 @@ describe("getClaudeModels", () => {
     ]);
     expect(
       getClaudeModels().filter((model) => model.isSelectable !== false && model.legacy === true),
-    ).toHaveLength(16);
+    ).toHaveLength(17);
   });
 
   it("never marks the default model legacy on an older Claude Code", () => {
@@ -195,15 +194,16 @@ describe("getClaudeModels", () => {
     expect(getClaudeModels("2.1.218").find((model) => model.isDefault)?.legacy).toBeUndefined();
   });
 
-  it("gates Opus 5.6 and Sonnet 5.6 on Claude Code 2.1.354 without changing the default", () => {
-    const before = getClaudeModels("2.1.353").map((model) => model.id);
-    expect(before).not.toContain("claude-opus-5-6");
-    expect(before).not.toContain("claude-sonnet-5-6");
+  it("gates Opus 5.6 and Sonnet 5.6 on Claude Code 2.1.354 and defaults to Opus 5.6 from there", () => {
+    const before = getClaudeModels("2.1.353");
+    expect(before.map((model) => model.id)).not.toContain("claude-opus-5-6");
+    expect(before.map((model) => model.id)).not.toContain("claude-sonnet-5-6");
+    expect(before.find((model) => model.isDefault)?.id).toBe("claude-opus-5-5");
     const after = getClaudeModels("2.1.354");
     expect(after.map((model) => model.id)).toEqual(
       expect.arrayContaining(["claude-opus-5-6", "claude-sonnet-5-6"]),
     );
-    expect(after.find((model) => model.isDefault)?.id).toBe("claude-opus-5-5");
+    expect(after.find((model) => model.isDefault)?.id).toBe("claude-opus-5-6");
   });
 
   it("gates Haiku 5.5 on Claude Code 2.1.293 without changing the default", () => {
@@ -1058,7 +1058,7 @@ describe("Claude Mythos 5.1 catalog", () => {
       fallbackThinkingOptionId: "high",
     });
     expect(claudeManifestModelSupportsFastMode("claude-mythos-5-1")).toBe(false);
-    expect(getClaudeModels().find((model) => model.isDefault)?.id).toBe("claude-opus-5-5");
+    expect(getClaudeModels().find((model) => model.isDefault)?.id).toBe("claude-opus-5-6");
   });
 
   it.each([
