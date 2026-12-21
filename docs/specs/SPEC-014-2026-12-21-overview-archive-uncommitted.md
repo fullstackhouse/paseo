@@ -45,6 +45,10 @@ Unchanged. Overview is the first tab of the Explorer sidebar; Your move sits und
 2. **Archive is the filled button** (Q2 → a, A2); Review changes sits beside it, only when there
    are uncommitted changes.
 
+3. **Archive stays offered over an open PR** (A4): a Merge PR step is a leftover step like the
+   others, and archive keeps the branch and the PR. Whether archiving should suggest delivering or
+   closing the PR is a separate question, outside this spec.
+
 ## Open questions
 
 ## A — Overview, Your move
