@@ -1246,6 +1246,34 @@ export const es: TranslationResources = {
           pluginWarning: "{{plugin}}: {{warning}}",
           openPullRequest: "Solicitud de extracción abierta n.°{{number}}",
           openPullRequest_mr: "Solicitud de fusión abierta !{{number}}",
+          openPullRequests: "Solicitudes de extracción abiertas",
+          openPullRequests_mr: "Solicitudes de fusión abiertas",
+          openPr: "Abrir",
+          openPrLabel: "Abrir la PR #{{number}} en el navegador",
+          openPrLabel_mr: "Abrir la MR !{{number}} en el navegador",
+          closePullRequest: "Cerrar la PR #{{number}}",
+          closePullRequest_mr: "Cerrar la MR !{{number}}",
+          tickToClose: "Marca una PR para que tu agente la cierre antes.",
+          tickToClose_mr: "Marca una MR para que tu agente la cierre antes.",
+          agentCloses_one: "Tu agente la cierra y luego archiva este espacio de trabajo.",
+          agentCloses_other: "Tu agente las cierra y luego archiva este espacio de trabajo.",
+          noAgentToClose_one:
+            "No hay ningún agente en este espacio de trabajo para cerrarla. Ábrela para cerrarla en {{forge}}.",
+          noAgentToClose_other:
+            "No hay ningún agente en este espacio de trabajo para cerrarlas. Ábrelas para cerrarlas en {{forge}}.",
+          closeThenArchive_one: "Cerrar {{count}} PR y archivar",
+          closeThenArchive_other: "Cerrar {{count}} PR y archivar",
+          closeThenArchive_mr_one: "Cerrar {{count}} MR y archivar",
+          closeThenArchive_mr_other: "Cerrar {{count}} MR y archivar",
+          closeSent_one: "Tu agente está cerrando la PR y luego archivará este espacio de trabajo",
+          closeSent_other:
+            "Tu agente está cerrando {{count}} PR y luego archivará este espacio de trabajo",
+          closeSent_mr_one:
+            "Tu agente está cerrando la MR y luego archivará este espacio de trabajo",
+          closeSent_mr_other:
+            "Tu agente está cerrando {{count}} MR y luego archivará este espacio de trabajo",
+          closeAlreadySent: "Tu agente ya está cerrando la PR",
+          closeAlreadySent_mr: "Tu agente ya está cerrando la MR",
         },
       },
       sync: {
@@ -2909,6 +2937,8 @@ export const es: TranslationResources = {
       permissionTitle: "Solicitud de permiso",
       open: "Abrir",
       prMergedTitle: "PR #{{number}} fusionada",
+      prOpenTitle: "PR #{{number}} abierta",
+      prDraftTitle: "PR #{{number}} en borrador",
       outdated: "Respondiste {{time}}; el agente no lo ha actualizado desde entonces.",
       readyToArchive: "Listo para archivar",
       archiveDeletesUncommitted: "Los cambios sin confirmar se eliminan al archivar",

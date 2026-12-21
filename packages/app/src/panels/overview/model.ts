@@ -387,6 +387,9 @@ export function countLabel(t: Translate, key: string, count: number): string {
 export interface PullRequestFacts {
   isMerged: boolean;
   number?: number | null;
+  /** The forge's state word ("open", "closed", "merged"); absent when unknown. */
+  state?: string;
+  isDraft?: boolean;
   checksStatus?: "none" | "pending" | "success" | "failure";
   reviewDecision?: "approved" | "changes_requested" | "pending" | null;
 }
@@ -435,16 +438,18 @@ export interface ArchiveFactsInput extends BranchFactsInput {
 }
 
 /**
- * The Archive row's line (SPEC-014): the merged PR, then what archiving leaves behind. Uncommitted
- * changes are deleted only in a Paseo worktree, and Archive's own check lists them first. Unpushed
- * commits stay on the branch, which archive keeps. Without a tracked upstream (never pushed, or the
- * remote branch was deleted) `ahead` is null, so they are counted against the base, unless the PR
- * merged, when those commits are in the base already. Nothing left: the branch facts, as before.
+ * The Archive row's line (SPEC-014): the merged or open PR (SPEC-015), then what archiving leaves
+ * behind. Uncommitted changes are deleted only in a Paseo worktree, and Archive's own check lists
+ * them first. Unpushed commits stay on the branch, which archive keeps. Without a tracked upstream
+ * (never pushed, or the remote branch was deleted) `ahead` is null, so they are counted against the
+ * base, unless the PR merged, when those commits are in the base already. Nothing left: the branch
+ * facts, as before, unless a PR is open, which the line names alone.
  */
 export function archiveFacts(facts: ArchiveFactsInput, t: Translate): string {
   const pr = facts.pullRequest;
   const merged =
     pr?.isMerged && pr.number ? t("panels.overview.prMergedTitle", { number: pr.number }) : "";
+  const open = pr ? openPullRequestLine(pr, t) : "";
   const leftovers: string[] = [];
   if (facts.isDirty) {
     leftovers.push(
@@ -461,8 +466,26 @@ export function archiveFacts(facts: ArchiveFactsInput, t: Translate): string {
       t("panels.overview.archiveKeepsCommits", { count: unpushed, branch: facts.branch }),
     );
   }
+  if (open) return [open, ...leftovers].join(" · ");
   if (leftovers.length === 0) return merged || branchFacts(facts, t);
   return [merged, ...leftovers].filter(Boolean).join(" · ");
+}
+
+/** Open and not merged. Forges spell the state in either case ("open", "OPEN"). */
+export function isPullRequestOpen(pr: Pick<PullRequestFacts, "isMerged" | "state">): boolean {
+  return !pr.isMerged && pr.state?.toLowerCase() === "open";
+}
+
+/**
+ * An open PR leads the Archive row's line (SPEC-015 A1): archive keeps it open with nobody
+ * watching it. "PR #318 open · Checks failing", or "PR #318 draft". Empty unless the PR is open.
+ */
+function openPullRequestLine(pr: PullRequestFacts, t: Translate): string {
+  if (!pr.number || !isPullRequestOpen(pr)) return "";
+  const head = t(pr.isDraft ? "panels.overview.prDraftTitle" : "panels.overview.prOpenTitle", {
+    number: pr.number,
+  });
+  return [head, pullRequestFacts(pr, t)].filter(Boolean).join(" · ");
 }
 
 /** Same words as the panel's row tones. */
@@ -537,7 +560,6 @@ export interface HostPullRequest extends PullRequestFacts {
   url: string;
   title: string;
   state: string;
-  isDraft?: boolean;
 }
 
 const PLUGIN_TONES: Record<NonNullable<PluginWorkspacePullRequest["tone"]>, PullRequestTone> = {
@@ -547,7 +569,8 @@ const PLUGIN_TONES: Record<NonNullable<PluginWorkspacePullRequest["tone"]>, Pull
   muted: "muted",
 };
 
-function hostTone(pr: HostPullRequest): PullRequestTone {
+/** A PR's tone from its state: red for failing checks or changes requested, green when ready. */
+export function pullRequestTone(pr: PullRequestFacts): PullRequestTone {
   if (pr.isMerged) return "merged";
   if (pr.checksStatus === "failure" || pr.reviewDecision === "changes_requested") return "danger";
   if (pr.checksStatus === "pending") return "run";
@@ -608,7 +631,7 @@ export function derivePullRequests(input: {
     ref: host.number ? `#${host.number}` : "",
     title: host.title,
     facts: hostFacts(host, closed, t),
-    tone: closed ? "muted" : hostTone(host),
+    tone: closed ? "muted" : pullRequestTone(host),
     url: host.url,
     isBranchPr: true,
   };
