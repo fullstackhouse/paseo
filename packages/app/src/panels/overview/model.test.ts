@@ -457,10 +457,13 @@ describe("archiveFacts", () => {
 
   it("says files are deleted only where archive deletes the folder", () => {
     // A regular checkout after a merge, or a worktree Paseo didn't make: archive keeps the folder,
-    // so the line only says the changes exist.
-    expect(archiveFacts({ ...clean, isDirty: true, isPaseoOwnedWorktree: false }, t)).toBe(
-      "uncommitted",
+    // so the line only says the changes exist, merged PR or other leftovers alongside.
+    const kept = { ...clean, isDirty: true, isPaseoOwnedWorktree: false };
+    expect(archiveFacts(kept, t)).toBe("uncommitted");
+    expect(archiveFacts({ ...kept, pullRequest: { isMerged: true, number: 318 } }, t)).toBe(
+      'prMergedTitle{"number":318} · uncommitted',
     );
+    expect(archiveFacts({ ...kept, ahead: 2 }, t)).toBe(`uncommitted · ${KEPT}`);
   });
 
   it("counts commits against the base when the branch has no tracked upstream", () => {

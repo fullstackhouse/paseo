@@ -446,8 +446,14 @@ export function archiveFacts(facts: ArchiveFactsInput, t: Translate): string {
   const merged =
     pr?.isMerged && pr.number ? t("panels.overview.prMergedTitle", { number: pr.number }) : "";
   const leftovers: string[] = [];
-  if (facts.isDirty && facts.isPaseoOwnedWorktree) {
-    leftovers.push(t("panels.overview.archiveDeletesUncommitted"));
+  if (facts.isDirty) {
+    leftovers.push(
+      t(
+        facts.isPaseoOwnedWorktree
+          ? "panels.overview.archiveDeletesUncommitted"
+          : "panels.overview.uncommitted",
+      ),
+    );
   }
   const unpushed = facts.ahead ?? (pr?.isMerged ? null : facts.aheadOfBase);
   if (unpushed && facts.branch) {
