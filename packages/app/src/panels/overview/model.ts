@@ -569,6 +569,11 @@ const PLUGIN_TONES: Record<NonNullable<PluginWorkspacePullRequest["tone"]>, Pull
   muted: "muted",
 };
 
+/** A plugin PR row's tone, as Overview's Pull requests colours it. */
+export function pluginPullRequestTone(tone: PluginWorkspacePullRequest["tone"]): PullRequestTone {
+  return PLUGIN_TONES[tone ?? "muted"];
+}
+
 /** A PR's tone from its state: red for failing checks or changes requested, green when ready. */
 export function pullRequestTone(pr: PullRequestFacts): PullRequestTone {
   if (pr.isMerged) return "merged";
@@ -592,7 +597,7 @@ function pluginPullRequestRow(
     ref: `${pr.repo ?? ""}#${pr.number}`,
     title: pr.title,
     facts: pr.facts ?? t(`panels.overview.prState.${pr.state}`),
-    tone: pr.state === "merged" ? "merged" : PLUGIN_TONES[pr.tone ?? "muted"],
+    tone: pr.state === "merged" ? "merged" : pluginPullRequestTone(pr.tone),
     url: pr.url,
     isBranchPr: !pr.repo && host?.number === pr.number,
   };

@@ -1,51 +1,97 @@
+import type { PluginWorkspacePullRequest } from "@getpaseo/plugin/client";
 import { pickDeliveryAgentId, type DeliveryAgentCandidate } from "@/git/delivery-agent";
-import { getForgePresentation, type Forge } from "@/git/forge";
-import { selectPrHintFromStatus, type PrHint } from "@/git/pr-hint";
-import { isPullRequestOpen, pullRequestFacts } from "@/panels/overview/model";
+import { getForgePresentation, normalizeForge, type Forge } from "@/git/forge";
+import { selectPrHintFromStatus } from "@/git/pr-hint";
+import {
+  isPullRequestOpen,
+  pluginPullRequestTone,
+  pullRequestFacts,
+  pullRequestTone,
+  type PullRequestTone,
+} from "@/panels/overview/model";
 import type { WorkspaceSummaryItem } from "@/plugins/workspace-summary/store";
 import type { WorkspaceDescriptor } from "@/stores/session-store";
 import { normalizeWorkspaceOpaqueId } from "@/utils/workspace-identity";
 
-// SPEC-015 A4: archive's confirmation lists the workspace's open PR, and the workspace's agent
+// SPEC-015 A4: archive's confirmation lists the workspace's open PRs, and the workspace's agent
 // closes the ticked ones, then archives.
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 type PullRequestStatus = NonNullable<WorkspaceDescriptor["githubRuntime"]>["pullRequest"];
 
-/** An open PR the archive confirmation lists. */
-export interface ArchiveOpenPullRequest extends Pick<
-  PrHint,
-  "number" | "url" | "forge" | "checksStatus" | "reviewDecision"
-> {
+/** An open PR the archive confirmation lists, with its row as Overview's Pull requests shows it. */
+export interface ArchiveOpenPullRequest {
+  /** The PR's URL: unique across repositories, where numbers aren't. */
+  key: string;
+  number: number;
+  url: string;
+  forge: Forge;
+  /** `#319`, `!7` on GitLab, or `paseo-prs#58` for a PR in another repository. */
+  ref: string;
   title: string | null;
-  isDraft: boolean;
+  facts: string;
+  tone: PullRequestTone;
+}
+
+/**
+ * Every open PR Overview lists for the workspace (SPEC-015 A4-s3): a plugin's list (paseo-prs: the
+ * branch's PRs, their stack, linked PRs) in its order, drafts included, and the host's branch PR
+ * first when the list doesn't hold it. The branch PR shows once.
+ */
+export function readArchiveOpenPullRequests(input: {
+  status: PullRequestStatus | null | undefined;
+  forge: string | null | undefined;
+  plugin: readonly PluginWorkspacePullRequest[] | null;
+  t: Translate;
+}): ArchiveOpenPullRequest[] {
+  const forge = normalizeForge(input.forge);
+  const prefix = getForgePresentation(forge).numberPrefix;
+  const host = readHostPullRequest(input.status, forge, input.t);
+  const rows: ArchiveOpenPullRequest[] = [];
+  let hostListed = false;
+  for (const pr of input.plugin ?? []) {
+    if (pr.state !== "open" && pr.state !== "draft") continue;
+    if (host && (pr.url === host.url || (!pr.repo && pr.number === host.number))) {
+      hostListed = true;
+    }
+    rows.push({
+      key: pr.url,
+      number: pr.number,
+      url: pr.url,
+      forge,
+      ref: `${pr.repo ?? ""}${prefix}${pr.number}`,
+      title: pr.title.trim() || null,
+      facts: pr.facts ?? input.t(`panels.overview.prState.${pr.state}`),
+      tone: pluginPullRequestTone(pr.tone),
+    });
+  }
+  if (host && !hostListed) rows.unshift(host);
+  return rows;
 }
 
 /** The workspace's branch PR when it is open, else null. */
-export function readArchiveOpenPullRequest(
+function readHostPullRequest(
   status: PullRequestStatus | null | undefined,
-  forge: string | null | undefined,
+  forge: Forge,
+  t: Translate,
 ): ArchiveOpenPullRequest | null {
   // The open check is Overview's, so the sheet and the Archive row's line agree on "OPEN".
   if (!status || !isPullRequestOpen(status)) return null;
   const hint = selectPrHintFromStatus(status, forge);
   if (!hint) return null;
+  const facts = { ...hint, isMerged: false };
+  const draft = status.isDraft === true ? t("panels.overview.prState.draft") : "";
   return {
+    key: hint.url,
     number: hint.number,
     url: hint.url,
     forge: hint.forge,
-    checksStatus: hint.checksStatus,
-    reviewDecision: hint.reviewDecision,
+    ref: archivePullRequestRef(hint),
     title: status.title.trim() || null,
-    isDraft: status.isDraft === true,
+    facts: [draft, pullRequestFacts(facts, t)].filter(Boolean).join(" · "),
+    tone: pullRequestTone(facts),
   };
-}
-
-/** The row's facts: "Draft · Checks failing", the words Overview's Pull requests uses. */
-export function archivePullRequestFacts(pr: ArchiveOpenPullRequest, t: Translate): string {
-  const draft = pr.isDraft ? t("panels.overview.prState.draft") : "";
-  return [draft, pullRequestFacts({ ...pr, isMerged: false }, t)].filter(Boolean).join(" · ");
 }
 
 /** The forge's change-request vocabulary: `#318` and "PR", or `!7` and "MR" on GitLab. */
@@ -54,9 +100,7 @@ export function changeRequestContext(forge: Forge): "mr" | undefined {
 }
 
 /** `#318` on GitHub, `!7` on GitLab. */
-export function archivePullRequestRef(
-  pr: Pick<ArchiveOpenPullRequest, "number" | "forge">,
-): string {
+export function archivePullRequestRef(pr: { number: number; forge: Forge }): string {
   return `${getForgePresentation(pr.forge).numberPrefix}${pr.number}`;
 }
 
@@ -69,17 +113,25 @@ export function archiveConfirmLabel(tickedCount: number, forge: Forge, t: Transl
   });
 }
 
-/** The line under the PR list: what the confirm button does, or why nothing can be ticked. */
-export function archivePullRequestsHint(
-  input: { canClose: boolean; tickedCount: number; prCount: number; forge: Forge },
+/** Why a workspace's PRs can't be ticked: no agent to close them. */
+export type ArchiveCloseBlock = "noAgent";
+
+/** The line under a workspace's PRs that can't be ticked, saying why and what to do instead. */
+export function archiveCloseBlockLine(
+  input: { block: ArchiveCloseBlock; prCount: number; forge: Forge },
   t: Translate,
 ): string {
-  if (!input.canClose) {
-    return t("workspace.git.actions.archiveWarning.noAgentToClose", {
-      count: input.prCount,
-      forge: getForgePresentation(input.forge).brandLabel,
-    });
-  }
+  return t("workspace.git.actions.archiveWarning.noAgentToClose", {
+    count: input.prCount,
+    forge: getForgePresentation(input.forge).brandLabel,
+  });
+}
+
+/** The line under the PR list: what ticking does, then what confirming does. */
+export function archivePullRequestsHint(
+  input: { tickedCount: number; forge: Forge },
+  t: Translate,
+): string {
   if (input.tickedCount === 0) {
     return t("workspace.git.actions.archiveWarning.tickToClose", {
       context: changeRequestContext(input.forge),
@@ -95,24 +147,24 @@ export function archivePullRequestsHint(
  * URL: by number it resolves against gh's default repo, the upstream in a fork clone.
  */
 export function buildCloseAndArchiveMessage(input: {
-  pullRequests: readonly Pick<ArchiveOpenPullRequest, "number" | "url" | "forge">[];
+  pullRequests: readonly Pick<ArchiveOpenPullRequest, "ref" | "url" | "forge">[];
   workspaceId: string;
   force: boolean;
 }): string {
   const closes = input.pullRequests.map((pr) => {
-    const name = `${getForgePresentation(pr.forge).changeRequestAbbrev} ${archivePullRequestRef(pr)}`;
+    const name = `${getForgePresentation(pr.forge).changeRequestAbbrev} ${pr.ref}`;
     return pr.forge === "github"
       ? `Close ${name} (${pr.url}) with \`gh pr close ${pr.url}\`.`
       : `Close ${name} (${pr.url}).`;
   });
   const archive = input.force
-    ? `Then archive this workspace with the \`archive_workspace\` tool, workspaceId \`${input.workspaceId}\`, force: true — the owner confirmed the archive and its warnings.`
-    : `Then archive this workspace with the \`archive_workspace\` tool, workspaceId \`${input.workspaceId}\`, without force. If the archive is blocked, report its warnings in your status and don't retry with force.`;
+    ? `Once all of them are closed, archive this workspace with the \`archive_workspace\` tool, workspaceId \`${input.workspaceId}\`, force: true — the owner confirmed the archive and its warnings.`
+    : `Once all of them are closed, archive this workspace with the \`archive_workspace\` tool, workspaceId \`${input.workspaceId}\`, without force. If the archive is blocked, report its warnings in your status and don't retry with force.`;
   return [
     ...closes,
-    "Keep the branch and add no comment.",
+    "Keep the branches and add no comments.",
     archive,
-    "If you can't close a PR, say so in your status and don't archive.",
+    "If you can't close every one of them, say which in your status and don't archive.",
   ].join(" ");
 }
 

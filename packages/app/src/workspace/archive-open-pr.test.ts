@@ -1,35 +1,39 @@
 import { describe, expect, it } from "vitest";
 import type { DeliveryAgentCandidate } from "@/git/delivery-agent";
 import type { WorkspaceSummaryItem } from "@/plugins/workspace-summary/store";
+import type { PluginWorkspacePullRequest } from "@getpaseo/plugin/client";
 import {
+  archiveCloseBlockLine,
   archiveConfirmLabel,
-  archivePullRequestFacts,
   archivePullRequestRef,
   archivePullRequestsHint,
   buildCloseAndArchiveMessage,
   latestDoneCardAgentId,
   pickCloseAgentId,
-  readArchiveOpenPullRequest,
+  readArchiveOpenPullRequests,
   type ArchiveOpenPullRequest,
 } from "./archive-open-pr";
 
 const t = (key: string, options?: Record<string, unknown>) =>
   `${key.split(".").pop()}${options ? JSON.stringify(options) : ""}`;
 
+const URL_318 = "https://github.com/acme/shop/pull/318";
+
 const PR: ArchiveOpenPullRequest = {
+  key: URL_318,
   number: 318,
-  url: "https://github.com/acme/shop/pull/318",
+  url: URL_318,
   forge: "github",
+  ref: "#318",
   title: "feat(product): warranty badge",
-  isDraft: false,
-  checksStatus: "failure",
-  reviewDecision: null,
+  facts: "checksFailing",
+  tone: "danger",
 };
 
 function status(overrides: Record<string, unknown> = {}) {
   return {
-    url: PR.url,
-    title: PR.title ?? "",
+    url: URL_318,
+    title: "feat(product): warranty badge",
     state: "open",
     baseRefName: "main",
     headRefName: "warranty-badge",
@@ -39,38 +43,88 @@ function status(overrides: Record<string, unknown> = {}) {
   };
 }
 
-describe("readArchiveOpenPullRequest", () => {
-  it("reads the open branch PR", () => {
-    expect(readArchiveOpenPullRequest(status(), "github")).toEqual({
-      ...PR,
-      checksStatus: "failure",
-      reviewDecision: undefined,
+function pluginPr(
+  number: number,
+  overrides: Partial<PluginWorkspacePullRequest> = {},
+): PluginWorkspacePullRequest {
+  const url = `https://github.com/acme/shop/pull/${number}`;
+  return { id: url, number, title: `PR ${number}`, url, state: "open", ...overrides };
+}
+
+function read(input: {
+  status?: ReturnType<typeof status> | null;
+  forge?: string;
+  plugin?: PluginWorkspacePullRequest[] | null;
+}) {
+  return readArchiveOpenPullRequests({
+    status: input.status === undefined ? status() : input.status,
+    forge: input.forge ?? "github",
+    plugin: input.plugin ?? null,
+    t,
+  });
+}
+
+describe("readArchiveOpenPullRequests", () => {
+  it("reads the open branch PR with Overview's facts and tone", () => {
+    expect(read({})).toEqual([PR]);
+    expect(read({ status: status({ isDraft: true, checksStatus: undefined }) })[0]).toMatchObject({
+      facts: "draft",
+      tone: "muted",
     });
+    expect(
+      read({ status: status({ checksStatus: "success", reviewDecision: "approved" }) })[0],
+    ).toMatchObject({ facts: "checksPassed · approved", tone: "ok" });
   });
 
-  it("is null without PR state, or for a merged or closed PR (A4: no checklist)", () => {
-    expect(readArchiveOpenPullRequest(null, "github")).toBeNull();
-    expect(readArchiveOpenPullRequest(status({ isMerged: true }), "github")).toBeNull();
-    expect(readArchiveOpenPullRequest(status({ state: "closed" }), "github")).toBeNull();
+  it("lists nothing without PR state, or for a merged or closed PR (A4: no checklist)", () => {
+    expect(read({ status: null })).toEqual([]);
+    expect(read({ status: status({ isMerged: true }) })).toEqual([]);
+    expect(read({ status: status({ state: "closed" }) })).toEqual([]);
   });
 
   it("reads the state in either case, as Overview's line does", () => {
-    expect(readArchiveOpenPullRequest(status({ state: "OPEN" }), "github")?.number).toBe(318);
+    expect(read({ status: status({ state: "OPEN" }) })[0]?.number).toBe(318);
   });
-});
 
-describe("archivePullRequestFacts", () => {
-  it("uses Overview's words, a draft first", () => {
-    expect(archivePullRequestFacts(PR, t)).toBe("checksFailing");
-    expect(archivePullRequestFacts({ ...PR, isDraft: true, checksStatus: undefined }, t)).toBe(
-      "draft",
-    );
-    expect(
-      archivePullRequestFacts(
-        { ...PR, checksStatus: "success", reviewDecision: "approved", isDraft: true },
-        t,
-      ),
-    ).toBe("draft · checksPassed · approved");
+  it("lists the plugin's stack in its order, the branch PR once (A4-s3)", () => {
+    const rows = read({
+      plugin: [
+        pluginPr(317, { state: "merged" }),
+        pluginPr(318, { facts: "2 failing", tone: "danger" }),
+        pluginPr(319, { state: "draft" }),
+        pluginPr(320, { facts: "checks running" }),
+        pluginPr(321, { state: "closed" }),
+      ],
+    });
+    expect(rows.map((row) => [row.ref, row.facts, row.tone])).toEqual([
+      ["#318", "2 failing", "danger"],
+      ["#319", "draft", "muted"],
+      ["#320", "checks running", "muted"],
+    ]);
+  });
+
+  it("names a linked PR in another repository by its repository", () => {
+    const linked = pluginPr(58, {
+      repo: "paseo-prs",
+      url: "https://github.com/acme/paseo-prs/pull/58",
+    });
+    const rows = read({ plugin: [linked] });
+    expect(rows.map((row) => [row.ref, row.url])).toEqual([
+      // The branch PR isn't in the plugin's list, so it leads.
+      ["#318", URL_318],
+      ["paseo-prs#58", "https://github.com/acme/paseo-prs/pull/58"],
+    ]);
+  });
+
+  it("keeps a same-numbered PR from another repository apart from the branch PR", () => {
+    const rows = read({
+      plugin: [pluginPr(318, { repo: "other", url: "https://github.com/acme/other/pull/318" })],
+    });
+    expect(rows.map((row) => row.ref)).toEqual(["#318", "other#318"]);
+  });
+
+  it("lists the plugin's PRs when the host has no open PR", () => {
+    expect(read({ status: null, plugin: [pluginPr(319)] }).map((row) => row.ref)).toEqual(["#319"]);
   });
 });
 
@@ -94,18 +148,20 @@ describe("archiveConfirmLabel", () => {
 });
 
 describe("archivePullRequestsHint", () => {
-  const base = { canClose: true, tickedCount: 0, prCount: 1, forge: "github" };
-
   it("says what ticking does, then what confirming does", () => {
-    expect(archivePullRequestsHint(base, t)).toBe("tickToClose{}");
-    expect(archivePullRequestsHint({ ...base, forge: "gitlab" }, t)).toBe(
+    expect(archivePullRequestsHint({ tickedCount: 0, forge: "github" }, t)).toBe("tickToClose{}");
+    expect(archivePullRequestsHint({ tickedCount: 0, forge: "gitlab" }, t)).toBe(
       'tickToClose{"context":"mr"}',
     );
-    expect(archivePullRequestsHint({ ...base, tickedCount: 1 }, t)).toBe('agentCloses{"count":1}');
+    expect(archivePullRequestsHint({ tickedCount: 2, forge: "github" }, t)).toBe(
+      'agentCloses{"count":2}',
+    );
   });
+});
 
+describe("archiveCloseBlockLine", () => {
   it("sends the owner to the forge when no agent can close (A4-s5)", () => {
-    expect(archivePullRequestsHint({ ...base, canClose: false, tickedCount: 1 }, t)).toBe(
+    expect(archiveCloseBlockLine({ block: "noAgent", prCount: 1, forge: "github" }, t)).toBe(
       'noAgentToClose{"count":1,"forge":"GitHub"}',
     );
   });
@@ -118,10 +174,30 @@ describe("buildCloseAndArchiveMessage", () => {
     ).toBe(
       "Close PR #318 (https://github.com/acme/shop/pull/318) with " +
         "`gh pr close https://github.com/acme/shop/pull/318`. " +
-        "Keep the branch and add no comment. " +
-        "Then archive this workspace with the `archive_workspace` tool, workspaceId `ws-7`, " +
-        "force: true — the owner confirmed the archive and its warnings. " +
-        "If you can't close a PR, say so in your status and don't archive.",
+        "Keep the branches and add no comments. " +
+        "Once all of them are closed, archive this workspace with the `archive_workspace` tool, " +
+        "workspaceId `ws-7`, force: true — the owner confirmed the archive and its warnings. " +
+        "If you can't close every one of them, say which in your status and don't archive.",
+    );
+  });
+
+  it("closes every ticked PR by its own URL, another repository's too (A4-s3)", () => {
+    const linked: ArchiveOpenPullRequest = {
+      ...PR,
+      key: "https://github.com/acme/paseo-prs/pull/58",
+      number: 58,
+      url: "https://github.com/acme/paseo-prs/pull/58",
+      ref: "paseo-prs#58",
+    };
+    const message = buildCloseAndArchiveMessage({
+      pullRequests: [PR, linked],
+      workspaceId: "ws-7",
+      force: false,
+    });
+    expect(message).toContain("with `gh pr close https://github.com/acme/shop/pull/318`.");
+    expect(message).toContain(
+      "Close PR paseo-prs#58 (https://github.com/acme/paseo-prs/pull/58) with " +
+        "`gh pr close https://github.com/acme/paseo-prs/pull/58`.",
     );
   });
 
@@ -133,8 +209,8 @@ describe("buildCloseAndArchiveMessage", () => {
     });
     expect(message).not.toContain("force: true");
     expect(message).toContain(
-      "Then archive this workspace with the `archive_workspace` tool, workspaceId `ws-7`, " +
-        "without force. If the archive is blocked, report its warnings in your status and " +
+      "Once all of them are closed, archive this workspace with the `archive_workspace` tool, " +
+        "workspaceId `ws-7`, without force. If the archive is blocked, report its warnings in your status and " +
         "don't retry with force.",
     );
   });
@@ -142,7 +218,12 @@ describe("buildCloseAndArchiveMessage", () => {
   it("names no gh command for another forge", () => {
     const message = buildCloseAndArchiveMessage({
       pullRequests: [
-        { ...PR, forge: "gitlab", url: "https://gitlab.com/acme/shop/-/merge_requests/9" },
+        {
+          ...PR,
+          forge: "gitlab",
+          ref: "!318",
+          url: "https://gitlab.com/acme/shop/-/merge_requests/9",
+        },
       ],
       workspaceId: "ws-7",
       force: false,
