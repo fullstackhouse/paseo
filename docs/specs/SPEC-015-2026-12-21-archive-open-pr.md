@@ -1,6 +1,6 @@
 # SPEC-015: Archive suggests what to do with an open PR
 
-**Status**: Draft
+**Status**: Design approved (area A, A4, 2026-12-21)
 **Owner**: FSH · **Date**: 2026-12-21 · **Upstreamable**: no, Overview's Your move is FSH-only
 **Builds on**: [SPEC-014](./SPEC-014-2026-12-21-overview-archive-uncommitted.md) Decision 3 (#490)
 
