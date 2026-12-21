@@ -27,6 +27,10 @@ import { useSessionStore, type Agent, type WorkspaceDescriptor } from "@/stores/
 import { seedRuntimeWorkspaces, seedSessionWorkspaces } from "@/test/seed-session";
 import { TURN_LIVENESS_IDLE, type TurnLiveness } from "@/timeline/turn-liveness";
 import type { HostProfile } from "@/types/host-connection";
+import {
+  answerArchivePrConfirmation,
+  getArchivePrConfirmation,
+} from "@/workspace/archive-pr-confirmation";
 import { ArchivePrConfirmationSheet } from "@/workspace/archive-pr-confirmation-sheet";
 import { resetArchiveCloseRequests, useWorkspaceArchive } from "@/workspace/use-workspace-archive";
 import { workspaceRef } from "@/workspace/ref";
@@ -99,9 +103,11 @@ function makeWorkspace(input: {
   workspaceKind: WorkspaceDescriptor["workspaceKind"];
   diffStat?: WorkspaceDescriptor["diffStat"];
   githubRuntime?: WorkspaceDescriptor["githubRuntime"];
+  forge?: WorkspaceDescriptor["forge"];
 }): WorkspaceDescriptor {
   return {
     ...(input.githubRuntime ? { githubRuntime: input.githubRuntime } : {}),
+    ...(input.forge ? { forge: input.forge } : {}),
     createdAt: null,
     lastUserMessageAt: null,
     id: WORKSPACE_ID,
@@ -200,15 +206,20 @@ function OverlayTestProviders({ children }: { children: ReactNode }) {
 }
 
 const mounted: Array<{ root: Root; container: HTMLDivElement }> = [];
+const unsubscribers: Array<() => void> = [];
 
 afterEach(() => {
   vi.restoreAllMocks();
+  for (const unsubscribe of unsubscribers.splice(0)) unsubscribe();
   for (const entry of mounted.splice(0)) {
     act(() => entry.root.unmount());
     entry.container.remove();
   }
   clearWorkspaceArchivePending({ serverId: SERVER_ID, workspaceId: WORKSPACE_ID });
   resetArchiveCloseRequests();
+  // A sheet left open holds its archive attempt, which would swallow the next test's Archive.
+  const openSheet = getArchivePrConfirmation();
+  if (openSheet) answerArchivePrConfirmation(openSheet.id, { kind: "cancel" });
   act(() => {
     const runtime = getHostRuntimeStore() as unknown as {
       setHostsAndSync: (hosts: HostProfile[]) => void;
@@ -248,6 +259,7 @@ async function mountArchiveHook(input: {
   /** The host's answers to successive archive requests. Defaults to archived. */
   archiveResponses?: ArchivePayload[];
   githubRuntime?: WorkspaceDescriptor["githubRuntime"];
+  forge?: WorkspaceDescriptor["forge"];
   /** Mounts the app root's archive confirmation for an open PR. */
   withPrSheet?: boolean;
 }) {
@@ -300,6 +312,7 @@ async function mountArchiveHook(input: {
     workspaceKind: input.workspaceKind,
     diffStat: input.diffStat,
     githubRuntime: input.githubRuntime,
+    forge: input.forge,
   });
 
   const runtime = getHostRuntimeStore() as unknown as {
@@ -329,6 +342,21 @@ async function mountArchiveHook(input: {
       .setAgents(SERVER_ID, new Map((input.agents ?? []).map((agent) => [agent.id, agent])));
   });
 
+  // The runtime's directory sync replaces the seeded agents with the mock host's, which has none,
+  // at a moment the test can't control. The sheet picks its agent when it opens and again after
+  // the answer, so a host that keeps the agents is put back whenever the sync drops them.
+  const seeded = input.agents ?? [];
+  if (input.withPrSheet && seeded.length > 0) {
+    unsubscribers.push(
+      useSessionStore.subscribe((state) => {
+        const agents = state.sessions[SERVER_ID]?.agents;
+        if (agents && agents.size === 0) {
+          state.setAgents(SERVER_ID, new Map(seeded.map((agent) => [agent.id, agent])));
+        }
+      }),
+    );
+  }
+
   const onArchiveStarted = vi.fn();
   let trigger!: () => void;
 
@@ -349,16 +377,17 @@ async function mountArchiveHook(input: {
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
-  const queryClient = new QueryClient();
   act(() => {
     root.render(
       input.withPrSheet ? (
-        <MenuTestProviders queryClient={queryClient}>
-          <OverlayTestProviders>
-            <Harness />
-            <ArchivePrConfirmationSheet />
-          </OverlayTestProviders>
-        </MenuTestProviders>
+        <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
+          <Providers>
+            <OverlayTestProviders>
+              <Harness />
+              <ArchivePrConfirmationSheet />
+            </OverlayTestProviders>
+          </Providers>
+        </SafeAreaProvider>
       ) : (
         <Providers>
           <Harness />
@@ -370,16 +399,6 @@ async function mountArchiveHook(input: {
 
   return {
     trigger: () => trigger(),
-    /**
-     * Seeds the agents again. The runtime's directory sync replaces the seeded ones with the mock
-     * host's, which has none, while the sheet is open; the close re-picks its agent after that.
-     */
-    seedAgents: (agents: Agent[]) =>
-      act(() => {
-        useSessionStore
-          .getState()
-          .setAgents(SERVER_ID, new Map(agents.map((agent) => [agent.id, agent])));
-      }),
     sendAgentMessage,
     archiveWorkspace,
     inspectWorkspaceArchive,
@@ -845,7 +864,6 @@ describe("useWorkspaceArchive with an open PR", () => {
     await expect
       .element(page.getByTestId("archive-pr-confirmation-confirm"))
       .toHaveTextContent("Close 1 PR, then archive");
-    hook.seedAgents([makeAgent({ id: "a-done" })]);
     expect(document.body.textContent).toContain(
       "Your agent closes it, then archives this workspace.",
     );
@@ -890,5 +908,216 @@ describe("useWorkspaceArchive with an open PR", () => {
       .poll(() => document.querySelector('[data-testid="archive-pr-confirmation-confirm"]'))
       .toBeNull();
     expect(hook.archiveWorkspace.mock.calls.length).toBe(0);
+  });
+});
+
+describe("useWorkspaceArchive with an open PR, more paths", () => {
+  const AGENT = () => makeAgent({ id: "a-done" });
+
+  async function openSheet(hook: Awaited<ReturnType<typeof mountArchiveHook>>) {
+    await act(async () => {
+      hook.trigger();
+    });
+    await expect.element(page.getByTestId("archive-pr-confirmation-confirm")).toBeVisible();
+  }
+
+  async function tickAndConfirm() {
+    await page.getByTestId("archive-pr-confirmation-pr-318").click();
+    await page.getByTestId("archive-pr-confirmation-confirm").click();
+  }
+
+  it("tells the agent to force the archive when the owner saw warnings", async () => {
+    const hook = await mountArchiveHook({
+      workspaceKind: "worktree",
+      hostWarnings: [DIRTY_WORKTREE],
+      githubRuntime: OPEN_PR,
+      agents: [AGENT()],
+      withPrSheet: true,
+    });
+    await openSheet(hook);
+    await tickAndConfirm();
+
+    await expect.poll(() => hook.sendAgentMessage.mock.calls.length).toBe(1);
+    const [, message] = hook.sendAgentMessage.mock.calls[0] as unknown as [string, string];
+    expect(message).toContain(`workspaceId \`${WORKSPACE_ID}\`, force: true`);
+    expect(hook.archiveWorkspace.mock.calls.length).toBe(0);
+  });
+
+  it("sends the close once when the owner confirms it twice", async () => {
+    const hook = await mountArchiveHook({
+      workspaceKind: "worktree",
+      hostWarnings: [],
+      githubRuntime: OPEN_PR,
+      agents: [AGENT()],
+      withPrSheet: true,
+    });
+    await openSheet(hook);
+    await tickAndConfirm();
+    await expect.poll(() => hook.sendAgentMessage.mock.calls.length).toBe(1);
+    await expect
+      .poll(() => document.body.textContent ?? "")
+      .toContain("Your agent is closing the PR, then archiving this workspace");
+
+    await openSheet(hook);
+    await tickAndConfirm();
+    await expect
+      .poll(() => document.body.textContent ?? "")
+      .toContain("Your agent is already closing the PR");
+    expect(hook.sendAgentMessage.mock.calls.length).toBe(1);
+  });
+
+  it("reports a failed send and archives nothing", async () => {
+    const hook = await mountArchiveHook({
+      workspaceKind: "worktree",
+      hostWarnings: [],
+      githubRuntime: OPEN_PR,
+      agents: [AGENT()],
+      withPrSheet: true,
+    });
+    hook.sendAgentMessage.mockRejectedValueOnce(new Error("Agent is gone"));
+    await openSheet(hook);
+    await tickAndConfirm();
+
+    await expect.poll(() => document.body.textContent ?? "").toContain("Agent is gone");
+    expect(hook.archiveWorkspace.mock.calls.length).toBe(0);
+  });
+
+  it("keeps the sheet open when Open shows the PR", async () => {
+    const openSpy = vi.spyOn(window, "open").mockReturnValue(null);
+    const hook = await mountArchiveHook({
+      workspaceKind: "worktree",
+      hostWarnings: [],
+      githubRuntime: OPEN_PR,
+      agents: [AGENT()],
+      withPrSheet: true,
+    });
+    await openSheet(hook);
+    await page.getByTestId("archive-pr-confirmation-open-318").click();
+
+    await expect
+      .poll(() => openSpy.mock.calls[0]?.[0])
+      .toBe("https://github.com/acme/shop/pull/318");
+    await expect.element(page.getByTestId("archive-pr-confirmation-confirm")).toBeVisible();
+    expect(hook.archiveWorkspace.mock.calls.length).toBe(0);
+  });
+
+  it("asks again in the sheet when the host blocks an archive that inspected clean", async () => {
+    const hook = await mountArchiveHook({
+      workspaceKind: "worktree",
+      hostWarnings: [],
+      archiveResponses: [blocked([DIRTY_WORKTREE])],
+      githubRuntime: OPEN_PR,
+      agents: [AGENT()],
+      withPrSheet: true,
+    });
+    await openSheet(hook);
+    await page.getByTestId("archive-pr-confirmation-confirm").click();
+
+    await expect
+      .poll(() => document.body.textContent ?? "")
+      .toContain("3 uncommitted files will be permanently deleted");
+    await page.getByTestId("archive-pr-confirmation-confirm").click();
+    await expect.poll(() => hook.archiveWorkspace.mock.calls.length).toBe(2);
+    expect(hook.archiveWorkspace.mock.calls[1]).toEqual([
+      WORKSPACE_ID,
+      expect.any(String),
+      { force: true },
+    ]);
+  });
+
+  it("starts each sheet with nothing ticked", async () => {
+    const hook = await mountArchiveHook({
+      workspaceKind: "worktree",
+      hostWarnings: [],
+      githubRuntime: OPEN_PR,
+      agents: [AGENT()],
+      withPrSheet: true,
+    });
+    await openSheet(hook);
+    await page.getByTestId("archive-pr-confirmation-pr-318").click();
+    await expect
+      .element(page.getByTestId("archive-pr-confirmation-confirm"))
+      .toHaveTextContent("Close 1 PR, then archive");
+    await page.getByTestId("archive-pr-confirmation-cancel").click();
+    await expect
+      .poll(() => document.querySelector('[data-testid="archive-pr-confirmation-confirm"]'))
+      .toBeNull();
+
+    await openSheet(hook);
+    await expect
+      .element(page.getByTestId("archive-pr-confirmation-confirm"))
+      .toHaveTextContent("Archive");
+    await expect.element(page.getByTestId("archive-pr-confirmation-pr-318")).not.toBeChecked();
+  });
+
+  it("speaks of merge requests on GitLab", async () => {
+    const hook = await mountArchiveHook({
+      workspaceKind: "worktree",
+      hostWarnings: [],
+      forge: "gitlab",
+      githubRuntime: {
+        pullRequest: {
+          ...OPEN_PR!.pullRequest!,
+          number: 7,
+          url: "https://gitlab.com/acme/shop/-/merge_requests/7",
+        },
+      },
+      agents: [AGENT()],
+      withPrSheet: true,
+    });
+    await openSheet(hook);
+    await page.getByTestId("archive-pr-confirmation-pr-7").click();
+
+    await expect
+      .element(page.getByTestId("archive-pr-confirmation-confirm"))
+      .toHaveTextContent("Close 1 MR, then archive");
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("Open merge requests");
+    expect(text).toContain("!7 feat(product): warranty badge");
+  });
+});
+
+// COMPAT(workspaceArchiveWarnings): hosts before v0.22.0, where the app checks the worktree itself.
+describe("useWorkspaceArchive with an open PR on a host that does not check archives", () => {
+  it("forces the archive of a dirty worktree when nothing is ticked", async () => {
+    const hook = await mountArchiveHook({
+      workspaceKind: "worktree",
+      isDirty: true,
+      githubRuntime: OPEN_PR,
+      agents: [makeAgent({ id: "a-done" })],
+      withPrSheet: true,
+    });
+    await act(async () => {
+      hook.trigger();
+    });
+
+    await expect.element(page.getByTestId("archive-pr-confirmation-pr-318")).toBeVisible();
+    expect(document.body.textContent).toContain("Uncommitted changes");
+    await page.getByTestId("archive-pr-confirmation-confirm").click();
+
+    await expect.poll(() => hook.archiveWorkspace.mock.calls.length).toBe(1);
+    expect(hook.archiveWorkspace.mock.calls[0]).toEqual([
+      WORKSPACE_ID,
+      expect.any(String),
+      { force: true },
+    ]);
+  });
+
+  it("asks in the sheet for a checkout outside a worktree, and doesn't force", async () => {
+    const hook = await mountArchiveHook({
+      workspaceKind: "local_checkout",
+      githubRuntime: OPEN_PR,
+      agents: [makeAgent({ id: "a-done" })],
+      withPrSheet: true,
+    });
+    await act(async () => {
+      hook.trigger();
+    });
+
+    await expect.element(page.getByTestId("archive-pr-confirmation-pr-318")).toBeVisible();
+    await page.getByTestId("archive-pr-confirmation-confirm").click();
+
+    await expect.poll(() => hook.archiveWorkspace.mock.calls.length).toBe(1);
+    expect(hook.archiveWorkspace.mock.calls[0]?.[2]?.force ?? false).toBe(false);
   });
 });
