@@ -24,6 +24,7 @@ import {
 import { DIFF_BODY_BORDER_HEIGHT, expandedBodyBorderTop, visibleRowRange } from "./model";
 import { nativeTextRuns } from "./native-text-runs";
 import { horizontalOffsetForPath, type DiffHorizontalOffsets } from "./horizontal-offsets";
+import { EXPANDER_ICON_SIZE, expanderIconStrokes } from "./expander-icon";
 import { codeLineNumberTone } from "./palette";
 import { reviewBackgroundPaint, reviewDividerHeight, reviewGapTop } from "./review-paint";
 import {
@@ -57,6 +58,7 @@ export interface NativePaints {
   statusDanger: SkPaint;
   statusWarning: SkPaint;
   emptyBackground: SkPaint;
+  expanderIcon: SkPaint;
   text: Record<string, SkPaint>;
 }
 
@@ -76,6 +78,7 @@ export function createNativePaints(palette: DiffPalette): NativePaints {
     statusDanger: paint(palette.statusDanger),
     statusWarning: paint(palette.statusWarning),
     emptyBackground: paint(palette.emptyBackground),
+    expanderIcon: strokePaint(palette.foregroundMuted, 1.5),
     text: Object.fromEntries(
       [
         ...new Set([palette.foreground, palette.foregroundMuted, ...Object.values(palette.syntax)]),
@@ -234,6 +237,39 @@ function paintNativeChangeIcon(
   stroke.dispose();
 }
 
+function strokePaint(color: string, width: number): SkPaint {
+  const result = paint(color);
+  result.setStyle(PaintStyle.Stroke);
+  result.setStrokeWidth(width);
+  result.setStrokeCap(StrokeCap.Round);
+  return result;
+}
+
+/** GitHub's fold arrow, centred in the gutter of a hunk header that hides lines. */
+function paintNativeExpander(input: {
+  canvas: SkCanvas;
+  cell: DiffCell;
+  columnX: number;
+  gutterWidth: number;
+  y: number;
+  lineHeight: number;
+  paints: NativePaints;
+}): void {
+  if (!input.cell.expander) return;
+  const scale = EXPANDER_ICON_SIZE / 16;
+  const left = input.columnX + (input.gutterWidth - EXPANDER_ICON_SIZE) / 2;
+  const top = input.y + (input.lineHeight - EXPANDER_ICON_SIZE) / 2;
+  for (const [x1, y1, x2, y2] of expanderIconStrokes(input.cell.expander)) {
+    input.canvas.drawLine(
+      left + x1 * scale,
+      top + y1 * scale,
+      left + x2 * scale,
+      top + y2 * scale,
+      input.paints.expanderIcon,
+    );
+  }
+}
+
 function paint(color: string): SkPaint {
   const result = Skia.Paint();
   result.setColor(Skia.Color(color));
@@ -349,6 +385,15 @@ function paintNativeGutter(input: {
         Skia.XYWHRect(columnX + file.gutterWidth, y, 1, reviewDividerHeight(row.height)),
         input.paints.border,
       );
+      paintNativeExpander({
+        canvas: input.canvas,
+        cell,
+        columnX,
+        gutterWidth: file.gutterWidth,
+        y,
+        lineHeight: input.model.lineHeight,
+        paints: input.paints,
+      });
       const label = String(cell.lineNumber ?? "");
       const font = input.textLayout.font;
       input.canvas.drawText(
@@ -503,6 +548,15 @@ function paintNativeFixedCell(input: {
     ),
     input.input.paints.border,
   );
+  paintNativeExpander({
+    canvas: input.input.canvas,
+    cell: input.cell,
+    columnX: input.columnX,
+    gutterWidth: input.file.gutterWidth,
+    y: input.y,
+    lineHeight: input.input.model.lineHeight,
+    paints: input.input.paints,
+  });
   const label = String(input.cell.lineNumber ?? "");
   const font = input.input.textLayout.font;
   input.input.canvas.drawText(

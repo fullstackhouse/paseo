@@ -1,3 +1,8 @@
+import {
+  EXPANDER_HOVER_FOREGROUND,
+  EXPANDER_ICON_SIZE,
+  expanderIconStrokes,
+} from "./expander-icon";
 import { selectionRectangles } from "./hit-testing";
 import {
   DIFF_BODY_BORDER_HEIGHT,
@@ -23,6 +28,7 @@ import { reviewBackgroundPaint, reviewDividerHeight, reviewGapTop } from "./revi
 import type {
   DiffCell,
   DiffDocumentModel,
+  DiffExpanderIcon,
   DiffFileSection,
   DiffHeaderTypography,
   DiffLineRow,
@@ -47,6 +53,8 @@ export interface PaintWebViewportInput {
   horizontalOffsets: ReadonlyMap<string, number>;
   selection: DiffSelection | null;
   activeHeaderPath: string | null;
+  /** The hunk whose expander arrow is under the pointer. */
+  hoveredExpander?: { path: string; hunkIndex: number } | null;
   devicePixelRatio: number;
   paintTop?: number;
   paintHeight?: number;
@@ -288,6 +296,16 @@ function paintLine(
     if (!cell) return;
     input.context.fillStyle = input.palette.border;
     input.context.fillRect(x + file.gutterWidth, input.y, 1, reviewDividerHeight(input.row.height));
+    if (cell.expander) {
+      paintExpander({
+        ...input,
+        cell,
+        icon: cell.expander,
+        x,
+        path: file.path,
+        gutterWidth: file.gutterWidth,
+      });
+    }
     if (cell.lineNumber !== null) {
       const label = String(cell.lineNumber);
       input.context.fillStyle = lineNumberColor(cell, input.palette);
@@ -309,6 +327,42 @@ function paintLine(
     paintCellText({ ...input, cell, x: x + file.gutterWidth + CODE_LEFT_PADDING });
     input.context.restore();
   });
+}
+
+function paintExpander(
+  input: PaintWebViewportInput & {
+    row: DiffLineRow;
+    cell: DiffCell;
+    icon: DiffExpanderIcon;
+    x: number;
+    y: number;
+    path: string;
+    gutterWidth: number;
+  },
+): void {
+  const { context } = input;
+  const hovered =
+    input.hoveredExpander?.path === input.path &&
+    input.hoveredExpander.hunkIndex === input.cell.sourceIdentity.hunkIndex;
+  const height = input.row.height - input.row.reviewHeight;
+  if (hovered) {
+    context.fillStyle = input.palette.selection;
+    context.fillRect(input.x, input.y, input.gutterWidth, height);
+  }
+  const scale = EXPANDER_ICON_SIZE / 16;
+  const left = input.x + (input.gutterWidth - EXPANDER_ICON_SIZE) / 2;
+  const top = input.y + (Math.min(height, input.model.lineHeight) - EXPANDER_ICON_SIZE) / 2;
+  context.save();
+  context.strokeStyle = hovered ? EXPANDER_HOVER_FOREGROUND : input.palette.foregroundMuted;
+  context.lineWidth = 1.5;
+  context.lineCap = "round";
+  context.beginPath();
+  for (const [x1, y1, x2, y2] of expanderIconStrokes(input.icon)) {
+    context.moveTo(left + x1 * scale, top + y1 * scale);
+    context.lineTo(left + x2 * scale, top + y2 * scale);
+  }
+  context.stroke();
+  context.restore();
 }
 
 function paintCellText(

@@ -3,6 +3,7 @@ import { withUnistyles } from "react-native-unistyles";
 import { RenderProfile } from "@/utils/render-profiler";
 import { createDiffPalette, retainDiffPalette } from "./palette";
 import { DiffSurface } from "./surface";
+import { useContextExpansion } from "./use-context-expansion";
 import type {
   DiffDocumentProps,
   DiffHeaderTypography,
@@ -66,9 +67,15 @@ function ThemedDiffDocument(props: ThemedDiffDocumentProps) {
     },
     [collapseState, collapsedFilePaths, paths],
   );
+  const contextExpansion = useContextExpansion(
+    props.files,
+    props.mode.kind === "working" ? props.mode.loadFileContent : undefined,
+  );
   return (
     <DiffSurface
       {...props}
+      files={contextExpansion.files}
+      onExpandHunk={contextExpansion.expandHunk}
       palette={palette}
       collapsedFilePaths={collapsedFilePaths}
       onToggleFile={toggleFile}

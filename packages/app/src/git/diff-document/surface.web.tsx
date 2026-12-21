@@ -21,6 +21,8 @@ import {
   resolveVisibleFileSections,
 } from "./header-layout";
 import {
+  expandableHunkAt,
+  type ExpandableHunk,
   hitTestDiffDocument,
   selectAllSource,
   selectCellSource,
@@ -128,6 +130,7 @@ export function DiffSurface(props: DiffSurfaceProps) {
   } | null>(null);
   const frameRef = useRef<number | null>(null);
   const activeHeaderPathRef = useRef<string | null>(null);
+  const hoveredExpanderRef = useRef<ExpandableHunk | null>(null);
   const resizeSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resizeReleaseFrameRef = useRef<number | null>(null);
   const resizePointerActiveRef = useRef(false);
@@ -190,6 +193,7 @@ export function DiffSurface(props: DiffSurfaceProps) {
   const measurement =
     readyTypographyResource === typographyResource ? typographyResource.measureText : null;
   const reviewActions = props.mode.kind === "working" ? props.mode.reviewActions : undefined;
+  const onExpandHunk = props.onExpandHunk;
   const imagePreviewHeight = props.imagePreview ? DIFF_IMAGE_PREVIEW_HEIGHT : undefined;
   const model = useMemo(() => {
     if (!loadedTypography || !measurement) {
@@ -376,6 +380,7 @@ export function DiffSurface(props: DiffSurfaceProps) {
       horizontalOffsets: horizontalOffsetsRef.current,
       selection: selectionRef.current,
       activeHeaderPath: activeHeaderPathRef.current,
+      hoveredExpander: hoveredExpanderRef.current,
       devicePixelRatio: ratio,
       paintTop,
       paintHeight,
@@ -552,9 +557,11 @@ export function DiffSurface(props: DiffSurfaceProps) {
       const scrollTop = scrollElement.scrollTop;
       scrollTopRef.current = scrollTop;
       if (externalScrollStateRef) externalScrollStateRef.current.verticalOffset = scrollTop;
-      const clearedActiveHeader = activeHeaderPathRef.current !== null;
-      if (clearedActiveHeader) {
+      const clearedHover =
+        activeHeaderPathRef.current !== null || hoveredExpanderRef.current !== null;
+      if (clearedHover) {
         activeHeaderPathRef.current = null;
+        hoveredExpanderRef.current = null;
         schedulePaint();
       }
       updateInteractionFiles(scrollTop);
@@ -779,6 +786,22 @@ export function DiffSurface(props: DiffSurfaceProps) {
     },
     [viewport.width],
   );
+  const updateHoveredExpander = useCallback(
+    (expandable: ExpandableHunk | null) => {
+      const scroll = scrollRef.current;
+      if (scroll) {
+        scroll.style.cursor = expandable ? "pointer" : "text";
+        scroll.title = expandable?.label ?? "";
+      }
+      const previous = hoveredExpanderRef.current;
+      if (previous?.path === expandable?.path && previous?.hunkIndex === expandable?.hunkIndex) {
+        return;
+      }
+      hoveredExpanderRef.current = expandable;
+      schedulePaint();
+    },
+    [schedulePaint],
+  );
   const pointerMove = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
       updateActiveHeader(event.target);
@@ -793,6 +816,11 @@ export function DiffSurface(props: DiffSurfaceProps) {
         });
       }
       const hit = pointHit(event);
+      if (onExpandHunk) {
+        updateHoveredExpander(
+          modelRef.current ? expandableHunkAt(modelRef.current, hit, { gutterOnly: true }) : null,
+        );
+      }
       if (hit?.kind === "cell") {
         updateHoveredAffordance(hit, event.clientX);
       } else {
@@ -816,7 +844,16 @@ export function DiffSurface(props: DiffSurfaceProps) {
       }
       setSelection({ anchor: drag.anchor, focus: hit.position });
     },
-    [lineAt, pointHit, setSelection, updateActiveHeader, updateHoveredAffordance, wordAt],
+    [
+      lineAt,
+      onExpandHunk,
+      pointHit,
+      setSelection,
+      updateActiveHeader,
+      updateHoveredAffordance,
+      updateHoveredExpander,
+      wordAt,
+    ],
   );
   const pointerUp = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
@@ -839,6 +876,15 @@ export function DiffSurface(props: DiffSurfaceProps) {
         setSelection(null);
         return;
       }
+      const expandable =
+        drag && !moved && modelRef.current
+          ? expandableHunkAt(modelRef.current, hit, { gutterOnly: true })
+          : null;
+      if (expandable && onExpandHunk) {
+        setSelection(null);
+        onExpandHunk(expandable.path, expandable.hunkIndex);
+        return;
+      }
       if (
         event.pointerType === "touch" &&
         drag &&
@@ -854,7 +900,7 @@ export function DiffSurface(props: DiffSurfaceProps) {
         reviewActions.onStartComment(hit.target);
       }
     },
-    [pointHit, reviewActions, setSelection],
+    [onExpandHunk, pointHit, reviewActions, setSelection],
   );
   const touchEnd = useCallback((event: React.TouchEvent<HTMLDivElement>) => {
     if (!suppressNextTouchEndClickRef.current) return;
@@ -870,7 +916,10 @@ export function DiffSurface(props: DiffSurfaceProps) {
     suppressNextTouchEndClickRef.current = false;
     dragRef.current = null;
   }, []);
-  const pointerLeave = useCallback(() => updateActiveHeader(null), [updateActiveHeader]);
+  const pointerLeave = useCallback(() => {
+    updateActiveHeader(null);
+    updateHoveredExpander(null);
+  }, [updateActiveHeader, updateHoveredExpander]);
   const copy = useCallback(
     (event: React.ClipboardEvent<HTMLDivElement>) => {
       if (!selectionRef.current) return;
