@@ -23,7 +23,8 @@ Disabling recovery consumes pending intent; enabling it later does not revive ol
 Agents recorded as running qualify, and so do idle agents whose background work (running
 subagents, background shells, monitors) the stop killed: an orchestrator ends its turn to wait on
 that work, so without this it would never hear it died. Their resume prompt lists each killed
-item. Other idle agents and initializing agents stay inactive. Archived
+item: what it was doing (a subagent's task and its type or name, a shell's description) and when it
+started. Other idle agents and initializing agents stay inactive. Archived
 agents or workspaces, private helpers and Hub-owned executions retain their own lifecycle.
 Explicit creation environment overrides are saved with the agent and reapplied when reopening.
 

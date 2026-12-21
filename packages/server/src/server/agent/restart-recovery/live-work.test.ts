@@ -39,6 +39,13 @@ function source(internal = false) {
     listLiveProviderSubagents: () => [
       subagent({ id: "a", title: "Build detector phase 1" }),
       subagent({ id: "b", description: "Migrate catalog" }),
+      // A Claude subagent with no name is titled by its type.
+      subagent({
+        id: "e",
+        title: "general-purpose",
+        description: "Review PR #4212",
+        runStartedAt: "2026-12-21T17:05:42.000Z",
+      }),
       subagent({ id: "c", title: "Review lane A", parentSubagentId: "a" }),
       subagent({ id: "d", title: "Finished", status: "completed" }),
     ],
@@ -54,12 +61,25 @@ function source(internal = false) {
 
 test("labels running top-level subagents, shells and monitors", () => {
   expect(describeLiveWork(source(), "lead")).toEqual([
-    "Subagent: Build detector phase 1",
-    "Subagent: Migrate catalog",
-    "Background shell: Run the validation gate",
-    "Monitor: gate step results",
-    "Background job: x",
+    "Subagent: Build detector phase 1, started 2026-11-26 10:00 UTC",
+    "Subagent: Migrate catalog, started 2026-11-26 10:00 UTC",
+    "Subagent: Review PR #4212 (general-purpose), started 2026-12-21 17:05 UTC",
+    "Background shell: Run the validation gate, started 2026-11-26 10:00 UTC",
+    "Monitor: gate step results, started 2026-11-26 10:00 UTC",
+    "Background job: x, started 2026-11-26 10:00 UTC",
   ]);
+});
+
+test("leaves out a start time it can't read", () => {
+  const label = describeLiveWork(
+    {
+      getAgent: () => ({}),
+      listLiveProviderSubagents: () => [],
+      listAgentBackgroundWork: () => [work({ description: "build", startedAt: "" })],
+    },
+    "lead",
+  );
+  expect(label).toEqual(["Background shell: build"]);
 });
 
 test("has nothing for unloaded and private agents", () => {
