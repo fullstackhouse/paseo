@@ -636,3 +636,19 @@
 .oa-toast { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 10px; background: var(--app-surface1); border: 1px solid var(--app-line); font-size: 13px; }
 .oa-toast span { flex: 1; }
 .oa-toast.is-error span { color: var(--app-danger); }
+
+/* ── Archive confirmation checklist (oa-): open PRs with a checkbox and Open ── */
+.oa-dialog { max-width: 380px; }
+.oa-prs { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--app-line); padding-top: 8px; }
+.oa-prs-title { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--app-fg-muted); margin-bottom: 4px; }
+.oa-group { font-size: 12px; color: var(--app-fg-muted); margin: 6px 0 2px; }
+.oa-pr { display: flex; align-items: center; gap: 8px; padding: 5px 0; }
+.oa-pr.is-off { opacity: .5; }
+.oa-check { width: 16px; height: 16px; flex-shrink: 0; border: 1.5px solid var(--app-fg-muted); border-radius: 4px; display: grid; place-items: center; font-size: 11px; line-height: 1; }
+.oa-check.is-on { background: var(--app-accent); border-color: var(--app-accent); color: var(--app-accent-fg); }
+.oa-pr-text { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; }
+.oa-pr-head { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oa-pr-facts { font-size: 12px; }
+.oa-prs-line { margin: 4px 0 0; font-size: 12.5px; color: var(--app-fg-muted); }
+.oa-scrim.is-sheet { place-items: end stretch; padding: 0; }
+.oa-scrim.is-sheet .oa-dialog { max-width: none; border-radius: 14px 14px 0 0; padding-bottom: 28px; }
