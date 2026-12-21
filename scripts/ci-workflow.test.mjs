@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, posix as posixPath } from "node:path";
 import { relative as relativePath } from "node:path";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
@@ -22,6 +22,7 @@ const ciWorkflowPath = new URL(".github/workflows/ci.yml", repoRoot);
 const dockerWorkflowPath = new URL(".github/workflows/docker.yml", repoRoot);
 const dockerfilePath = new URL("docker/base/Dockerfile", repoRoot);
 const nixWorkflowPath = new URL(".github/workflows/nix.yml", repoRoot);
+const fshCliWorkflowPath = new URL(".github/workflows/fsh-cli.yml", repoRoot);
 const desktopPackagesWorkflowPath = new URL(".github/workflows/desktop-packages.yml", repoRoot);
 const filtersPath = new URL(".github/ci-paths.yml", repoRoot);
 const serverTsconfigPath = new URL("packages/server/tsconfig.server.json", repoRoot);
@@ -164,6 +165,40 @@ test("CI injects OpenRouter as its only provider inference secret", () => {
       .filter((name) => /ANTHROPIC|CLAUDE|OPENAI|OPENROUTER|CODEX|GEMINI/.test(name)),
   );
   assert.deepEqual([...providerSecrets], ["OPENROUTER_API_KEY"]);
+});
+
+// FSH fork: every fsh-cli release restarts the work box's daemon, which stops its agents' work.
+test("fsh-cli publishes for every daemon change and skips app-only pushes", () => {
+  const source = readFileSync(fshCliWorkflowPath, "utf8");
+  const push = source.match(/^  push:\n((?:    .*\n)*)/m);
+  assert.ok(push, "fsh-cli runs on pushes");
+  const ignored = [...push[1].matchAll(/^      - "([^"]+)"$/gm)].map((match) => match[1]);
+  assert.ok(ignored.length > 0, "fsh-cli push lists paths-ignore");
+  const publishes = (file) => !ignored.some((pattern) => posixPath.matchesGlob(file, pattern));
+  const packed = source.match(/for package in ([\w ]+); do/);
+  assert.ok(packed, "fsh-cli packs a fixed package list");
+  const daemonInputs = [
+    ...packed[1].split(" ").map((name) => `packages/${name}/src/index.ts`),
+    ...packed[1].split(" ").map((name) => `packages/${name}/README.md`),
+    // The server build copies these into its package.
+    "plugins/claude-usage-source/src/index.ts",
+    "skills/paseo/SKILL.md",
+    "patches/some-dependency+1.0.0.patch",
+    "package.json",
+    "package-lock.json",
+    "scripts/build-daemon-web-ui.mjs",
+    ".github/workflows/fsh-cli.yml",
+  ];
+  for (const file of daemonInputs) assert.ok(publishes(file), `${file} publishes a release`);
+  for (const file of [
+    "FSH.md",
+    "README.md",
+    "docs/specs/SPEC-015-2026-12-21-archive-open-pr.md",
+    ".ai/prototypes/archive/index.html",
+    "packages/app/src/screens/workspace/archive.tsx",
+    "packages/website/src/index.tsx",
+  ])
+    assert.ok(!publishes(file), `${file} alone publishes nothing`);
 });
 
 test("pull-request checks run for every base branch, including stacked PRs", () => {

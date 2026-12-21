@@ -90,6 +90,7 @@ temporary by design: every patch is meant to go upstream and then drop out of `f
 - FSH-only (upstreamable, getpaseo/paseo#8373): Linux desktop notifications play a sound when **Play sound** is on. Electron sends them without a sound hint, so GNOME and KDE stayed silent; they now go through `notify-send` with `sound-name:message-new-instant`, and the notification server plays it (Do Not Disturb and per-app sound settings apply). Without `notify-send` the silent Electron banner shows as before. getpaseo/paseo#8370 proposes the same idea upstream
 - FSH-only (upstreamable): agent notifications (push, desktop, in-app) take the conversation title as their title instead of "Agent finished" / "Agent needs permission" / "Agent needs attention", which said nothing the app name didn't. The body stays the reply preview; a permission request reads "Needs permission: …". An agent without a title keeps the old titles
 - FSH-only (upstreamable): Settings → Notifications has a **Sound** picker under **Play sound** on desktop. macOS lists `~/Library/Sounds`, `/Library/Sounds` and `/System/Library/Sounds` (Electron `sound`); Linux lists the freedesktop sound theme (notify-send `sound-name`). Picking one plays a preview; **Default** keeps the system sound. Windows shows no picker: Electron can't name a toast sound
+- FSH-only (CI-only): a push that changes only files the daemon doesn't run (`packages/app`, `packages/website`, `packages/desktop`, docs, specs, prototypes) publishes no `fsh-cli-*` release, so the work box doesn't restart its daemon, and stop its agents' work, to run the same code. The daemon's bundled web UI therefore follows daemon releases; no FSH server serves it
 - FSH-only: macOS builds are signed with a self-signed FSH certificate instead of ad hoc, so folder-access answers survive updates (see Install below)
 - FSH-only: the desktop app's update callout installs new FSH builds through `scripts/install-fsh.sh`, on macOS (DMG) and Fedora (RPM) (see Install below)
 - FSH-only: the desktop app installs test builds (prereleases of PRs and of the weekly rebase branch) from Settings → About → **Test builds** or the command palette (**Install test build**), and goes back with **Back to stable**. Update prompts stay quiet while a test build runs (see Build below)
@@ -321,7 +322,7 @@ Agents that already existed when a plugin was installed don't get its MCP tools.
   Macs with Settings → About → **Install updates when idle** on, as FSH's are, install it by themselves. So don't
   write anyone a manual "update Paseo on your Mac" step: name the release that carries the change, and say it
   arrives with the next update. Servers (the work box, the agent box) update separately.
-- **Servers**: the same pushes build the Linux CLI and daemon bundle (`fsh-cli-*`, `.github/workflows/fsh-cli.yml`). The FSH agent box pins one by tag and sha256.
+- **Servers**: the same pushes build the Linux CLI and daemon bundle (`fsh-cli-*`, `.github/workflows/fsh-cli.yml`), except pushes that change only the app, website, desktop or docs. The work box installs each new one and restarts its daemon for it.
   The build runs upstream's packaged-app smoke test first. You can also start it by hand:
   Actions → FSH desktop build → Run workflow.
 - **Test builds**: prereleases with the DMG and RPM, which the latest release never points at.

@@ -1,17 +1,37 @@
 # FSH fork: the Paseo CLI and daemon for Linux servers, so the agent box can run the fork.
 #
 # - Pull requests into `fsh`: build, install and smoke-test the bundle (a gate).
-# - Pushes to `fsh`: also publish it on a GitHub Release (`fsh-cli-*`).
+# - Pushes to `fsh`: also publish it on a GitHub Release (`fsh-cli-*`), unless the push changed
+#   only files the daemon doesn't run (paths-ignore below).
 #
 # The bundle holds the same `npm pack` tarballs as docker/base/Dockerfile. To install, unpack it
-# and run `npm install -g *.tgz`. hetzner/agent-box in fsh-monorepo pins a release by tag and
-# sha256. Native dependencies resolve at install time; the arm64 runner matches that box.
+# and run `npm install -g *.tgz`. fsh-monorepo's hetzner/work-box installs every new release and
+# restarts its daemon for it, which stops the agents' in-flight turns and background work. So an
+# app-only push publishes nothing: the daemon would restart to run the same code. The bundled web
+# UI (built from packages/app) therefore follows daemon releases; no FSH server serves it.
+# Native dependencies resolve at install time; the arm64 runner matches that box.
 name: FSH CLI build
 
 on:
   push:
     branches: [fsh]
-    paths-ignore: [FSH.md, README.md, "docs/fsh/**"]
+    # Only files no bundled package reads. Anything else publishes, so a missed path costs a
+    # restart, never a stale daemon. scripts/ci-workflow.test.mjs checks the daemon's inputs.
+    paths-ignore:
+      - "*.md"
+      - ".ai/**"
+      - ".oxfmtrc.json"
+      - ".oxlintrc.json"
+      - "docs/**"
+      - "fastlane/**"
+      - "lefthook.yml"
+      - "nix/**"
+      - "packages/app/**"
+      - "packages/desktop/**"
+      - "packages/expo-two-way-audio/**"
+      - "packages/react-native-enriched-markdown/**"
+      - "packages/website/**"
+      - "public-docs/**"
   pull_request:
     branches: [fsh]
     paths:
