@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { GitActionId } from "@/git/policy";
 import type { WorkspaceSummaryItem } from "@/plugins/workspace-summary/store";
 import type { Agent } from "@/stores/session-store";
 import type { AttentionItem } from "@/workspace-attention/model";
@@ -7,6 +6,7 @@ import { deriveStatusCard } from "@/workspace-status/attention";
 import {
   blockerTarget,
   statusBlockers,
+  archiveFacts,
   branchFacts,
   canAnswerPermissionInPlace,
   permissionActions,
@@ -109,7 +109,6 @@ describe("deriveYourMove", () => {
     const rows = deriveYourMove({
       items,
       agentRunning: false,
-      gitPrimaryId: "commit",
       canArchive: true,
       isWorktree: true,
       prMerged: false,
@@ -132,7 +131,6 @@ describe("deriveYourMove", () => {
         { kind: "unrecorded", key: "unrecorded:b:2", item: status, agentId: "b" },
       ],
       agentRunning: false,
-      gitPrimaryId: null,
       canArchive: false,
       isWorktree: true,
       prMerged: false,
@@ -173,7 +171,6 @@ describe("deriveYourMove", () => {
           },
         ],
         agentRunning: false,
-        gitPrimaryId: null,
         canArchive: false,
         isWorktree: true,
         prMerged: false,
@@ -190,7 +187,6 @@ describe("deriveYourMove", () => {
     const rows = deriveYourMove({
       items: [{ kind: "plugin", key: "x", item: summaryItem({ needsYou: true }) }],
       agentRunning: false,
-      gitPrimaryId: null,
       canArchive: false,
       isWorktree: true,
       prMerged: false,
@@ -205,7 +201,6 @@ describe("deriveYourMove", () => {
     const base = {
       items: [],
       agentRunning: false,
-      gitPrimaryId: "archive-workspace" as GitActionId,
       canArchive: true,
       isWorktree: true,
       prMerged: false,
@@ -221,35 +216,9 @@ describe("deriveYourMove", () => {
       expect(deriveYourMove(base)).toEqual(archive);
     });
 
-    it("is offered over a leftover sync step", () => {
-      for (const id of ["pull", "push", "pull-and-push", "merge-from-base"] as const) {
-        expect(deriveYourMove({ ...base, gitPrimaryId: id })).toEqual(archive);
-      }
-    });
-
-    it("waits while work isn't in the PR yet, or there is no git step", () => {
-      for (const id of ["merge-pr-squash", "pr"] as const) {
-        expect(deriveYourMove({ ...base, gitPrimaryId: id })).toEqual([]);
-      }
-      expect(deriveYourMove({ ...base, gitPrimaryId: null })).toEqual([]);
-    });
-
-    const commit = { ...base, gitPrimaryId: "commit" as GitActionId };
-    const uncommitted = [{ kind: "uncommitted", key: "git:commit" }];
-
-    it("says uncommitted changes hold it back once the work shipped", () => {
-      // Done, 10 PRs merged, +22 lines left in the worktree: the header's step is Commit.
-      expect(deriveYourMove(commit)).toEqual(uncommitted);
-      expect(deriveYourMove({ ...commit, statusDone: false, prMerged: true })).toEqual(uncommitted);
-    });
-
-    it("doesn't mention uncommitted changes when Archive wouldn't be offered anyway", () => {
-      expect(deriveYourMove({ ...commit, statusDone: false })).toEqual([]);
-      expect(deriveYourMove({ ...commit, canArchive: false })).toEqual([]);
-      expect(deriveYourMove({ ...commit, isWorktree: false })).toEqual([]);
-      expect(deriveYourMove({ ...commit, agentRunning: true })).toEqual([]);
-      expect(deriveYourMove({ ...commit, workOpen: true })).toEqual([]);
-      expect(deriveYourMove({ ...commit, inProgress: true })).toEqual([]);
+    it("waits for shipped work in every other case", () => {
+      expect(deriveYourMove({ ...base, workOpen: true })).toEqual([]);
+      expect(deriveYourMove({ ...base, inProgress: true })).toEqual([]);
     });
 
     it("waits while an agent runs or archive can't run", () => {
@@ -451,6 +420,67 @@ describe("overviewSubtitle", () => {
     expect(overviewSubtitle({ goal: "Ship it", project: "paseo" })).toBe("Ship it");
     expect(overviewSubtitle({ goal: null, project: "paseo" })).toBe("paseo");
     expect(overviewSubtitle({ goal: "", project: null })).toBe(null);
+  });
+});
+
+describe("archiveFacts", () => {
+  const t = (key: string, options?: Record<string, unknown>) =>
+    `${key.replace("panels.overview.", "")}${options ? JSON.stringify(options) : ""}`;
+  const clean = {
+    ahead: 0,
+    behind: 0,
+    isDirty: false,
+    diffStat: null,
+    pullRequest: null,
+    branch: "warranty-badge",
+    aheadOfBase: 0,
+    isPaseoOwnedWorktree: true,
+  };
+  const KEPT = 'archiveKeepsCommits{"count":2,"branch":"warranty-badge"}';
+
+  it("falls back to the branch facts when nothing is left", () => {
+    expect(archiveFacts(clean, t)).toBe("");
+    expect(archiveFacts({ ...clean, pullRequest: { isMerged: true, number: 318 } }, t)).toBe(
+      'prMergedTitle{"number":318}',
+    );
+  });
+
+  it("names uncommitted changes and unpushed commits after the merged PR", () => {
+    expect(archiveFacts({ ...clean, isDirty: true }, t)).toBe("archiveDeletesUncommitted");
+    expect(
+      archiveFacts(
+        { ...clean, isDirty: true, ahead: 2, pullRequest: { isMerged: true, number: 318 } },
+        t,
+      ),
+    ).toBe(`prMergedTitle{"number":318} · archiveDeletesUncommitted · ${KEPT}`);
+  });
+
+  it("says files are deleted only where archive deletes the folder", () => {
+    // A regular checkout after a merge, or a worktree Paseo didn't make: archive keeps the folder,
+    // so the line only says the changes exist, merged PR or other leftovers alongside.
+    const kept = { ...clean, isDirty: true, isPaseoOwnedWorktree: false };
+    expect(archiveFacts(kept, t)).toBe("uncommitted");
+    expect(archiveFacts({ ...kept, pullRequest: { isMerged: true, number: 318 } }, t)).toBe(
+      'prMergedTitle{"number":318} · uncommitted',
+    );
+    expect(archiveFacts({ ...kept, ahead: 2 }, t)).toBe(`uncommitted · ${KEPT}`);
+  });
+
+  it("counts commits against the base when the branch has no tracked upstream", () => {
+    // Never pushed, or the remote branch was deleted with its closed PR: aheadOfOrigin is null.
+    expect(archiveFacts({ ...clean, ahead: null, aheadOfBase: 2 }, t)).toBe(KEPT);
+    // After a merge those commits are in the base already.
+    expect(
+      archiveFacts(
+        { ...clean, ahead: null, aheadOfBase: 2, pullRequest: { isMerged: true, number: 318 } },
+        t,
+      ),
+    ).toBe('prMergedTitle{"number":318}');
+  });
+
+  it("leaves out commits it can't place on a branch", () => {
+    // Detached HEAD: only the branch facts' count remains.
+    expect(archiveFacts({ ...clean, ahead: 2, branch: null }, t)).toBe("↑2");
   });
 });
 
