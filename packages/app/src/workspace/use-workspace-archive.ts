@@ -14,6 +14,7 @@ import {
 import { getForgePresentation } from "@/git/forge";
 import { i18n } from "@/i18n/i18next";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
+import { createRecentSends } from "@/utils/recent-sends";
 import { workspaceSummaryStore } from "@/plugins/workspace-summary/store";
 import { useSessionStore, type WorkspaceDescriptor } from "@/stores/session-store";
 import { selectWorkspace } from "@/stores/session-store-hooks/selectors";
@@ -147,11 +148,11 @@ async function confirmWithOpenPullRequest(
 // The agent takes a while to close and archive, and Archive stays pressable meanwhile: a second
 // press within this window would send the same request twice.
 const REPEAT_CLOSE_WINDOW_MS = 60_000;
-const lastCloseSentAt = new Map<string, number>();
+const recentCloses = createRecentSends(REPEAT_CLOSE_WINDOW_MS);
 
 /** Forgets the close requests sent, so a test starts from none. */
 export function resetArchiveCloseRequests(): void {
-  lastCloseSentAt.clear();
+  recentCloses.clear();
 }
 
 async function askAgentToCloseAndArchive(
@@ -161,8 +162,7 @@ async function askAgentToCloseAndArchive(
 ): Promise<void> {
   const context = changeRequestContext(pullRequests[0]?.forge ?? "github");
   const sendKey = `${request.serverId}:${request.workspaceId}`;
-  const lastSentAt = lastCloseSentAt.get(sendKey);
-  if (lastSentAt !== undefined && Date.now() - lastSentAt < REPEAT_CLOSE_WINDOW_MS) {
+  if (recentCloses.isRecent(sendKey)) {
     request.toast.show(
       i18n.t("workspace.git.actions.archiveWarning.closeAlreadySent", { context }),
     );
@@ -189,12 +189,12 @@ async function askAgentToCloseAndArchive(
     workspaceId: request.workspaceId,
     force,
   });
-  lastCloseSentAt.set(sendKey, Date.now());
+  recentCloses.mark(sendKey);
   try {
     // Queued: a running turn finishes first instead of being interrupted.
     await client.sendAgentMessage(agentId, message, { activeTurnBehavior: "queue" });
   } catch (error) {
-    lastCloseSentAt.delete(sendKey);
+    recentCloses.forget(sendKey);
     reportArchiveError(request, error);
     return;
   }

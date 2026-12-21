@@ -9,12 +9,13 @@ import { useDraftStore } from "@/stores/draft-store";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { useSessionStore, type WorkspaceDescriptor } from "@/stores/session-store";
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
+import { createRecentSends } from "@/utils/recent-sends";
 import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
 
 // The agent takes minutes to open the PR and the button stays enabled meanwhile, so a repeat
 // click within this window would queue the same request twice.
 const REPEAT_SEND_WINDOW_MS = 60_000;
-const lastSendAtByWorkspace: Record<string, number> = {};
+const recentSends = createRecentSends(REPEAT_SEND_WINDOW_MS);
 
 function findFocusedAgentId(serverId: string, workspaceId: string): string | null {
   const layoutKey = buildWorkspaceTabPersistenceKey({ serverId, workspaceId });
@@ -69,12 +70,11 @@ export function useAgentPr(input: {
       return;
     }
     const sendKey = `${serverId}:${workspaceId}`;
-    const lastSendAt = lastSendAtByWorkspace[sendKey];
-    if (lastSendAt !== undefined && Date.now() - lastSendAt < REPEAT_SEND_WINDOW_MS) {
+    if (recentSends.isRecent(sendKey)) {
       toast.show(t("workspace.git.actions.createPr.alreadySent"));
       return;
     }
-    lastSendAtByWorkspace[sendKey] = Date.now();
+    recentSends.mark(sendKey);
     const client = session.client;
     const context = getForgePresentation(forge).changeRequestContext;
     const sentMessage = merge
@@ -92,7 +92,7 @@ export function useAgentPr(input: {
         focusedAgentId: findFocusedAgentId(serverId, workspaceId),
       });
       if (!agentId) {
-        delete lastSendAtByWorkspace[sendKey];
+        recentSends.forget(sendKey);
         openPromptDraft(serverId, workspaceId, payload.prompt);
         return;
       }
@@ -100,7 +100,7 @@ export function useAgentPr(input: {
       navigateToWorkspace({ serverId, workspaceId, target: { kind: "agent", agentId } });
       toast.show(sentMessage, { variant: "success" });
     })().catch((error: unknown) => {
-      delete lastSendAtByWorkspace[sendKey];
+      recentSends.forget(sendKey);
       toast.error(error instanceof Error ? error.message : failedMessage);
     });
   }, [cwd, forge, merge, serverId, t, toast, workspaceId]);

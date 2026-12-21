@@ -3,7 +3,7 @@ import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { pullRequestTone, type PullRequestTone } from "@/panels/overview/model";
 import { useTranslation } from "react-i18next";
-import { ActionToast } from "@/components/action-toast";
+import { showActionToast } from "@/components/action-toast";
 import { AdaptiveModalSheet, type SheetHeader } from "@/components/adaptive-modal-sheet";
 import type { ToastApi } from "@/components/toast-host";
 import { Button } from "@/components/ui/button";
@@ -130,54 +130,15 @@ export function ArchivePrConfirmationSheet() {
   );
 }
 
-const CLOSE_SENT_TOAST_MS = 6000;
-
 /** "Your agent is closing the PR, then archiving this workspace", with a button to that agent. */
 export function presentArchiveCloseSent(
   toast: ToastApi,
   input: { message: string; actionLabel: string; onAction: () => void },
 ): void {
-  const handle = dismissHandle();
-  handle.dismiss = toast.show(<CloseSentToast {...input} handle={handle} />, {
-    variant: "success",
-    layout: "action",
-    // Long enough to reach Open agent, like the other action toasts (Undo).
-    durationMs: CLOSE_SENT_TOAST_MS,
-    testID: "archive-pr-close-sent",
-  });
-}
-
-/** Filled in once the toast is up, so its button can close it. */
-interface DismissHandle {
-  dismiss: () => void;
-}
-
-function dismissHandle(): DismissHandle {
-  return { dismiss: () => {} };
-}
-
-function CloseSentToast({
-  message,
-  actionLabel,
-  onAction,
-  handle,
-}: {
-  message: string;
-  actionLabel: string;
-  onAction: () => void;
-  handle: DismissHandle;
-}) {
-  const press = useCallback(() => {
-    handle.dismiss();
-    onAction();
-  }, [handle, onAction]);
-  return (
-    <ActionToast
-      message={message}
-      actionLabel={actionLabel}
-      onAction={press}
-      actionTestID="archive-pr-close-sent-open-agent"
-    />
+  showActionToast(
+    toast,
+    { ...input, actionTestID: "archive-pr-close-sent-open-agent" },
+    { variant: "success", testID: "archive-pr-close-sent" },
   );
 }
 
