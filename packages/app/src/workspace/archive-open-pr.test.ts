@@ -53,6 +53,10 @@ describe("readArchiveOpenPullRequest", () => {
     expect(readArchiveOpenPullRequest(status({ isMerged: true }), "github")).toBeNull();
     expect(readArchiveOpenPullRequest(status({ state: "closed" }), "github")).toBeNull();
   });
+
+  it("reads the state in either case, as Overview's line does", () => {
+    expect(readArchiveOpenPullRequest(status({ state: "OPEN" }), "github")?.number).toBe(318);
+  });
 });
 
 describe("archivePullRequestFacts", () => {

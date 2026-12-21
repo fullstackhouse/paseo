@@ -9,7 +9,6 @@ import {
   confirmRiskyWorktreeArchive,
   createWorktreeArchiveWarningLabels,
   readWorktreeArchiveRisk,
-  type WorktreeArchiveRisk,
   type WorktreeArchiveWarningLabels,
 } from "@/git/worktree-archive-warning";
 import { getForgePresentation } from "@/git/forge";
@@ -71,7 +70,6 @@ export interface ArchiveWorkspaceInput {
   name: string;
   /** Labels the warning's line counts. Whether to warn comes from the host's git state. */
   diffStat?: { additions: number; deletions: number } | null;
-  pullRequest?: WorktreeArchiveRisk["pullRequest"];
   warningLabels?: WorktreeArchiveWarningLabels;
   /** Runs once the archive starts, with the workspace being archived. */
   onArchiveStarted: (workspace: WorkspaceArchiveTarget) => void;
@@ -230,10 +228,6 @@ async function confirmHostWarnings(
       context,
     );
   }
-  // FSH: the host does not know about the PR, so the app adds it to the list.
-  if (request.pullRequest?.state === "open") {
-    reasons.push(request.warningLabels.openPullRequest(request.pullRequest));
-  }
   if (reasons.length === 0) {
     return { force: false };
   }
@@ -293,11 +287,11 @@ async function confirmWithClientChecks(
         context,
       );
     }
-    if (runningAgentCount === 0 && request.pullRequest?.state !== "open") {
+    if (runningAgentCount === 0) {
       return { force: false };
     }
     const confirmed = await confirmRiskyWorktreeArchive(
-      { workspaceName: request.name, runningAgentCount, pullRequest: request.pullRequest },
+      { workspaceName: request.name, runningAgentCount },
       request.warningLabels,
       { onPromptOpen: context.onAwaitingConfirmation },
     );
@@ -336,7 +330,6 @@ async function confirmWithClientChecks(
     {
       workspaceName: request.name,
       diffStat: request.diffStat,
-      pullRequest: request.pullRequest,
       ...risk,
       ...(runningAgentCount > 0 ? { runningAgentCount } : {}),
     },
@@ -428,7 +421,6 @@ export function useWorkspaceArchive(
   const workspaceDirectory = target?.workspaceDirectory ?? null;
   const name = target?.name ?? null;
   const diffStat = target?.diffStat;
-  const pullRequest = target?.pullRequest;
   const customWarningLabels = target?.warningLabels;
   const onArchiveStarted = target?.onArchiveStarted ?? null;
   const onSetHiding = target?.onSetHiding;
@@ -479,7 +471,6 @@ export function useWorkspaceArchive(
       workspaceDirectory,
       name,
       diffStat,
-      pullRequest,
       warningLabels,
       toast,
       onArchiveStarted: (workspace) => onArchiveStartedRef.current?.(workspace),
@@ -493,7 +484,6 @@ export function useWorkspaceArchive(
     diffStat,
     name,
     onSetHiding,
-    pullRequest,
     serverId,
     toast,
     warningLabels,

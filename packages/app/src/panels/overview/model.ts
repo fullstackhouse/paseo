@@ -471,12 +471,17 @@ export function archiveFacts(facts: ArchiveFactsInput, t: Translate): string {
   return [merged, ...leftovers].filter(Boolean).join(" · ");
 }
 
+/** Open and not merged. Forges spell the state in either case ("open", "OPEN"). */
+export function isPullRequestOpen(pr: Pick<PullRequestFacts, "isMerged" | "state">): boolean {
+  return !pr.isMerged && pr.state?.toLowerCase() === "open";
+}
+
 /**
  * An open PR leads the Archive row's line (SPEC-015 A1): archive keeps it open with nobody
  * watching it. "PR #318 open · Checks failing", or "PR #318 draft". Empty unless the PR is open.
  */
 function openPullRequestLine(pr: PullRequestFacts, t: Translate): string {
-  if (pr.isMerged || !pr.number || pr.state?.toLowerCase() !== "open") return "";
+  if (!pr.number || !isPullRequestOpen(pr)) return "";
   const head = t(pr.isDraft ? "panels.overview.prDraftTitle" : "panels.overview.prOpenTitle", {
     number: pr.number,
   });

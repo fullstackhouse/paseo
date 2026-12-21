@@ -1,7 +1,7 @@
 import { pickDeliveryAgentId, type DeliveryAgentCandidate } from "@/git/delivery-agent";
 import { getForgePresentation, type Forge } from "@/git/forge";
 import { selectPrHintFromStatus, type PrHint } from "@/git/pr-hint";
-import { pullRequestFacts } from "@/panels/overview/model";
+import { isPullRequestOpen, pullRequestFacts } from "@/panels/overview/model";
 import type { WorkspaceSummaryItem } from "@/plugins/workspace-summary/store";
 import type { WorkspaceDescriptor } from "@/stores/session-store";
 import { normalizeWorkspaceOpaqueId } from "@/utils/workspace-identity";
@@ -27,8 +27,10 @@ export function readArchiveOpenPullRequest(
   status: PullRequestStatus | null | undefined,
   forge: string | null | undefined,
 ): ArchiveOpenPullRequest | null {
+  // The open check is Overview's, so the sheet and the Archive row's line agree on "OPEN".
+  if (!status || !isPullRequestOpen(status)) return null;
   const hint = selectPrHintFromStatus(status, forge);
-  if (!status || hint?.state !== "open") return null;
+  if (!hint) return null;
   return {
     number: hint.number,
     url: hint.url,
