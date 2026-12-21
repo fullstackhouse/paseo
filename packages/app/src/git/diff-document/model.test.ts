@@ -1,5 +1,6 @@
 import type { ParsedDiffFile } from "@getpaseo/protocol/messages";
 import { describe, expect, it } from "vitest";
+import { expandFileContext } from "./context-expansion";
 import {
   buildDiffDocumentModel,
   captureScrollAnchor,
@@ -10,7 +11,12 @@ import {
   resolveRelayoutScrollTop,
   shouldApplyRelayoutScroll,
 } from "./model";
-import type { BuildDiffDocumentModelInput, DiffCell, TextMeasurer } from "./types";
+import type {
+  BuildDiffDocumentModelInput,
+  DiffCell,
+  DiffDocumentModel,
+  TextMeasurer,
+} from "./types";
 
 const measurer: TextMeasurer = { measure: (text) => Array.from(text).length * 10 };
 
@@ -68,6 +74,14 @@ function input(overrides: Partial<BuildDiffDocumentModelInput> = {}): BuildDiffD
     labels: { binary: "Binary", tooLarge: "Too large" },
     ...overrides,
   };
+}
+
+function rowTop(model: DiffDocumentModel, match: (cell: DiffCell) => boolean): number {
+  const row = model.rows.find(
+    (candidate) => candidate.kind === "line" && candidate.cells.some((cell) => cell && match(cell)),
+  );
+  if (!row) throw new Error("no row matches");
+  return row.top;
 }
 
 describe("diff document model", () => {
@@ -475,6 +489,88 @@ describe("diff document model", () => {
     expect(measurementCount).toBe(initialMeasurementCount);
     expect(withoutEditor.height).toBe(base.height);
     expect(withoutEditor.files[1]!.top).toBe(baseSecondFileTop);
+  });
+
+  it("keeps the view in place when expanding context merges two hunks", () => {
+    // 90 lines on the new side, changed at 10, 40 and 70: three hunks with 23-line gaps.
+    const changedAt = [10, 40, 70];
+    const sourceLines = Array.from({ length: 90 }, (_, index) =>
+      changedAt.includes(index + 1) ? `line ${index + 1} changed` : `line ${index + 1}`,
+    );
+    const hunk = (changed: number) => ({
+      oldStart: changed - 3,
+      oldCount: 7,
+      newStart: changed - 3,
+      newCount: 7,
+      lines: [
+        { type: "header" as const, content: `@@ -${changed - 3},7 +${changed - 3},7 @@` },
+        ...[-3, -2, -1].map((offset) => ({
+          type: "context" as const,
+          content: `line ${changed + offset}`,
+        })),
+        { type: "remove" as const, content: `line ${changed}` },
+        { type: "add" as const, content: `line ${changed} changed` },
+        ...[1, 2, 3].map((offset) => ({
+          type: "context" as const,
+          content: `line ${changed + offset}`,
+        })),
+      ],
+    });
+    const diff: ParsedDiffFile = {
+      ...file(),
+      additions: 3,
+      deletions: 3,
+      hunks: changedAt.map(hunk),
+    };
+    const build = (reveals: number[]) =>
+      buildDiffDocumentModel(
+        input({
+          viewportWidth: 800,
+          files: [
+            expandFileContext({
+              file: diff,
+              source: { lines: sourceLines, tokens: null },
+              reveals,
+              label: () => "expand",
+            }),
+          ],
+        }),
+      );
+    const header = (start: number) => (cell: DiffCell) =>
+      cell.type === "header" && cell.content.startsWith(`@@ -${start},`);
+    const newLine = (lineNumber: number) => (cell: DiffCell) =>
+      cell.lineNumber === lineNumber && cell.sourceIdentity.side === "new";
+
+    const before = build([0, 0, 0]);
+    const merged = build([0, 23, 0]);
+    expect(
+      merged.rows.filter((row) => row.kind === "line" && row.cells[0]?.type === "header"),
+    ).toHaveLength(3);
+
+    // The header that merged away: its first line stays where it was.
+    const mergedHeaderTop = rowTop(before, header(37));
+    const firstLineOffset = rowTop(before, newLine(37)) - mergedHeaderTop;
+    expect(resolveRelayoutScrollTop(before, merged, mergedHeaderTop + 2)).toBe(
+      rowTop(merged, newLine(37)) - firstLineOffset + 2,
+    );
+
+    // A later header moves up one hunk index but is still the anchor.
+    const laterHeaderTop = rowTop(before, header(67));
+    expect(resolveRelayoutScrollTop(before, merged, laterHeaderTop + 2)).toBe(
+      rowTop(merged, header(67)) + 2,
+    );
+
+    // A line in a later hunk keeps its place.
+    const laterLineTop = rowTop(before, newLine(70));
+    expect(resolveRelayoutScrollTop(before, merged, laterLineTop + 2)).toBe(
+      rowTop(merged, newLine(70)) + 2,
+    );
+
+    // Expanding without a merge keeps the header at the top, as before.
+    const grown = build([0, 20, 0]);
+    expect(resolveRelayoutScrollTop(before, grown, mergedHeaderTop + 2)).toBe(
+      rowTop(grown, (cell) => cell.type === "header" && cell.content.startsWith("@@ -17,")) + 2,
+    );
   });
 
   it("preserves a logical source anchor through width and font metric relayout", () => {

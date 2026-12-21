@@ -104,6 +104,7 @@ import { openWorkspacePullRequest } from "@/workspace-tabs/open-supporting-view"
 import type { WorkspaceRef } from "@/workspace/ref";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import type { PullRequestOpenLocation } from "@/hooks/use-settings";
+import { decodeUtf8 } from "@/utils/decode-utf8";
 
 export type { GitActionId, GitAction, GitActions } from "@/git/policy";
 
@@ -215,6 +216,9 @@ const noopStateChange = () => {};
 const ThemedChevronDown = withUnistyles(ChevronDown);
 const ThemedMoreHorizontal = withUnistyles(MoreHorizontal);
 const ThemedExternalLink = withUnistyles(ExternalLink);
+/** Files beyond this keep their hidden context; reading them would stall the diff. */
+const MAX_CONTEXT_SOURCE_BYTES = 2 * 1024 * 1024;
+
 const DIFF_OPTIONS_WHITESPACE_ICON = (
   <ThemedPilcrow size={14} uniProps={foregroundMutedIconColorMapping} />
 );
@@ -1655,6 +1659,32 @@ function useChangesWorkingMode({
     [client, t, toast, worktreeScope],
   );
   const onRevertPath = useDiscardChangesAction({ serverId, cwd, diffMode });
+  const readFileContent = useCallback(
+    async (path: string) => {
+      try {
+        if (!client) throw new Error(t("workspace.git.diff.expandContext.disconnected"));
+        const resolved = resolveWorktreeDiffFilePaths({ diffPath: path, ...worktreeScope });
+        const file = await client.readFile(
+          worktreeScope.fileRoot,
+          resolved.repoRelativePath,
+          undefined,
+          MAX_CONTEXT_SOURCE_BYTES,
+        );
+        return decodeUtf8(file.bytes);
+      } catch (cause) {
+        toast.error(
+          t("workspace.git.diff.expandContext.failed", {
+            reason: cause instanceof Error ? cause.message : String(cause),
+          }),
+        );
+        throw cause;
+      }
+    },
+    [client, t, toast, worktreeScope],
+  );
+  // Revealed lines are read from the working tree, so only diffs whose new side is the working
+  // tree can show them. The Committed view compares against HEAD.
+  const loadFileContent = diffMode === "base" ? undefined : readFileContent;
   return useMemo(
     () => ({
       kind: "working" as const,
@@ -1675,6 +1705,7 @@ function useChangesWorkingMode({
       onDownload: changesFileActions.download,
       onDuplicate: fsEntryDuplicateEnabled ? handleDuplicatePath : undefined,
       onRevert: onRevertPath,
+      loadFileContent,
     }),
     [
       reviewActions,
@@ -1692,6 +1723,7 @@ function useChangesWorkingMode({
       handleDuplicatePath,
       fsEntryDuplicateEnabled,
       onRevertPath,
+      loadFileContent,
     ],
   );
 }

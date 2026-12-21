@@ -1228,6 +1228,14 @@ export const zhCN: TranslationResources = {
         jumpToFile: {
           title: "跳转到文件",
         },
+        expandContext: {
+          all: "显示 {{count}} 行隐藏内容",
+          up: "再显示 {{step}} 行（隐藏 {{count}} 行）",
+          down: "再显示 {{step}} 行（隐藏 {{count}} 行）",
+          more: "显示更多行",
+          failed: "无法加载隐藏的行：{{reason}}",
+          disconnected: "未连接到主机。",
+        },
         binaryFile: "二进制文件",
         image: {
           before: "之前",

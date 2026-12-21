@@ -1,3 +1,4 @@
+import { hunkExpander } from "./context-expansion";
 import { fileAtDocumentOffset, fragmentWidthForRange } from "./model";
 import type {
   DiffCell,
@@ -53,7 +54,33 @@ export function hitTestDiffDocument(input: {
       sourceOffset: characterOffsetAtPoint(point),
     },
     graphemeOffset: graphemeOffsetAtPoint(point),
+    inGutter: localX < file.gutterWidth,
   };
+}
+
+/** The hunk whose header sits under a hit, when clicking it reveals hidden context lines. */
+export interface ExpandableHunk {
+  path: string;
+  hunkIndex: number;
+  label: string;
+}
+
+/** The hunk whose hidden context a click at `hit` reveals. `gutterOnly` limits it to the arrow. */
+export function expandableHunkAt(
+  model: DiffDocumentModel,
+  hit: DiffHit | null,
+  options: { gutterOnly?: boolean } = {},
+): ExpandableHunk | null {
+  if (hit?.kind !== "cell") return null;
+  if (options.gutterOnly && !hit.inGutter) return null;
+  const row = model.rows[hit.position.rowIndex];
+  const cell = row?.kind === "line" ? row.cells[hit.position.cellIndex] : null;
+  if (cell?.type !== "header") return null;
+  const file = model.files[hit.position.fileIndex];
+  const hunkIndex = cell.sourceIdentity.hunkIndex;
+  const expander = file ? hunkExpander(file.file.hunks[hunkIndex]) : null;
+  if (!file || !expander) return null;
+  return { path: file.path, hunkIndex, label: expander.label };
 }
 
 // The pinned header covers the rows behind it, so those rows must not take the pointer.

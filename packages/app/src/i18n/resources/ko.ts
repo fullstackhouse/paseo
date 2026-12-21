@@ -1245,6 +1245,14 @@ export const ko: TranslationResources = {
         jumpToFile: {
           title: "파일로 이동",
         },
+        expandContext: {
+          all: "숨겨진 {{count}}줄 표시",
+          up: "{{step}}줄 더 표시 (숨겨진 줄 {{count}}개)",
+          down: "{{step}}줄 더 표시 (숨겨진 줄 {{count}}개)",
+          more: "더 많은 줄 표시",
+          failed: "숨겨진 줄을 불러오지 못했습니다: {{reason}}",
+          disconnected: "호스트에 연결되어 있지 않습니다.",
+        },
         binaryFile: "바이너리 파일",
         image: {
           before: "변경 전",

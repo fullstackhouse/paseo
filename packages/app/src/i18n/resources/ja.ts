@@ -1252,6 +1252,14 @@ export const ja: TranslationResources = {
         jumpToFile: {
           title: "ファイルへ移動",
         },
+        expandContext: {
+          all: "非表示の {{count}} 行を表示",
+          up: "さらに {{step}} 行を表示（非表示 {{count}} 行）",
+          down: "さらに {{step}} 行を表示（非表示 {{count}} 行）",
+          more: "さらに行を表示",
+          failed: "非表示の行を読み込めませんでした: {{reason}}",
+          disconnected: "ホストに接続されていません。",
+        },
         binaryFile: "バイナリファイル",
         image: {
           before: "変更前",
