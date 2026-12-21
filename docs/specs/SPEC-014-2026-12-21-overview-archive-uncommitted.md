@@ -6,9 +6,10 @@
 ## TLDR
 
 A workspace whose agent says Done still shows no Archive in Overview when its worktree has
-uncommitted changes: Your move says "Uncommitted changes · Commit or discard them to archive"
-and offers only Review changes. Overview offers Archive there too. The archive confirmation
-that already exists lists what would be lost, so nothing is deleted without a second click.
+leftovers: uncommitted files give "Uncommitted changes · Commit or discard them to archive" with
+only Review changes, and unpushed commits give no Your move at all. Overview offers Archive in
+both cases. The existing confirmation lists uncommitted files before deleting them; unpushed
+commits stay on the local branch, which archive keeps.
 
 ## Problem Statement
 
@@ -28,8 +29,9 @@ Paseo `fsh` at f5b1c22b6 (2026-12-21). `deriveYourMove` (`packages/app/src/panel
 offers Archive once the work shipped (PR merged or status card Done) and the header's git step is
 a sync step (Pull, Push, Update from base, Archive). With Commit as the git step it shows the
 Uncommitted changes row (#257); with Create PR it shows nothing. Archive itself
-(`packages/app/src/workspace/archive-warnings.ts`) asks first when the worktree has uncommitted
-files or unpushed commits, listing them.
+(`packages/app/src/workspace/archive-warnings.ts`) asks first when the host's check finds
+uncommitted files, listing them. It removes the worktree (`git worktree remove`) and keeps the
+local branch, so unpushed commits survive it.
 
 ## Navigation
 
@@ -37,22 +39,13 @@ Unchanged. Overview is the first tab of the Explorer sidebar; Your move sits und
 
 ## Decisions
 
-## Open questions
+1. **Archive shows for any leftover git step** (Q1 → b, A1): Commit, Push or Create PR, once the
+   work is done and nothing else waits on you. Archive keeps the local branch, so unpushed commits
+   are not lost and the host needs no new warning; the row's line says they stay on the branch.
+2. **Archive is the filled button** (Q2 → a, A2); Review changes sits beside it, only when there
+   are uncommitted changes.
 
-- **Q1. Which done workspaces get Archive.** The agent's card says Done. Its worktree has
-  2 commits that were never pushed (the git step is Create PR), not uncommitted files.
-  - **(a) Only uncommitted changes (recommended).** Archive joins the Uncommitted changes
-    row; a Create PR or Push step still shows no Your move, as today. *Trade-off:* a done
-    workspace with unpushed commits stays quiet with no reason given.
-  - **(b) Any leftover git step.** Commit, Push or Create PR: Overview offers Archive whenever
-    the work is done and nothing else waits on you. *Trade-off:* the host's archive check names
-    uncommitted files but not unpushed commits, so it needs a new warning first.
-- **Q2. Which button leads on the row.** Both buttons sit on the row; one is filled.
-  - **(a) Archive leads (recommended).** Archive filled, Review changes beside it as a plain
-    button. The work is done, so archiving is the likely move. *Trade-off:* the destructive move
-    is the prominent one; the confirmation is the guard.
-  - **(b) Review changes leads.** Review changes filled, Archive as a plain button. *Trade-off:*
-    the usual case, leftovers nobody needs, costs a look at the button row every time.
+## Open questions
 
 ## A — Overview, Your move
 
@@ -63,12 +56,15 @@ lost. Archive never shows while an agent runs, an ask is open, or work is still 
 
 ### A1 Ready to archive
 
-- **Change.** Changed — the Uncommitted changes row becomes Ready to archive with an Archive
-  button beside Review changes; its line says what is left (files and lines).
-- **Edge cases.** Archive asks first: 'Archive "Show warranty badge on product page"?' listing
-  "3 uncommitted files will be permanently deleted (468 added lines)". Cancel leaves the row as it was. The host check fails → the confirmation says
-  "Couldn't check this workspace: …" and still lets the owner archive. While archiving the button
-  reads "Archiving…" and the row stays.
+- **Change.** Changed — the Uncommitted changes row becomes Ready to archive with a filled
+  Archive button and Review changes beside it; its line says what is left (uncommitted diff,
+  unpushed commits). It also shows when the git step is Push or Create PR, with Archive alone.
+- **Edge cases.** Uncommitted files → Archive asks first: 'Archive "Show warranty badge on
+  product page"?' listing "3 uncommitted files will be permanently deleted (468 added lines)".
+  Cancel leaves the row as it was. Only unpushed commits → the line reads "2 commits not pushed ·
+  kept on branch warranty-badge" and Archive goes straight through. The host check fails → the
+  confirmation says "Couldn't check this workspace: …" and still lets the owner archive. While
+  archiving the button reads "Archiving…" and the row stays.
 - **Permission.** None: whoever sees the workspace can archive it, as in the header.
 - **Get here.** Explorer → Overview, on a workspace whose status card says Done (or whose PR
   merged).

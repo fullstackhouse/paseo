@@ -14,7 +14,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runAtlas } from './atlas.mjs'
 import { IP_ICONS } from './mockups-shared.mjs'
-import { OA_ICONS, overviewComparisons, overviewStates } from './mockups-overview.mjs'
+import { OA_ICONS, overviewStates } from './mockups-overview.mjs'
 
 const OUT = path.dirname(fileURLToPath(import.meta.url))
 
@@ -32,5 +32,5 @@ runAtlas({
   // CSS variable → frame width it must fit; the atlas sets it to scale frames to the column.
   frameScales: { '--ip-scale': 440 },
   icons: { ...IP_ICONS, ...OA_ICONS },
-  states: [overviewStates, overviewComparisons],
+  states: [overviewStates],
 })

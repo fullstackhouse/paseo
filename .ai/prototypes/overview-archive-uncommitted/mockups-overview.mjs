@@ -13,6 +13,7 @@ const GOAL = 'Show the warranty badge at the top of the product page. Done by ha
 const DONE = { word: 'Done', tone: 'ok', age: '4m', summary: 'You added the badge on prod by hand; PR #312 is closed unmerged and its branch deleted.' }
 const MERGED = { word: 'Done', tone: 'ok', age: '12m', summary: 'PR #318 is merged. Nothing left for the agent.' }
 const DIFF = '+468 −0'
+const PUSHLESS = { word: 'Done', tone: 'ok', age: '6m', summary: 'The badge is on prod. Two commits on this branch were never pushed.' }
 
 export function overviewStates(kit) {
   const { esc, ic, change } = kit
@@ -24,9 +25,10 @@ export function overviewStates(kit) {
     <div class="ip-actions"><button type="button" class="ip-btn is-primary">Review changes</button></div>
   </div>`
   // The proposed row. sub: the facts line; archive: the Archive button's label.
-  const row = ({ sub = `Uncommitted changes (${DIFF}) are deleted on archive`, archive = 'Archive' } = {}) => `<div class="ip-item is-lead" style="--lead: var(--app-merged)"${change('changed')}>
+  // review: the Review changes button, only with uncommitted changes.
+  const row = ({ sub = `Uncommitted changes (${DIFF}) are deleted on archive`, archive = 'Archive', review = true } = {}) => `<div class="ip-item is-lead" style="--lead: var(--app-merged)"${change('changed')}>
     <div class="ip-item-head"><span class="ip-item-icon ip-t-merged">${ic('archive')}</span><div class="ip-item-text"><div class="ip-item-title">Ready to archive</div><div class="ip-item-sub">${esc(sub)}</div></div></div>
-    <div class="ip-actions"><button type="button" class="ip-btn is-primary"${change('new')}>${esc(archive)}</button><button type="button" class="ip-btn">Review changes</button></div>
+    <div class="ip-actions"><button type="button" class="ip-btn is-primary"${change('new')}>${esc(archive)}</button>${review ? '<button type="button" class="ip-btn">Review changes</button>' : ''}</div>
   </div>`
 
   return {
@@ -65,55 +67,19 @@ export function overviewStates(kit) {
           caption: 'Mobile workspace sheet',
           html: p.mobile([p.identity(), p.status(DONE), p.move([row()])]),
         },
+        {
+          id: 's7',
+          caption: 'Only unpushed commits left (git step Create PR)',
+          html: p.desktop([p.identity(), p.status(PUSHLESS), p.move([row({ sub: '2 commits not pushed · kept on branch warranty-badge', review: false })])]),
+          notes: ['No confirmation: the host finds nothing to delete, and archive keeps the branch.'],
+        },
+        {
+          id: 's8',
+          caption: 'Uncommitted changes and unpushed commits',
+          html: p.desktop([p.identity(), p.status(PUSHLESS), p.move([row({ sub: `Uncommitted changes (${DIFF}) are deleted on archive · 2 commits not pushed, kept on branch warranty-badge` })])]),
+        },
       ],
     },
-  }
-}
-
-export function overviewComparisons(kit) {
-  const { esc, ic } = kit.unmarked
-  const p = pieces(kit.unmarked)
-  const ST = { ...DONE, summary: 'The badge is on prod. Two commits on this branch were never pushed.' }
-  const archiveRow = (sub, primary = 'archive') => `<div class="ip-item is-lead" style="--lead: var(--app-merged)">
-    <div class="ip-item-head"><span class="ip-item-icon ip-t-merged">${ic('archive')}</span><div class="ip-item-text"><div class="ip-item-title">Ready to archive</div><div class="ip-item-sub">${esc(sub)}</div></div></div>
-    <div class="ip-actions">${primary === 'only'
-      ? '<button type="button" class="ip-btn is-primary">Archive</button>'
-      : primary === 'archive'
-      ? '<button type="button" class="ip-btn is-primary">Archive</button><button type="button" class="ip-btn">Review changes</button>'
-      : '<button type="button" class="ip-btn is-primary">Review changes</button><button type="button" class="ip-btn">Archive</button>'}</div>
-  </div>`
-  const quiet = `<p class="oa-quiet">No Your move. Archive stays in the header's git menu.</p>`
-  const UNCOMMITTED = `Uncommitted changes (${DIFF}) are deleted on archive`
-
-  return {
-    Q1: [
-      {
-        id: 's1',
-        step: 'The card says Done; the branch has 2 unpushed commits and no uncommitted files.',
-        cells: {
-          a: p.desktop([p.identity(), p.status(ST), quiet]),
-          b: p.desktop([p.identity(), p.status(ST), p.move([archiveRow('2 commits not pushed', 'only')])]),
-        },
-      },
-      {
-        id: 's2',
-        step: 'The owner archives.',
-        cells: {
-          a: p.desktop([p.identity(), p.status(ST), quiet]),
-          b: p.desktop([p.identity(), p.status(ST), p.move([archiveRow('2 commits not pushed', 'only')])], p.dialog(['2 unpushed commits (new host warning)'])),
-        },
-      },
-    ],
-    Q2: [
-      {
-        id: 's1',
-        step: 'The owner opens Overview on the done workspace.',
-        cells: {
-          a: p.desktop([p.identity(), p.status(DONE), p.move([archiveRow(UNCOMMITTED, 'archive')])]),
-          b: p.desktop([p.identity(), p.status(DONE), p.move([archiveRow(UNCOMMITTED, 'review')])]),
-        },
-      },
-    ],
   }
 }
 
