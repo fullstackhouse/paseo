@@ -6,7 +6,7 @@ import { deriveStatusCard } from "@/workspace-status/attention";
 import {
   blockerTarget,
   statusBlockers,
-  archiveLeftovers,
+  archiveFacts,
   branchFacts,
   canAnswerPermissionInPlace,
   permissionActions,
@@ -423,24 +423,61 @@ describe("overviewSubtitle", () => {
   });
 });
 
-describe("archiveLeftovers", () => {
+describe("archiveFacts", () => {
   const t = (key: string, options?: Record<string, unknown>) =>
     `${key.replace("panels.overview.", "")}${options ? JSON.stringify(options) : ""}`;
-  const clean = { ahead: 0, isDirty: false, branch: "warranty-badge" };
+  const clean = {
+    ahead: 0,
+    behind: 0,
+    isDirty: false,
+    diffStat: null,
+    pullRequest: null,
+    branch: "warranty-badge",
+    aheadOfBase: 0,
+    isPaseoOwnedWorktree: true,
+  };
+  const KEPT = 'archiveKeepsCommits{"count":2,"branch":"warranty-badge"}';
 
-  it("says nothing when nothing is left", () => {
-    expect(archiveLeftovers(clean, t)).toBe("");
-  });
-
-  it("names uncommitted changes and unpushed commits with their branch", () => {
-    expect(archiveLeftovers({ ...clean, isDirty: true }, t)).toBe("archiveDeletesUncommitted");
-    expect(archiveLeftovers({ ...clean, isDirty: true, ahead: 2 }, t)).toBe(
-      'archiveDeletesUncommitted · archiveKeepsCommits{"count":2,"branch":"warranty-badge"}',
+  it("falls back to the branch facts when nothing is left", () => {
+    expect(archiveFacts(clean, t)).toBe("");
+    expect(archiveFacts({ ...clean, pullRequest: { isMerged: true, number: 318 } }, t)).toBe(
+      'prMergedTitle{"number":318}',
     );
   });
 
+  it("names uncommitted changes and unpushed commits after the merged PR", () => {
+    expect(archiveFacts({ ...clean, isDirty: true }, t)).toBe("archiveDeletesUncommitted");
+    expect(
+      archiveFacts(
+        { ...clean, isDirty: true, ahead: 2, pullRequest: { isMerged: true, number: 318 } },
+        t,
+      ),
+    ).toBe(`prMergedTitle{"number":318} · archiveDeletesUncommitted · ${KEPT}`);
+  });
+
+  it("says files are deleted only where archive deletes the folder", () => {
+    // A regular checkout after a merge, or a worktree Paseo didn't make: archive keeps the folder,
+    // so the line only says the changes exist.
+    expect(archiveFacts({ ...clean, isDirty: true, isPaseoOwnedWorktree: false }, t)).toBe(
+      "uncommitted",
+    );
+  });
+
+  it("counts commits against the base when the branch has no tracked upstream", () => {
+    // Never pushed, or the remote branch was deleted with its closed PR: aheadOfOrigin is null.
+    expect(archiveFacts({ ...clean, ahead: null, aheadOfBase: 2 }, t)).toBe(KEPT);
+    // After a merge those commits are in the base already.
+    expect(
+      archiveFacts(
+        { ...clean, ahead: null, aheadOfBase: 2, pullRequest: { isMerged: true, number: 318 } },
+        t,
+      ),
+    ).toBe('prMergedTitle{"number":318}');
+  });
+
   it("leaves out commits it can't place on a branch", () => {
-    expect(archiveLeftovers({ ...clean, ahead: 2, branch: null }, t)).toBe("");
+    // Detached HEAD: only the branch facts' count remains.
+    expect(archiveFacts({ ...clean, ahead: 2, branch: null }, t)).toBe("↑2");
   });
 });
 

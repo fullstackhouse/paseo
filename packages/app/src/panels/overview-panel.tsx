@@ -72,7 +72,6 @@ import { openExplorerSidebarView } from "@/workspace-tabs/explorer-sidebar";
 import {
   blockerKey,
   blockerTarget,
-  branchFacts,
   canAnswerPermissionInPlace,
   countLabel,
   derivePullRequests,
@@ -82,7 +81,7 @@ import {
   isTreeBlocker,
   orderChildren,
   deriveWorkspaceStateWord,
-  archiveLeftovers,
+  archiveFacts,
   deriveYourMove,
   deriveInProgress,
   hasInProgressEntries,
@@ -155,6 +154,7 @@ function selectWorkspaceFacts(workspace: WorkspaceDescriptor) {
     // A plain folder has nothing to ship; checkouts and worktrees do, even before git status loads.
     isGitWorkspace: workspace.workspaceKind !== "directory",
     isWorktree: workspace.workspaceKind === "worktree",
+    isPaseoOwnedWorktree: workspace.gitRuntime?.isPaseoOwnedWorktree === true,
     // Monitors and subagents hold it running without runningFromBackgroundWork; any of them is live work.
     isRunning: workspace.status === "running",
     runningFromBackgroundWork: workspace.runningFromBackgroundWork === true,
@@ -1064,18 +1064,11 @@ function archiveMoveView(
   runGitAction: (action: GitAction) => void,
   { t, facts, workspaceKey }: MoveViewInput,
 ): MoveView {
-  const pr = facts?.pullRequest;
-  const merged =
-    pr?.isMerged && pr.number ? t("panels.overview.prMergedTitle", { number: pr.number }) : "";
-  const leftovers = facts ? archiveLeftovers(facts, t) : "";
   return {
     icon: <ThemedArchive size={ICON_SIZE} uniProps={mergedColorMapping} />,
     tone: "merged",
     title: t("panels.overview.readyToArchive"),
-    facts:
-      (leftovers
-        ? [merged, leftovers].filter(Boolean).join(" · ")
-        : merged || branchFacts(facts, t)) || undefined,
+    facts: (facts && archiveFacts(facts, t)) || undefined,
     press: { action: action.label, run: () => runGitAction(action) },
     secondary: facts?.isDirty
       ? {

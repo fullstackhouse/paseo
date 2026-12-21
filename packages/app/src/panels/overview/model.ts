@@ -386,6 +386,7 @@ export function countLabel(t: Translate, key: string, count: number): string {
 
 export interface PullRequestFacts {
   isMerged: boolean;
+  number?: number | null;
   checksStatus?: "none" | "pending" | "success" | "failure";
   reviewDecision?: "approved" | "changes_requested" | "pending" | null;
 }
@@ -425,22 +426,37 @@ export function branchFacts(facts: BranchFactsInput | null, t: Translate): strin
   return [sync, diff, dirty].filter(Boolean).join(" · ");
 }
 
+export interface ArchiveFactsInput extends BranchFactsInput {
+  branch: string | null;
+  /** Commits ahead of the base branch, counted whether or not the branch has an upstream. */
+  aheadOfBase: number | null;
+  /** Archive deletes only a worktree Paseo made; any other folder stays on disk as it is. */
+  isPaseoOwnedWorktree: boolean;
+}
+
 /**
- * What archiving a shipped workspace leaves behind, for the Archive row: uncommitted changes are
- * deleted (Archive's check lists them first), unpushed commits stay on the branch, which archive keeps.
+ * The Archive row's line (SPEC-014): the merged PR, then what archiving leaves behind. Uncommitted
+ * changes are deleted only in a Paseo worktree, and Archive's own check lists them first. Unpushed
+ * commits stay on the branch, which archive keeps. Without a tracked upstream (never pushed, or the
+ * remote branch was deleted) `ahead` is null, so they are counted against the base, unless the PR
+ * merged, when those commits are in the base already. Nothing left: the branch facts, as before.
  */
-export function archiveLeftovers(
-  facts: Pick<BranchFactsInput, "ahead" | "isDirty"> & { branch: string | null },
-  t: Translate,
-): string {
-  const parts: string[] = [];
-  if (facts.isDirty) parts.push(t("panels.overview.archiveDeletesUncommitted"));
-  if (facts.ahead && facts.branch) {
-    parts.push(
-      t("panels.overview.archiveKeepsCommits", { count: facts.ahead, branch: facts.branch }),
+export function archiveFacts(facts: ArchiveFactsInput, t: Translate): string {
+  const pr = facts.pullRequest;
+  const merged =
+    pr?.isMerged && pr.number ? t("panels.overview.prMergedTitle", { number: pr.number }) : "";
+  const leftovers: string[] = [];
+  if (facts.isDirty && facts.isPaseoOwnedWorktree) {
+    leftovers.push(t("panels.overview.archiveDeletesUncommitted"));
+  }
+  const unpushed = facts.ahead ?? (pr?.isMerged ? null : facts.aheadOfBase);
+  if (unpushed && facts.branch) {
+    leftovers.push(
+      t("panels.overview.archiveKeepsCommits", { count: unpushed, branch: facts.branch }),
     );
   }
-  return parts.join(" · ");
+  if (leftovers.length === 0) return merged || branchFacts(facts, t);
+  return [merged, ...leftovers].filter(Boolean).join(" · ");
 }
 
 /** Same words as the panel's row tones. */

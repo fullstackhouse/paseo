@@ -48,8 +48,8 @@ export function overviewStates(kit) {
         },
         {
           id: 's3',
-          caption: 'Archiving',
-          html: p.desktop([p.identity(), p.status(DONE), p.move([row({ archive: 'Archiving…' })])]),
+          caption: 'Archiving — the row stays until the workspace is gone',
+          html: p.desktop([p.identity(), p.status(DONE), p.move([row()])]),
         },
         {
           id: 's4',
@@ -69,7 +69,7 @@ export function overviewStates(kit) {
         {
           id: 's7',
           caption: 'Only unpushed commits left (git step Create PR)',
-          html: p.desktop([p.identity(), p.status(PUSHLESS), p.move([row({ sub: '2 commits not pushed · kept on branch warranty-badge', review: false })])]),
+          html: p.desktop([p.identity(), p.status(PUSHLESS), p.move([row({ sub: '2 commits not pushed, kept on branch warranty-badge', review: false })])]),
           notes: ['No confirmation: the host finds nothing to delete, and archive keeps the branch.'],
         },
         {

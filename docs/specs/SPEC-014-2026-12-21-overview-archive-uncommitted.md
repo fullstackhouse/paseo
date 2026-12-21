@@ -60,12 +60,15 @@ lost. Archive never shows while an agent runs, an ask is open, or work is still 
   Archive button and Review changes beside it; its line says what is left ("Uncommitted changes are
   deleted on archive", unpushed commits). No line counts: the workspace's diff stat is against
   the base branch, not the uncommitted diff; the confirmation gives the exact counts. It also shows when the git step is Push or Create PR, with Archive alone.
-- **Edge cases.** Uncommitted files → Archive asks first: 'Archive "Show warranty badge on
-  product page"?' listing "3 uncommitted files will be permanently deleted (468 added lines)".
-  Cancel leaves the row as it was. Only unpushed commits → the line reads "2 commits not pushed ·
-  kept on branch warranty-badge" and Archive goes straight through. The host check fails → the
-  confirmation says "Couldn't check this workspace: …" and still lets the owner archive. While
-  archiving the button reads "Archiving…" and the row stays.
+- **Edge cases.** Uncommitted files in a Paseo worktree → the line reads "Uncommitted changes
+  are deleted on archive" and Archive asks first: 'Archive "Show warranty badge on product page"?'
+  listing "3 uncommitted files will be permanently deleted (468 added lines)". Cancel leaves the
+  row as it was. A folder Paseo didn't make (a regular checkout after a merge) → archive keeps it,
+  so the line only says "uncommitted". Only unpushed commits → the line reads "2 commits not
+  pushed, kept on branch warranty-badge" (counted against the base when the branch was never
+  pushed or its remote branch is gone) and Archive goes straight through. The host check fails →
+  the confirmation says "Couldn't check this workspace: …" and still lets the owner archive. While
+  archiving, the row stays.
 - **Permission.** None: whoever sees the workspace can archive it, as in the header.
 - **Get here.** Explorer → Overview, on a workspace whose status card says Done (or whose PR
   merged).
