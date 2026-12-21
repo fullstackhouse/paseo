@@ -1278,6 +1278,16 @@ export const ru: TranslationResources = {
             "Агент закрывает MR ({{count}}), а затем заархивирует это рабочее пространство",
           closeAlreadySent: "Агент уже закрывает PR",
           closeAlreadySent_mr: "Агент уже закрывает MR",
+          updateHostToClose: "Обновите Paseo на этом хосте, чтобы агент мог закрывать здесь PR.",
+          updateHostToClose_mr: "Обновите Paseo на этом хосте, чтобы агент мог закрывать здесь MR.",
+          closeSentBulk_one:
+            "Агенты закрывают PR ({{count}}), а затем заархивируют свои рабочие пространства",
+          closeSentBulk_few:
+            "Агенты закрывают PR ({{count}}), а затем заархивируют свои рабочие пространства",
+          closeSentBulk_many:
+            "Агенты закрывают PR ({{count}}), а затем заархивируют свои рабочие пространства",
+          closeSentBulk_other:
+            "Агенты закрывают PR ({{count}}), а затем заархивируют свои рабочие пространства",
         },
       },
       sync: {

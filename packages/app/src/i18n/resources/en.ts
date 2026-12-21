@@ -1248,6 +1248,12 @@ export const en = {
           closeSent_mr_other: "Your agent is closing {{count}} MRs, then archiving this workspace",
           closeAlreadySent: "Your agent is already closing the PR",
           closeAlreadySent_mr: "Your agent is already closing the MR",
+          updateHostToClose: "Update Paseo on this host so your agent can close PRs here.",
+          updateHostToClose_mr: "Update Paseo on this host so your agent can close MRs here.",
+          closeSentBulk_one:
+            "Your agents are closing {{count}} PR, then archiving their workspaces",
+          closeSentBulk_other:
+            "Your agents are closing {{count}} PRs, then archiving their workspaces",
         },
       },
       sync: {
@@ -4632,7 +4638,8 @@ type ArchiveWarningPluralKey = `${
   | "closeThenArchive"
   | "closeThenArchive_mr"
   | "closeSent"
-  | "closeSent_mr"}_${PluralCategory}`;
+  | "closeSent_mr"
+  | "closeSentBulk"}_${PluralCategory}`;
 
 // i18next plural categories differ by locale, so locale catalogs may add the
 // explicit v4 suffixes they need while retaining the canonical fallback keys.

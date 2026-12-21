@@ -1,20 +1,32 @@
-import type { ArchiveOpenPullRequest } from "@/workspace/archive-open-pr";
+import type { ArchiveCloseBlock, ArchiveOpenPullRequest } from "@/workspace/archive-open-pr";
 
-/** What the archive confirmation with an open PR shows (SPEC-015 A4). */
-export interface ArchivePrConfirmationRequest {
-  id: number;
-  workspaceName: string;
-  /** The other warnings, one line each, above the PR list. */
-  reasons: readonly string[];
+/** One workspace's open PRs in the archive confirmation. */
+export interface ArchivePrGroup {
+  /** The workspace, unique in the request: `serverId:workspaceId`. */
+  key: string;
+  /** The workspace's name above its PRs when several workspaces are archived; else null. */
+  heading: string | null;
   pullRequests: readonly ArchiveOpenPullRequest[];
-  /** False when the workspace has no agent to close PRs: the checkboxes are off. */
-  canClose: boolean;
+  /** Why its PRs can't be ticked, or null when its agent can close them. */
+  closeBlock: ArchiveCloseBlock | null;
 }
 
+/** What the archive confirmation with open PRs shows (SPEC-015 A4). */
+export interface ArchivePrConfirmationRequest {
+  id: number;
+  title: string;
+  /** The other warnings, one line each, above the PR list. */
+  reasons: readonly string[];
+  groups: readonly ArchivePrGroup[];
+}
+
+/**
+ * Cancel, or confirm with the PRs ticked per group key. A group with ticked PRs goes to its agent;
+ * every other workspace archives.
+ */
 export type ArchivePrDecision =
   | { kind: "cancel" }
-  | { kind: "archive" }
-  | { kind: "close"; pullRequests: readonly ArchiveOpenPullRequest[] };
+  | { kind: "confirm"; ticked: ReadonlyMap<string, readonly ArchiveOpenPullRequest[]> };
 
 interface Pending {
   request: ArchivePrConfirmationRequest;
@@ -60,4 +72,32 @@ export function subscribeArchivePrConfirmation(listener: () => void): () => void
 
 export function getArchivePrConfirmation(): ArchivePrConfirmationRequest | null {
   return pending?.request ?? null;
+}
+
+/** One tick: a PR in one group. */
+export function archivePrTickKey(groupKey: string, prKey: string): string {
+  return `${groupKey}\n${prKey}`;
+}
+
+/** The ticked PRs per group key. A group that can't close has none, whatever was ticked. */
+export function tickedPullRequests(
+  request: Pick<ArchivePrConfirmationRequest, "groups">,
+  ticked: ReadonlySet<string>,
+): Map<string, readonly ArchiveOpenPullRequest[]> {
+  const byGroup = new Map<string, readonly ArchiveOpenPullRequest[]>();
+  for (const group of request.groups) {
+    if (group.closeBlock) continue;
+    const prs = group.pullRequests.filter((pr) => ticked.has(archivePrTickKey(group.key, pr.key)));
+    if (prs.length > 0) byGroup.set(group.key, prs);
+  }
+  return byGroup;
+}
+
+/** How many PRs are ticked across the groups. */
+export function countTicked(
+  ticked: ReadonlyMap<string, readonly ArchiveOpenPullRequest[]>,
+): number {
+  let count = 0;
+  for (const prs of ticked.values()) count += prs.length;
+  return count;
 }

@@ -254,6 +254,7 @@ describe("translation resources", () => {
       "workspace.git.actions.archiveWarning.noAgentToClose",
       "workspace.git.actions.archiveWarning.closeThenArchive",
       "workspace.git.actions.archiveWarning.closeSent",
+      "workspace.git.actions.archiveWarning.closeSentBulk",
     ] as const;
 
     const arabic = i18n.getFixedT("ar");
