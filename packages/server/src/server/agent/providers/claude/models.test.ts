@@ -86,6 +86,7 @@ describe("getClaudeModels", () => {
   it("returns all claude models", () => {
     const models = getClaudeModels();
     expect(models.map((m) => m.id)).toEqual([
+      "claude-opus-5-6",
       "claude-opus-5-5",
       "claude-opus-5",
       "claude-mythos-5-2",
@@ -96,6 +97,7 @@ describe("getClaudeModels", () => {
       "claude-fable-5[1m]",
       "claude-opus-4-8[1m]",
       "claude-opus-4-8",
+      "claude-sonnet-5-6",
       "claude-sonnet-5-5",
       "claude-sonnet-5",
       "claude-sonnet-5[1m]",
@@ -124,6 +126,7 @@ describe("getClaudeModels", () => {
 
     expect(contextWindows).toEqual(
       new Map([
+        ["claude-opus-5-6", 1_000_000],
         ["claude-opus-5-5", 1_000_000],
         ["claude-opus-5", 1_000_000],
         ["claude-mythos-5-2", 1_000_000],
@@ -134,6 +137,7 @@ describe("getClaudeModels", () => {
         ["claude-fable-5[1m]", 1_000_000],
         ["claude-opus-4-8[1m]", 1_000_000],
         ["claude-opus-4-8", 200_000],
+        ["claude-sonnet-5-6", 1_000_000],
         ["claude-sonnet-5-5", 1_000_000],
         ["claude-sonnet-5", 200_000],
         ["claude-sonnet-5[1m]", 1_000_000],
@@ -172,15 +176,16 @@ describe("getClaudeModels", () => {
       .filter((model) => model.isSelectable !== false && model.legacy !== true)
       .map((model) => model.id);
     expect(current).toEqual([
+      "claude-opus-5-6",
       "claude-opus-5-5",
       "claude-mythos-5-2",
       "claude-fable-5-2",
-      "claude-sonnet-5-5",
+      "claude-sonnet-5-6",
       "claude-haiku-5-5",
     ]);
     expect(
       getClaudeModels().filter((model) => model.isSelectable !== false && model.legacy === true),
-    ).toHaveLength(15);
+    ).toHaveLength(16);
   });
 
   it("never marks the default model legacy on an older Claude Code", () => {
@@ -188,6 +193,17 @@ describe("getClaudeModels", () => {
     expect(defaultModel?.id).toBe("claude-opus-5");
     expect(defaultModel?.legacy).toBeUndefined();
     expect(getClaudeModels("2.1.218").find((model) => model.isDefault)?.legacy).toBeUndefined();
+  });
+
+  it("gates Opus 5.6 and Sonnet 5.6 on Claude Code 2.1.354 without changing the default", () => {
+    const before = getClaudeModels("2.1.353").map((model) => model.id);
+    expect(before).not.toContain("claude-opus-5-6");
+    expect(before).not.toContain("claude-sonnet-5-6");
+    const after = getClaudeModels("2.1.354");
+    expect(after.map((model) => model.id)).toEqual(
+      expect.arrayContaining(["claude-opus-5-6", "claude-sonnet-5-6"]),
+    );
+    expect(after.find((model) => model.isDefault)?.id).toBe("claude-opus-5-5");
   });
 
   it("gates Haiku 5.5 on Claude Code 2.1.293 without changing the default", () => {
@@ -251,6 +267,9 @@ describe("getClaudeModels", () => {
   });
 
   it.each([
+    ["claude-opus-5-6", false, "medium"],
+    ["claude-opus-5-6-20261221", false, "medium"],
+    ["claude-sonnet-5-6", false, "medium"],
     ["claude-opus-5-5", false, "medium"],
     ["claude-opus-5-5-20260401", false, "medium"],
     ["claude-sonnet-5-5", false, "medium"],
@@ -463,7 +482,7 @@ describe("ClaudeAgentClient.fetchCatalog", () => {
     });
 
     expect(models).toEqual([
-      ...getClaudeModels(),
+      ...getClaudeModels("2.1.321"),
       {
         provider: "claude",
         id: "us.anthropic.claude-opus-4-7[1m]",
@@ -550,7 +569,7 @@ describe("ClaudeAgentClient.fetchCatalog", () => {
       force: true,
     });
 
-    expect(models).toEqual(getClaudeModels());
+    expect(models).toEqual(getClaudeModels("2.1.321"));
   });
 
   it("falls back to hardcoded models when settings.json is malformed", async () => {
@@ -564,7 +583,7 @@ describe("ClaudeAgentClient.fetchCatalog", () => {
       force: true,
     });
 
-    expect(models).toEqual(getClaudeModels());
+    expect(models).toEqual(getClaudeModels("2.1.321"));
   });
 
   it("ignores empty env blocks and unexpected settings shapes", async () => {
@@ -584,7 +603,7 @@ describe("ClaudeAgentClient.fetchCatalog", () => {
       force: true,
     });
 
-    expect(models).toEqual(getClaudeModels());
+    expect(models).toEqual(getClaudeModels("2.1.321"));
   });
 
   it("deduplicates discovered settings models by ID", async () => {
@@ -605,7 +624,7 @@ describe("ClaudeAgentClient.fetchCatalog", () => {
     });
 
     expect(models.map((model) => model.id)).toEqual([
-      ...getClaudeModels().map((model) => model.id),
+      ...getClaudeModels("2.1.321").map((model) => model.id),
       "glm-5.1",
     ]);
   });
