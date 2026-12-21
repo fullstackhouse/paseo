@@ -95,6 +95,16 @@ describe("context expansion", () => {
     ]);
   });
 
+  it("offers nothing below a last hunk that git cut short at the end of the file", () => {
+    const file = makeFile();
+    const last = file.hunks[1]!;
+    // A change on the file's last line: git has no context left to put after it.
+    file.hunks[1] = { ...last, oldCount: 4, newCount: 4, lines: last.lines.slice(0, 6) };
+    expect(contextGapSizes(file, null)).toEqual([6, 23, 0]);
+    const expanded = expandFileContext({ file, source: null, reveals: [], label });
+    expect(headers(expanded).map((hunk) => hunk.expander)).toEqual(["up:6", "up:23"]);
+  });
+
   it("reveals lines above a hunk and renumbers its header", () => {
     const file = expandFileContext({ file: makeFile(), source: SOURCE, reveals: [0, 20], label });
     expect(headers(file)[1]).toEqual({

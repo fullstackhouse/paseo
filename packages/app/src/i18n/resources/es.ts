@@ -1277,6 +1277,8 @@ export const es: TranslationResources = {
           up: "Mostrar {{step}} líneas más ({{count}} ocultas)",
           down: "Mostrar {{step}} líneas más ({{count}} ocultas)",
           more: "Mostrar más líneas",
+          failed: "No se pudieron cargar las líneas ocultas: {{reason}}",
+          disconnected: "El host no está conectado.",
         },
         binaryFile: "archivo binario",
         image: {

@@ -1659,20 +1659,32 @@ function useChangesWorkingMode({
     [client, t, toast, worktreeScope],
   );
   const onRevertPath = useDiscardChangesAction({ serverId, cwd, diffMode });
-  const loadFileContent = useCallback(
+  const readFileContent = useCallback(
     async (path: string) => {
-      if (!client) throw new Error("Host is not connected.");
-      const resolved = resolveWorktreeDiffFilePaths({ diffPath: path, ...worktreeScope });
-      const file = await client.readFile(
-        worktreeScope.fileRoot,
-        resolved.repoRelativePath,
-        undefined,
-        MAX_CONTEXT_SOURCE_BYTES,
-      );
-      return decodeUtf8(file.bytes);
+      try {
+        if (!client) throw new Error(t("workspace.git.diff.expandContext.disconnected"));
+        const resolved = resolveWorktreeDiffFilePaths({ diffPath: path, ...worktreeScope });
+        const file = await client.readFile(
+          worktreeScope.fileRoot,
+          resolved.repoRelativePath,
+          undefined,
+          MAX_CONTEXT_SOURCE_BYTES,
+        );
+        return decodeUtf8(file.bytes);
+      } catch (cause) {
+        toast.error(
+          t("workspace.git.diff.expandContext.failed", {
+            reason: cause instanceof Error ? cause.message : String(cause),
+          }),
+        );
+        throw cause;
+      }
     },
-    [client, worktreeScope],
+    [client, t, toast, worktreeScope],
   );
+  // Revealed lines are read from the working tree, so only diffs whose new side is the working
+  // tree can show them. The Committed view compares against HEAD.
+  const loadFileContent = diffMode === "base" ? undefined : readFileContent;
   return useMemo(
     () => ({
       kind: "working" as const,

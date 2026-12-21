@@ -88,8 +88,28 @@ export function contextGapSizes(
     Math.max(0, span.newFirst - (index === 0 ? 1 : spans[index - 1]!.newEnd)),
   );
   const last = spans.at(-1);
-  sizes.push(totalLines === null || !last ? null : Math.max(0, totalLines - (last.newEnd - 1)));
+  if (!last) sizes.push(null);
+  else if (totalLines !== null) sizes.push(Math.max(0, totalLines - (last.newEnd - 1)));
+  else sizes.push(reachesEndOfFile(file.hunks.at(-1)!) ? 0 : null);
   return sizes;
+}
+
+/** Lines of unchanged context git puts around a change (`git diff` without `-U`). */
+const GIT_DIFF_CONTEXT_LINES = 3;
+
+/**
+ * Whether a hunk already ends at the end of the file. Git closes a hunk with
+ * {@link GIT_DIFF_CONTEXT_LINES} lines of context unless the file runs out first, so fewer
+ * means nothing follows, and the file need not be loaded to know there is nothing below.
+ */
+function reachesEndOfFile(hunk: DiffHunk): boolean {
+  let trailingContext = 0;
+  for (let index = hunk.lines.length - 1; index >= 0; index -= 1) {
+    const type = hunk.lines[index]!.type;
+    if (type === "context") trailingContext += 1;
+    else if (type !== "header") break;
+  }
+  return trailingContext < GIT_DIFF_CONTEXT_LINES;
 }
 
 export function splitSourceLines(content: string): string[] {

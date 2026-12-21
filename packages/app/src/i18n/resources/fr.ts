@@ -1271,6 +1271,8 @@ export const fr: TranslationResources = {
           up: "Afficher {{step}} lignes de plus ({{count}} masquées)",
           down: "Afficher {{step}} lignes de plus ({{count}} masquées)",
           more: "Afficher plus de lignes",
+          failed: "Impossible de charger les lignes masquées : {{reason}}",
+          disconnected: "L'hôte n'est pas connecté.",
         },
         binaryFile: "Fichier binaire",
         image: {

@@ -259,8 +259,12 @@ export type DiffScrollAnchor =
       kind: "text";
       path: string;
       sourceIdentity: DiffSourceIdentity;
+      /** Survives hunk renumbering, which shifts `sourceIdentity` when expansion merges hunks. */
+      lineNumber: number | null;
       cellOffset: number;
       viewportDelta: number;
+      /** For a hunk header: the first numbered line under it, where the view lands if the header merges away. */
+      below?: { sourceIdentity: DiffSourceIdentity; lineNumber: number; viewportDelta: number };
     };
 
 export type DiffSurfaceProps = DiffDocumentProps & {

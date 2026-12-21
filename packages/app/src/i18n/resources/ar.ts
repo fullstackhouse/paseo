@@ -1251,6 +1251,8 @@ export const ar: TranslationResources = {
           up: "إظهار {{step}} أسطر أخرى (المخفية: {{count}})",
           down: "إظهار {{step}} أسطر أخرى (المخفية: {{count}})",
           more: "إظهار المزيد من الأسطر",
+          failed: "تعذّر تحميل الأسطر المخفية: {{reason}}",
+          disconnected: "المضيف غير متصل.",
         },
         binaryFile: "ملف ثنائي",
         image: {

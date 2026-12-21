@@ -148,7 +148,13 @@ export function useContextExpansion(
           settle({ status: "ready", source: { lines, tokens: tokenizeToLines(content, path) } });
           reveal();
         } catch {
-          settle({ status: "unavailable" });
+          // A failed read (a disconnect, a timeout) is not a verdict on the file: forget it so the
+          // next click tries again. The caller reports the error.
+          setSources((previous) => {
+            const next = new Map(previous);
+            next.delete(key);
+            return next;
+          });
         }
       };
       void load();

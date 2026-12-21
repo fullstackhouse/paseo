@@ -114,6 +114,7 @@ describe("diff document workspace cache", () => {
         kind: "text",
         path: source.path,
         sourceIdentity: { hunkIndex: 0, lineIndex: 50, side: "new" },
+        lineNumber: null,
         cellOffset: 90,
         viewportDelta: -2,
       },

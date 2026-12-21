@@ -1257,6 +1257,8 @@ export const ja: TranslationResources = {
           up: "さらに {{step}} 行を表示（非表示 {{count}} 行）",
           down: "さらに {{step}} 行を表示（非表示 {{count}} 行）",
           more: "さらに行を表示",
+          failed: "非表示の行を読み込めませんでした: {{reason}}",
+          disconnected: "ホストに接続されていません。",
         },
         binaryFile: "バイナリファイル",
         image: {

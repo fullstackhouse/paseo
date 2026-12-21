@@ -534,11 +534,7 @@ function containsMaterializationAnchor(
   cells: DiffLineRow["cells"],
 ): boolean {
   const anchor = input.materializationAnchor;
-  return (
-    anchor?.kind === "text" &&
-    anchor.path === path &&
-    cells.some((cell) => cell && sameSourceIdentity(cell.sourceIdentity, anchor.sourceIdentity))
-  );
+  return anchor?.kind === "text" && anchor.path === path && findAnchorCell(cells, anchor) !== null;
 }
 
 function intersectsMaterializationWindow(
@@ -911,40 +907,125 @@ export function captureScrollAnchor(
       ? cell.fragments[Math.min(cell.fragments.length - 1, visualIndex)]!
       : estimatedFragment(cell, visualIndex, model.lineHeight);
   const anchorY = row.top + fragment.top;
+  const below = cell.type === "header" ? lineBelow(model, row.index, file.rowEnd) : null;
   return {
     kind: "text",
     path: file.path,
     sourceIdentity: cell.sourceIdentity,
+    lineNumber: cell.lineNumber,
     cellOffset: fragment.start,
     viewportDelta: anchorY - scrollTop,
+    ...(below
+      ? {
+          below: {
+            sourceIdentity: below.sourceIdentity,
+            lineNumber: below.lineNumber,
+            viewportDelta: below.top - scrollTop,
+          },
+        }
+      : {}),
   };
+}
+
+function lineBelow(
+  model: DiffDocumentModel,
+  rowIndex: number,
+  rowEnd: number,
+): { sourceIdentity: DiffSourceIdentity; lineNumber: number; top: number } | null {
+  const row = rowIndex + 1 < rowEnd ? model.rows[rowIndex + 1] : undefined;
+  if (row?.kind !== "line") return null;
+  const cell = row.cells.find((candidate) => candidate && candidate.lineNumber !== null);
+  if (!cell || cell.lineNumber === null) return null;
+  return { sourceIdentity: cell.sourceIdentity, lineNumber: cell.lineNumber, top: row.top };
+}
+
+interface AnchorLine {
+  sourceIdentity: DiffSourceIdentity;
+  lineNumber: number | null;
+}
+
+// A numbered line is found by its side and line number, which stay put when expansion merges two
+// hunks and renumbers every hunk after them. Hunk headers have no line number and fall back to
+// their position.
+function findAnchorCell(cells: DiffLineRow["cells"], anchor: AnchorLine): DiffCell | null {
+  const { lineNumber, sourceIdentity } = anchor;
+  const byLine =
+    lineNumber === null
+      ? undefined
+      : cells.find(
+          (cell) =>
+            cell &&
+            cell.lineNumber === lineNumber &&
+            cell.sourceIdentity.side === sourceIdentity.side,
+        );
+  return (
+    byLine ??
+    cells.find((cell) => cell && sameSourceIdentity(cell.sourceIdentity, sourceIdentity)) ??
+    null
+  );
+}
+
+function findAnchorRow(
+  model: DiffDocumentModel,
+  file: DiffFileSection,
+  anchor: AnchorLine,
+): { row: DiffLineRow; cell: DiffCell } | null {
+  for (const row of model.rows.slice(file.rowStart, file.rowEnd)) {
+    if (row.kind !== "line") continue;
+    const cell = findAnchorCell(row.cells, anchor);
+    if (cell) return { row, cell };
+  }
+  return null;
+}
+
+// A hunk header's position shifts when expansion merges an earlier pair of hunks, and the header
+// itself disappears when its own hunk merges upward. The first line under it tells the two apart:
+// it keeps its index inside the hunk in the first case and gains the upper hunk's lines in the
+// second, where the view stays on that line instead of jumping to the next header.
+function resolveHeaderAnchor(
+  model: DiffDocumentModel,
+  file: DiffFileSection,
+  anchor: Extract<DiffScrollAnchor, { kind: "text" }>,
+): { target: AnchorLine; cellOffset: number; viewportDelta: number } {
+  const unchanged = {
+    target: anchor,
+    cellOffset: anchor.cellOffset,
+    viewportDelta: anchor.viewportDelta,
+  };
+  const below = anchor.below;
+  if (!below) return unchanged;
+  const found = findAnchorRow(model, file, below);
+  if (!found) return unchanged;
+  const moved = found.cell.sourceIdentity;
+  if (moved.hunkIndex === below.sourceIdentity.hunkIndex) return unchanged;
+  if (moved.lineIndex === below.sourceIdentity.lineIndex) {
+    return {
+      target: {
+        lineNumber: null,
+        sourceIdentity: { ...anchor.sourceIdentity, hunkIndex: moved.hunkIndex },
+      },
+      cellOffset: anchor.cellOffset,
+      viewportDelta: anchor.viewportDelta,
+    };
+  }
+  return { target: below, cellOffset: 0, viewportDelta: below.viewportDelta };
 }
 
 export function resolveScrollAnchor(model: DiffDocumentModel, anchor: DiffScrollAnchor): number {
   const file = model.files.find((candidate) => candidate.path === anchor.path);
   if (!file) return 0;
   if (anchor.kind === "header") return Math.max(0, file.top - anchor.viewportDelta);
-  const row = model.rows
-    .slice(file.rowStart, file.rowEnd)
-    .find(
-      (candidate) =>
-        candidate.kind === "line" &&
-        candidate.cells.some(
-          (cell) => cell && sameSourceIdentity(cell.sourceIdentity, anchor.sourceIdentity),
-        ),
-    );
-  if (!row || row.kind !== "line") return Math.max(0, file.top - anchor.viewportDelta);
-  const cell = row.cells.find(
-    (candidate) => candidate && sameSourceIdentity(candidate.sourceIdentity, anchor.sourceIdentity),
-  );
-  if (!cell) return Math.max(0, row.top - anchor.viewportDelta);
+  const { target, cellOffset, viewportDelta } = resolveHeaderAnchor(model, file, anchor);
+  const found = findAnchorRow(model, file, target);
+  if (!found) return Math.max(0, file.top - viewportDelta);
+  const { row, cell } = found;
   const fragment =
     cell.fragments.find(
-      (candidate) => candidate.start <= anchor.cellOffset && anchor.cellOffset < candidate.end,
+      (candidate) => candidate.start <= cellOffset && cellOffset < candidate.end,
     ) ??
     cell.fragments.at(-1) ??
-    estimatedFragment(cell, estimatedVisualLine(cell, anchor.cellOffset), model.lineHeight);
-  return Math.max(0, row.top + fragment.top - anchor.viewportDelta);
+    estimatedFragment(cell, estimatedVisualLine(cell, cellOffset), model.lineHeight);
+  return Math.max(0, row.top + fragment.top - viewportDelta);
 }
 
 export function resolveRelayoutScrollTop(

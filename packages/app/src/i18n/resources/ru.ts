@@ -1264,6 +1264,8 @@ export const ru: TranslationResources = {
           up: "Показать ещё {{step}} строк (скрыто: {{count}})",
           down: "Показать ещё {{step}} строк (скрыто: {{count}})",
           more: "Показать больше строк",
+          failed: "Не удалось загрузить скрытые строки: {{reason}}",
+          disconnected: "Нет подключения к хосту.",
         },
         binaryFile: "Бинарный файл",
         image: {

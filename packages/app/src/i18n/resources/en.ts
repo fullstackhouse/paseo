@@ -1254,6 +1254,8 @@ export const en = {
           up: "Show {{step}} more lines ({{count}} hidden)",
           down: "Show {{step}} more lines ({{count}} hidden)",
           more: "Show more lines",
+          failed: "Couldn't load the hidden lines: {{reason}}",
+          disconnected: "Host is not connected.",
         },
         binaryFile: "Binary file",
         image: {

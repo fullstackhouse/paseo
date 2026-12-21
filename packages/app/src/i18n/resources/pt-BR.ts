@@ -1267,6 +1267,8 @@ export const ptBR: TranslationResources = {
           up: "Mostrar mais {{step}} linhas ({{count}} ocultas)",
           down: "Mostrar mais {{step}} linhas ({{count}} ocultas)",
           more: "Mostrar mais linhas",
+          failed: "Não foi possível carregar as linhas ocultas: {{reason}}",
+          disconnected: "O host não está conectado.",
         },
         binaryFile: "Arquivo binário",
         image: {
