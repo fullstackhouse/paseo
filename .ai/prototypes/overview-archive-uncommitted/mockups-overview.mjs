@@ -76,7 +76,9 @@ export function overviewComparisons(kit) {
   const ST = { ...DONE, summary: 'The badge is on prod. Two commits on this branch were never pushed.' }
   const archiveRow = (sub, primary = 'archive') => `<div class="ip-item is-lead" style="--lead: var(--app-merged)">
     <div class="ip-item-head"><span class="ip-item-icon ip-t-merged">${ic('archive')}</span><div class="ip-item-text"><div class="ip-item-title">Ready to archive</div><div class="ip-item-sub">${esc(sub)}</div></div></div>
-    <div class="ip-actions">${primary === 'archive'
+    <div class="ip-actions">${primary === 'only'
+      ? '<button type="button" class="ip-btn is-primary">Archive</button>'
+      : primary === 'archive'
       ? '<button type="button" class="ip-btn is-primary">Archive</button><button type="button" class="ip-btn">Review changes</button>'
       : '<button type="button" class="ip-btn is-primary">Review changes</button><button type="button" class="ip-btn">Archive</button>'}</div>
   </div>`
@@ -90,7 +92,7 @@ export function overviewComparisons(kit) {
         step: 'The card says Done; the branch has 2 unpushed commits and no uncommitted files.',
         cells: {
           a: p.desktop([p.identity(), p.status(ST), quiet]),
-          b: p.desktop([p.identity(), p.status(ST), p.move([archiveRow('2 unpushed commits are deleted on archive')])]),
+          b: p.desktop([p.identity(), p.status(ST), p.move([archiveRow('2 commits not pushed', 'only')])]),
         },
       },
       {
@@ -98,7 +100,7 @@ export function overviewComparisons(kit) {
         step: 'The owner archives.',
         cells: {
           a: p.desktop([p.identity(), p.status(ST), quiet]),
-          b: p.desktop([p.identity(), p.status(ST), p.move([archiveRow('2 unpushed commits are deleted on archive')])], p.dialog(['2 unpushed commits (new host warning)'])),
+          b: p.desktop([p.identity(), p.status(ST), p.move([archiveRow('2 commits not pushed', 'only')])], p.dialog(['2 unpushed commits (new host warning)'])),
         },
       },
     ],

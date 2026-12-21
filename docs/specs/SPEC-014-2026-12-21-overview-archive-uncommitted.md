@@ -65,7 +65,7 @@ lost. Archive never shows while an agent runs, an ask is open, or work is still 
 
 - **Change.** Changed — the Uncommitted changes row becomes Ready to archive with an Archive
   button beside Review changes; its line says what is left (files and lines).
-- **Edge cases.** Archive asks first: 'Archive "Implement product page top section"?' listing
+- **Edge cases.** Archive asks first: 'Archive "Show warranty badge on product page"?' listing
   "3 uncommitted files will be permanently deleted (468 added lines)". Cancel leaves the row as it was. The host check fails → the confirmation says
   "Couldn't check this workspace: …" and still lets the owner archive. While archiving the button
   reads "Archiving…" and the row stays.
