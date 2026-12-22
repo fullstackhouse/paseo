@@ -14,6 +14,7 @@ import { expect, type Page } from "@playwright/test";
 import { gotoAppShell } from "./app";
 import { connectDaemonClient } from "./daemon-client-loader";
 import { buildCreateAgentPreferences, buildSeededHost } from "./daemon-registry";
+import { seedProjectGrouping } from "./sidebar-grouping";
 import { startIsolatedHostDaemon, type IsolatedHostDaemon } from "./isolated-host-daemon";
 import { createTempGitRepo } from "./workspace";
 import { waitForSidebarHydration } from "./workspace-ui";
@@ -214,6 +215,7 @@ export async function openAppWithBranchAndDiffColumns(
   input: { serverId: string; port: number },
 ): Promise<void> {
   const nowIso = new Date().toISOString();
+  await seedProjectGrouping(page);
   await page.addInitScript(
     ({ host, preferences, settings }) => {
       localStorage.setItem("@paseo:e2e", "1");

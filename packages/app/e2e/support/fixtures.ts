@@ -10,6 +10,7 @@ import {
   removeProjectPickerFixture,
   type ProjectPickerFixture,
 } from "./helpers/project-picker-fixture";
+import { seedProjectGrouping } from "./helpers/sidebar-grouping";
 import { connectSeedClient, type SeedDaemonClient } from "./helpers/seed-client";
 import { createWithWorkspace, type WithWorkspace } from "./helpers/with-workspace";
 
@@ -140,17 +141,7 @@ const test = daemonTest.extend<{
 
       await hideDeveloperToasts(page);
 
-      // Specs were written against the project grouping (`sidebar-project-row-*`); new installs
-      // group by status. Kept apart from the host seed below, which specs with their own hosts
-      // skip. Specs about grouping store or pick their own, and a stored value is never replaced.
-      await page.addInitScript(() => {
-        if (!localStorage.getItem("sidebar-view")) {
-          localStorage.setItem(
-            "sidebar-view",
-            JSON.stringify({ state: { groupMode: "project" }, version: 8 }),
-          );
-        }
-      });
+      await seedProjectGrouping(page);
 
       const entries: string[] = [];
 
