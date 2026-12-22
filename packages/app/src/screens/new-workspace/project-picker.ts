@@ -18,11 +18,7 @@ import {
   type ProjectSelection,
   type ProjectSelectionContext,
 } from "./project-selection";
-import {
-  useRecentProjects,
-  type RecentAgentSetup,
-  type RecentProjectActivity,
-} from "@/stores/session-store-hooks";
+import { useRecentProjects, type RecentProjectActivity } from "@/stores/session-store-hooks";
 import { useProjectCategoryMatcher } from "@/projects/categories/store";
 import { selectPinnedProjects } from "@/projects/pins/model";
 import { usePinnedProjectsStore } from "@/projects/pins/store";
@@ -108,13 +104,11 @@ export interface RecentProjectChoice {
   optionId: string;
   project: HostProjectListItem;
   lastUsedAt: number;
-  agentSetup: RecentAgentSetup | null;
 }
 
 /**
- * The host's most recently used projects, newest first, each with the setup its latest agent ran
- * with. Only projects the picker offers count, and the list is left empty when it would offer no
- * choice beyond the picker.
+ * The host's most recently used projects, newest first. Only projects the picker offers count, and
+ * the list is left empty when it would offer no choice beyond the picker.
  */
 export function resolveRecentProjectChoices(input: {
   projects: readonly HostProjectListItem[];
@@ -137,7 +131,6 @@ export function resolveRecentProjectChoices(input: {
       optionId,
       project,
       lastUsedAt: recent.lastUsedAt,
-      agentSetup: recent.agentSetup,
     });
     if (choices.length === (input.limit ?? RECENT_PROJECT_LIMIT)) break;
   }
@@ -146,8 +139,7 @@ export function resolveRecentProjectChoices(input: {
 
 /**
  * The pinned projects this host can start a workspace in, in pin order and narrowed to the
- * sidebar's project category. Each carries its latest agent setup when it has one, like a recent
- * project card.
+ * sidebar's project category.
  */
 export function resolvePinnedProjectChoices(input: {
   projects: readonly HostProjectListItem[];
@@ -167,7 +159,6 @@ export function resolvePinnedProjectChoices(input: {
       optionId: projectOptionId(project.viewKey),
       project,
       lastUsedAt: recent?.lastUsedAt ?? 0,
-      agentSetup: recent?.agentSetup ?? null,
     };
   });
 }
