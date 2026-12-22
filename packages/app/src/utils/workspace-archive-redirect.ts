@@ -10,11 +10,13 @@ export interface RedirectIfArchivingActiveWorkspaceInput {
   activeWorkspaceSelection: ActiveWorkspaceSelection | null;
   /** Other workspaces archived with this one, which the redirect must not land on. */
   alsoArchiving?: readonly SidebarShortcutWorkspaceTarget[];
+  /** "sidebar" when the archive started in the sidebar: the next workspace opens behind it, as a row tap does. */
+  surface?: "sidebar";
 }
 
 export interface RedirectIfArchivingActiveWorkspaceDeps {
   navigateToRoute: (route: Href) => void;
-  navigateToWorkspace: (target: SidebarShortcutWorkspaceTarget) => void;
+  navigateToWorkspace: (target: SidebarShortcutWorkspaceTarget, surface?: "sidebar") => void;
   readWorkspaces: (serverId: string) => Iterable<WorkspaceDescriptor>;
   /** The sidebar's visible workspaces, in order. */
   readSidebarTargets: () => readonly SidebarShortcutWorkspaceTarget[];
@@ -68,7 +70,7 @@ export function redirectIfArchivingActiveWorkspace(
       ),
   });
   if (next) {
-    deps.navigateToWorkspace(next);
+    deps.navigateToWorkspace(next, input.surface);
     return true;
   }
 

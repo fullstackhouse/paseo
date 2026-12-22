@@ -104,6 +104,7 @@ export function createDefaultBulkArchiveDeps(
         workspaceId: workspace.workspaceId,
         activeWorkspaceSelection: getActiveWorkspaceSelection(),
         alsoArchiving: batch,
+        surface: "sidebar",
       });
     },
     pullRequests: {

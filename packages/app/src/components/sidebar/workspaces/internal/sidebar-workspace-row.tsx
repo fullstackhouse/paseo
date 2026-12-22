@@ -133,6 +133,7 @@ function SidebarWorkspaceRowBound({
       serverId: workspace.serverId,
       workspaceId: workspace.workspaceId,
       activeWorkspaceSelection: stores.selectionStore.getEffectiveSelection(),
+      surface: "sidebar",
     });
   }, [stores, workspace.serverId, workspace.workspaceId]);
 
