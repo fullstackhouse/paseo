@@ -251,8 +251,9 @@ export function resolvePinnedUsage(
   reports: readonly UsageReportEntry[],
   preferences: UsagePreferences,
   t: TFunction = i18n.t,
-  // FSH: the sidebar keeps only windows that ran out or will before they reset, at their pace.
-  options: { atRiskOnly?: boolean; now?: number } = {},
+  // FSH: windows that ran out, or will before they reset at their pace, are marked with their
+  // forecast. "only" leaves out the rest.
+  options: { atRisk?: "only" | "marked"; now?: number } = {},
 ): PinnedUsageSource[] {
   const now = options.now ?? Date.now();
   const pins = effectiveUsagePins(preferences, reports);
@@ -267,11 +268,13 @@ export function resolvePinnedUsage(
         : null;
     const windows = snapshot.report.windows
       .filter((window) => pinned({ sourceId, windowId: window.id }))
-      .map((window) =>
-        options.atRiskOnly
+      .map((window) => {
+        const atRisk = options.atRisk
           ? atRiskWindow(entry, window, preferences, t, { forecastAt, now })
-          : pinnedWindow(entry, window, preferences, t),
-      );
+          : null;
+        if (options.atRisk === "only") return atRisk;
+        return atRisk ?? pinnedWindow(entry, window, preferences, t);
+      });
     const balances = (snapshot.report.balances ?? [])
       .filter((balance) => pinned({ sourceId, balanceId: balance.id }))
       .map((balance) => pinnedBalance(entry, balance, t));

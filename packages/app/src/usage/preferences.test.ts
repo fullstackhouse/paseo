@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_USAGE_PREFERENCES,
   isUsagePinned,
+  setUsageAlwaysInSidebar,
   setUsageDisplayAs,
   setUsageHost,
   toggleUsagePin,
@@ -55,6 +56,17 @@ describe("usage preferences", () => {
       pins: [codexWeekly],
       serverId: "server",
     });
+  });
+
+  it("saves the always-show choice, and reads a missing or malformed one as off", () => {
+    const always = setUsageAlwaysInSidebar(DEFAULT_USAGE_PREFERENCES, true);
+    expect(UsagePreferencesSchema.parse(JSON.parse(JSON.stringify(always)))).toEqual(always);
+    for (const saved of [{}, { alwaysInSidebar: "yes" }]) {
+      expect(UsagePreferencesSchema.parse({ displayAs: "remaining", ...saved })).toEqual({
+        ...DEFAULT_USAGE_PREFERENCES,
+        displayAs: "remaining",
+      });
+    }
   });
 
   it("reads preferences saved before hosts could be picked as no pick", () => {

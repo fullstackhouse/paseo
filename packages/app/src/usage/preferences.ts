@@ -26,6 +26,8 @@ export type UsagePin = UsageWindowPin | UsageBalancePin;
 /** Device-local. `pins` is in selection order. */
 export interface UsagePreferences {
   displayAs: UsageDisplayAs;
+  /** FSH: the sidebar shows every pinned window, not only those that will run out before reset. */
+  alwaysInSidebar: boolean;
   /** null follows source defaults; an array is the user's selection, including none. */
   pins: UsagePin[] | null;
   /** The host the user picked to show usage for; null until they pick one. */
@@ -38,6 +40,7 @@ export interface UsagePreferences {
 
 export const DEFAULT_USAGE_PREFERENCES: UsagePreferences = {
   displayAs: "used",
+  alwaysInSidebar: false,
   pins: null,
   serverId: null,
   cardOrder: [],
@@ -56,6 +59,7 @@ const cardVisibilitySchema = z.record(z.string(), z.boolean()).optional().catch(
 export const UsagePreferencesSchema = z
   .object({
     displayAs: z.enum(["used", "remaining"]).catch("used"),
+    alwaysInSidebar: z.boolean().catch(false),
     pins: pinsSchema.nullable().optional().catch(null),
     // COMPAT(usagePinSelection): added in v0.11, remove after 2027-04-02.
     // Old [] meant defaults. Read it only when the new selection is absent.
@@ -69,6 +73,7 @@ export const UsagePreferencesSchema = z
   .transform(
     ({
       displayAs,
+      alwaysInSidebar,
       pins,
       pinned,
       serverId,
@@ -83,6 +88,7 @@ export const UsagePreferencesSchema = z
           : {};
       return {
         displayAs,
+        alwaysInSidebar,
         pins: pins === undefined ? legacyPins : pins,
         serverId,
         cardOrder: cardOrder ?? [],
@@ -154,6 +160,13 @@ export function setUsageDisplayAs(
   displayAs: UsageDisplayAs,
 ): UsagePreferences {
   return { ...preferences, displayAs };
+}
+
+export function setUsageAlwaysInSidebar(
+  preferences: UsagePreferences,
+  alwaysInSidebar: boolean,
+): UsagePreferences {
+  return { ...preferences, alwaysInSidebar };
 }
 
 export function setUsageHost(preferences: UsagePreferences, serverId: string): UsagePreferences {

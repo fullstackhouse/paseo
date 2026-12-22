@@ -353,6 +353,7 @@ describe("loadAppSettingsFromStorage", () => {
   it("loads legacy usage pins in order and defaults a fresh device to source defaults", async () => {
     expect((await loadAppSettingsFromStorage(makeDeps())).usage).toEqual({
       displayAs: "used",
+      alwaysInSidebar: false,
       pins: null,
       serverId: null,
       cardOrder: [],
@@ -376,6 +377,7 @@ describe("loadAppSettingsFromStorage", () => {
 
     expect((await loadAppSettingsFromStorage(deps)).usage).toEqual({
       displayAs: "remaining",
+      alwaysInSidebar: false,
       pins: [
         { sourceId: "codex", windowId: "weekly" },
         { sourceId: "claude", windowId: "five-hour" },
@@ -396,6 +398,7 @@ describe("loadAppSettingsFromStorage", () => {
     });
     expect((await loadAppSettingsFromStorage(deps)).usage).toEqual({
       displayAs: "remaining",
+      alwaysInSidebar: false,
       pins: [],
       serverId: "server",
       cardOrder: [],
@@ -418,6 +421,7 @@ describe("loadAppSettingsFromStorage", () => {
 
     expect((await loadAppSettingsFromStorage(deps)).usage).toEqual({
       displayAs: "used",
+      alwaysInSidebar: false,
       pins: [{ sourceId: "claude", windowId: "weekly" }],
       serverId: null,
       cardOrder: [],

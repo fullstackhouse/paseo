@@ -624,7 +624,7 @@ describe("resolvePinnedUsage for the sidebar warning (FSH)", () => {
     });
     const pins = pace.report.status === "available" ? pace.report.windows : [];
     const prefs = preferences(pins.map((window) => ({ sourceId: "claude", windowId: window.id })));
-    const values = resolvePinnedUsage([pace], prefs, undefined, { atRiskOnly: true, now }).flatMap(
+    const values = resolvePinnedUsage([pace], prefs, undefined, { atRisk: "only", now }).flatMap(
       (source) => source.values,
     );
 
@@ -634,5 +634,17 @@ describe("resolvePinnedUsage for the sidebar warning (FSH)", () => {
     ]);
     expect(values.map((value) => value.meter?.tone)).toEqual(["danger", "danger"]);
     expect(windows([pace], prefs)).toHaveLength(4);
+
+    const marked = resolvePinnedUsage([pace], prefs, undefined, { atRisk: "marked", now }).flatMap(
+      (source) => source.values,
+    );
+    expect(marked.map((value) => [value.key, value.meter?.tone])).toEqual([
+      ["claude:default/no-forecast", "danger"],
+      ["claude:default/after-reset", "default"],
+      ["claude:default/before-reset", "danger"],
+      ["claude:default/reached", "danger"],
+    ]);
+    expect(marked[1]?.label).toBe("Claude Late 40% used");
+    expect(marked[2]?.label).toMatch(/^Claude Weekly 40% used, runs out /);
   });
 });
