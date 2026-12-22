@@ -287,6 +287,7 @@ const WorkspaceAutomationSummarySchema = z.object({
   kind: z.enum(["directory", "local_checkout", "worktree"]),
   title: z.string().nullable(),
   background: z.boolean().optional(),
+  pinnedAt: z.string().nullable().describe("When the workspace was pinned; null when unpinned."),
   metadata: z.record(z.string(), z.unknown()),
   url: z
     .string()
@@ -310,6 +311,7 @@ function toWorkspaceAutomationSummary(
     kind: workspace.kind,
     title: workspace.title,
     background: workspace.background,
+    pinnedAt: workspace.pinnedAt ?? null,
     parentWorkspaceId: workspace.parentWorkspaceId,
     metadata: workspace.metadata ?? {},
     ...(serverId
@@ -3268,7 +3270,7 @@ function createToolCatalog(
     {
       title: "Update workspace",
       description:
-        "Update a workspace's title and/or structured metadata. Omit workspaceId to update your current workspace. Metadata is a top-level patch where keys replace their values and null removes a key. Common keys include issues (array of issue URLs or refs) and body/summary/notes; any JSON-serializable custom keys are allowed.",
+        "Update a workspace's title, structured metadata, and/or whether it is pinned in the sidebar. Omit workspaceId to update your current workspace. Metadata is a top-level patch where keys replace their values and null removes a key. Common keys include issues (array of issue URLs or refs) and body/summary/notes; any JSON-serializable custom keys are allowed.",
       inputSchema: {
         workspaceId: z
           .string()
@@ -3291,12 +3293,18 @@ function createToolCatalog(
           .describe(
             "Structured metadata patch (top-level keys replace; null removes a key). Common keys include issues (array of issue URLs or refs) and body/summary/notes; any JSON-serializable custom keys are allowed.",
           ),
+        pinned: z
+          .boolean()
+          .optional()
+          .describe("Pass true to pin the workspace in the sidebar, false to unpin it."),
       },
       outputSchema: WorkspaceAutomationSummarySchema.shape,
     },
-    async ({ workspaceId: requestedWorkspaceId, title, metadata }) => {
-      if (title === undefined && metadata === undefined) {
-        throw new PaseoToolInputError("Specify at least one field to update: title or metadata");
+    async ({ workspaceId: requestedWorkspaceId, title, metadata, pinned }) => {
+      if (title === undefined && metadata === undefined && pinned === undefined) {
+        throw new PaseoToolInputError(
+          "Specify at least one field to update: title, metadata, or pinned",
+        );
       }
       if (!options.workspaceRegistry) {
         throw new Error("Workspace registry is required to update workspaces");
@@ -3312,13 +3320,15 @@ function createToolCatalog(
         if (existing.archivedAt) {
           throw new PaseoToolInputError(`Workspace ${workspaceId} is archived`);
         }
+        const updatedAt = new Date().toISOString();
         return {
           ...existing,
           ...(title !== undefined ? { title } : {}),
+          ...(pinned !== undefined ? { pinnedAt: pinned ? updatedAt : null } : {}),
           ...(validatedPatch !== undefined
             ? { metadata: applyRecordPatch<JsonValue>(existing.metadata, validatedPatch) }
             : {}),
-          updatedAt: new Date().toISOString(),
+          updatedAt,
         };
       });
       if (!updated) {
