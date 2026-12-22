@@ -233,6 +233,12 @@ function byTestID(testID: string): HTMLElement {
   return element;
 }
 
+function nextFrame(): Promise<number> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(resolve);
+  });
+}
+
 /** The element that receives a touch landing at this point of the page. */
 function hitTest(x: number, y: number): Element | null {
   return document.elementFromPoint(x, y);
@@ -266,6 +272,29 @@ describe("composer track bar", () => {
     expect(emptyX).toBeGreaterThan(pillRect.right);
 
     expect(hitTest(emptyX, pillRect.top + pillRect.height / 2)).toBe(transcript);
+  });
+
+  it("fades the transcript from above the pills down to the composer", async () => {
+    mountTrackBar({ host: WIDE_HOST, pills: 1 });
+
+    await vi.waitFor(() => byTestID("composer-track-fade"));
+    const fade = byTestID("composer-track-fade").getBoundingClientRect();
+    const pillRect = byTestID("bar-pill-0").getBoundingClientRect();
+    const transcript = byTestID("transcript");
+    expect(fade.top).toBeLessThan(pillRect.top);
+    expect(fade.bottom).toBe(transcript.getBoundingClientRect().bottom);
+    expect(hitTest(fade.right - 40, fade.bottom - 4)).toBe(transcript);
+  });
+
+  it("leaves the transcript unfaded while the track has no pills", async () => {
+    mountTrackBar({ host: WIDE_HOST, pills: 0 });
+    // The track reports its size within a frame, which is when a fade would appear.
+    await act(async () => {
+      await nextFrame();
+      await nextFrame();
+    });
+
+    expect(document.querySelector('[data-testid="composer-track-fade"]')).toBeNull();
   });
 
   it("fades the full height of the row without taking its touches", () => {

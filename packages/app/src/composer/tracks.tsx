@@ -38,13 +38,25 @@ import { usePanelAwareHorizontalScrollGesture } from "@/mobile-panels/gestures";
 import { getStatusDotColor } from "@/utils/status-dot-color";
 import { STATUS_INDICATOR_FILLED_DOT_SIZE } from "@/utils/status-indicator-geometry";
 import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
-import { pillStyles } from "@/components/ui/pill";
-import { COMPOSER_PILL_CLEARANCE } from "./pill-styles";
+import { EdgeFade } from "@/components/ui/edge-fade";
+import { PILL_HEIGHT, pillStyles } from "@/components/ui/pill";
+import { COMPOSER_PILL_CLEARANCE, resolveComposerPillClearance } from "./pill-styles";
 import type { Theme } from "@/styles/theme";
 
 const ThemedChevronRight = withUnistyles(ChevronRight);
 const mutedColorMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
 const GROUP_CHEVRON_SIZE = 14;
+/** How far the fade reaches above the pills, so text dissolves before it meets them. */
+const FADE_OVERHANG = 12;
+
+function fadeHeight(clearance: number): number {
+  return clearance + PILL_HEIGHT + FADE_OVERHANG;
+}
+
+/** Solid through the gap under the pills and up to their middle. */
+function fadeSolidFraction(clearance: number): number {
+  return (clearance + PILL_HEIGHT / 2) / fadeHeight(clearance);
+}
 
 /**
  * The strip of pills where a pane's ambient trackers and plugin actions live.
@@ -54,7 +66,8 @@ const GROUP_CHEVRON_SIZE = 14;
  * pane. Built-in and contributed pills share this one-line rail and its deterministic geometry
  * on every platform.
  *
- * The bar floats over the transcript with no background, so content remains visible underneath.
+ * The bar floats over the transcript. FSH: while it holds a pill, the transcript fades out behind
+ * it, so no line shows cut in half in the gap above the composer.
  * Its host gives the scroll viewport a small bottom inset for as long as the bar is mounted, with
  * or without pills: that keeps the final footer clear, and pills that come and go every turn do not
  * move the transcript.
@@ -69,12 +82,32 @@ export function ComposerTrackBar({
   const isCompact = useIsCompactFormFactor();
   const scrollGesture = usePanelAwareHorizontalScrollGesture();
   const scrollBoundary = useHorizontalScrollBoundary();
+  const clearance = resolveComposerPillClearance(isCompact);
+  // Pills render themselves or nothing, so only the track's width says whether any is there.
+  const [hasPills, setHasPills] = useState(false);
+  const updateBoundary = scrollBoundary.onContentSizeChange;
+  const handleContentSizeChange = useCallback(
+    (width: number) => {
+      setHasPills(width > 0);
+      updateBoundary(width);
+    },
+    [updateBoundary],
+  );
   return (
     <View
       style={[styles.bar, isCompact ? styles.barCompact : styles.barWide]}
       dataSet={CHAT_COLUMN_RAIL_DATASET}
       pointerEvents="box-none"
     >
+      {hasPills ? (
+        <EdgeFade
+          edge="bottom"
+          solidFraction={fadeSolidFraction(clearance)}
+          backdrop="surface0"
+          style={isCompact ? styles.fadeCompact : styles.fadeWide}
+          testID="composer-track-fade"
+        />
+      ) : null}
       <View ref={trackViewportRef} style={styles.trackViewport} pointerEvents="box-none">
         <GestureDetector gesture={scrollGesture}>
           <Animated.ScrollView
@@ -84,7 +117,7 @@ export function ComposerTrackBar({
             keyboardShouldPersistTaps="handled"
             showsHorizontalScrollIndicator={false}
             onLayout={scrollBoundary.onLayout}
-            onContentSizeChange={scrollBoundary.onContentSizeChange}
+            onContentSizeChange={handleContentSizeChange}
             onScroll={scrollBoundary.onScroll}
             scrollEventThrottle={16}
           >
@@ -519,6 +552,20 @@ const styles = StyleSheet.create((theme) => {
       bottom: 0,
       alignItems: "center",
       paddingHorizontal: theme.spacing[4],
+    },
+    fadeCompact: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: fadeHeight(COMPOSER_PILL_CLEARANCE.compact),
+    },
+    fadeWide: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: fadeHeight(COMPOSER_PILL_CLEARANCE.wide),
     },
     barCompact: {
       paddingBottom: COMPOSER_PILL_CLEARANCE.compact,
