@@ -5,7 +5,6 @@ import {
   type WorkspaceStructure,
   type WorkspaceStructureProject,
 } from "@/projects/workspace-structure";
-import type { ProjectLastAgentSetup } from "@getpaseo/protocol/messages";
 import { resolveWorkspaceMapKeyByIdentity } from "@/utils/workspace-identity";
 import type { WorkspaceAgentActivity } from "@/utils/workspace-agent-activity";
 import type { Agent, ProjectDescriptor, WorkspaceDescriptor } from "../session-store";
@@ -339,24 +338,10 @@ export function selectRecommendedProjectPaths(
   );
 }
 
-/** The composer settings of a project's latest agent, shaped like an applied agent profile. */
-export interface RecentAgentSetup {
-  provider: string;
-  modelId: string;
-  modeId: string;
-  thinkingOptionId: string;
-  featureValues: Record<string, unknown>;
-}
-
 export interface RecentProjectActivity {
   projectId: string;
   /** Epoch ms of the project's latest prompt, or its newest workspace when nothing was prompted. */
   lastUsedAt: number;
-  /**
-   * The setup of the project's most recently prompted top-level agent; null without one. Hosts
-   * that save it on the project keep it after that agent is archived.
-   */
-  agentSetup: RecentAgentSetup | null;
 }
 
 const EMPTY_RECENT_PROJECTS: RecentProjectActivity[] = [];
@@ -365,85 +350,15 @@ function activityTime(item: { lastUserMessageAt: Date | null; createdAt: Date | 
   return (item.lastUserMessageAt ?? item.createdAt)?.getTime() ?? 0;
 }
 
-function agentSetup(agent: Agent): RecentAgentSetup {
-  // Upstream folded feature values into provider options, keyed the same way.
-  const featureValues: Record<string, unknown> = { ...agent.options };
-  return {
-    provider: agent.provider,
-    modelId: agent.model ?? "",
-    modeId: agent.currentModeId ?? "",
-    thinkingOptionId: agent.thinkingOptionId ?? "",
-    featureValues,
-  };
-}
-
-function savedAgentSetup(setup: ProjectLastAgentSetup): RecentAgentSetup {
-  return {
-    provider: setup.provider,
-    modelId: setup.model ?? "",
-    modeId: setup.modeId ?? "",
-    thinkingOptionId: setup.thinkingOptionId ?? "",
-    featureValues: { ...setup.featureValues },
-  };
-}
-
-type RecentProjectEntry = RecentProjectActivity & { agentTime: number };
-type RecentProjectEntries = Map<string, RecentProjectEntry>;
-
 function touchRecentProject(
-  entries: RecentProjectEntries,
+  lastUsedAtByProjectId: Map<string, number>,
   projectId: string,
   time: number,
-): RecentProjectEntry {
-  const entry = entries.get(projectId);
-  if (entry) {
-    if (time > entry.lastUsedAt) entry.lastUsedAt = time;
-    return entry;
-  }
-  const created = { projectId, lastUsedAt: time, agentSetup: null, agentTime: -1 };
-  entries.set(projectId, created);
-  return created;
-}
-
-// The host's saved setup outlives the agent that ran it, so a project whose recent agents are all
-// archived still offers what you last used, not an older agent that is still open.
-function applySavedAgentSetups(
-  entries: RecentProjectEntries,
-  projects: Iterable<ProjectDescriptor>,
 ): void {
-  for (const project of projects) {
-    const saved = project.projectLastAgentSetup;
-    const time = saved ? Date.parse(saved.promptedAt) : Number.NaN;
-    if (!saved || !Number.isFinite(time)) continue;
-    const entry = touchRecentProject(entries, project.projectId, time);
-    if (time > entry.agentTime) {
-      entry.agentTime = time;
-      entry.agentSetup = savedAgentSetup(saved);
-    }
-  }
+  lastUsedAtByProjectId.set(projectId, Math.max(time, lastUsedAtByProjectId.get(projectId) ?? 0));
 }
 
-function applyOpenAgents(
-  entries: RecentProjectEntries,
-  agents: Iterable<Agent>,
-  projectIdByWorkspaceId: Map<string, string>,
-): void {
-  for (const agent of agents) {
-    if (agent.parentAgentId) continue;
-    const projectId = agent.workspaceId ? projectIdByWorkspaceId.get(agent.workspaceId) : undefined;
-    const entry = projectId ? entries.get(projectId) : undefined;
-    if (!entry) continue;
-    const time = activityTime(agent);
-    // On a tie the open agent is the one the host saved; it also has any later setup change.
-    if (time >= entry.agentTime) {
-      entry.agentTime = time;
-      entry.agentSetup = agentSetup(agent);
-    }
-    if (time > entry.lastUsedAt) entry.lastUsedAt = time;
-  }
-}
-
-/** The host's projects, most recently used first, each with its latest agent's setup. */
+/** The host's projects, most recently used first. */
 export function selectRecentProjects(
   state: SessionsSnapshot,
   serverId: string | null,
@@ -453,26 +368,34 @@ export function selectRecentProjects(
   if (!session || (session.workspaces.size === 0 && projects.size === 0)) {
     return EMPTY_RECENT_PROJECTS;
   }
-  const entries: RecentProjectEntries = new Map();
+  const lastUsedAtByProjectId = new Map<string, number>();
   const projectIdByWorkspaceId = new Map<string, string>();
   for (const workspace of session.workspaces.values()) {
     // A workspace with no project has no project to recommend.
     if (workspace.projectId === null) continue;
     projectIdByWorkspaceId.set(workspace.id, workspace.projectId);
-    touchRecentProject(entries, workspace.projectId, activityTime(workspace));
+    touchRecentProject(lastUsedAtByProjectId, workspace.projectId, activityTime(workspace));
   }
-  applySavedAgentSetups(entries, projects.values());
-  applyOpenAgents(entries, session.agents?.values() ?? [], projectIdByWorkspaceId);
-  return Array.from(entries.values())
-    .sort(
-      (left, right) =>
-        right.lastUsedAt - left.lastUsedAt || left.projectId.localeCompare(right.projectId),
-    )
-    .map(({ projectId, lastUsedAt, agentSetup: setup }) => ({
-      projectId,
-      lastUsedAt,
-      agentSetup: setup,
-    }));
+  // The host's saved prompt time outlives the agent, so a project whose agents and workspaces are
+  // all archived still counts as recent.
+  for (const project of projects.values()) {
+    const promptedAt = Date.parse(project.projectLastAgentSetup?.promptedAt ?? "");
+    if (Number.isFinite(promptedAt)) {
+      touchRecentProject(lastUsedAtByProjectId, project.projectId, promptedAt);
+    }
+  }
+  for (const agent of session.agents?.values() ?? []) {
+    if (agent.parentAgentId) continue;
+    const projectId = agent.workspaceId ? projectIdByWorkspaceId.get(agent.workspaceId) : undefined;
+    if (projectId) touchRecentProject(lastUsedAtByProjectId, projectId, activityTime(agent));
+  }
+  return Array.from(lastUsedAtByProjectId, ([projectId, lastUsedAt]) => ({
+    projectId,
+    lastUsedAt,
+  })).sort(
+    (left, right) =>
+      right.lastUsedAt - left.lastUsedAt || left.projectId.localeCompare(right.projectId),
+  );
 }
 
 export function selectProjectRootPaths(state: SessionsSnapshot, serverId: string | null): string[] {

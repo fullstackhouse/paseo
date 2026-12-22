@@ -1842,30 +1842,15 @@ export function NewWorkspaceScreen({
     },
   });
 
-  const chatComposerState = chatDraft.composerState;
-  // A card picks its project and the setup its last agent ran with, which the card shows.
+  // A card picks only its project; the composer keeps its model, mode and thinking.
   const handleSelectRecentProject = useCallback(
-    (recent: RecentProjectChoice) => {
-      handleSelectProjectOption(recent.optionId);
-      const agentSetup = recent.agentSetup;
-      if (agentSetup) {
-        chatComposerState?.applyAgentSetup({
-          provider: agentSetup.provider,
-          modelId: agentSetup.modelId,
-          modeId: agentSetup.modeId,
-          thinkingOptionId: agentSetup.thinkingOptionId,
-          options: agentSetup.featureValues,
-          systemPrompt: "",
-        });
-      }
-    },
-    [chatComposerState, handleSelectProjectOption],
+    (recent: RecentProjectChoice) => handleSelectProjectOption(recent.optionId),
+    [handleSelectProjectOption],
   );
   const recentProjects = useMemo(
     () => (
       <RecentProjectCards
         layout={isCompact ? "scroll" : "grid"}
-        serverId={selectedServerId}
         choices={recentProjectChoices}
         iconDataByProjectViewKey={projectIconDataByProjectViewKey}
         selectedOptionId={selectedProjectOptionId}
@@ -1881,7 +1866,6 @@ export function NewWorkspaceScreen({
       projectIconDataByProjectViewKey,
       recentProjectChoices,
       selectedProjectOptionId,
-      selectedServerId,
     ],
   );
   const pinnedProjects = useMemo(
@@ -1889,7 +1873,6 @@ export function NewWorkspaceScreen({
       <RecentProjectCards
         kind="pinned"
         layout={isCompact ? "scroll" : "grid"}
-        serverId={selectedServerId}
         choices={pinnedProjectChoices}
         iconDataByProjectViewKey={projectIconDataByProjectViewKey}
         selectedOptionId={selectedProjectOptionId}
@@ -1905,7 +1888,6 @@ export function NewWorkspaceScreen({
       pinnedProjectChoices,
       projectIconDataByProjectViewKey,
       selectedProjectOptionId,
-      selectedServerId,
     ],
   );
 

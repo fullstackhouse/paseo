@@ -153,6 +153,20 @@ function resolveCanonicalModelId(
   return normalizedModelId === "default" ? resolveDefaultModelId(availableModels) : "";
 }
 
+/**
+ * The model to start from when the user last picked `modelId`. One the provider has since
+ * superseded gives way to its default, so a new release takes over without re-picking it. Picking
+ * an older model by hand still holds for that draft.
+ */
+function resolveRememberedModelId(
+  availableModels: AgentModelDefinition[] | null,
+  modelId: string,
+): string {
+  if (!availableModels?.length) return modelId;
+  const model = findModelByReference(availableModels, modelId);
+  return model && !model.legacy ? model.id : resolveDefaultModelId(availableModels);
+}
+
 export function resolveEffectiveModel(
   availableModels: AgentModelDefinition[] | null,
   modelId: string,
@@ -331,10 +345,7 @@ function resolveModelField(input: {
       : resolveCanonicalModelId(availableModels, initialModel) || initialModel;
   }
   if (preferredModel) {
-    return !availableModels?.length
-      ? preferredModel
-      : resolveCanonicalModelId(availableModels, preferredModel) ||
-          resolveDefaultModelId(availableModels);
+    return resolveRememberedModelId(availableModels, preferredModel);
   }
   return "";
 }
@@ -569,9 +580,12 @@ function completeResolution(
 }
 
 function applyProfile(state: AgentFormReducerState, action: ApplyProfileAction) {
-  const preferredModelId = action.modelId || action.providerPrefs?.model || "";
-  const normalizedModelId = resolveCanonicalModelId(action.providerModels, preferredModelId);
-  const nextModelId = normalizedModelId || resolveDefaultModelId(action.providerModels);
+  const nextModelId =
+    resolveCanonicalModelId(action.providerModels, action.modelId) ||
+    resolveRememberedModelId(
+      action.providerModels,
+      action.modelId ? "" : normalizeSelectedModelId(action.providerPrefs?.model),
+    );
   const availableModeIds = new Set(action.providerDef?.modes.map((mode) => mode.id) ?? []);
   const preferredModeId = action.modeId || action.providerPrefs?.mode || "";
   const defaultModeId = action.providerDef?.defaultModeId ?? "";
