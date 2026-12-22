@@ -4,6 +4,7 @@ import {
   useSidebarPersistentToast,
 } from "@/components/sidebar/sidebar-toast-region";
 import type { ToastState } from "@/components/toast-host";
+import { useIsCompactFormFactor } from "@/constants/layout";
 import { useToast } from "@/contexts/toast-context";
 import { useActionHandler, useActionScope } from "@/actions";
 import type { SidebarWorkspaceEntry } from "@/hooks/use-sidebar-workspaces-list";
@@ -43,6 +44,9 @@ export function SidebarSelectionHost({
   entriesRef.current = workspaceEntriesByKey;
   const activeSelectionRef = useRef(activeWorkspaceSelection);
   activeSelectionRef.current = activeWorkspaceSelection;
+  const isCompact = useIsCompactFormFactor();
+  const isCompactRef = useRef(isCompact);
+  isCompactRef.current = isCompact;
   const archiveAttemptRef = useRef(0);
 
   useEffect(() => {
@@ -90,7 +94,10 @@ export function SidebarSelectionHost({
       onArchiveStarted: () => {
         useSidebarSelectionStore.getState().exit();
       },
-      deps: createDefaultBulkArchiveDeps(() => activeSelectionRef.current),
+      deps: createDefaultBulkArchiveDeps(
+        () => activeSelectionRef.current,
+        () => isCompactRef.current,
+      ),
     }).finally(() => {
       if (archiveAttemptRef.current !== attemptId) return;
       const current = useSidebarSelectionStore.getState();

@@ -123,6 +123,7 @@ function SidebarWorkspaceRowBound({
   const { openWorkspace } = useSidebarWorkspaceSwitch();
   const [isHidingWorkspace, setIsHidingWorkspace] = useState(false);
   const rename = useSidebarWorkspaceRename(workspace);
+  const isCompact = useIsCompactFormFactor();
 
   const handleOpen = useCallback(() => {
     openWorkspace({ serverId: workspace.serverId, workspaceId: workspace.workspaceId });
@@ -133,8 +134,9 @@ function SidebarWorkspaceRowBound({
       serverId: workspace.serverId,
       workspaceId: workspace.workspaceId,
       activeWorkspaceSelection: stores.selectionStore.getEffectiveSelection(),
+      surface: isCompact ? "sidebar" : undefined,
     });
-  }, [stores, workspace.serverId, workspace.workspaceId]);
+  }, [isCompact, stores, workspace.serverId, workspace.workspaceId]);
 
   const archiveController = useWorkspaceArchive({
     serverId: workspace.serverId,

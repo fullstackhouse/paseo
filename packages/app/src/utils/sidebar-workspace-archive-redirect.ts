@@ -12,7 +12,7 @@ export function redirectIfArchivingActiveWorkspace(
 ): boolean {
   return redirectIfArchivingActiveWorkspacePure(input, {
     navigateToRoute: (route) => router.replace(route),
-    navigateToWorkspace: (target) => navigateToWorkspace(target),
+    navigateToWorkspace: (target, surface) => navigateToWorkspace({ ...target, surface }),
     readWorkspaces: (serverId) =>
       useSessionStore.getState().sessions[serverId]?.workspaces.values() ?? [],
     readSidebarTargets: () => useKeyboardShortcutsStore.getState().sidebarShortcutWorkspaceTargets,

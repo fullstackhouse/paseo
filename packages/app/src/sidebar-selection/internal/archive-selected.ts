@@ -87,6 +87,8 @@ function defaultPurgeWorkspaceState(workspace: WorkspaceArchiveTarget): void {
 
 export function createDefaultBulkArchiveDeps(
   getActiveWorkspaceSelection: () => ActiveWorkspaceSelection | null,
+  /** True on a compact layout, where the sidebar overlays the workspace and should stay open. */
+  isCompactLayout: () => boolean,
 ): BulkArchiveWorkspacesDeps {
   return {
     getClient: (serverId) => getHostRuntimeStore().getClient(serverId),
@@ -104,6 +106,7 @@ export function createDefaultBulkArchiveDeps(
         workspaceId: workspace.workspaceId,
         activeWorkspaceSelection: getActiveWorkspaceSelection(),
         alsoArchiving: batch,
+        surface: isCompactLayout() ? "sidebar" : undefined,
       });
     },
     pullRequests: {
