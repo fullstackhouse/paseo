@@ -9,6 +9,8 @@ import { createValidatedPersistStorage } from "@/storage/validated-persist-stora
 /** "none" is one flat list with no group headers. */
 export type SidebarGroupMode = "project" | "status" | "none";
 
+const DEFAULT_SIDEBAR_GROUP_MODE: SidebarGroupMode = "status";
+
 const SIDEBAR_VIEW_STORAGE_KEY = "sidebar-view";
 const LEGACY_SIDEBAR_GROUP_MODE_STORAGE_KEY = "sidebar-group-mode";
 const SIDEBAR_VIEW_STORE_VERSION = 8;
@@ -118,8 +120,9 @@ function readLegacyGroupMode(persistedState: SidebarViewStorageState): SidebarGr
   return modes.includes("status") ? "status" : "project";
 }
 
-// A persisted legacy `"label"` value folds to project.
+// Nothing persisted means the default, status. A persisted legacy `"label"` value folds to project.
 function readGroupMode(groupMode: SidebarViewStorageState["groupMode"]): SidebarGroupMode {
+  if (groupMode === undefined) return DEFAULT_SIDEBAR_GROUP_MODE;
   return groupMode === "status" || groupMode === "none" ? groupMode : "project";
 }
 
@@ -141,7 +144,7 @@ export function migrateSidebarViewState(persistedState: unknown): SidebarViewPer
   if (!result.success) {
     return {
       showBackground: false,
-      groupMode: "project",
+      groupMode: DEFAULT_SIDEBAR_GROUP_MODE,
       workspaceSort: "created",
       hostFilters: [],
       projectFilters: [],
@@ -203,7 +206,7 @@ export const useSidebarViewStore = create<SidebarViewStoreState>()(
   persist(
     (set) => ({
       showBackground: false,
-      groupMode: "project",
+      groupMode: DEFAULT_SIDEBAR_GROUP_MODE,
       workspaceSort: "created",
       hostFilters: [],
       projectFilters: [],
