@@ -36,6 +36,16 @@ describe("normalizeWorkspaceFileLocation", () => {
     });
   });
 
+  it("keeps an anchor unless a line is targeted", () => {
+    expect(normalizeWorkspaceFileLocation({ path: "plan.html", anchor: "Q1" })).toEqual({
+      path: "plan.html",
+      anchor: "Q1",
+    });
+    expect(
+      normalizeWorkspaceFileLocation({ path: "plan.html", lineStart: 3, anchor: "Q1" }),
+    ).toEqual({ path: "plan.html", lineStart: 3 });
+  });
+
   it("rejects empty paths", () => {
     expect(normalizeWorkspaceFileLocation({ path: " " })).toBeNull();
   });
@@ -61,6 +71,12 @@ describe("workspace file tab targets", () => {
       workspaceFileLocationsEqual(
         { path: "src/app.ts", lineStart: 12 },
         { path: "src/app.ts", lineStart: 13 },
+      ),
+    ).toBe(false);
+    expect(
+      workspaceFileLocationsEqual(
+        { path: "plan.html", anchor: "Q1" },
+        { path: "plan.html", anchor: "Q2" },
       ),
     ).toBe(false);
   });

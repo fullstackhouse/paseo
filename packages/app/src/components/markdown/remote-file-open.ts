@@ -26,6 +26,7 @@ export function openRemoteWorkspaceFile(
         path: normalized.file,
         lineStart: input.target.lineStart,
         lineEnd: input.target.lineEnd,
+        anchor: input.target.anchor,
       })
     : null;
   navigation.navigateToWorkspace(

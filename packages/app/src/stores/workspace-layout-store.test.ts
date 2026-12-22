@@ -114,6 +114,27 @@ it("bumps panel params revision when the same tab is opened again", () => {
   }
 });
 
+it("restores a file tab with the anchor it was opened at", async () => {
+  const saved = new Map<string, string>();
+  const storage = {
+    getItem: async (key: string) => saved.get(key) ?? null,
+    setItem: async (key: string, value: string) => void saved.set(key, value),
+    removeItem: async (key: string) => void saved.delete(key),
+  };
+  const workspaceKey = "server-1:workspace-anchor";
+  const target = { kind: "file" as const, path: "plan.html", anchor: "Q1" };
+  const store = createWorkspaceLayoutStore(workspaceLayoutIds, storage);
+  await store.persist.rehydrate();
+  store.getState().openTab({ workspaceKey, target, intent: "reveal" });
+  await vi.waitFor(() => expect([...saved.values()].join()).toContain("plan.html"));
+
+  const restored = createWorkspaceLayoutStore(workspaceLayoutIds, storage);
+  await restored.persist.rehydrate();
+
+  const tabs = collectAllTabs(restored.getState().layoutByWorkspace[workspaceKey].root);
+  expect(tabs.map((tab) => tab.target)).toContainEqual(target);
+});
+
 it("observes open chats across unmounted workspaces until their tabs close", () => {
   const store = createWorkspaceLayoutStore(workspaceLayoutIds);
   store.setState({ layoutByWorkspace: {} });

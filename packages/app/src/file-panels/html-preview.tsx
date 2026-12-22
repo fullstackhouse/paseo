@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { StyleSheet } from "react-native-unistyles";
 import { WebView } from "react-native-webview";
 import { withPreviewCsp } from "./html-preview-csp";
@@ -32,16 +32,44 @@ const ORIGIN_WHITELIST = ["*"];
 // would arrive with no injected policy and a clean slate to egress from.
 const BASE_URL = "about:blank";
 
-export function FileHtmlPreview({ html, testID }: { html: string; testID?: string }) {
+// The navigation guard lets same-document fragments through. `replace` also scrolls when the
+// fragment is unchanged. The trailing `true` is the result react-native-webview requires.
+function scrollToAnchorScript(anchor: string): string {
+  return `location.replace(${JSON.stringify(`#${anchor}`)});true;`;
+}
+
+export function FileHtmlPreview({
+  html,
+  anchor,
+  revision,
+  testID,
+}: {
+  html: string;
+  /** URL fragment to scroll to, without its `#`. */
+  anchor?: string;
+  /** Changes on each open, so opening the same anchor again returns to it. */
+  revision?: number;
+  testID?: string;
+}) {
+  const webViewRef = useRef<WebView>(null);
   const document = useMemo(() => withPreviewCsp(html), [html]);
   const source = useMemo(() => ({ html: document, baseUrl: BASE_URL }), [document]);
   const allowOnlyInitialDocument = useHtmlPreviewNavigationGuard(document);
 
+  const shownRevisionRef = useRef(revision);
+  useEffect(() => {
+    if (shownRevisionRef.current === revision) return;
+    shownRevisionRef.current = revision;
+    if (anchor) webViewRef.current?.injectJavaScript(scrollToAnchorScript(anchor));
+  }, [anchor, revision]);
+
   return (
     <WebView
+      ref={webViewRef}
       testID={testID}
       style={styles.webview}
       source={source}
+      injectedJavaScript={anchor ? scrollToAnchorScript(anchor) : undefined}
       originWhitelist={ORIGIN_WHITELIST}
       onShouldStartLoadWithRequest={allowOnlyInitialDocument}
       setSupportMultipleWindows={false}
