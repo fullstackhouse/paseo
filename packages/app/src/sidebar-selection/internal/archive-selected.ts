@@ -70,7 +70,11 @@ export interface BulkArchiveWorkspacesDeps {
   archiveWithoutUndo: typeof archiveWorkspaceOptimistically;
   hasActiveUndo: () => boolean;
   purgeWorkspaceState: (workspace: WorkspaceArchiveTarget) => void;
-  redirectActiveWorkspace: (workspace: WorkspaceArchiveTarget) => void;
+  /** `batch` is every workspace this archive takes, so the redirect skips them all. */
+  redirectActiveWorkspace: (
+    workspace: WorkspaceArchiveTarget,
+    batch: readonly WorkspaceArchiveTarget[],
+  ) => void;
   pullRequests: BulkArchivePullRequests;
 }
 
@@ -94,11 +98,12 @@ export function createDefaultBulkArchiveDeps(
     archiveWithoutUndo: archiveWorkspaceOptimistically,
     hasActiveUndo: hasUndoableWorkspaceArchive,
     purgeWorkspaceState: defaultPurgeWorkspaceState,
-    redirectActiveWorkspace: (workspace) => {
+    redirectActiveWorkspace: (workspace, batch) => {
       redirectIfArchivingActiveWorkspace({
         serverId: workspace.serverId,
         workspaceId: workspace.workspaceId,
         activeWorkspaceSelection: getActiveWorkspaceSelection(),
+        alsoArchiving: batch,
       });
     },
     pullRequests: {
@@ -508,8 +513,9 @@ export async function archiveSelectedWorkspaces(input: {
   }
 
   // Redirect before optimistic removal hides the active workspace from the session store.
-  for (const { entry } of planned) {
-    deps.redirectActiveWorkspace(toTarget(entry));
+  const batch = planned.map(({ entry }) => toTarget(entry));
+  for (const target of batch) {
+    deps.redirectActiveWorkspace(target, batch);
   }
 
   onArchiveStarted();
