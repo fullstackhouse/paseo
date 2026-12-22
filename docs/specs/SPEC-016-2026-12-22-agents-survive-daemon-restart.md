@@ -75,7 +75,7 @@ socket, not the provider processes.
   `Resume working.` path stays for processes that died (crash of the host, reboot, Claude exit).
 - A daemon stop for an update detaches instead of closing agents (a `keepAgents` stop reason next
   to `keepTerminals`). An explicit stop, archive or close still kills the process.
-- Work box: `KillMode=process` (or a separate unit for the hosts) in fsh-monorepo, so
+- Work box: `KillMode=process` (or a separate unit for the hosts) in the unit file, so
   `systemctl restart paseo` stops only the daemon. Terminals start surviving too.
 - First step is a gate: repeat the spike across two Node processes on Linux, with a pending
   permission, a running subagent and a Paseo MCP tool call in flight. If any of those can't be
@@ -98,4 +98,4 @@ What C changed:
   long prompts into every agent record isn't worth it.
 
 Not done here: `KillMode=process` on the work box (only A needs it), and the updater counting idle
-agents that wait on background work as free (fsh-monorepo, separate fix).
+agents that wait on background work as free (the host's updater script, a separate fix).
