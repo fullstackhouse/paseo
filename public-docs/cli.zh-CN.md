@@ -199,6 +199,8 @@ paseo workspace ls --background               # Also include background workspac
 paseo run --workspace <workspace-id> "implement authentication"
 paseo workspace rename <workspace-id> "Auth rework"
 paseo workspace rename <workspace-id> --reset   # back to the branch or directory name
+paseo workspace pin <workspace-id>              # Keep it at the top of the sidebar
+paseo workspace unpin <workspace-id>
 paseo workspace archive <workspace-id>
 ```
 

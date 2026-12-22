@@ -10,6 +10,8 @@ export interface WorkspaceRow {
   status: WorkspaceDescriptorPayload["status"];
   cwd: string;
   background: boolean;
+  /** When the workspace was pinned; null when it is not. */
+  pinnedAt: string | null;
 }
 
 export const workspaceSchema: OutputSchema<WorkspaceRow> = {
@@ -20,6 +22,7 @@ export const workspaceSchema: OutputSchema<WorkspaceRow> = {
     { header: "NAME", field: "name", width: 22 },
     { header: "ISOLATION", field: "isolation", width: 10 },
     { header: "STATUS", field: "status", width: 10 },
+    { header: "PINNED", field: (row) => (row.pinnedAt ? "yes" : ""), width: 8 },
     { header: "CWD", field: "cwd", width: 42 },
   ],
 };
@@ -42,5 +45,6 @@ export function toWorkspaceRow(workspace: WorkspaceDescriptorPayload): Workspace
     status: workspace.status,
     cwd: workspace.workspaceDirectory,
     background: workspace.background === true,
+    pinnedAt: workspace.pinnedAt ?? null,
   };
 }

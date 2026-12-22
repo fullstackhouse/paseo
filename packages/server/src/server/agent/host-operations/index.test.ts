@@ -371,10 +371,11 @@ test("a remote worktree that branches off a pull request is refused, as on the l
   expect(socket.requests.map((request) => request.type)).not.toContain("workspace.create.request");
 });
 
-test("remote updateWorkspace requires an explicit workspaceId and forwards metadata and title", async () => {
+test("remote updateWorkspace requires an explicit workspaceId and forwards metadata, title, and pin", async () => {
   const socket = new OlderHostSocket();
   const baseSend = socket.send.bind(socket);
   let storedTitle: string | null = null;
+  let storedPinnedAt: string | null = null;
   let storedMetadata: Record<string, unknown> = { keep: true, drop: 1 };
   socket.send = (data: string) => {
     const frame = JSON.parse(data);
@@ -448,6 +449,26 @@ test("remote updateWorkspace requires an explicit workspaceId and forwards metad
       });
       return;
     }
+    if (frame.type === "session" && frame.message.type === "workspace.pin.set.request") {
+      socket.requests.push(frame.message);
+      storedPinnedAt = frame.message.pinned ? "2026-05-17T00:00:00.000Z" : null;
+      socket.onmessage?.({
+        data: JSON.stringify({
+          type: "session",
+          message: {
+            type: "workspace.pin.set.response",
+            payload: {
+              requestId: frame.message.requestId,
+              workspaceId: frame.message.workspaceId,
+              accepted: true,
+              pinnedAt: storedPinnedAt,
+              error: null,
+            },
+          },
+        }),
+      });
+      return;
+    }
     if (frame.type === "session" && frame.message.type === "fetch_workspaces_request") {
       socket.requests.push(frame.message);
       socket.onmessage?.({
@@ -457,7 +478,14 @@ test("remote updateWorkspace requires an explicit workspaceId and forwards metad
             type: "fetch_workspaces_response",
             payload: {
               requestId: frame.message.requestId,
-              entries: [{ ...workspace, title: storedTitle, metadata: storedMetadata }],
+              entries: [
+                {
+                  ...workspace,
+                  title: storedTitle,
+                  metadata: storedMetadata,
+                  pinnedAt: storedPinnedAt,
+                },
+              ],
               pageInfo: emptyPage,
             },
           },
@@ -488,6 +516,7 @@ test("remote updateWorkspace requires an explicit workspaceId and forwards metad
         workspaceId: workspace.id,
         title: "Remote title",
         metadata: { issues: ["#1", "#2"], drop: null },
+        pinned: true,
       },
       {} as never,
     ),
@@ -496,7 +525,35 @@ test("remote updateWorkspace requires an explicit workspaceId and forwards metad
     workspaceId: workspace.id,
     title: "Remote title",
     metadata: { keep: true, issues: ["#1", "#2"] },
+    pinnedAt: "2026-05-17T00:00:00.000Z",
   });
+
+  const unpinned = await resolverFor(client, visibleCodexCaller).use("srv_modern", (host) =>
+    host.updateWorkspace({ workspaceId: workspace.id, pinned: false }, {} as never),
+  );
+  expect(unpinned.structuredContent).toMatchObject({ title: "Remote title", pinnedAt: null });
+});
+
+test("remote updateWorkspace sends no change for a workspace the host does not list as active", async () => {
+  const { client, socket } = await olderHost();
+
+  await expect(
+    resolverFor(client, null).use("srv_older", (host) =>
+      host.updateWorkspace(
+        {
+          workspaceId: "wks_archived",
+          title: "Renamed",
+          pinned: true,
+        },
+        {} as never,
+      ),
+    ),
+  ).rejects.toThrow("Workspace wks_archived is archived or does not exist");
+
+  const sent = socket.requests.map((request) => request.type);
+  expect(sent).toContain("fetch_workspaces_request");
+  expect(sent).not.toContain("workspace.title.set.request");
+  expect(sent).not.toContain("workspace.pin.set.request");
 });
 
 test("remote createWorkspace strips null metadata keys before forwarding", async () => {

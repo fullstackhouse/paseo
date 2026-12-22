@@ -4,6 +4,7 @@ import { addJsonAndDaemonHostOptions } from "../../utils/command-options.js";
 import { runArchiveCommand } from "./archive.js";
 import { runCreateCommand } from "./create.js";
 import { runLsCommand } from "./ls.js";
+import { runPinCommand, runUnpinCommand } from "./pin.js";
 import { runRenameCommand } from "./rename.js";
 import { runSetupCommand } from "./setup.js";
 
@@ -63,6 +64,22 @@ export function createWorkspaceCommand(): Command {
       // the first word of an unquoted multi-word title and silently drop the rest.
       .allowExcessArguments(false),
   ).action(withOutput(runRenameCommand));
+
+  addJsonAndDaemonHostOptions(
+    workspace
+      .command("pin")
+      .description("Pin a workspace in the sidebar")
+      .argument("<workspace-id>", "Workspace id")
+      .allowExcessArguments(false),
+  ).action(withOutput(runPinCommand));
+
+  addJsonAndDaemonHostOptions(
+    workspace
+      .command("unpin")
+      .description("Unpin a workspace")
+      .argument("<workspace-id>", "Workspace id")
+      .allowExcessArguments(false),
+  ).action(withOutput(runUnpinCommand));
 
   addJsonAndDaemonHostOptions(
     workspace

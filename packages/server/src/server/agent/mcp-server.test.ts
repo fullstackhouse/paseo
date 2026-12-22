@@ -7162,6 +7162,7 @@ describe("update_workspace MCP tool", () => {
       kind: "local_checkout",
       title: null,
       background: false,
+      pinnedAt: null,
       parentWorkspaceId: null,
       metadata: {
         existing: "keep",
@@ -7226,6 +7227,87 @@ describe("update_workspace MCP tool", () => {
     expect(emittedWorkspaceIds).toEqual([["wks_explicit"], ["wks_explicit"]]);
   });
 
+  it("pins and unpins without touching the title or metadata, and lists the pin", async () => {
+    const { agentManager, agentStorage } = createTestDeps();
+    const workspace = createPersistedWorkspaceRecord({
+      workspaceId: "wks_pin",
+      projectId: "proj_1",
+      cwd: REPO_CWD,
+      kind: "local_checkout",
+      displayName: "main",
+      title: "Daily run",
+      metadata: { summary: "keep" },
+      createdAt: "2026-07-03T09:00:00.000Z",
+      updatedAt: "2026-07-03T09:00:00.000Z",
+    });
+    const stub = createWorkspaceRegistryStub([workspace]);
+    const emittedWorkspaceIds: string[][] = [];
+    const server = await createAgentMcpServer({
+      agentManager,
+      agentStorage,
+      providerSnapshotManager: createOpenCodeManager().manager,
+      workspaceRegistry: stub.registry,
+      projectRegistry: {
+        get: async () => null,
+        list: async () => [
+          {
+            projectId: "proj_1",
+            rootPath: REPO_CWD,
+            kind: "git" as const,
+            displayName: "Repo",
+            customName: null,
+            createdAt: "2026-07-03T09:00:00.000Z",
+            updatedAt: "2026-07-03T09:00:00.000Z",
+            archivedAt: null,
+          },
+        ],
+      },
+      emitWorkspaceUpdatesForWorkspaceIds: async (workspaceIds) => {
+        emittedWorkspaceIds.push(Array.from(workspaceIds));
+      },
+      logger,
+    });
+    const update = registeredTool(server, "update_workspace");
+    const list = registeredTool(server, "list_workspaces");
+
+    const pinned = await invokeToolWithParsedInput(update, {
+      workspaceId: "wks_pin",
+      pinned: true,
+    });
+    const pinnedAt = stub.records.get("wks_pin")?.pinnedAt;
+    expect(pinnedAt).toEqual(expect.any(String));
+    expect(pinned.structuredContent).toMatchObject({
+      workspaceId: "wks_pin",
+      title: "Daily run",
+      metadata: { summary: "keep" },
+      pinnedAt,
+    });
+    const listedPinned = await invokeToolWithParsedInput(list, {});
+    expect(listedPinned.structuredContent).toMatchObject({
+      workspaces: [{ workspaceId: "wks_pin", pinnedAt }],
+    });
+    const inspected = await invokeToolWithParsedInput(registeredTool(server, "inspect_workspace"), {
+      workspaceId: "wks_pin",
+    });
+    expect(inspected.structuredContent).toMatchObject({ workspaceId: "wks_pin", pinnedAt });
+
+    await invokeToolWithParsedInput(update, { workspaceId: "wks_pin", title: "Renamed" });
+    expect(stub.records.get("wks_pin")?.pinnedAt).toBe(pinnedAt);
+
+    const unpinned = await invokeToolWithParsedInput(update, {
+      workspaceId: "wks_pin",
+      pinned: false,
+    });
+    expect(unpinned.structuredContent).toMatchObject({ workspaceId: "wks_pin", pinnedAt: null });
+    const listedUnpinned = await invokeToolWithParsedInput(list, {});
+    const [unpinnedRow] = z
+      .array(z.record(z.string(), z.unknown()))
+      .parse(listedUnpinned.structuredContent.workspaces);
+    expect(unpinnedRow).toMatchObject({ workspaceId: "wks_pin" });
+    expect(unpinnedRow).not.toHaveProperty("pinnedAt");
+    expect(emittedWorkspaceIds).toEqual([["wks_pin"], ["wks_pin"], ["wks_pin"]]);
+  });
+
   it("rejects missing workspaceId outside an agent session, empty updates, unknown IDs, archived workspaces, and non-JSON metadata", async () => {
     const { agentManager, agentStorage } = createTestDeps();
     const archived = createPersistedWorkspaceRecord({
@@ -7266,7 +7348,7 @@ describe("update_workspace MCP tool", () => {
     );
 
     await expect(invokeToolWithParsedInput(tool, { workspaceId: "wks_active" })).rejects.toThrow(
-      "Specify at least one field to update: title or metadata",
+      "Specify at least one field to update: title, metadata, or pinned",
     );
 
     await expect(

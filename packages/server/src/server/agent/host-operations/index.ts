@@ -598,17 +598,28 @@ export function createHostResolver(input: {
             }
             const title = args.title as string | null | undefined;
             const metadata = args.metadata as Record<string, JsonValue> | undefined;
-            if (title === undefined && metadata === undefined) {
+            const pinned = args.pinned as boolean | undefined;
+            if (title === undefined && metadata === undefined && pinned === undefined) {
               throw new PaseoToolInputError(
-                "Specify at least one field to update: title or metadata",
+                "Specify at least one field to update: title, metadata, or pinned",
               );
             }
-            // Apply metadata first so a host without entityMetadata fails before touching title.
+            // Each field is its own request, and the host accepts titles and metadata for
+            // archived workspaces. Its directory lists only active ones, so look there first.
+            if (!(await client.findWorkspace(workspaceId))) {
+              throw new PaseoToolInputError(
+                `Workspace ${workspaceId} is archived or does not exist`,
+              );
+            }
+            // Apply metadata first so a host without entityMetadata fails before touching title or pin.
             if (metadata !== undefined) {
               await client.setWorkspaceMetadata(workspaceId, metadata);
             }
             if (title !== undefined) {
               await client.setWorkspaceTitle(workspaceId, title);
+            }
+            if (pinned !== undefined) {
+              await client.setWorkspacePinned(workspaceId, pinned);
             }
             const updated = await client.findWorkspace(workspaceId);
             if (!updated) throw new PaseoToolInputError(`Workspace ${workspaceId} not found`);
@@ -679,6 +690,7 @@ function workspaceSummary(workspace: FetchWorkspacesEntry) {
     kind: workspace.workspaceKind === "checkout" ? "local_checkout" : workspace.workspaceKind,
     title: workspace.title,
     background: workspace.background,
+    pinnedAt: workspace.pinnedAt ?? null,
     metadata: workspace.metadata ?? {},
   };
 }
