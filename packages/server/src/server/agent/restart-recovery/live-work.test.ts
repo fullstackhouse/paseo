@@ -69,8 +69,8 @@ test("labels running top-level subagents, and shells and monitors with their com
     "Subagent: Migrate catalog",
     "Background shell: Run the validation gate\n  Command: yarn gate",
     "Monitor: gate step results\n  Command: tail -f gate.log",
-    "Background shell: Write notes\n  Command: cat <<EOF\n    - a\n    EOF",
-    `Background shell: Long command\n  Command (cut; the full one is in your earlier call): ${"x".repeat(LIVE_WORK_COMMAND_LIMIT)}…`,
+    'Background shell: Write notes\n  Command (JSON string): "cat <<EOF\\n- a\\nEOF"',
+    `Background shell: Long command\n  Command (cut; the full one is in your earlier call): "${"x".repeat(LIVE_WORK_COMMAND_LIMIT)}"`,
     "Background job: x",
   ]);
 });
