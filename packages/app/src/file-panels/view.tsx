@@ -19,6 +19,7 @@ import { PluginFilePanelHost } from "./plugin-host";
 
 type Props = Pick<PluginFilePanelProps, "file" | "params" | "revision"> & {
   panel: FilePanel;
+  anchor?: string;
   suspendPendingSave?: () => () => void;
 };
 
@@ -36,6 +37,7 @@ function BuiltinFilePanelHost({
 
 function FilePanelHost({
   panel,
+  anchor,
   suspendPendingSave,
   theme,
   ...input
@@ -60,7 +62,12 @@ function FilePanelHost({
   if (panel.builtin)
     return (
       <PluginClientStateProvider source={stateSource}>
-        <BuiltinFilePanelHost {...props} panel={panel} suspendPendingSave={suspendPendingSave} />
+        <BuiltinFilePanelHost
+          {...props}
+          panel={panel}
+          anchor={anchor}
+          suspendPendingSave={suspendPendingSave}
+        />
       </PluginClientStateProvider>
     );
   return <PluginFilePanelHost {...props} panel={panel} suspendPendingSave={suspendPendingSave} />;

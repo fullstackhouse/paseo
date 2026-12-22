@@ -8,7 +8,7 @@ import {
   type ComponentType,
   type ReactNode,
 } from "react";
-import { useFileText, type PluginFilePanelParams } from "@getpaseo/plugin/client";
+import { useFileText } from "@getpaseo/plugin/client";
 import type { BuiltinFilePanelProps } from "../panels";
 import { Text, View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
@@ -54,6 +54,9 @@ const MAX_EDITABLE_BYTES = 1024 * 1024;
 export interface TextFilePreviewProps {
   text: string;
   params: BuiltinFilePanelProps["params"];
+  anchor?: string;
+  /** Increments on each open, so opening the same anchor again returns to it. */
+  revision: number;
   workspaceId: string;
   host: BuiltinFilePanelProps["host"];
 }
@@ -80,19 +83,26 @@ export function TextFilePanel(props: TextFilePanelProps) {
 }
 
 /**
- * The view a panel with a preview shows. It opens on Preview, and on Source for a line target;
- * each later line target switches to Source again.
+ * The view a panel with a preview shows. It opens on Preview, and on Source for a line target.
+ * Each later line target switches to Source again, and each later anchor to Preview.
  */
-function useTextFileView(
-  params: PluginFilePanelParams,
-  revision: number,
-): [TextFileView, (view: TextFileView) => void] {
-  const lineTarget = params.lineStart ? revision : null;
-  const [view, setView] = useState<TextFileView>(lineTarget === null ? "preview" : "source");
-  const [shownLineTarget, setShownLineTarget] = useState(lineTarget);
-  if (lineTarget !== null && lineTarget !== shownLineTarget) {
-    setShownLineTarget(lineTarget);
-    setView("source");
+function useTextFileView({
+  params,
+  anchor,
+  revision,
+}: Pick<TextFilePanelProps, "params" | "anchor" | "revision">): [
+  TextFileView,
+  (view: TextFileView) => void,
+] {
+  let targetView: TextFileView | null = null;
+  if (params.lineStart) targetView = "source";
+  else if (anchor) targetView = "preview";
+  const target = targetView && `${targetView}:${revision}`;
+  const [view, setView] = useState<TextFileView>(targetView ?? "preview");
+  const [shownTarget, setShownTarget] = useState(target);
+  if (targetView && target !== shownTarget) {
+    setShownTarget(target);
+    setView(targetView);
   }
   return [view, setView];
 }
@@ -110,6 +120,7 @@ function TooLargeTextFile({ size }: { size: number }) {
 function ReadonlyTextFile({
   file,
   params,
+  anchor,
   revision,
   workspaceId,
   host,
@@ -118,7 +129,7 @@ function ReadonlyTextFile({
 }: TextFilePanelProps & { presentation: "highlighted" | "plain" }) {
   const text = useFileText(file);
   const { t } = useTranslation();
-  const [view, setView] = useTextFileView(params, revision);
+  const [view, setView] = useTextFileView({ params, anchor, revision });
   const sourceLocation = useMemo(
     () => ({ path: params.path, lineStart: params.lineStart, lineEnd: params.lineEnd }),
     [params.lineEnd, params.lineStart, params.path],
@@ -146,6 +157,8 @@ function ReadonlyTextFile({
           preview={Preview}
           text={text.text}
           params={params}
+          anchor={anchor}
+          revision={revision}
           workspaceId={workspaceId}
           host={host}
         />
@@ -167,6 +180,7 @@ function EditableTextFile({
   file,
   tab,
   params,
+  anchor,
   revision,
   workspaceId,
   host,
@@ -175,7 +189,7 @@ function EditableTextFile({
   const { settings } = useAppSettings();
   const { t } = useTranslation();
   const [model] = useState(() => new FileEditorModel({ file }));
-  const [view, setView] = useTextFileView(params, revision);
+  const [view, setView] = useTextFileView({ params, anchor, revision });
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const [vimMode, setVimMode] = useState<string | null>(settings.vimKeybindings ? "NORMAL" : null);
   const snapshot = useSyncExternalStore(model.subscribe, model.getSnapshot, model.getSnapshot);
@@ -252,6 +266,8 @@ function EditableTextFile({
           preview={Preview}
           text={snapshot.content}
           params={params}
+          anchor={anchor}
+          revision={revision}
           workspaceId={workspaceId}
           host={host}
         />
@@ -295,6 +311,8 @@ function RetainedPreview({
   preview: Preview,
   text,
   params,
+  anchor,
+  revision,
   workspaceId,
   host,
 }: TextFilePreviewProps & { active: boolean; preview: ComponentType<TextFilePreviewProps> }) {
@@ -302,8 +320,17 @@ function RetainedPreview({
   if (active && shownText !== text) setShownText(text);
   const previewText = active ? text : shownText;
   const preview = useMemo(
-    () => <Preview text={previewText} params={params} workspaceId={workspaceId} host={host} />,
-    [Preview, previewText, params, workspaceId, host],
+    () => (
+      <Preview
+        text={previewText}
+        params={params}
+        anchor={anchor}
+        revision={revision}
+        workspaceId={workspaceId}
+        host={host}
+      />
+    ),
+    [Preview, previewText, params, anchor, revision, workspaceId, host],
   );
   return <RetainedView active={active}>{preview}</RetainedView>;
 }

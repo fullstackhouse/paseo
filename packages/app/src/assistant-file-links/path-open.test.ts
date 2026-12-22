@@ -156,6 +156,39 @@ it("ignores a pending probe when its view is left", async () => {
   expect(opened).toEqual([]);
 });
 
+it("opens a file at its anchor, including a nested file found by lookup", async () => {
+  const { createInlinePathOpener } = await import("./path-open");
+  const opened: unknown[] = [];
+  const opener = createInlinePathOpener({
+    workspaceRoot: "/repo",
+    resolveRelativeFiles: true,
+    client: {
+      listDirectory: async () => {
+        throw new Error("Not a directory");
+      },
+      getDirectorySuggestions: async () => ({
+        entries: [{ path: "app/docs/plan.html", kind: "file" }],
+        error: null,
+      }),
+    },
+    openFile: (location) => opened.push(location),
+    openDirectory: (directory) => opened.push(directory),
+    openOutsideDirectory: (directory) => opened.push(directory),
+  });
+  await opener.open(
+    { raw: "/tmp/plan.html#Q1", path: "/tmp/plan.html", anchor: "Q1" },
+    "preferred",
+  );
+  await opener.open(
+    { raw: "docs/plan.html#Q2", path: "/repo/docs/plan.html", anchor: "Q2" },
+    "preferred",
+  );
+  expect(opened).toEqual([
+    { path: "/tmp/plan.html", anchor: "Q1" },
+    { path: "app/docs/plan.html", anchor: "Q2" },
+  ]);
+});
+
 it("sends folders outside the workspace away from the workspace Files panel", async () => {
   const { createInlinePathOpener } = await import("./path-open");
   const workspaceFolders: string[] = [];

@@ -129,6 +129,7 @@ export function FilePane({
           panel={panel}
           file={handle.file}
           params={panelLocation}
+          anchor={location.anchor}
           revision={navigationRevision}
           suspendPendingSave={handle.holdWrites}
         />

@@ -5,7 +5,10 @@ import { hostFilePanels, type FilePanel } from "./catalog";
 export type { FilePanel, PluginFilePanel } from "./catalog";
 
 /** Props shared by built-in file panels; excludes plugin-owned capabilities such as `openScreen`. */
-export type BuiltinFilePanelProps = Omit<PluginFilePanelProps, "openScreen">;
+export type BuiltinFilePanelProps = Omit<PluginFilePanelProps, "openScreen"> & {
+  /** The place in the rendered file its opener asked for, as a URL fragment without `#`. */
+  anchor?: string;
+};
 
 export function useFilePanels(serverId: string): readonly FilePanel[] {
   const plugins = useInstalledPlugins();
