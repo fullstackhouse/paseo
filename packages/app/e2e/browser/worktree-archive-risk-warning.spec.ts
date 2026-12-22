@@ -646,7 +646,7 @@ test.describe("Workspace archive risk warning for worktree backing", () => {
     await expectAppRoute(page, otherRoute);
   });
 
-  test("archiving the open worktree from its git actions leaves it for a new workspace", async ({
+  test("archiving the open worktree from its git actions opens the next sidebar workspace", async ({
     page,
   }) => {
     const worktree = await createWorktree("archive-risk-git-redirect");
@@ -656,7 +656,13 @@ test.describe("Workspace archive risk warning for worktree backing", () => {
 
     await gitActionsArchiveButton(page).click();
 
-    await expect.poll(() => new URL(page.url()).pathname).toBe("/new");
+    const archivedPath = buildHostWorkspaceRoute(getServerId(), worktree.workspaceId);
+    await expect
+      .poll(() => {
+        const pathname = new URL(page.url()).pathname;
+        return pathname.includes("/workspace/") && pathname !== archivedPath;
+      })
+      .toBe(true);
     await expectWorkspaceAbsentFromSidebar(page, worktree.workspaceId);
   });
 });
