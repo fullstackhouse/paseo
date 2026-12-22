@@ -7,6 +7,8 @@ export interface WorkspaceFileLocation {
   path: string;
   lineStart?: number;
   lineEnd?: number;
+  /** The URL fragment to show in a rendered preview, without its `#`. Never set with `lineStart`. */
+  anchor?: string;
 }
 
 export type WorkspaceFileTabTarget = { kind: "file" } & WorkspaceFileLocation;
@@ -34,6 +36,7 @@ export function normalizeWorkspaceFileLocation(
     path,
     ...(lineStart ? { lineStart } : {}),
     ...(lineStart && lineEnd && lineEnd >= lineStart ? { lineEnd } : {}),
+    ...(!lineStart && location.anchor ? { anchor: location.anchor } : {}),
   };
 }
 
@@ -42,7 +45,10 @@ export function workspaceFileLocationsEqual(
   right: WorkspaceFileLocation,
 ): boolean {
   return (
-    left.path === right.path && left.lineStart === right.lineStart && left.lineEnd === right.lineEnd
+    left.path === right.path &&
+    left.lineStart === right.lineStart &&
+    left.lineEnd === right.lineEnd &&
+    left.anchor === right.anchor
   );
 }
 

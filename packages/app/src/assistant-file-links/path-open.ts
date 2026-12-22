@@ -96,6 +96,7 @@ export async function resolveInlinePathDestination(input: {
     path: input.preserveResolvedFilePath ? resolvedTarget.path : resolved.file,
     lineStart: resolvedTarget.lineStart,
     lineEnd: resolvedTarget.lineEnd,
+    anchor: resolvedTarget.anchor,
   });
   return location ? { kind: "file", location } : null;
 }

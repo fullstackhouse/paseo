@@ -15,7 +15,11 @@ export interface InlinePathTarget {
   path: string;
   lineStart?: number;
   lineEnd?: number;
+  /** A fragment that names no line, as written and without its `#`: the `Q1` of `index.html#Q1`. */
+  anchor?: string;
 }
+
+type InlinePathFragment = Pick<InlinePathTarget, "lineStart" | "lineEnd" | "anchor">;
 
 const FILE_PROTOCOL = "file:";
 // Codex writes links to files it saw in its sandbox as `sandbox:/absolute/path`.
@@ -73,20 +77,24 @@ function normalizePathToken(value: string): string | null {
   return trimmed.replace(/\\/g, "/");
 }
 
-function parseLineFragment(value: string): Pick<InlinePathTarget, "lineStart" | "lineEnd"> | null {
+function parseFragment(value: string): InlinePathFragment | null {
   const rawFragment = value.startsWith("#") ? value.slice(1) : value;
   if (!rawFragment) {
     return { lineStart: undefined, lineEnd: undefined };
   }
 
   const lineMatch = rawFragment.match(INLINE_LINE_FRAGMENT);
-  const lineStart = lineMatch?.[1] ? parseInt(lineMatch[1], 10) : undefined;
-  const lineEnd = lineMatch?.[2] ? parseInt(lineMatch[2], 10) : undefined;
+  if (!lineMatch) {
+    return { anchor: rawFragment };
+  }
+
+  const lineStart = parseInt(lineMatch[1], 10);
+  const lineEnd = lineMatch[2] ? parseInt(lineMatch[2], 10) : undefined;
 
   if (
-    (lineStart !== undefined && (!Number.isFinite(lineStart) || lineStart <= 0)) ||
-    (lineEnd !== undefined && (!Number.isFinite(lineEnd) || lineEnd <= 0)) ||
-    (lineStart !== undefined && lineEnd !== undefined && lineEnd < lineStart)
+    !Number.isFinite(lineStart) ||
+    lineStart <= 0 ||
+    (lineEnd !== undefined && (!Number.isFinite(lineEnd) || lineEnd < lineStart))
   ) {
     return null;
   }
@@ -181,8 +189,8 @@ export function parseFileProtocolUrl(value: string): InlinePathTarget | null {
     return null;
   }
 
-  const lines = parseLineFragment(parsedUrl.hash);
-  if (!lines) {
+  const fragment = parseFragment(parsedUrl.hash);
+  if (!fragment) {
     return null;
   }
 
@@ -200,7 +208,7 @@ export function parseFileProtocolUrl(value: string): InlinePathTarget | null {
   return {
     raw: value,
     path: normalizedPath,
-    ...lines,
+    ...fragment,
   };
 }
 
@@ -359,15 +367,15 @@ export function parseAssistantFileLink(
     return null;
   }
 
-  const lines = parseLineFragment(hashPart);
-  if (!lines) {
+  const fragment = parseFragment(hashPart);
+  if (!fragment) {
     return null;
   }
 
   return {
     raw: value,
     path: normalizedPath,
-    ...lines,
+    ...fragment,
   };
 }
 
@@ -417,15 +425,15 @@ function parseWindowsFileLink(
     return null;
   }
 
-  const lines = parseLineFragment(windowsPathMatch[2] ?? "");
-  if (!lines) {
+  const fragment = parseFragment(windowsPathMatch[2] ?? "");
+  if (!fragment) {
     return null;
   }
 
   return {
     raw,
     path: normalizedPath,
-    ...lines,
+    ...fragment,
   };
 }
 
@@ -450,7 +458,7 @@ function parseWorkspaceRelativeFileLink(
     return {
       raw: value,
       path: parsed.path,
-      ...parsed.lines,
+      ...parsed.fragment,
     };
   }
 
@@ -459,7 +467,7 @@ function parseWorkspaceRelativeFileLink(
     return {
       raw: value,
       path: resolveDocumentRelativePath(parsed.path, documentBase),
-      ...parsed.lines,
+      ...parsed.fragment,
     };
   }
 
@@ -476,7 +484,7 @@ function parseWorkspaceRelativeFileLink(
   return {
     raw: value,
     path: normalizedPath,
-    ...parsed.lines,
+    ...parsed.fragment,
   };
 }
 
@@ -485,7 +493,7 @@ function parseLocalPathParts(
   options: Pick<AssistantHrefParseOptions, "decodeHref" | "explicitLink"> = {},
 ): {
   path: string;
-  lines: Pick<InlinePathTarget, "lineStart" | "lineEnd">;
+  fragment: InlinePathFragment;
 } | null {
   const normalized = normalizePathToken(value);
   if (!normalized || normalized.includes("?")) {
@@ -495,8 +503,8 @@ function parseLocalPathParts(
   const hashIndex = normalized.indexOf("#");
   const beforeHash = hashIndex >= 0 ? normalized.slice(0, hashIndex) : normalized;
   const hash = hashIndex >= 0 ? normalized.slice(hashIndex) : "";
-  const fragmentLines = parseLineFragment(hash);
-  if (!fragmentLines) {
+  const fragment = parseFragment(hash);
+  if (!fragment) {
     return null;
   }
 
@@ -513,7 +521,7 @@ function parseLocalPathParts(
     }
     return {
       path: pathPart,
-      lines: {
+      fragment: {
         lineStart: inlinePathTarget.lineStart,
         lineEnd: inlinePathTarget.lineEnd,
       },
@@ -535,7 +543,7 @@ function parseLocalPathParts(
 
   return {
     path: decodedBeforeHash,
-    lines: fragmentLines,
+    fragment,
   };
 }
 
@@ -678,7 +686,7 @@ function getHeuristicLocalPath(value: string): string | null {
   const hashIndex = value.indexOf("#");
   const beforeHash = hashIndex >= 0 ? value.slice(0, hashIndex) : value;
   const hash = hashIndex >= 0 ? value.slice(hashIndex) : "";
-  if (!parseLineFragment(hash)) {
+  if (!parseFragment(hash)) {
     return null;
   }
 

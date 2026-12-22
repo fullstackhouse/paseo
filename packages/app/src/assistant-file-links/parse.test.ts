@@ -456,6 +456,45 @@ describe("parseAssistantFileLink", () => {
     ).toBeNull();
   });
 
+  it.each([
+    ["an inline-code path", "/tmp/plan/index.html#Q1", {}, "/tmp/plan/index.html", "Q1"],
+    [
+      "a markdown href",
+      "/tmp/my%20plan/index.html#caf%C3%A9",
+      { decodeHref: true, explicitLink: true },
+      "/tmp/my plan/index.html",
+      "caf%C3%A9",
+    ],
+    [
+      "a workspace-relative path",
+      "docs/plan.html#Q1",
+      { workspaceRoot: "/repo" },
+      "/repo/docs/plan.html",
+      "Q1",
+    ],
+    ["a home path", "~/plan.html#Q1", {}, "~/plan.html", "Q1"],
+    ["a Windows path", "C:/repo/plan.html#Q1", {}, "C:/repo/plan.html", "Q1"],
+    ["a file URL", "file:///tmp/plan.html#Q1", {}, "/tmp/plan.html", "Q1"],
+    ["an anchor that starts like a line", "/tmp/plan.html#L10n", {}, "/tmp/plan.html", "L10n"],
+  ])("keeps the anchor of %s apart from its path", (_name, raw, options, path, anchor) => {
+    expect(classifyAssistantFileLink(raw, options)).toEqual({
+      kind: "directFile",
+      target: { raw, path, anchor },
+    });
+  });
+
+  it.each(["/tmp/plan.html#L10-L20", "/tmp/plan.html:10-20"])(
+    "reads the lines of %s without an anchor",
+    (raw) => {
+      expect(parseAssistantFileLink(raw)).toStrictEqual({
+        raw,
+        path: "/tmp/plan.html",
+        lineStart: 10,
+        lineEnd: 20,
+      });
+    },
+  );
+
   it("rejects invalid line fragments", () => {
     expect(
       parseAssistantFileLink("/Users/test/project/src/app.tsx#L20-L12", {

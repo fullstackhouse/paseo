@@ -1,4 +1,5 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, type Page } from "../support/fixtures";
 import { commandCenterSection, openCommandCenter } from "../support/helpers/command-center";
@@ -195,5 +196,81 @@ test("chat links classify internal, custom-scheme, and blocked URLs on web", asy
     expect(context.pages().length).toBe(pagesBeforeClick);
   } finally {
     await agent.cleanup();
+  }
+});
+
+const QUESTIONS = Array.from({ length: 60 }, (_, index) => `Q${index + 1}`);
+// Reports the fragment it started with, as a page that routes on `location.hash` would read it.
+const QUESTIONS_PAGE = `<!doctype html><html><body><script>document.documentElement.dataset.initialHash = location.hash</script>${QUESTIONS.map(
+  (id) => `<h2 id="${id}">Question ${id}</h2><p style="height: 300px">Answer</p>`,
+).join("")}</body></html>`;
+
+test("file links with an anchor open the HTML preview at that element", async ({
+  page,
+}, testInfo) => {
+  testInfo.setTimeout(180_000);
+  const outside = await mkdtemp(path.join(tmpdir(), "anchor-link-"));
+  const outsidePage = path.join(outside, "index.html");
+  await writeFile(outsidePage, QUESTIONS_PAGE);
+  const agent = await seedMockAgentWorkspace({
+    repoPrefix: "anchor-link-",
+    title: "Anchor links",
+    initialPrompt: "Show the questions",
+    featureValues: {
+      mockAssistantResponse: `See \`${outsidePage}#Q40\`, \`${outsidePage}#Q20\`, \`${outsidePage}:12\` or [the copy](plan.html#Q30).`,
+    },
+  });
+  try {
+    await writeFile(path.join(agent.cwd, "plan.html"), QUESTIONS_PAGE);
+    await agent.client.waitForFinish(agent.agentId, 30_000);
+    await openAgentRoute(page, agent);
+    const chatTab = page.getByTestId(`workspace-tab-agent_${agent.agentId}`).first();
+    const preview = page.getByTestId("file-html-preview").filter({ visible: true });
+    const heading = (id: string) => preview.contentFrame().locator(`#${id}`);
+    const openLink = async (text: string) => {
+      await chatTab.click();
+      await page.getByTestId("assistant-message").getByText(text, { exact: true }).click();
+    };
+    const expectAtTop = async (id: string) => {
+      await expect
+        .poll(() => heading(id).evaluate((element) => element.getBoundingClientRect().top))
+        .toBeLessThan(40);
+      await expect(heading(id)).toBeInViewport();
+    };
+
+    await openLink(`${outsidePage}#Q40`);
+    await expectAtTop("Q40");
+    await expect(preview.contentFrame().locator("html")).toHaveAttribute(
+      "data-initial-hash",
+      "#Q40",
+    );
+    await screenshot(page, "html-preview-at-anchor");
+
+    // Another anchor moves the page already shown, without reloading it.
+    await heading("Q40").evaluate(() => {
+      document.documentElement.dataset.kept = "yes";
+    });
+    const historyLength = await page.evaluate(() => history.length);
+    await openLink(`${outsidePage}#Q20`);
+    await expectAtTop("Q20");
+    await expect(preview.contentFrame().locator("html")).toHaveAttribute("data-kept", "yes");
+    expect(await page.evaluate(() => history.length)).toBe(historyLength);
+
+    // The same anchor again returns to it after scrolling away.
+    await heading("Q1").evaluate(() => window.scrollTo(0, 0));
+    await openLink(`${outsidePage}#Q20`);
+    await expectAtTop("Q20");
+
+    // A line target still shows Source, and an anchor shows the preview again.
+    await openLink(`${outsidePage}:12`);
+    await expect(page.getByTestId("file-source-editor").filter({ visible: true })).toBeVisible();
+    await openLink(`${outsidePage}#Q40`);
+    await expectAtTop("Q40");
+
+    await openLink("the copy");
+    await expectAtTop("Q30");
+  } finally {
+    await agent.cleanup();
+    await rm(outside, { recursive: true, force: true });
   }
 });

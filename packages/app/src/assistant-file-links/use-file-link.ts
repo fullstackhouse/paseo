@@ -59,6 +59,7 @@ interface AssistantFileLinkLookupKey {
   path: string;
   lineStart: number | null;
   lineEnd: number | null;
+  anchor: string | null;
 }
 
 type AssistantFileLinkQueryKey = readonly [
@@ -395,6 +396,7 @@ function assistantFileLinkQueryKey(input: {
       path: input.resolution.target.path,
       lineStart: input.resolution.target.lineStart ?? null,
       lineEnd: input.resolution.target.lineEnd ?? null,
+      anchor: input.resolution.target.anchor ?? null,
     },
   ];
 }

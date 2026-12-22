@@ -35,6 +35,20 @@ describe("FileHtmlPreview on web", () => {
     expect(document).toContain("Changed plan");
   });
 
+  it("loads a page at its anchor and keeps the frame when a later open names another", () => {
+    const html = "<h1 id=Q1>Plan</h1>";
+    const view = render(<FileHtmlPreview html={html} anchor="Q1" revision={1} testID="preview" />);
+    const frame = view.getByTestId("preview");
+    const src = frame.getAttribute("src");
+    expect(src).toMatch(/^data:text\/html[^#]*#Q1$/);
+
+    view.rerender(<FileHtmlPreview html={html} anchor="Q2" revision={2} testID="preview" />);
+
+    expect(view.getByTestId("preview")).toBe(frame);
+    // Changing the attribute would add a browser history entry for each open.
+    expect(frame.getAttribute("src")).toBe(src);
+  });
+
   it("answers only its own frame", () => {
     const view = render(<FileHtmlPreview html="<h1>Plan</h1>" testID="preview" />);
     const other = render(<iframe title="other" data-testid="other" sandbox="" />).getByTestId(
