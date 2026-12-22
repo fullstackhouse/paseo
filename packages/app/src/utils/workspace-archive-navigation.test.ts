@@ -120,8 +120,8 @@ function createFakeRouter(
       navigateToRoute: (route: Href) => {
         routes.push(String(route));
       },
-      navigateToWorkspace: (target) => {
-        routes.push(`workspace:${target.workspaceId}`);
+      navigateToWorkspace: (target, surface) => {
+        routes.push(`workspace:${target.workspaceId}${surface ? `@${surface}` : ""}`);
       },
       readWorkspaces: () => workspaces,
       readSidebarTargets: () =>
@@ -231,5 +231,23 @@ describe("redirectIfArchivingActiveWorkspace", () => {
 
     archiveActive("feature", deps);
     expect(routes).toEqual(["/new?serverId=server-1&dir=%2Frepo&name=Project&projectId=project-1"]);
+  });
+
+  it("opens the next workspace behind the sidebar when the archive started there", () => {
+    const { deps, routes } = createFakeRouter(
+      [workspace({ id: "a" }), workspace({ id: "b" })],
+      ["a", "b"],
+    );
+
+    redirectIfArchivingActiveWorkspace(
+      {
+        serverId: "server-1",
+        workspaceId: "a",
+        activeWorkspaceSelection: { serverId: "server-1", workspaceId: "a" },
+        surface: "sidebar",
+      },
+      deps,
+    );
+    expect(routes).toEqual(["workspace:b@sidebar"]);
   });
 });
