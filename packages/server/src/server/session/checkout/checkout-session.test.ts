@@ -15,7 +15,7 @@ import {
   type GitMutationService,
 } from "../git-mutation/git-mutation-service.js";
 import { WorkspaceGitServiceImpl } from "../../workspace-git-service.js";
-import { renameCurrentBranch } from "../../../utils/checkout-git.js";
+import { getCheckoutStatus, renameCurrentBranch } from "../../../utils/checkout-git.js";
 import { createGitHubService } from "../../../services/github-service.js";
 import { ForgeCliMissingError } from "../../../services/forge-cli-command.js";
 import type { ForgeService } from "../../../services/forge-service.js";
@@ -480,7 +480,15 @@ describe("CheckoutSession", () => {
       });
 
       expect(snapshotCalls).toEqual([
-        { cwd: "/repo", options: { force: true, includeForge: true, reason: "manual-refresh" } },
+        {
+          cwd: "/repo",
+          options: {
+            force: true,
+            afterInFlight: true,
+            includeForge: true,
+            reason: "manual-refresh",
+          },
+        },
       ]);
       expect(refreshedCwds).toEqual(["/repo"]);
       expect(emitted).toEqual([
@@ -489,6 +497,69 @@ describe("CheckoutSession", () => {
           payload: { cwd: "/repo", success: true, error: null, requestId: "r7" },
         },
       ]);
+    });
+
+    it("reports an edit made while an earlier forced refresh was still running", async () => {
+      const root = realpathSync(mkdtempSync(join(tmpdir(), "paseo-refresh-in-flight-")));
+      const repo = join(root, "repo");
+      mkdirSync(repo);
+      execFileSync("git", ["init", "-b", "main"], { cwd: repo, stdio: "pipe" });
+      const firstRead = Promise.withResolvers<void>();
+      const releaseFirstRead = Promise.withResolvers<void>();
+      let reads = 0;
+      const service = new WorkspaceGitServiceImpl({
+        logger: pino({ level: "silent" }),
+        paseoHome: join(root, "home"),
+        deps: {
+          getCheckoutStatus: async (...args) => {
+            reads += 1;
+            const isFirstRead = reads === 1;
+            const status = await getCheckoutStatus(...args);
+            if (isFirstRead) {
+              firstRead.resolve();
+              await releaseFirstRead.promise;
+            }
+            return status;
+          },
+        },
+      });
+      const refreshRequested = Promise.withResolvers<void>();
+      let refreshed: WorkspaceGitRuntimeSnapshot | null = null;
+      const { checkout } = makeCheckoutSession({
+        git: {
+          getSnapshot: async (cwd, options) => {
+            const snapshot = service.getSnapshot(cwd, options);
+            refreshRequested.resolve();
+            refreshed = await snapshot;
+            return refreshed;
+          },
+        },
+      });
+      try {
+        // Creating a workspace starts this refresh and answers before it finishes.
+        const opening = service.getSnapshot(repo, {
+          force: true,
+          includeForge: true,
+          reason: "open_project",
+        });
+        await firstRead.promise;
+        writeFileSync(join(repo, "notes.md"), "edited\n");
+
+        const refreshing = checkout.handleRefreshRequest({
+          type: "checkout.refresh.request",
+          cwd: repo,
+          requestId: "refresh-in-flight",
+        });
+        await refreshRequested.promise;
+        releaseFirstRead.resolve();
+        await Promise.all([opening, refreshing]);
+
+        expect(refreshed).toMatchObject({ git: { isDirty: true } });
+      } finally {
+        releaseFirstRead.resolve();
+        await service.dispose();
+        rmSync(root, { recursive: true, force: true });
+      }
     });
 
     it("expands a tilde cwd before refreshing git and diffs", async () => {

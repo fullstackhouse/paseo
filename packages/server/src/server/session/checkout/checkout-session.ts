@@ -620,6 +620,9 @@ export class CheckoutSession {
       (await this.resolveForgeService(resolvedCwd))?.service.invalidate({ cwd: resolvedCwd });
       await this.workspaceGitService.getSnapshot(resolvedCwd, {
         force: true,
+        // A refresh already running may have read the checkout before the change the caller
+        // wants to see, so joining it could answer with the old state.
+        afterInFlight: true,
         includeForge: true,
         reason: "manual-refresh",
       });
