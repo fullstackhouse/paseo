@@ -76,7 +76,13 @@ test("recovery saves intent before normalization, clears before dispatch, and re
     await recovery.waitForResume("broken", running);
     await recovery.waitForResume("working", running);
     await recovery.waitForResume("idle", running);
-    expect(dispatched).toEqual(["workingContinue verbatim.\n"]);
+    // The configured prompt comes first, unchanged; the restart note follows even with no work listed.
+    expect(dispatched).toEqual([
+      "workingContinue verbatim.\n\n" +
+        "The Paseo daemon restarted, which may have stopped anything you were running " +
+        "(shells, monitors, subagents).\n" +
+        "Restart whatever you still need.",
+    ]);
     const stopped = new AbortController();
     stopped.abort();
     await expect(recovery.waitForResume("stuck", stopped.signal)).rejects.toBeDefined();
@@ -801,10 +807,12 @@ test("resumes idle agents whose background work a stop killed, listing that work
       [
         "Resume working.",
         "",
-        "The Paseo daemon restarted and stopped this background work before it finished:",
+        "The Paseo daemon restarted, which may have stopped anything you were running " +
+          "(shells, monitors, subagents).",
+        "These were running when it stopped:",
         "- Subagent: Build detector phase 1",
         "- Background shell: Run the validation gate",
-        "Check what each one left behind and restart whatever is unfinished.",
+        "Restart whatever you still need.",
       ].join("\n"),
     );
     expect((await storage.get("waiting"))?.interruptedWork).toBeUndefined();
@@ -853,6 +861,21 @@ test("a shutdown right after the provider died still records its work", async ()
       resumeOnStartup: true,
       interruptedWork: ["Background shell: Run the 1M benchmark"],
     });
+  });
+});
+
+test("a shell whose label gains its command is recorded once", async () => {
+  await withLiveWorkAgent(async ({ storage, work, start }) => {
+    const recovery = start();
+    recovery.observeLiveWork("waiting");
+    await storage.flush();
+    work.current = ["Background shell: Run the 1M benchmark\n  Command: yarn bench"];
+    recovery.observeLiveWork("waiting");
+    await recovery.captureRunningAgents();
+    await storage.flush();
+    expect((await storage.get("waiting"))?.interruptedWork).toEqual([
+      "Background shell: Run the 1M benchmark\n  Command: yarn bench",
+    ]);
   });
 });
 

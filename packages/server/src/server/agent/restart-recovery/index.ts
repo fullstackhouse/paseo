@@ -19,19 +19,35 @@ interface Dependencies {
  */
 export const LIVE_WORK_REMOVAL_GRACE_MS = 10_000;
 
+/**
+ * FSH fork: both lists' labels, once each. A shell's label gains its command once the provider links
+ * the task to its tool call; the shorter label names the same item, so it is dropped.
+ */
 function union(a: readonly string[], b: readonly string[]): string[] {
-  return [...new Set([...a, ...b])];
+  const labels = [...new Set([...a, ...b])];
+  return labels.filter((label) => !labels.some((other) => other.startsWith(`${label}\n`)));
 }
 
-/** FSH fork: tells a resumed agent which background work the restart stopped. */
-export function describeInterruptedWork(prompt: string, work: readonly string[]): string {
-  if (work.length === 0) return prompt;
+/**
+ * FSH fork: tells a resumed agent that the restart may have stopped its background work, and lists
+ * what was known to be running. The agent decides what still needs restarting. Restart recovery
+ * says it on every resume (`always`); limit resume only when it has killed work to list.
+ */
+export function describeInterruptedWork(
+  prompt: string,
+  work: readonly string[],
+  options: { always?: boolean } = {},
+): string {
+  if (work.length === 0 && !options.always) return prompt;
   return [
-    prompt,
+    prompt.trimEnd(),
     "",
-    "The Paseo daemon restarted and stopped this background work before it finished:",
-    ...work.map((label) => `- ${label}`),
-    "Check what each one left behind and restart whatever is unfinished.",
+    "The Paseo daemon restarted, which may have stopped anything you were running " +
+      "(shells, monitors, subagents).",
+    ...(work.length > 0
+      ? ["These were running when it stopped:", ...work.map((label) => `- ${label}`)]
+      : []),
+    "Restart whatever you still need.",
   ].join("\n");
 }
 export function createRestartRecovery(deps: Dependencies) {
@@ -54,6 +70,8 @@ export function createRestartRecovery(deps: Dependencies) {
     const missing = new Map<string, number>();
     for (const label of saved) {
       if (work.includes(label)) continue;
+      // The same live item under its longer label (see union) is not finished work.
+      if (work.some((live) => live.startsWith(`${label}\n`))) continue;
       const since = previous?.get(label) ?? now;
       if (now - since < LIVE_WORK_REMOVAL_GRACE_MS) missing.set(label, since);
     }
@@ -109,7 +127,9 @@ export function createRestartRecovery(deps: Dependencies) {
     try {
       await deps.dispatch(
         agentId,
-        describeInterruptedWork(deps.settings().prompt, record.interruptedWork ?? []),
+        describeInterruptedWork(deps.settings().prompt, record.interruptedWork ?? [], {
+          always: true,
+        }),
       );
     } catch (error) {
       await markInterrupted(agentId);

@@ -279,7 +279,12 @@ try {
         {
           type: "prompt",
           sessionId: sessions[1].sessionId,
-          text: resumePrompt,
+          // Restart recovery adds its note under the configured prompt.
+          text:
+            `${resumePrompt}\n\n` +
+            "The Paseo daemon restarted, which may have stopped anything you were running " +
+            "(shells, monitors, subagents).\n" +
+            "Restart whatever you still need.",
         },
       ],
     );

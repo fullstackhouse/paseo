@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { AgentBackgroundWorkItem } from "../background-work/index.js";
 import type { ProviderSubagentDescriptor } from "../provider-subagents/store.js";
-import { describeLiveWork } from "./live-work.js";
+import { describeLiveWork, LIVE_WORK_COMMAND_LIMIT } from "./live-work.js";
 
 function subagent(overrides: Partial<ProviderSubagentDescriptor>): ProviderSubagentDescriptor {
   return {
@@ -43,8 +43,19 @@ function source(internal = false) {
       subagent({ id: "d", title: "Finished", status: "completed" }),
     ],
     listAgentBackgroundWork: () => [
-      work({ id: "gate", description: "Run the validation gate" }),
-      work({ id: "watch", kind: "monitor", description: "gate step results" }),
+      work({ id: "gate", description: "Run the validation gate", command: "  yarn gate  " }),
+      work({
+        id: "watch",
+        kind: "monitor",
+        description: "gate step results",
+        command: "tail -f gate.log",
+      }),
+      work({ id: "heredoc", description: "Write notes", command: "cat <<EOF\n- a\nEOF" }),
+      work({
+        id: "long",
+        description: "Long command",
+        command: "x".repeat(LIVE_WORK_COMMAND_LIMIT + 1),
+      }),
       work({ id: "x", kind: "other" }),
       // A heartbeat is the daemon's own work and survives the restart.
       work({ id: "heartbeat:check-in", kind: "heartbeat", description: "Check in" }),
@@ -52,12 +63,14 @@ function source(internal = false) {
   };
 }
 
-test("labels running top-level subagents, shells and monitors", () => {
+test("labels running top-level subagents, and shells and monitors with their commands", () => {
   expect(describeLiveWork(source(), "lead")).toEqual([
     "Subagent: Build detector phase 1",
     "Subagent: Migrate catalog",
-    "Background shell: Run the validation gate",
-    "Monitor: gate step results",
+    "Background shell: Run the validation gate\n  Command: yarn gate",
+    "Monitor: gate step results\n  Command: tail -f gate.log",
+    'Background shell: Write notes\n  Command (JSON string): "cat <<EOF\\n- a\\nEOF"',
+    `Background shell: Long command\n  Command (cut; the full one is in your earlier call): "${"x".repeat(LIVE_WORK_COMMAND_LIMIT)}"`,
     "Background job: x",
   ]);
 });
