@@ -3181,6 +3181,9 @@ export const fr: TranslationResources = {
     displayRemaining: "Restant",
     showInSidebar: "Résumé dans la barre latérale",
     showInSidebarHint: "Les périodes épinglées apparaissent en bas de la barre latérale",
+    alwaysInSidebar: "Toujours afficher l’utilisation",
+    alwaysInSidebarHint:
+      "Affiche toutes les limites épinglées. Si l’option est désactivée, une limite n’apparaît que si elle risque d’être atteinte avant sa réinitialisation",
     runToRefresh: "Exécutez {{command}} pour actualiser.",
     signInAgain: "Reconnectez-vous.",
     loginRejected: "Connexion refusée (HTTP {{status}}). {{remedy}}",

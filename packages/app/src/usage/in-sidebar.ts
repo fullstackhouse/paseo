@@ -1,5 +1,7 @@
 import { useCallback } from "react";
+import { useAppSettings } from "@/hooks/use-settings";
 import { useSidebarNavItems } from "@/sidebar-nav";
+import { setUsageAlwaysInSidebar } from "./preferences";
 
 /**
  * Whether the sidebar footer shows the Usage item: the same switch as Settings > Sidebar.
@@ -16,4 +18,19 @@ export function useUsageInSidebar(): {
     [setVisible],
   );
   return { inSidebar, setInSidebar };
+}
+
+/** FSH: whether the sidebar shows every pinned window, or only those about to run out. */
+export function useUsageAlwaysInSidebar(): {
+  alwaysInSidebar: boolean;
+  setAlwaysInSidebar: (always: boolean) => void;
+} {
+  const { settings, updateSettings } = useAppSettings();
+  const setAlwaysInSidebar = useCallback(
+    (always: boolean) => {
+      void updateSettings((current) => ({ usage: setUsageAlwaysInSidebar(current.usage, always) }));
+    },
+    [updateSettings],
+  );
+  return { alwaysInSidebar: settings.usage.alwaysInSidebar, setAlwaysInSidebar };
 }

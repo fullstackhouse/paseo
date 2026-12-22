@@ -74,7 +74,10 @@ function useUsageSidebarItemState(): UsageSidebarItemState {
   });
   const { preferences } = useUsageDisplay(reports);
   const sources = useMemo(
-    () => resolvePinnedUsage(reports, preferences, t, { atRiskOnly: true }),
+    () =>
+      resolvePinnedUsage(reports, preferences, t, {
+        atRisk: preferences.alwaysInSidebar ? "marked" : "only",
+      }),
     [preferences, reports, t],
   );
   return useMemo(

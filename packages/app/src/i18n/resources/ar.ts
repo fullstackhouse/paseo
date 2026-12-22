@@ -3147,6 +3147,9 @@ export const ar: TranslationResources = {
     displayRemaining: "المتبقي",
     showInSidebar: "ملخص في الشريط الجانبي",
     showInSidebarHint: "تظهر الفترات المثبتة في أسفل الشريط الجانبي",
+    alwaysInSidebar: "إظهار الاستخدام دائمًا",
+    alwaysInSidebarHint:
+      "إظهار كل حد مثبّت. عند الإيقاف، يظهر الحد فقط عندما يُتوقع أن ينفد قبل إعادة تعيينه",
     runToRefresh: "شغّل {{command}} للتحديث.",
     signInAgain: "سجّل الدخول مجددًا.",
     loginRejected: "تم رفض تسجيل الدخول (HTTP {{status}}). {{remedy}}",

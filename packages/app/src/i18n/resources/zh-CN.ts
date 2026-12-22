@@ -3063,6 +3063,8 @@ export const zhCN: TranslationResources = {
     displayRemaining: "剩余",
     showInSidebar: "在侧边栏显示摘要",
     showInSidebarHint: "固定的时间窗口显示在侧边栏底部",
+    alwaysInSidebar: "始终显示用量",
+    alwaysInSidebarHint: "显示所有已固定的限额。关闭时，仅显示预计会在重置前用完的限额",
     runToRefresh: "运行 {{command}} 以刷新。",
     signInAgain: "请重新登录。",
     loginRejected: "登录被拒绝（HTTP {{status}}）。{{remedy}}",

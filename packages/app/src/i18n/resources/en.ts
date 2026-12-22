@@ -3149,6 +3149,9 @@ export const en = {
     displayRemaining: "Remaining",
     showInSidebar: "Summary in sidebar",
     showInSidebarHint: "Pinned windows show in the sidebar footer",
+    alwaysInSidebar: "Always show usage",
+    alwaysInSidebarHint:
+      "Show every pinned limit. When off, a limit shows only once it is set to run out before it resets",
     runToRefresh: "Run {{command}} to refresh it.",
     signInAgain: "Sign in again.",
     loginRejected: "Login rejected (HTTP {{status}}). {{remedy}}",

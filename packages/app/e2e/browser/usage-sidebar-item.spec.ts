@@ -688,6 +688,62 @@ test("without summary data the Usage item is a Usage row that opens Usage", asyn
   await openUsageFromEntryRow(page);
 });
 
+/** Overrides the fixture's default, which puts every window at risk. */
+function onTrackReport(entry: UsageReportEntry): UsageReportEntry {
+  if (entry.report.status !== "available") return entry;
+  const windows = entry.report.windows.map((window) =>
+    Object.assign({}, window, { runsOutAt: null }),
+  );
+  return { ...entry, report: { ...entry.report, windows } };
+}
+
+test("Always show usage keeps windows that are on track in the sidebar", async ({ page }) => {
+  await installUsageReportsFixture(page, {
+    lists: [() => claudeAndCodexReports().map(onTrackReport)],
+  });
+  await page.setViewportSize(WIDE);
+  await gotoAppShell(page);
+  const alwaysShow = page.getByRole("switch", { name: "Always show usage", exact: true });
+
+  await test.step("off by default: windows on track leave the plain Usage row", async () => {
+    await expectUsageEntryRow(page);
+    await openUsageFromEntryRow(page);
+    await openUsageOptions(page);
+    await expect(alwaysShow).toHaveAttribute("aria-checked", "false");
+    await qaScreenshot(page, "menu-off");
+  });
+
+  await test.step("on: every pinned window shows, and still does after a reload", async () => {
+    await alwaysShow.click();
+    await expect(alwaysShow).toHaveAttribute("aria-checked", "true");
+    await expectPinnedUsage(page, ["31% 5h", "54% wk", "7% 5h", "12% wk"]);
+    await qaScreenshot(page, "menu-on");
+    await page.reload();
+    await expectPinnedUsage(page, ["31% 5h", "54% wk", "7% 5h", "12% wk"]);
+  });
+
+  await test.step("on a phone the sidebar and its settings sheet follow the same switch", async () => {
+    await page.setViewportSize(COMPACT);
+    await openCompactSidebar(page);
+    await expectPinnedUsage(page, ["31% 5h", "54% wk", "7% 5h", "12% wk"]);
+    await openUsageFromItem(page);
+    await openUsageOptions(page);
+    await expect(alwaysShow).toHaveAttribute("aria-checked", "true");
+    await qaScreenshot(page, "phone-on");
+    await closeUsageOptions(page);
+    await closeUsage(page);
+    await page.setViewportSize(WIDE);
+  });
+
+  await test.step("the switch goes away with the sidebar summary", async () => {
+    await openUsageFromItem(page);
+    await setSummaryInSidebar(page, false);
+    await openUsageOptions(page);
+    await expect(page.getByTestId("usage-show-in-sidebar")).toBeVisible();
+    await expect(alwaysShow).toHaveCount(0);
+  });
+});
+
 test("the Usage Settings switch turns the sidebar summary and pins off and back on", async ({
   page,
 }) => {
