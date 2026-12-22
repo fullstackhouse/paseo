@@ -40,14 +40,14 @@ export function describeInterruptedWork(
 ): string {
   if (work.length === 0 && !options.always) return prompt;
   return [
-    prompt,
+    prompt.trimEnd(),
     "",
-    "The Paseo daemon restarted, which stops anything you were running in the background " +
+    "The Paseo daemon restarted, which may have stopped anything you were running " +
       "(shells, monitors, subagents).",
     ...(work.length > 0
       ? ["These were running when it stopped:", ...work.map((label) => `- ${label}`)]
       : []),
-    "Check what you still need and restart it.",
+    "Restart whatever you still need.",
   ].join("\n");
 }
 export function createRestartRecovery(deps: Dependencies) {

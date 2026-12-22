@@ -23,8 +23,8 @@ Disabling recovery consumes pending intent; enabling it later does not revive ol
 Agents recorded as running qualify, and so do idle agents whose background work (running
 subagents, background shells, monitors) the stop killed: an orchestrator ends its turn to wait on
 that work, so without this it would never hear it died. Every restart resume says the restart
-stopped anything running in the background, lists what was known to be running (a shell or monitor
-with its command), and leaves what to restart to the agent: some of it may have finished, and only
+may have stopped anything running in the background, lists what was known to be running (a shell
+or monitor with its command), and leaves what to restart to the agent: some of it may have finished, and only
 the agent knows what it still needs. The provider process dies with the daemon today;
 [SPEC-016](specs/SPEC-016-2026-12-22-agents-survive-daemon-restart.md) has the reattach option that
 was weighed and set aside. Other idle agents and initializing agents stay inactive. Archived agents
@@ -56,7 +56,7 @@ runs its shutdown step (or that step never runs), so its work is already gone fr
 agent's record therefore keeps `liveWork`: new work is saved when it starts, and finished work
 is dropped only 10 seconds after it ends (`LIVE_WORK_REMOVAL_GRACE_MS`). Startup treats any
 `liveWork` still listed as killed. Work that finishes in the last 10 seconds before a stop is
-resumed too, and the resume prompt asks the agent to check what each item left behind.
+resumed too; the agent decides from what each item left behind whether it still needs it.
 
 This is best-effort continuation. A crash between saving intent and dispatching a prompt can lose
 or repeat a continuation. Provider resume owns conversation restoration; there is no recovery retry

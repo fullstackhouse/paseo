@@ -9,8 +9,9 @@ A daemon restart kills every Claude Code process, and with it each agent's backg
 monitors and subagents. [Restart recovery](../agent-lifecycle.md#daemon-restart-recovery) resumes
 the agent with `Resume working.`, but the command it was running is gone. Claude Code can now
 take a second SDK client on a process that is already running, so keeping the process alive (A)
-is now possible. The owner chose C instead: the resume prompt lists each killed shell and monitor
-with its exact command and tells the agent to start each item again.
+is now possible. The owner chose C instead: the resume prompt says the restart may have stopped
+the agent's background work, lists each killed shell and monitor with its exact command, and leaves
+what to restart to the agent.
 
 ## Problem
 
@@ -90,11 +91,11 @@ What C changed:
 
 - Each background shell and monitor in `liveWork` / `interruptedWork` carries its command (from
   the Bash or Monitor call; cut at 2,000 characters, the agent's own earlier call has the rest).
-- Every restart resume adds a note after the configured prompt: the restart stops anything running
-  in the background (shells, monitors, subagents), here is what was running, check what you still
-  need and restart it. The owner asked (A2) not to prescribe how or what to re-run: some work will
-  have finished, and only the agent knows what it still needs. Limit resume adds the same note only
-  when it has killed work to list.
+- Every restart resume adds a note after the configured prompt: the restart may have stopped
+  anything the agent was running (shells, monitors, subagents), here is what was running, restart
+  whatever you still need. The owner asked (A2) not to prescribe how or what to re-run: some work
+  will have finished, and only the agent knows what it still needs. Limit resume adds the same note
+  only when it has killed work to list.
 - Subagents are not given their prompt: it is in the resumed agent's own conversation, and copying
   long prompts into every agent record isn't worth it.
 

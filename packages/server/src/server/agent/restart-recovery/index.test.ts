@@ -78,10 +78,10 @@ test("recovery saves intent before normalization, clears before dispatch, and re
     await recovery.waitForResume("idle", running);
     // The configured prompt comes first, unchanged; the restart note follows even with no work listed.
     expect(dispatched).toEqual([
-      "workingContinue verbatim.\n\n\n" +
-        "The Paseo daemon restarted, which stops anything you were running in the background " +
+      "workingContinue verbatim.\n\n" +
+        "The Paseo daemon restarted, which may have stopped anything you were running " +
         "(shells, monitors, subagents).\n" +
-        "Check what you still need and restart it.",
+        "Restart whatever you still need.",
     ]);
     const stopped = new AbortController();
     stopped.abort();
@@ -807,12 +807,12 @@ test("resumes idle agents whose background work a stop killed, listing that work
       [
         "Resume working.",
         "",
-        "The Paseo daemon restarted, which stops anything you were running in the background " +
+        "The Paseo daemon restarted, which may have stopped anything you were running " +
           "(shells, monitors, subagents).",
         "These were running when it stopped:",
         "- Subagent: Build detector phase 1",
         "- Background shell: Run the validation gate",
-        "Check what you still need and restart it.",
+        "Restart whatever you still need.",
       ].join("\n"),
     );
     expect((await storage.get("waiting"))?.interruptedWork).toBeUndefined();
