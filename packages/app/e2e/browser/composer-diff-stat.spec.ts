@@ -528,6 +528,12 @@ test.describe("send review feedback", () => {
         await openReviewDiff(page, workspace);
         await closeAgentTab(page, historical.id);
         await openAgentRoute(page, { workspaceId: workspace.workspaceId, agentId: second.id });
+        // The restored layout shows Diff until the route's agent takes focus. Selecting Diff
+        // before that does nothing, and the agent then covers it.
+        await expect(page.getByTestId(`workspace-tab-agent_${second.id}`)).toHaveAttribute(
+          "aria-selected",
+          "true",
+        );
         await selectDiffTab(page);
         await addSavedReview(page, "Review for second agent");
       });
