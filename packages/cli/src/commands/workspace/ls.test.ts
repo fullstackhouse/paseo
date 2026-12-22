@@ -29,6 +29,21 @@ describe("workspace ls", () => {
     expect(output).toMatch(/waiting/);
   });
 
+  it("marks pinned workspaces and reports when they were pinned", () => {
+    const pinnedAt = "2026-07-03T09:00:00.000Z";
+    const pinned = toWorkspaceRow({ ...descriptor("done"), pinnedAt });
+    const unpinned = toWorkspaceRow({ ...descriptor("done"), id: "ws-2" });
+    expect([pinned.pinnedAt, unpinned.pinnedAt]).toEqual([pinnedAt, null]);
+
+    const output = render(
+      { type: "list", data: [pinned, unpinned], schema: workspaceSchema },
+      { format: "table", noColor: true },
+    );
+    const lines = output.split("\n");
+    expect(lines.find((line) => line.includes("ws-1"))).toMatch(/\byes\b/);
+    expect(lines.find((line) => line.includes("ws-2"))).not.toMatch(/\byes\b/);
+  });
+
   it("prints No project and managed isolation for projectless workspaces", () => {
     const projectless = {
       ...descriptor("done"),

@@ -33,6 +33,7 @@ export const WorkspaceDiscoveryItemSchema = z.object({
   updatedAt: z.string(),
   background: z.literal(true).optional(),
   hasMetadata: z.literal(true).optional(),
+  pinnedAt: z.string().optional(),
 });
 
 export const WorkspaceInspectPayloadSchema = z.object({
@@ -47,6 +48,7 @@ export const WorkspaceInspectPayloadSchema = z.object({
   branch: z.string().nullable(),
   baseBranch: z.string().nullable(),
   background: z.boolean(),
+  pinnedAt: z.string().nullable(),
   parentWorkspaceId: z.string().optional(),
   labels: z.array(z.string()),
   metadata: z.record(z.string(), z.unknown()),
@@ -93,6 +95,7 @@ export function toWorkspaceMcpListItem(
     updatedAt: workspace.updatedAt ?? workspace.activityAt ?? workspace.createdAt ?? "",
     ...(workspace.background ? { background: true as const } : {}),
     ...(hasMetadata ? { hasMetadata: true as const } : {}),
+    ...(workspace.pinnedAt ? { pinnedAt: workspace.pinnedAt } : {}),
   };
 }
 
@@ -111,6 +114,7 @@ export function toWorkspaceMcpInspectPayload(
     branch: workspace.gitRuntime?.currentBranch ?? workspace.branch ?? null,
     baseBranch: workspace.baseBranch ?? null,
     background: workspace.background === true,
+    pinnedAt: workspace.pinnedAt ?? null,
     ...(workspace.parentWorkspaceId ? { parentWorkspaceId: workspace.parentWorkspaceId } : {}),
     labels: workspace.labels ?? [],
     metadata: workspace.metadata ?? {},

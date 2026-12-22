@@ -239,6 +239,8 @@ Creates, lists, renames, sets up, and archives workspaces.
 | `paseo workspace create`                        | Create a workspace backed by a managed directory, local directory, or git worktree.       |
 | `paseo workspace ls`                            | List active workspaces. Pass `--background` to include background workspaces.             |
 | `paseo workspace rename <workspace-id> [title]` | Set a workspace title, or pass `--reset` to revert to the branch or directory name.       |
+| `paseo workspace pin <workspace-id>`            | Keep a workspace at the top of the sidebar.                                               |
+| `paseo workspace unpin <workspace-id>`          | Remove a workspace from the top of the sidebar.                                           |
 | `paseo workspace archive <workspace-id>`        | Archive a workspace and its sessions. Pass `--force` to proceed despite archive warnings. |
 | `paseo workspace setup <workspace-id>`          | Allow and run workspace setup for a workspace.                                            |
 

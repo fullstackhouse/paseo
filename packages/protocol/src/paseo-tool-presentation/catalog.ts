@@ -279,7 +279,7 @@ export const PASEO_TOOL_CATALOG = {
     label: "Update workspace",
     completedLabel: "Updated workspace",
     context: field("title", "workspaceId"),
-    detail: { inputOrder: ["title", "workspaceId", "metadata"] },
+    detail: { inputOrder: ["title", "workspaceId", "pinned", "metadata"] },
   },
   archive_workspace: {
     label: "Archive workspace",

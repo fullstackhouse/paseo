@@ -100,7 +100,7 @@ Paseo 全部 71 个内置工具的完整参考，分为两个作用域：
 :::entry[`list_workspaces` — 列出活跃工作区 {#list_workspaces}]
 **作用域**：`both` · **分组**：`orchestration` · **权限**：`workspace.read`
 
-以精简摘要列出活跃工作区（不含内联 `metadata`），返回 `{ workspaces, totalCount, hasMore }`。
+以精简摘要列出活跃工作区（不含内联 `metadata`；已置顶的工作区带有 `pinnedAt`），返回 `{ workspaces, totalCount, hasMore }`。
 
 | 参数                | 类型      | 必填 | 说明                                                       |
 | ------------------- | --------- | ---- | ---------------------------------------------------------- |
@@ -135,6 +135,7 @@ Paseo 全部 71 个内置工具的完整参考，分为两个作用域：
 | `workspaceId` | `string`                  | 顶层调用必填 | 要更新的工作区 ID。在 Agent 作用域省略时更新当前工作区。                                       |
 | `title`       | `string \| null`          | 否           | 新标题，传入 `null` 清除标题并恢复推导名称。                                                   |
 | `metadata`    | `Record<string, unknown>` | 否           | 顶层 JSON 补丁：键替换原值，`null` 删除该键。常用键包括 `issues`、`body`、`summary`、`notes`。 |
+| `pinned`      | `boolean`                 | 否        | `true` 在侧边栏中置顶该工作区，`false` 取消置顶。 |
 | `serverId`    | `string`                  | 否           | 来自 `list_hosts` 的目标主机 ID；省略表示当前主机。                                            |
 
 :::
