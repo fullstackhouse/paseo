@@ -534,6 +534,28 @@ test("remote updateWorkspace requires an explicit workspaceId and forwards metad
   expect(unpinned.structuredContent).toMatchObject({ title: "Remote title", pinnedAt: null });
 });
 
+test("remote updateWorkspace sends no change for a workspace the host does not list as active", async () => {
+  const { client, socket } = await olderHost();
+
+  await expect(
+    resolverFor(client, null).use("srv_older", (host) =>
+      host.updateWorkspace(
+        {
+          workspaceId: "wks_archived",
+          title: "Renamed",
+          pinned: true,
+        },
+        {} as never,
+      ),
+    ),
+  ).rejects.toThrow("Workspace wks_archived is archived or does not exist");
+
+  const sent = socket.requests.map((request) => request.type);
+  expect(sent).toContain("fetch_workspaces_request");
+  expect(sent).not.toContain("workspace.title.set.request");
+  expect(sent).not.toContain("workspace.pin.set.request");
+});
+
 test("remote createWorkspace strips null metadata keys before forwarding", async () => {
   const socket = new OlderHostSocket();
   const baseSend = socket.send.bind(socket);

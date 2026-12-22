@@ -604,6 +604,13 @@ export function createHostResolver(input: {
                 "Specify at least one field to update: title, metadata, or pinned",
               );
             }
+            // Each field is its own request, and the host accepts titles and metadata for
+            // archived workspaces. Its directory lists only active ones, so look there first.
+            if (!(await client.findWorkspace(workspaceId))) {
+              throw new PaseoToolInputError(
+                `Workspace ${workspaceId} is archived or does not exist`,
+              );
+            }
             // Apply metadata first so a host without entityMetadata fails before touching title or pin.
             if (metadata !== undefined) {
               await client.setWorkspaceMetadata(workspaceId, metadata);
