@@ -31,7 +31,10 @@ export function describeInterruptedWork(prompt: string, work: readonly string[])
     "",
     "The Paseo daemon restarted and stopped this background work before it finished:",
     ...work.map((label) => `- ${label}`),
-    "Check what each one left behind and restart whatever is unfinished.",
+    "Start each one again now, the way you started it before: the same command in the background, " +
+      "or the subagent with the same prompt as your earlier call. Skip one only if what it left " +
+      "behind shows it finished, or if running it again would repeat a side effect such as a push, " +
+      "a merge or a sent message; check its result instead.",
   ].join("\n");
 }
 export function createRestartRecovery(deps: Dependencies) {

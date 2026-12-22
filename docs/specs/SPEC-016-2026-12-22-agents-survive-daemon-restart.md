@@ -1,6 +1,6 @@
-# SPEC-016: Claude agents keep their background work across a daemon restart
+# SPEC-016: Background work killed by a daemon restart runs again
 
-**Status**: Decision pending (option ask in this workspace)
+**Status**: C chosen 2026-12-22 and implemented; A recorded for later
 **Owner**: FSH · **Date**: 2026-12-22 · **Upstreamable**: yes, nothing here is FSH-specific
 
 ## TLDR
@@ -8,8 +8,9 @@
 A daemon restart kills every Claude Code process, and with it each agent's background shells,
 monitors and subagents. [Restart recovery](../agent-lifecycle.md#daemon-restart-recovery) resumes
 the agent with `Resume working.`, but the command it was running is gone. Claude Code can now
-take a second SDK client on a process that is already running, so the daemon can leave the
-process running in a host outside its own process tree and reattach after the restart.
+take a second SDK client on a process that is already running, so keeping the process alive (A)
+is now possible. The owner chose C instead: the resume prompt lists each killed shell and monitor
+with its exact command and tells the agent to start each item again.
 
 ## Problem
 
@@ -82,4 +83,19 @@ socket, not the provider processes.
 
 ## Decision
 
-Pending.
+2026-12-22, ask A1: **C**. The killed work runs again from scratch; the Claude process still dies
+with the daemon. A stays here as the path if re-running proves too lossy.
+
+What C changed:
+
+- Each background shell and monitor in `liveWork` / `interruptedWork` carries its command (from
+  the Bash or Monitor call; cut at 2,000 characters, the agent's own earlier call has the rest).
+- The resume prompt (restart and limit resume) tells the agent to start each item again the way it
+  did before: the same command in the background, or the subagent with the same prompt. It skips
+  an item only when what it left behind shows it finished, or when running it again would repeat
+  a side effect (a push, a merge, a sent message); for those it checks the result.
+- Subagents are not given their prompt: it is in the resumed agent's own conversation, and copying
+  long prompts into every agent record isn't worth it.
+
+Not done here: `KillMode=process` on the work box (only A needs it), and the updater counting idle
+agents that wait on background work as free (fsh-monorepo, separate fix).

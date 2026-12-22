@@ -804,7 +804,10 @@ test("resumes idle agents whose background work a stop killed, listing that work
         "The Paseo daemon restarted and stopped this background work before it finished:",
         "- Subagent: Build detector phase 1",
         "- Background shell: Run the validation gate",
-        "Check what each one left behind and restart whatever is unfinished.",
+        "Start each one again now, the way you started it before: the same command in the background, " +
+          "or the subagent with the same prompt as your earlier call. Skip one only if what it left " +
+          "behind shows it finished, or if running it again would repeat a side effect such as a push, " +
+          "a merge or a sent message; check its result instead.",
       ].join("\n"),
     );
     expect((await storage.get("waiting"))?.interruptedWork).toBeUndefined();
