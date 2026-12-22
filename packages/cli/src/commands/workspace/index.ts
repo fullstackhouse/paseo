@@ -69,14 +69,16 @@ export function createWorkspaceCommand(): Command {
     workspace
       .command("pin")
       .description("Pin a workspace in the sidebar")
-      .argument("<workspace-id>", "Workspace id"),
+      .argument("<workspace-id>", "Workspace id")
+      .allowExcessArguments(false),
   ).action(withOutput(runPinCommand));
 
   addJsonAndDaemonHostOptions(
     workspace
       .command("unpin")
       .description("Unpin a workspace")
-      .argument("<workspace-id>", "Workspace id"),
+      .argument("<workspace-id>", "Workspace id")
+      .allowExcessArguments(false),
   ).action(withOutput(runUnpinCommand));
 
   addJsonAndDaemonHostOptions(

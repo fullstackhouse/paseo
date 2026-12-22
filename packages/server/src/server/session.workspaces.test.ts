@@ -10436,6 +10436,51 @@ test("workspace.pin.set.request stores the pin timestamp and emits an updated de
   });
 });
 
+test.each([true, false])(
+  "workspace.pin.set.request with pinned %s rejects an archived workspace and leaves it unchanged",
+  async (pinned) => {
+    const emitted: SessionOutboundMessage[] = [];
+    const session = asTestSession(
+      createSessionForWorkspaceTests({ onMessage: (message) => emitted.push(message) }),
+    );
+    const archived = createPersistedWorkspaceRecord({
+      workspaceId: "ws-1",
+      projectId: "proj-1",
+      cwd: REPO_CWD,
+      kind: "local_checkout",
+      displayName: "main",
+      pinnedAt: "2026-03-01T12:00:00.000Z",
+      archivedAt: "2026-03-02T12:00:00.000Z",
+      createdAt: "2026-03-01T12:00:00.000Z",
+      updatedAt: "2026-03-02T12:00:00.000Z",
+    });
+    const workspaces = new Map([[archived.workspaceId, archived]]);
+    session.workspaceRegistry.update = async (id, updater) => {
+      const existing = workspaces.get(id);
+      if (!existing) return null;
+      const updated = updater(existing);
+      workspaces.set(id, updated);
+      return updated;
+    };
+
+    await session.handleMessage({
+      type: "workspace.pin.set.request",
+      workspaceId: "ws-1",
+      pinned,
+      requestId: "req-pin-archived",
+    });
+
+    expect(findByType(emitted, "workspace.pin.set.response")?.payload).toEqual({
+      requestId: "req-pin-archived",
+      workspaceId: "ws-1",
+      accepted: false,
+      pinnedAt: null,
+      error: "Workspace ws-1 is archived",
+    });
+    expect(workspaces.get("ws-1")).toEqual(archived);
+  },
+);
+
 test("workspace.snooze.set.request snoozes until a time, unpins, and wakes", async () => {
   const emitted: SessionOutboundMessage[] = [];
   const session = asTestSession(

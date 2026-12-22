@@ -7286,6 +7286,10 @@ describe("update_workspace MCP tool", () => {
     expect(listedPinned.structuredContent).toMatchObject({
       workspaces: [{ workspaceId: "wks_pin", pinnedAt }],
     });
+    const inspected = await invokeToolWithParsedInput(registeredTool(server, "inspect_workspace"), {
+      workspaceId: "wks_pin",
+    });
+    expect(inspected.structuredContent).toMatchObject({ workspaceId: "wks_pin", pinnedAt });
 
     await invokeToolWithParsedInput(update, { workspaceId: "wks_pin", title: "Renamed" });
     expect(stub.records.get("wks_pin")?.pinnedAt).toBe(pinnedAt);

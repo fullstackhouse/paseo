@@ -45,6 +45,19 @@ try {
   const missing = await ctx.paseo(["workspace", "pin", "wks_missing", "--json"]);
   assert.notStrictEqual(missing.exitCode, 0);
   assert.match(missing.stderr + missing.stdout, /Workspace not found/);
+
+  for (const command of ["pin", "unpin"]) {
+    const extra = await ctx.paseo(["workspace", command, workspaceId, "wks_other"]);
+    assert.notStrictEqual(extra.exitCode, 0);
+    assert.match(extra.stderr, /too many arguments/);
+  }
+  assert.strictEqual(await listedPinnedAt(workspaceId), null);
+
+  const archived = await ctx.paseo(["workspace", "archive", workspaceId, "--json"]);
+  assert.strictEqual(archived.exitCode, 0, archived.stderr);
+  const pinArchived = await ctx.paseo(["workspace", "pin", workspaceId, "--json"]);
+  assert.notStrictEqual(pinArchived.exitCode, 0);
+  assert.match(pinArchived.stderr + pinArchived.stdout, /is archived/);
 } finally {
   await ctx.stop();
 }

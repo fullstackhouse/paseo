@@ -5569,13 +5569,15 @@ export class Session {
     try {
       const nextPinnedAt = pinned ? new Date().toISOString() : null;
       const updatedAt = new Date().toISOString();
-      const updated = await this.workspaceRegistry.update(workspaceId, (existing) => ({
-        ...existing,
-        pinnedAt: nextPinnedAt,
-        updatedAt,
-      }));
+      const updated = await this.workspaceRegistry.update(workspaceId, (existing) =>
+        existing.archivedAt ? existing : { ...existing, pinnedAt: nextPinnedAt, updatedAt },
+      );
       if (!updated) {
         emitResponse(false, null, "Workspace not found");
+        return;
+      }
+      if (updated.archivedAt) {
+        emitResponse(false, null, `Workspace ${workspaceId} is archived`);
         return;
       }
       emitResponse(true, nextPinnedAt, null);
