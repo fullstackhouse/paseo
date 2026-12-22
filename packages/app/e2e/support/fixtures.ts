@@ -25,7 +25,15 @@ interface TrackedProjectPickerFixture extends ProjectPickerFixture {
 // across spec-file boundaries — Playwright sometimes skips it for the first test of a
 // subsequent spec when multiple specs run in the same worker. Auto fixtures run
 // reliably for every test that uses this `test` object.
-const metroTest = base.extend({
+const metroTest = base.extend<{ projectGrouping: void }>({
+  // On the base object so every spec gets it, including those that seed their own host.
+  projectGrouping: [
+    async ({ page }, provide) => {
+      await seedProjectGrouping(page);
+      await provide();
+    },
+    { auto: true },
+  ],
   baseURL: async ({}, provide) => {
     const metroPort = process.env.E2E_METRO_PORT;
     if (!metroPort) {
@@ -140,8 +148,6 @@ const test = daemonTest.extend<{
       });
 
       await hideDeveloperToasts(page);
-
-      await seedProjectGrouping(page);
 
       const entries: string[] = [];
 

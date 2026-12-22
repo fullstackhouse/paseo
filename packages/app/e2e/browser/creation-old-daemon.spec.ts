@@ -15,7 +15,6 @@ import {
   selectWorkspaceIsolation,
   loadSessionMessageReaders,
 } from "../support/helpers/new-workspace";
-import { seedProjectGrouping } from "../support/helpers/sidebar-grouping";
 import { fillComposerDraft } from "../support/helpers/composer";
 import { pressSubmitBeforeTheNextRender } from "../support/helpers/creation";
 import { createAgentTabFromMenu } from "../support/helpers/workspace-tabs";
@@ -163,7 +162,6 @@ for (const version of ["0.2.5", "0.7.2", "0.8.0"]) {
         endpoint: `127.0.0.1:${daemon.port}`,
         nowIso: new Date().toISOString(),
       });
-      await seedProjectGrouping(page);
       await page.addInitScript(
         ({ seededHost, preferences }) => {
           localStorage.setItem("@paseo:e2e", "1");
