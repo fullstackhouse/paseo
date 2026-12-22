@@ -10,7 +10,7 @@ export interface RedirectIfArchivingActiveWorkspaceInput {
   activeWorkspaceSelection: ActiveWorkspaceSelection | null;
   /** Other workspaces archived with this one, which the redirect must not land on. */
   alsoArchiving?: readonly SidebarShortcutWorkspaceTarget[];
-  /** "sidebar" when the archive started in the sidebar: the next workspace opens behind it, as a row tap does. */
+  /** "sidebar" for an archive started in the compact sidebar overlay: the next workspace opens behind it and the sidebar stays open. */
   surface?: "sidebar";
 }
 
