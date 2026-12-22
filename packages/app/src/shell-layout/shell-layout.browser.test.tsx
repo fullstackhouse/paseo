@@ -36,6 +36,7 @@ import {
 } from "@/screens/workspace/workspace-desktop-tabs-row";
 import { workspaceRef } from "@/workspace/ref";
 import { type MobilePanelView, usePanelStore } from "@/stores/panel-store";
+import { useSidebarViewStore } from "@/stores/sidebar-view-store";
 import { WindowChromeProvider } from "@/utils/desktop-window";
 import { NewTabLauncherProvider, type NewTabLauncher } from "@/workspace-tabs/launcher";
 import {
@@ -737,6 +738,9 @@ const THEMED_STACK_OWNED_APPEARANCE = ["workspace/[workspaceId]/index"] as const
 describe("Phase 3 persistent RegionSlot, LeftSidebar, WorkspaceCenterColumn, and viewport snap", () => {
   it("keeps real LeftSidebar mounted in RegionSlot without unmounting across 480 <-> 800 <-> 1280px", async () => {
     const initialPanelState = usePanelStore.getState();
+    const initialGroupMode = useSidebarViewStore.getState().groupMode;
+    // The Workspaces section header this test measures belongs to the project grouping.
+    useSidebarViewStore.setState({ groupMode: "project" });
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const hostRuntime = getHostRuntimeStore() as unknown as {
       hostRegistryLoaded: boolean;
@@ -816,6 +820,7 @@ describe("Phase 3 persistent RegionSlot, LeftSidebar, WorkspaceCenterColumn, and
       );
     } finally {
       hostRuntime.hostRegistryLoaded = previousRegistryLoaded;
+      useSidebarViewStore.setState({ groupMode: initialGroupMode });
       usePanelStore.setState(initialPanelState, true);
     }
   });

@@ -217,6 +217,14 @@ const test = daemonTest.extend<{
             if (!localStorage.getItem("@paseo:app-settings")) {
               localStorage.setItem("@paseo:app-settings", JSON.stringify({ chatDisplay: "full" }));
             }
+            // Specs were written against the project grouping (`sidebar-project-row-*`); new
+            // installs group by status. Specs about grouping seed or pick their own.
+            if (!localStorage.getItem("sidebar-view")) {
+              localStorage.setItem(
+                "sidebar-view",
+                JSON.stringify({ state: { groupMode: "project" }, version: 8 }),
+              );
+            }
             // The shared daemon often has no projects, which would open first-run setup over the app.
             if (onboardingCompleted && !localStorage.getItem("@paseo:onboarding")) {
               localStorage.setItem(
