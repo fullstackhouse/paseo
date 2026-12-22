@@ -41,6 +41,15 @@ describe("sidebar view store", () => {
     });
   });
 
+  it("groups by status when nothing was saved, and keeps a saved project grouping", () => {
+    expect(migrateSidebarViewState({ workspaceSort: "created" })).toMatchObject({
+      groupMode: "status",
+    });
+    expect(migrateSidebarViewState({ groupMode: "project" })).toMatchObject({
+      groupMode: "project",
+    });
+  });
+
   it("toggles multiple hosts into and out of the filter", () => {
     const store = useSidebarViewStore.getState();
     store.toggleHostFilter("host-a");
@@ -243,7 +252,7 @@ describe("sidebar view store", () => {
     expect(migrateSidebarViewState({ projectFilters: "project-a" })).toEqual({
       workspaceSort: "created",
       showBackground: false,
-      groupMode: "project",
+      groupMode: "status",
       hostFilters: [],
       projectFilters: [],
       labelFilter: { labels: [] },
