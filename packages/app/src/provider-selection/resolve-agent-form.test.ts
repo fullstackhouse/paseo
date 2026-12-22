@@ -158,6 +158,79 @@ describe("remembered model availability", () => {
       "remote/model",
     );
   });
+
+  describe("when a newer release supersedes the remembered model", () => {
+    const models: AgentModelDefinition[] = [
+      {
+        provider: "claude",
+        id: "opus-new",
+        label: "New",
+        isDefault: true,
+        defaultThinkingOptionId: "medium",
+        thinkingOptions: [
+          { id: "medium", label: "Medium", isDefault: true },
+          { id: "high", label: "High" },
+        ],
+      },
+      { provider: "claude", id: "opus-old", label: "Old", legacy: true },
+      { provider: "claude", id: "sonnet-new", label: "Sonnet" },
+    ];
+    const preferencesFor = (model: string) => ({
+      provider: "claude" as const,
+      providerPreferences: { claude: { model } },
+    });
+    const resolve = (
+      model: string,
+      initialValues?: Parameters<typeof resolveFormState>[0],
+      form = makeState().form,
+      modified = INITIAL_USER_MODIFIED,
+    ) =>
+      resolveFormState(
+        initialValues,
+        preferencesFor(model),
+        models,
+        modified,
+        form,
+        claudeProviderMap,
+      );
+
+    it("uses the provider's default model and its thinking level", () => {
+      expect(resolve("opus-old")).toMatchObject({ model: "opus-new", thinkingOptionId: "medium" });
+    });
+
+    it("keeps a remembered model that is still current", () => {
+      expect(resolve("sonnet-new").model).toBe("sonnet-new");
+    });
+
+    it("keeps an older model the draft asks for or the user picked in it", () => {
+      expect(resolve("opus-old", { provider: "claude", model: "opus-old" }).model).toBe("opus-old");
+      expect(
+        resolve("opus-old", undefined, makeState({ provider: "claude", model: "opus-old" }).form, {
+          ...INITIAL_USER_MODIFIED,
+          provider: true,
+          model: true,
+        }).model,
+      ).toBe("opus-old");
+    });
+
+    it.each([
+      ["a profile with no model uses the default", "", "opus-new"],
+      ["a profile that names an older model keeps it", "opus-old", "opus-old"],
+    ])("%s", (_name, modelId, expected) => {
+      const next = resolveAgentForm(makeState(), {
+        type: "APPLY_PROFILE_FROM_USER",
+        provider: "claude",
+        modelId,
+        modeId: "",
+        thinkingOptionId: "",
+        systemPrompt: "",
+        providerDef: TEST_CLAUDE_DEFINITION,
+        providerModels: models,
+        providerPrefs: { model: "opus-old" },
+      });
+      expect(next.form.model).toBe(expected);
+    });
+  });
 });
 
 describe("model aliases", () => {

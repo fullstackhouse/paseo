@@ -1,11 +1,9 @@
-import { useCallback, useMemo, useState, type ReactElement } from "react";
+import { useCallback, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import Pin from "lucide-react-native/icons/pin";
 import PinOff from "lucide-react-native/icons/pin-off";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
-import type { ProviderSnapshotEntry } from "@getpaseo/protocol/agent-types";
-import { buildAgentProfileTags } from "@/agent-profiles";
 import { SettingsSection } from "@/components/settings/headings/settings-section";
 import {
   ContextMenu,
@@ -14,25 +12,22 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import type { MenuTriggerState } from "@/components/ui/menu";
-import { useProvidersSnapshot } from "@/hooks/use-providers-snapshot";
 import { usePinnedProjectsStore } from "@/projects/pins/store";
 import type { Theme } from "@/styles/theme";
-import type { RecentAgentSetup } from "@/stores/session-store-hooks";
 import { formatCompactTimeAgo } from "@/utils/time";
 import { ProjectIcon } from "./form/icons";
 import type { RecentProjectChoice } from "./project-picker";
 
 /**
- * "Recent projects": the host's latest projects as cards, each naming the setup its last agent ran
- * with. Choosing one picks the project and that setup in one click. `grid` sits under the composer
- * on wide layouts; `scroll` is a single swipeable row above the compact fields. Cards keep their
+ * "Recent projects": the host's latest projects as cards. Choosing one picks the project only; the
+ * composer keeps its model, mode and thinking. `grid` sits under the composer on wide layouts;
+ * `scroll` is a single swipeable row above the compact fields. Cards keep their
  * order when you pick, so one never moves under the pointer. Right click (long press on touch)
  * pins or unpins the card's project, for sidebars grouped by status that show no project rows.
  */
 export function RecentProjectCards({
   kind = "recent",
   layout,
-  serverId,
   choices,
   iconDataByProjectViewKey,
   selectedOptionId,
@@ -43,7 +38,6 @@ export function RecentProjectCards({
   /** "pinned" is the same cards under their own heading, for the projects pinned on this device. */
   kind?: "recent" | "pinned";
   layout: "grid" | "scroll";
-  serverId: string;
   choices: readonly RecentProjectChoice[];
   iconDataByProjectViewKey: Map<string, string | null>;
   selectedOptionId: string;
@@ -52,13 +46,11 @@ export function RecentProjectCards({
   style?: StyleProp<ViewStyle>;
 }): ReactElement | null {
   const { t } = useTranslation();
-  const { entries } = useProvidersSnapshot(choices.length > 0 ? serverId : null, { cwd: null });
   if (choices.length === 0) return null;
   const cards = choices.map((choice) => (
     <View key={choice.optionId} style={layout === "grid" ? styles.gridCell : styles.scrollCell}>
       <RecentProjectCard
         choice={choice}
-        entries={entries}
         iconDataUri={iconDataByProjectViewKey.get(choice.project.viewKey) ?? null}
         selected={choice.optionId === selectedOptionId}
         disabled={disabled}
@@ -95,49 +87,8 @@ export function RecentProjectCards({
   );
 }
 
-/**
- * "Opus 5.5 · Auto · High": the model names its provider, so the provider shows only without one,
- * or when another provider offers the same model ("Claude (cloud) · Opus 5.5 · Auto").
- */
-export function summarizeAgentSetup(
-  setup: RecentAgentSetup,
-  entries: readonly ProviderSnapshotEntry[] | undefined,
-): string {
-  // Agents may record a model alias ("haiku"); the catalog labels the model it stands for.
-  const model = entries
-    ?.find((entry) => entry.provider === setup.provider)
-    ?.models?.find(
-      (candidate) => candidate.id === setup.modelId || candidate.aliases?.includes(setup.modelId),
-    );
-  const sharedModel =
-    model !== undefined &&
-    (entries ?? []).some(
-      (entry) =>
-        entry.provider !== setup.provider &&
-        entry.models?.some((candidate) => candidate.id === model.id),
-    );
-  const tags = buildAgentProfileTags({
-    profile: {
-      id: "",
-      name: "",
-      provider: setup.provider,
-      model: model?.id ?? setup.modelId,
-      modeId: setup.modeId,
-      thinkingOptionId: setup.thinkingOptionId,
-    },
-    entries,
-    formatFeatureCount: () => "",
-  });
-  const hasModel = tags.some((tag) => tag.id === "model");
-  return tags
-    .filter((tag) => tag.id !== "features" && !(hasModel && !sharedModel && tag.id === "provider"))
-    .map((tag) => tag.label)
-    .join(" · ");
-}
-
 function RecentProjectCard({
   choice,
-  entries,
   iconDataUri,
   selected,
   disabled,
@@ -145,15 +96,13 @@ function RecentProjectCard({
   testID,
 }: {
   choice: RecentProjectChoice;
-  entries: readonly ProviderSnapshotEntry[] | undefined;
   iconDataUri: string | null;
   selected: boolean;
   disabled: boolean;
   onSelect: (choice: RecentProjectChoice) => void;
   testID: string;
 }): ReactElement {
-  const { project, agentSetup, lastUsedAt } = choice;
-  const summary = agentSetup ? summarizeAgentSetup(agentSetup, entries) : "";
+  const { project, lastUsedAt } = choice;
   const timeAgo = lastUsedAt > 0 ? formatCompactTimeAgo(new Date(lastUsedAt)) : "";
   const handlePress = useCallback(() => onSelect(choice), [choice, onSelect]);
   const cardStyle = useCallback(
@@ -166,10 +115,6 @@ function RecentProjectCard({
     ],
     [disabled, selected],
   );
-  const accessibilityLabel = useMemo(
-    () => [project.projectName, summary].filter(Boolean).join(", "),
-    [project.projectName, summary],
-  );
   const [menuOpen, setMenuOpen] = useState(false);
   return (
     <ContextMenu open={menuOpen} onOpenChange={setMenuOpen}>
@@ -179,7 +124,7 @@ function RecentProjectCard({
         style={cardStyle}
         highlightStyle={styles.cardHighlight}
         accessibilityRole="radio"
-        accessibilityLabel={accessibilityLabel}
+        accessibilityLabel={project.projectName}
         aria-checked={selected}
         testID={testID}
       >
@@ -194,11 +139,6 @@ function RecentProjectCard({
           </Text>
           {timeAgo ? <Text style={styles.time}>{timeAgo}</Text> : null}
         </View>
-        {/* Always rendered (a no-break space when empty), so a project with no agent yet keeps the
-            card's height. */}
-        <Text style={styles.summary} numberOfLines={1}>
-          {summary || "\u00a0"}
-        </Text>
       </ContextMenuTrigger>
       <ContextMenuContent align="start" width={200} testID={`${testID}-menu`}>
         <PinProjectMenuItem projectViewKey={project.viewKey} testID={`${testID}-pin`} />
@@ -263,7 +203,6 @@ const styles = StyleSheet.create((theme) => ({
   },
   card: {
     flexGrow: 1,
-    gap: theme.spacing[1],
     paddingVertical: theme.spacing[3],
     paddingHorizontal: theme.spacing[3],
     borderRadius: theme.borderRadius.xl,
@@ -306,11 +245,5 @@ const styles = StyleSheet.create((theme) => ({
     flexShrink: 0,
     fontSize: theme.fontSize.sm,
     color: theme.colors.foregroundExtraMuted,
-  },
-  // Indented past the icon, so the setup reads under the name.
-  summary: {
-    paddingLeft: theme.iconSize.md + theme.spacing[2],
-    fontSize: theme.fontSize.sm,
-    color: theme.colors.foregroundMuted,
   },
 }));
