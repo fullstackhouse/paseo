@@ -248,7 +248,8 @@ async function expectWorkspaceArchivedAndPriorPresent(input: {
     (url) => url.pathname.endsWith(`/workspace/${input.workspaceB.workspaceId}`),
     { timeout: 30_000 },
   );
-  await expect(input.page).toHaveURL((url) => url.pathname === "/new", {
+  // Archiving the open workspace opens the next sidebar workspace instead of /new.
+  await expect(input.page).toHaveURL((url) => url.pathname.includes("/workspace/"), {
     timeout: 30_000,
   });
   await expect
@@ -266,7 +267,7 @@ async function expectWorkspaceArchivedAndPriorPresent(input: {
     .toEqual({ hasA: true, hasB: false });
 }
 
-test("compact header menu archives the switched-to workspace and redirects to /new without archiving the prior workspace", async ({
+test("compact header menu archives the switched-to workspace and opens another workspace without archiving the prior workspace", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -315,7 +316,7 @@ test("compact header menu archives the switched-to workspace and redirects to /n
       await expect(entryA).toBeHidden();
     });
 
-    await test.step("archive workspace B from its compact header menu and verify redirect to /new while A remains unarchived", async () => {
+    await test.step("archive workspace B from its compact header menu and verify it opens another workspace while A remains unarchived", async () => {
       await entryB.getByTestId("workspace-header-menu-trigger").click();
       await expect(compactWorkspaceMenu(page)).toBeVisible({ timeout: 10_000 });
       await menuRow(page, "Archive workspace").click();

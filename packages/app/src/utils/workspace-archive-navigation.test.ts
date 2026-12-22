@@ -106,20 +106,39 @@ describe("buildWorkspaceArchiveRedirectRoute", () => {
   });
 });
 
-function createFakeRouter(workspaces: WorkspaceDescriptor[]): {
+function createFakeRouter(
+  workspaces: WorkspaceDescriptor[],
+  sidebarIds: string[] = [],
+): {
   deps: RedirectIfArchivingActiveWorkspaceDeps;
-  routes: Href[];
+  routes: string[];
 } {
-  const routes: Href[] = [];
+  const routes: string[] = [];
   return {
     routes,
     deps: {
-      navigateToRoute: (route) => {
-        routes.push(route);
+      navigateToRoute: (route: Href) => {
+        routes.push(String(route));
+      },
+      navigateToWorkspace: (target) => {
+        routes.push(`workspace:${target.workspaceId}`);
       },
       readWorkspaces: () => workspaces,
+      readSidebarTargets: () =>
+        sidebarIds.map((workspaceId) => ({ serverId: "server-1", workspaceId })),
     },
   };
+}
+
+function archiveActive(workspaceId: string, deps: RedirectIfArchivingActiveWorkspaceDeps) {
+  return redirectIfArchivingActiveWorkspace(
+    {
+      serverId: "server-1",
+      workspaceId,
+      activeWorkspaceSelection: { serverId: "server-1", workspaceId },
+    },
+    deps,
+  );
 }
 
 describe("redirectIfArchivingActiveWorkspace", () => {
@@ -160,6 +179,57 @@ describe("redirectIfArchivingActiveWorkspace", () => {
       ),
     ).toBe(true);
 
+    expect(routes).toEqual(["/new?serverId=server-1&dir=%2Frepo&name=Project&projectId=project-1"]);
+  });
+
+  it("opens the sidebar row below the archived workspace", () => {
+    const { deps, routes } = createFakeRouter(
+      [workspace({ id: "a" }), workspace({ id: "b" }), workspace({ id: "c" })],
+      ["a", "b", "c"],
+    );
+
+    expect(archiveActive("b", deps)).toBe(true);
+    expect(routes).toEqual(["workspace:c"]);
+  });
+
+  it("opens the row above when the archived workspace is last", () => {
+    const { deps, routes } = createFakeRouter(
+      [workspace({ id: "a" }), workspace({ id: "b" })],
+      ["a", "b"],
+    );
+
+    archiveActive("b", deps);
+    expect(routes).toEqual(["workspace:a"]);
+  });
+
+  it("skips rows that are archiving too", () => {
+    const { deps, routes } = createFakeRouter(
+      [
+        workspace({ id: "a" }),
+        workspace({ id: "b" }),
+        workspace({ id: "c", archivingAt: "2026-12-22T00:00:00Z" }),
+        workspace({ id: "d" }),
+        workspace({ id: "e" }),
+      ],
+      ["a", "b", "c", "d", "e"],
+    );
+
+    redirectIfArchivingActiveWorkspace(
+      {
+        serverId: "server-1",
+        workspaceId: "b",
+        activeWorkspaceSelection: { serverId: "server-1", workspaceId: "b" },
+        alsoArchiving: [{ serverId: "server-1", workspaceId: "d" }],
+      },
+      deps,
+    );
+    expect(routes).toEqual(["workspace:e"]);
+  });
+
+  it("falls back to the new workspace screen when no other row is left", () => {
+    const { deps, routes } = createFakeRouter([workspace({ id: "feature" })], ["feature"]);
+
+    archiveActive("feature", deps);
     expect(routes).toEqual(["/new?serverId=server-1&dir=%2Frepo&name=Project&projectId=project-1"]);
   });
 });
