@@ -274,14 +274,14 @@ describe("composer track bar", () => {
     expect(hitTest(emptyX, pillRect.top + pillRect.height / 2)).toBe(transcript);
   });
 
-  it("fades the transcript from above the pills down to the composer", async () => {
+  it("fades the transcript from the top of the pills down to the composer", async () => {
     mountTrackBar({ host: WIDE_HOST, pills: 1 });
 
     await vi.waitFor(() => byTestID("composer-track-fade"));
     const fade = byTestID("composer-track-fade").getBoundingClientRect();
     const pillRect = byTestID("bar-pill-0").getBoundingClientRect();
     const transcript = byTestID("transcript");
-    expect(fade.top).toBeLessThan(pillRect.top);
+    expect(fade.top).toBe(pillRect.top);
     expect(fade.bottom).toBe(transcript.getBoundingClientRect().bottom);
     expect(hitTest(fade.right - 40, fade.bottom - 4)).toBe(transcript);
   });
