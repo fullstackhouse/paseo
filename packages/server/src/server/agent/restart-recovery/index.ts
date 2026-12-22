@@ -28,18 +28,26 @@ function union(a: readonly string[], b: readonly string[]): string[] {
   return labels.filter((label) => !labels.some((other) => other.startsWith(`${label}\n`)));
 }
 
-/** FSH fork: tells a resumed agent which background work the restart stopped. */
-export function describeInterruptedWork(prompt: string, work: readonly string[]): string {
-  if (work.length === 0) return prompt;
+/**
+ * FSH fork: tells a resumed agent that the restart may have stopped its background work, and lists
+ * what was known to be running. The agent decides what still needs restarting. Restart recovery
+ * says it on every resume (`always`); limit resume only when it has killed work to list.
+ */
+export function describeInterruptedWork(
+  prompt: string,
+  work: readonly string[],
+  options: { always?: boolean } = {},
+): string {
+  if (work.length === 0 && !options.always) return prompt;
   return [
     prompt,
     "",
-    "The Paseo daemon restarted and stopped this background work before it finished:",
-    ...work.map((label) => `- ${label}`),
-    "Start each one again now, the way you started it before: a background shell or monitor with " +
-      "the same tool and command, a subagent with the same prompt as your earlier call. Skip one only if what it left " +
-      "behind shows it finished, or if running it again would repeat a side effect such as a push, " +
-      "a merge or a sent message; check its result instead.",
+    "The Paseo daemon restarted, which stops anything you were running in the background " +
+      "(shells, monitors, subagents).",
+    ...(work.length > 0
+      ? ["These were running when it stopped:", ...work.map((label) => `- ${label}`)]
+      : []),
+    "Check what you still need and restart it.",
   ].join("\n");
 }
 export function createRestartRecovery(deps: Dependencies) {
@@ -119,7 +127,9 @@ export function createRestartRecovery(deps: Dependencies) {
     try {
       await deps.dispatch(
         agentId,
-        describeInterruptedWork(deps.settings().prompt, record.interruptedWork ?? []),
+        describeInterruptedWork(deps.settings().prompt, record.interruptedWork ?? [], {
+          always: true,
+        }),
       );
     } catch (error) {
       await markInterrupted(agentId);

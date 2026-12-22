@@ -76,7 +76,13 @@ test("recovery saves intent before normalization, clears before dispatch, and re
     await recovery.waitForResume("broken", running);
     await recovery.waitForResume("working", running);
     await recovery.waitForResume("idle", running);
-    expect(dispatched).toEqual(["workingContinue verbatim.\n"]);
+    // The configured prompt comes first, unchanged; the restart note follows even with no work listed.
+    expect(dispatched).toEqual([
+      "workingContinue verbatim.\n\n\n" +
+        "The Paseo daemon restarted, which stops anything you were running in the background " +
+        "(shells, monitors, subagents).\n" +
+        "Check what you still need and restart it.",
+    ]);
     const stopped = new AbortController();
     stopped.abort();
     await expect(recovery.waitForResume("stuck", stopped.signal)).rejects.toBeDefined();
@@ -801,13 +807,12 @@ test("resumes idle agents whose background work a stop killed, listing that work
       [
         "Resume working.",
         "",
-        "The Paseo daemon restarted and stopped this background work before it finished:",
+        "The Paseo daemon restarted, which stops anything you were running in the background " +
+          "(shells, monitors, subagents).",
+        "These were running when it stopped:",
         "- Subagent: Build detector phase 1",
         "- Background shell: Run the validation gate",
-        "Start each one again now, the way you started it before: a background shell or monitor with " +
-          "the same tool and command, a subagent with the same prompt as your earlier call. Skip one only if what it left " +
-          "behind shows it finished, or if running it again would repeat a side effect such as a push, " +
-          "a merge or a sent message; check its result instead.",
+        "Check what you still need and restart it.",
       ].join("\n"),
     );
     expect((await storage.get("waiting"))?.interruptedWork).toBeUndefined();

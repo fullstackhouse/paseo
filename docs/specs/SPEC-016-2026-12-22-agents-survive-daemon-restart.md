@@ -90,10 +90,11 @@ What C changed:
 
 - Each background shell and monitor in `liveWork` / `interruptedWork` carries its command (from
   the Bash or Monitor call; cut at 2,000 characters, the agent's own earlier call has the rest).
-- The resume prompt (restart and limit resume) tells the agent to start each item again the way it
-  did before: the same command in the background, or the subagent with the same prompt. It skips
-  an item only when what it left behind shows it finished, or when running it again would repeat
-  a side effect (a push, a merge, a sent message); for those it checks the result.
+- Every restart resume adds a note after the configured prompt: the restart stops anything running
+  in the background (shells, monitors, subagents), here is what was running, check what you still
+  need and restart it. The owner asked (A2) not to prescribe how or what to re-run: some work will
+  have finished, and only the agent knows what it still needs. Limit resume adds the same note only
+  when it has killed work to list.
 - Subagents are not given their prompt: it is in the resumed agent's own conversation, and copying
   long prompts into every agent record isn't worth it.
 
