@@ -3165,6 +3165,9 @@ export const es: TranslationResources = {
     displayRemaining: "Restante",
     showInSidebar: "Resumen en la barra lateral",
     showInSidebarHint: "Los períodos fijados aparecen al pie de la barra lateral",
+    alwaysInSidebar: "Mostrar siempre el uso",
+    alwaysInSidebarHint:
+      "Muestra todos los límites fijados. Si está desactivado, un límite solo aparece cuando va a agotarse antes de restablecerse",
     runToRefresh: "Ejecuta {{command}} para actualizar.",
     signInAgain: "Vuelve a iniciar sesión.",
     loginRejected: "Inicio de sesión rechazado (HTTP {{status}}). {{remedy}}",

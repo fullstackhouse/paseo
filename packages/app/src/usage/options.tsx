@@ -25,7 +25,7 @@ import { useHosts } from "@/runtime/host-runtime";
 import { settingsStyles } from "@/styles/settings";
 import { useUsageSetting } from "./setting";
 import { useUsageDisplay, type UsageDisplay } from "./display";
-import { useUsageInSidebar } from "./in-sidebar";
+import { useUsageAlwaysInSidebar, useUsageInSidebar } from "./in-sidebar";
 import { hasHostChoice, type UsageHostSelection } from "./hosts";
 import type { UsageDisplayAs } from "./preferences";
 import { UsageSourceIcon } from "./source-icon";
@@ -71,6 +71,7 @@ export function UsageOptions({
   const fallbackDisplay = useUsageDisplay(providedDisplay ? [] : reports).display;
   const display = providedDisplay ?? fallbackDisplay;
   const { inSidebar, setInSidebar } = useUsageInSidebar();
+  const { alwaysInSidebar, setAlwaysInSidebar } = useUsageAlwaysInSidebar();
   const hostChoice = hasHostChoice(hostSelection) ? hostSelection : null;
   const arrangedReports = useMemo(() => display.arrange(reports), [display, reports]);
   const hasSources = arrangedReports.length > 0;
@@ -159,6 +160,17 @@ export function UsageOptions({
                 testID="usage-show-in-sidebar"
               />
             </View>
+            {inSidebar ? (
+              <View style={settingsStyles.rowBorder}>
+                <SettingsSwitch
+                  label={t("providerUsage.alwaysInSidebar")}
+                  hint={t("providerUsage.alwaysInSidebarHint")}
+                  value={alwaysInSidebar}
+                  onValueChange={setAlwaysInSidebar}
+                  testID="usage-always-in-sidebar"
+                />
+              </View>
+            ) : null}
             <View style={settingsStyles.rowBorder}>
               <SettingsRow label={t("providerUsage.displayAs")}>
                 <SegmentedControl

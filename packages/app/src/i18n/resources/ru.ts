@@ -3176,6 +3176,9 @@ export const ru: TranslationResources = {
     displayRemaining: "Осталось",
     showInSidebar: "Сводка на боковой панели",
     showInSidebarHint: "Закреплённые периоды отображаются внизу боковой панели",
+    alwaysInSidebar: "Всегда показывать использование",
+    alwaysInSidebarHint:
+      "Показывать все закреплённые лимиты. Если выключено, лимит появляется, только когда он закончится раньше сброса",
     runToRefresh: "Выполните {{command}} для обновления.",
     signInAgain: "Войдите снова.",
     loginRejected: "Вход отклонён (HTTP {{status}}). {{remedy}}",

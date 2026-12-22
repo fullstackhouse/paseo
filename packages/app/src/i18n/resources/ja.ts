@@ -3135,6 +3135,9 @@ export const ja: TranslationResources = {
     displayRemaining: "残り",
     showInSidebar: "サイドバーに概要を表示",
     showInSidebarHint: "ピン留めした期間をサイドバーの下部に表示します",
+    alwaysInSidebar: "使用状況を常に表示",
+    alwaysInSidebarHint:
+      "ピン留めした上限をすべて表示します。オフの場合、リセット前に使い切る見込みの上限だけを表示します",
     runToRefresh: "{{command}} を実行して更新してください。",
     signInAgain: "再度サインインしてください。",
     loginRejected: "ログインが拒否されました (HTTP {{status}})。{{remedy}}",

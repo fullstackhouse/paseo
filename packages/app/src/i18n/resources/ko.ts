@@ -3128,6 +3128,9 @@ export const ko: TranslationResources = {
     displayRemaining: "남음",
     showInSidebar: "사이드바에 요약 표시",
     showInSidebarHint: "고정된 기간이 사이드바 하단에 표시됩니다",
+    alwaysInSidebar: "사용량 항상 표시",
+    alwaysInSidebarHint:
+      "고정된 한도를 모두 표시합니다. 끄면 초기화 전에 소진될 것으로 예상되는 한도만 표시합니다",
     runToRefresh: "{{command}} 명령을 실행하여 새로 고치세요.",
     signInAgain: "다시 로그인하세요.",
     loginRejected: "로그인이 거부되었습니다 (HTTP {{status}}). {{remedy}}",

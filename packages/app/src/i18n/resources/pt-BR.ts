@@ -3146,6 +3146,9 @@ export const ptBR: TranslationResources = {
     displayRemaining: "Restante",
     showInSidebar: "Resumo na barra lateral",
     showInSidebarHint: "Os períodos fixados aparecem no rodapé da barra lateral",
+    alwaysInSidebar: "Sempre mostrar o uso",
+    alwaysInSidebarHint:
+      "Mostra todos os limites fixados. Se desativado, um limite só aparece quando deve se esgotar antes de ser redefinido",
     runToRefresh: "Execute {{command}} para atualizar.",
     signInAgain: "Entre novamente.",
     loginRejected: "Login rejeitado (HTTP {{status}}). {{remedy}}",
