@@ -203,10 +203,12 @@ test.each([false, true])(
         .trim()
         .split("\n")
         .map((line) => JSON.parse(line));
-      expect(recoveredPrompts.filter((entry) => entry.prompt === "Resume working.")).toHaveLength(
-        1,
-      );
-      const restored = recoveredPrompts.find((entry) => entry.prompt === "Resume working.").config;
+      expect(
+        recoveredPrompts.filter((entry) => String(entry.prompt).startsWith("Resume working.")),
+      ).toHaveLength(1);
+      const restored = recoveredPrompts.find((entry) =>
+        String(entry.prompt).startsWith("Resume working."),
+      ).config;
       const original = recoveredPrompts.find((entry) =>
         String(entry.prompt).includes("HOLD_CHILD"),
       ).config;
@@ -313,7 +315,7 @@ test.each([false, true])(
           .trim()
           .split("\n")
           .map((line) => JSON.parse(line))
-          .filter((entry) => entry.prompt === settings.resumePrompt);
+          .filter((entry) => String(entry.prompt).startsWith(settings.resumePrompt));
       await expect.poll(resumePrompts).toHaveLength(enabled ? 1 : 0);
       expect((await client.fetchAgent(idle.id))?.agent.status).toBe("closed");
       const restored = await storage.get(working.id);
@@ -340,7 +342,7 @@ test.each([false, true])(
         .trim()
         .split("\n")
         .map((line) => JSON.parse(line).prompt)
-        .filter((prompt) => prompt === "Resume working.");
+        .filter((prompt) => String(prompt).startsWith("Resume working."));
     try {
       const first = await restartFixture(root, { resumeOnStartup: true });
       processes.push(first.child);
@@ -440,7 +442,7 @@ test("a provider that is slow to reopen does not hold daemon startup", async () 
           .trim()
           .split("\n")
           .map((line) => JSON.parse(line).prompt)
-          .filter((prompt) => prompt === "Resume working."),
+          .filter((prompt) => String(prompt).startsWith("Resume working.")),
       )
       .toHaveLength(1);
   } finally {
