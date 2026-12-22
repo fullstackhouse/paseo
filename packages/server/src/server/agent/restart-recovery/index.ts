@@ -19,8 +19,13 @@ interface Dependencies {
  */
 export const LIVE_WORK_REMOVAL_GRACE_MS = 10_000;
 
+/**
+ * FSH fork: both lists' labels, once each. A shell's label gains its command once the provider links
+ * the task to its tool call; the shorter label names the same item, so it is dropped.
+ */
 function union(a: readonly string[], b: readonly string[]): string[] {
-  return [...new Set([...a, ...b])];
+  const labels = [...new Set([...a, ...b])];
+  return labels.filter((label) => !labels.some((other) => other.startsWith(`${label}\n`)));
 }
 
 /** FSH fork: tells a resumed agent which background work the restart stopped. */
@@ -31,8 +36,8 @@ export function describeInterruptedWork(prompt: string, work: readonly string[])
     "",
     "The Paseo daemon restarted and stopped this background work before it finished:",
     ...work.map((label) => `- ${label}`),
-    "Start each one again now, the way you started it before: the same command in the background, " +
-      "or the subagent with the same prompt as your earlier call. Skip one only if what it left " +
+    "Start each one again now, the way you started it before: a background shell or monitor with " +
+      "the same tool and command, a subagent with the same prompt as your earlier call. Skip one only if what it left " +
       "behind shows it finished, or if running it again would repeat a side effect such as a push, " +
       "a merge or a sent message; check its result instead.",
   ].join("\n");
@@ -57,6 +62,8 @@ export function createRestartRecovery(deps: Dependencies) {
     const missing = new Map<string, number>();
     for (const label of saved) {
       if (work.includes(label)) continue;
+      // The same live item under its longer label (see union) is not finished work.
+      if (work.some((live) => live.startsWith(`${label}\n`))) continue;
       const since = previous?.get(label) ?? now;
       if (now - since < LIVE_WORK_REMOVAL_GRACE_MS) missing.set(label, since);
     }

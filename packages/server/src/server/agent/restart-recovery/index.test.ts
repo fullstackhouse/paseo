@@ -804,8 +804,8 @@ test("resumes idle agents whose background work a stop killed, listing that work
         "The Paseo daemon restarted and stopped this background work before it finished:",
         "- Subagent: Build detector phase 1",
         "- Background shell: Run the validation gate",
-        "Start each one again now, the way you started it before: the same command in the background, " +
-          "or the subagent with the same prompt as your earlier call. Skip one only if what it left " +
+        "Start each one again now, the way you started it before: a background shell or monitor with " +
+          "the same tool and command, a subagent with the same prompt as your earlier call. Skip one only if what it left " +
           "behind shows it finished, or if running it again would repeat a side effect such as a push, " +
           "a merge or a sent message; check its result instead.",
       ].join("\n"),
@@ -856,6 +856,21 @@ test("a shutdown right after the provider died still records its work", async ()
       resumeOnStartup: true,
       interruptedWork: ["Background shell: Run the 1M benchmark"],
     });
+  });
+});
+
+test("a shell whose label gains its command is recorded once", async () => {
+  await withLiveWorkAgent(async ({ storage, work, start }) => {
+    const recovery = start();
+    recovery.observeLiveWork("waiting");
+    await storage.flush();
+    work.current = ["Background shell: Run the 1M benchmark\n  Command: yarn bench"];
+    recovery.observeLiveWork("waiting");
+    await recovery.captureRunningAgents();
+    await storage.flush();
+    expect((await storage.get("waiting"))?.interruptedWork).toEqual([
+      "Background shell: Run the 1M benchmark\n  Command: yarn bench",
+    ]);
   });
 });
 

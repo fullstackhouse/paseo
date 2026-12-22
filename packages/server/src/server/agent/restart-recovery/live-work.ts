@@ -24,8 +24,15 @@ export const LIVE_WORK_COMMAND_LIMIT = 2_000;
 function describeCommand(command: string | undefined): string {
   const trimmed = command?.trim();
   if (!trimmed) return "";
-  if (trimmed.length <= LIVE_WORK_COMMAND_LIMIT) return `\n  Command: ${trimmed}`;
-  return `\n  Command (cut; the full one is in your earlier call): ${trimmed.slice(0, LIVE_WORK_COMMAND_LIMIT)}…`;
+  const cut = trimmed.length > LIVE_WORK_COMMAND_LIMIT;
+  // Indent every line, so a multi-line command stays inside its item in the resume prompt's list.
+  const text = (cut ? `${trimmed.slice(0, LIVE_WORK_COMMAND_LIMIT)}…` : trimmed).replaceAll(
+    "\n",
+    "\n    ",
+  );
+  return cut
+    ? `\n  Command (cut; the full one is in your earlier call): ${text}`
+    : `\n  Command: ${text}`;
 }
 
 /**
