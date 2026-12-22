@@ -140,6 +140,18 @@ const test = daemonTest.extend<{
 
       await hideDeveloperToasts(page);
 
+      // Specs were written against the project grouping (`sidebar-project-row-*`); new installs
+      // group by status. Kept apart from the host seed below, which specs with their own hosts
+      // skip. Specs about grouping store or pick their own, and a stored value is never replaced.
+      await page.addInitScript(() => {
+        if (!localStorage.getItem("sidebar-view")) {
+          localStorage.setItem(
+            "sidebar-view",
+            JSON.stringify({ state: { groupMode: "project" }, version: 8 }),
+          );
+        }
+      });
+
       const entries: string[] = [];
 
       page.on("console", (message) => {
@@ -216,14 +228,6 @@ const test = daemonTest.extend<{
             // start from the full chat unless they seed their own settings.
             if (!localStorage.getItem("@paseo:app-settings")) {
               localStorage.setItem("@paseo:app-settings", JSON.stringify({ chatDisplay: "full" }));
-            }
-            // Specs were written against the project grouping (`sidebar-project-row-*`); new
-            // installs group by status. Specs about grouping seed or pick their own.
-            if (!localStorage.getItem("sidebar-view")) {
-              localStorage.setItem(
-                "sidebar-view",
-                JSON.stringify({ state: { groupMode: "project" }, version: 8 }),
-              );
             }
             // The shared daemon often has no projects, which would open first-run setup over the app.
             if (onboardingCompleted && !localStorage.getItem("@paseo:onboarding")) {
