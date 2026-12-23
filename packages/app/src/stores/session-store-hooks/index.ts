@@ -30,6 +30,7 @@ import { useSessionStore, type WorkspaceDescriptor } from "../session-store";
 // or the sessions dict — it breaks re-render isolation.
 
 export type {
+  RecentAgentSetup,
   RecentProjectActivity,
   WorkspaceStructure,
   WorkspaceStructureProject,

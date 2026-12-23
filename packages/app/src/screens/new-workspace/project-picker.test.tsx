@@ -275,14 +275,25 @@ describe("resolveRecentProjectChoices", () => {
     projectId: "p-gamma",
     projectName: "Gamma",
   });
-  const recent = (projectId: string, lastUsedAt = 1) => ({ projectId, lastUsedAt });
+  const setup = {
+    provider: "claude",
+    modelId: "opus",
+    modeId: "auto",
+    thinkingOptionId: "high",
+    featureValues: {},
+  };
+  const recent = (projectId: string, lastUsedAt = 1, agentSetup: typeof setup | null = null) => ({
+    projectId,
+    lastUsedAt,
+    agentSetup,
+  });
 
-  it("keeps recency order, skips projects the picker doesn't offer, and caps the list", () => {
+  it("keeps recency order and each project's setup, skips projects the picker doesn't offer, and caps the list", () => {
     expect(
       resolveRecentProjectChoices({
         projects: [alpha, beta, gamma],
         recentProjects: [
-          recent("p-gamma", 3),
+          recent("p-gamma", 3, setup),
           recent("p-hidden"),
           recent("p-alpha", 2),
           recent("p-beta"),
@@ -291,8 +302,8 @@ describe("resolveRecentProjectChoices", () => {
         limit: 2,
       }),
     ).toEqual([
-      { optionId: "project:gamma", project: gamma, lastUsedAt: 3 },
-      { optionId: "project:alpha", project: alpha, lastUsedAt: 2 },
+      { optionId: "project:gamma", project: gamma, lastUsedAt: 3, agentSetup: setup },
+      { optionId: "project:alpha", project: alpha, lastUsedAt: 2, agentSetup: null },
     ]);
   });
 
@@ -306,18 +317,18 @@ describe("resolveRecentProjectChoices", () => {
     ).toEqual([]);
   });
 
-  it("lists pinned projects in pin order, in the selected category", () => {
+  it("lists pinned projects in pin order, in the selected category, with their latest setup", () => {
     expect(
       resolvePinnedProjectChoices({
         projects: [alpha, beta, gamma],
         pinnedViewKeys: ["gamma", "missing", "beta", "alpha"],
         matchesCategory: (viewKey) => viewKey !== "beta",
-        recentProjects: [recent("p-alpha", 5), recent("p-alpha", 1)],
+        recentProjects: [recent("p-alpha", 5, setup), recent("p-alpha", 1)],
         serverId: "host",
       }),
     ).toEqual([
-      { optionId: "project:gamma", project: gamma, lastUsedAt: 0 },
-      { optionId: "project:alpha", project: alpha, lastUsedAt: 5 },
+      { optionId: "project:gamma", project: gamma, lastUsedAt: 0, agentSetup: null },
+      { optionId: "project:alpha", project: alpha, lastUsedAt: 5, agentSetup: setup },
     ]);
   });
 

@@ -3433,6 +3433,13 @@ export const ja: TranslationResources = {
     general: {
       title: "一般",
       sending: "送信",
+      newWorkspace: {
+        applyLastSetup: {
+          label: "プロジェクトカードで前回の設定を復元",
+          description:
+            "最近のプロジェクトやピン留めしたプロジェクトを選ぶと、最後のエージェントが使ったモデル、モード、思考レベルも適用します",
+        },
+      },
       setup: {
         label: "セットアップ",
         description: "ようこそガイドをもう一度開く",
