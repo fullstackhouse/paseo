@@ -61,7 +61,8 @@ async function seedProjects() {
         title: repoPrefix,
         model,
         modeId: "approval-test",
-        thinkingOptionId: "high",
+        // Neither the composer's level nor the mock's default, so only the card can set it.
+        thinkingOptionId: "medium",
         initialPrompt: "Record this setup on the project",
       });
       cleanups.push(agent.cleanup);
@@ -101,19 +102,19 @@ test.describe("New workspace project cards", () => {
       await openCards(page, projects.workspaceId);
 
       const current = projectCard(page, "card-current-");
-      await expect(current).toContainText("Ten second stream · Approval test · High");
+      await expect(current).toContainText("Ten second stream · Approval test · Medium");
       await current.click();
       await expect(current).toBeChecked();
       await expectRememberedModel(page, "Ten second stream");
-      await expectComposerModeAndThinking(page, "Approval test", "High");
+      await expectComposerModeAndThinking(page, "Approval test", "Medium");
 
       // The provider no longer offers this model, so the card offers that provider's default.
       const dropped = projectCard(page, "card-dropped-");
-      await expect(dropped).toContainText("Five minute stream · Approval test · High");
+      await expect(dropped).toContainText("Five minute stream · Approval test · Medium");
       await dropped.click();
       await expect(dropped).toBeChecked();
       await expectRememberedModel(page, "Five minute stream");
-      await expectComposerModeAndThinking(page, "Approval test", "High");
+      await expectComposerModeAndThinking(page, "Approval test", "Medium");
     } finally {
       await projects.restore();
     }
