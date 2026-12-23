@@ -252,6 +252,19 @@ describe("loadAppSettingsFromStorage", () => {
     expect(result.chatOutlineEnabled).toBe(false);
   });
 
+  it.each([
+    ["is off by default", {}, false],
+    ["loads when turned on", { projectCardsApplyLastSetup: true }, true],
+  ])("project cards applying the last setup %s", async (_name, stored, expected) => {
+    const deps = makeDeps({
+      storage: createInMemoryKeyValueStorage({ [APP_SETTINGS_KEY]: JSON.stringify(stored) }),
+    });
+
+    const result = await loadAppSettingsFromStorage(deps);
+
+    expect(result.projectCardsApplyLastSetup).toBe(expected);
+  });
+
   it("uses Enter to send by default", async () => {
     const deps = makeDeps();
 

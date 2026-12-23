@@ -659,9 +659,10 @@ describe("selectRecentProjects", () => {
     const recent = selectRecentProjects(useSessionStore.getState(), SERVER_ID);
     expect(recent.map((item) => item.projectId)).toEqual(["gamma", "alpha", "beta"]);
     expect(recent[0]?.lastUsedAt).toBe(at("2026-01-06").getTime());
+    expect(recent.every((item) => item.agentSetup === null)).toBe(true);
   });
 
-  it("counts prompts to top-level agents, not subagents", () => {
+  it("carries the setup of the project's most recently prompted top-level agent", () => {
     initializeWorkspaces([
       { ...createWorkspace({ id: "ws-a", projectId: "alpha" }), createdAt: at("2026-01-01") },
     ]);
@@ -695,6 +696,13 @@ describe("selectRecentProjects", () => {
       {
         projectId: "alpha",
         lastUsedAt: at("2026-01-03").getTime(),
+        agentSetup: {
+          provider: "claude",
+          modelId: "opus",
+          modeId: "auto",
+          thinkingOptionId: "high",
+          featureValues: { fast: true },
+        },
       },
     ]);
   });
@@ -719,6 +727,56 @@ describe("selectRecentProjects", () => {
     featureValues: { fast: true },
     promptedAt: "2026-01-05T00:00:00.000Z",
   };
+
+  it("prefers the host's saved setup over an older agent that is still open", () => {
+    initializeWorkspaces([
+      { ...createWorkspace({ id: "ws-a", projectId: "alpha" }), createdAt: at("2026-01-01") },
+    ]);
+    setAgents([
+      agent({
+        id: "open-codex",
+        workspaceId: "ws-a",
+        provider: "codex",
+        model: "gpt-6-astra",
+        lastUserMessageAt: at("2026-01-02"),
+      }),
+    ]);
+    saveSetup("alpha", opusSetup);
+
+    expect(selectRecentProjects(useSessionStore.getState(), SERVER_ID)).toEqual([
+      {
+        projectId: "alpha",
+        lastUsedAt: at("2026-01-05").getTime(),
+        agentSetup: {
+          provider: "claude",
+          modelId: "opus",
+          modeId: "auto",
+          thinkingOptionId: "",
+          featureValues: { fast: true },
+        },
+      },
+    ]);
+  });
+
+  it("prefers an open agent prompted after the saved setup", () => {
+    initializeWorkspaces([
+      { ...createWorkspace({ id: "ws-a", projectId: "alpha" }), createdAt: at("2026-01-01") },
+    ]);
+    setAgents([
+      agent({
+        id: "open-codex",
+        workspaceId: "ws-a",
+        provider: "codex",
+        model: "gpt-6-astra",
+        lastUserMessageAt: at("2026-01-07"),
+      }),
+    ]);
+    saveSetup("alpha", opusSetup);
+
+    expect(
+      selectRecentProjects(useSessionStore.getState(), SERVER_ID)[0]?.agentSetup,
+    ).toMatchObject({ provider: "codex", modelId: "gpt-6-astra" });
+  });
 
   it("lists a project whose workspaces are all archived when the host saved its setup", () => {
     initializeWorkspaces([

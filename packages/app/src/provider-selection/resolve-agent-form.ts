@@ -158,7 +158,7 @@ function resolveCanonicalModelId(
  * superseded gives way to its default, so a new release takes over without re-picking it. Picking
  * an older model by hand still holds for that draft.
  */
-function resolveRememberedModelId(
+export function resolveRememberedModelId(
   availableModels: AgentModelDefinition[] | null,
   modelId: string,
 ): string {
