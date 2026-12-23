@@ -257,8 +257,8 @@ const FOOTER_GEOMETRY_TOLERANCE = 0.01;
 
 /**
  * One line of same-size icons: Add project, Usage and Hosts together on the left, Help and
- * Settings together at the end. The Usage icon is there only while the Usage item is off, since the
- * item is the way to Usage while it is on.
+ * Settings together at the end. The Usage icon is there only while the footer has no Usage row: the
+ * item is off, or has nothing to show.
  */
 export async function expectFooterIconRow(
   page: Page,

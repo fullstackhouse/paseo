@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -33,6 +34,7 @@ import { useAppVisible } from "@/hooks/use-app-visible";
 import { useAppSettings } from "@/hooks/use-settings";
 import { builtinSidebarNavIcon, builtinSidebarNavLabelKey } from "@/sidebar-nav";
 import { useUsageDisplay } from "./display";
+import { useUsageFooterRow } from "./footer-row";
 import { useSidebarUsageHost } from "./hosts";
 import { useUsageHostReports } from "./queries";
 import { UsageSourceIcon } from "./source-icon";
@@ -44,6 +46,7 @@ import {
   resolvePinnedUsage,
   pinnedUsageMeasureKey,
   resolveUsageSidebarItem,
+  usageItemNeedsRow,
   type PinnedUsageLayout,
   type PinnedUsageSource,
   type PinnedUsageValue,
@@ -86,12 +89,6 @@ function useUsageSidebarItemState(): UsageSidebarItemState {
   );
 }
 
-/**
- * The sidebar footer's Usage item, shown from the first frame while it is on: a placeholder the
- * size of one summary line until the reports load, then each pinned window's percent and
- * balance's amount under its source's icon, or a plain Usage row when none has data. Every state
- * opens the Usage modal.
- */
 function useTypographyKey(): string {
   const {
     settings: { uiBaseFontSize, uiFontFamily },
@@ -99,9 +96,31 @@ function useTypographyKey(): string {
   return `${uiBaseFontSize}:${uiFontFamily ?? ""}`;
 }
 
+/**
+ * The sidebar's Usage item, shown from the first frame while it is on: a placeholder the size of
+ * one summary line until the reports load, then each pinned window's percent and balance's amount
+ * under its source's icon, or a plain Usage row when none has data. Every state opens the Usage
+ * modal.
+ */
 export function UsageSidebarItem() {
-  const { t } = useTranslation();
+  return <UsageItemRow state={useUsageSidebarItemState()} />;
+}
+
+/**
+ * FSH: the wide footer's Usage item. It draws the row only while there is something to show, and
+ * stays mounted without it so its reports keep refreshing.
+ */
+export function UsageFooterItem() {
   const state = useUsageSidebarItemState();
+  const { settings } = useAppSettings();
+  const shown = usageItemNeedsRow(state, settings.usage.alwaysInSidebar);
+  // Before paint, so the row and the icon that stands in for it never show together.
+  useLayoutEffect(() => useUsageFooterRow.setState({ shown }), [shown]);
+  return shown ? <UsageItemRow state={state} /> : null;
+}
+
+function UsageItemRow({ state }: { state: UsageSidebarItemState }) {
+  const { t } = useTranslation();
   const openUsage = useOpenSidebarUsage();
   const typographyKey = useTypographyKey();
   return (

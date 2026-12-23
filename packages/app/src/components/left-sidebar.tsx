@@ -100,7 +100,12 @@ import { HostLoadSidebarItem, useHostLoadSidebarServerId } from "@/host-load";
 import { useActiveWorkspaceSelection } from "@/stores/navigation-active-workspace-store";
 import { useSettingsSidebarWorkspace } from "@/navigation/settings-presentation";
 import { openSettingsFromSidebar } from "@/navigation/settings-navigation";
-import { UsageSidebarItem, UsageSidebarRoot, useOpenSidebarUsage } from "@/usage";
+import {
+  UsageFooterItem,
+  UsageSidebarRoot,
+  useOpenSidebarUsage,
+  useUsageFooterRowShown,
+} from "@/usage";
 import { SidebarAgentListSkeleton } from "./sidebar-agent-list-skeleton";
 import { SidebarCalloutSlot } from "./sidebar-callout-slot";
 import { PhoneSidebarChrome, type PhoneMoreActions } from "./sidebar/phone";
@@ -824,7 +829,7 @@ export function SidebarFooter({
   const { footerInlineActions: inline, footerOverflowActions: overflow } = useLeadingRegionLayout();
   const isInline = (action: SidebarFooterAction) => inline.includes(action);
 
-  // One line of icons: Add project, Usage (unless the Usage item above opens it), Hosts,
+  // One line of icons: Add project, Usage (unless the Usage row above opens it), Hosts,
   // Schedules, Archived, then Help and Settings at the end. Actions that don't fit move behind
   // a caret before Settings.
   return (
@@ -928,14 +933,15 @@ function HostLoadFooterRow({ onOpenHostSettings }: FooterRowProps) {
 
 /** A row for each built-in item of the footer. */
 const FOOTER_BUILTIN_ROWS: Record<BuiltinSidebarItemId<"footer">, ComponentType<FooterRowProps>> = {
-  usage: UsageSidebarItem,
+  usage: UsageFooterItem,
   "host-load": HostLoadFooterRow,
 };
 
 /**
  * The footer rows in the user's `sidebarFooterItems` order: the Usage item and plugin rows. Each
  * row the user keeps on is there from the first frame, whatever its data, except FSH's Host load,
- * which waits for the host on screen to report a reading.
+ * which waits for the host on screen to report a reading, and Usage, which is an icon in the line
+ * below while it has nothing to show.
  */
 function SidebarFooterRows({
   onBeforeNavigate,
@@ -947,10 +953,13 @@ function SidebarFooterRows({
   const { arrangement } = useSidebarArrangement("wide");
   const rowsRef = useRef<View | null>(null);
   const visibleItems = shownSidebarItems(arrangement.footer);
+  const usageRowShown = useUsageFooterRowShown();
   if (visibleItems.length === 0) return null;
+  // The Usage item stays mounted without its row, so the block around it gives up its space.
+  const hasRows = usageRowShown || visibleItems.some((item) => item.key !== "usage");
   return (
     <>
-      <View ref={rowsRef} collapsable={false} style={styles.footerRows}>
+      <View ref={rowsRef} collapsable={false} style={hasRows ? styles.footerRows : null}>
         {visibleItems.map((item) => {
           if (item.kind === "plugin") {
             return (
@@ -967,7 +976,7 @@ function SidebarFooterRows({
           return <Row key={item.key} onOpenHostSettings={onOpenHostSettings} />;
         })}
       </View>
-      <View style={styles.footerRowsSpacer} />
+      {hasRows ? <View style={styles.footerRowsSpacer} /> : null}
     </>
   );
 }

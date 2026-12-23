@@ -14,7 +14,7 @@ export type SidebarFooterAction = (typeof SIDEBAR_FOOTER_ACTIONS)[number];
 const WITHOUT_USAGE = SIDEBAR_FOOTER_ACTIONS.filter((action) => action !== "usage");
 
 /**
- * The icon line's actions. While the sidebar Usage item is on it is the way to Usage, so the line
+ * The icon line's actions. While the sidebar Usage row is shown it is the way to Usage, so the line
  * leaves its own Usage icon out instead of offering a second one right below it.
  */
 export function sidebarFooterActions(input: {
