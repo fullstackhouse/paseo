@@ -241,16 +241,16 @@ describe("createReportedWorkLookup in-progress work", () => {
     expect(lookup(false)).toBe("needs_you");
   });
 
-  it("ages entries by the time it was built, and counts a running workspace as live work", () => {
+  it("ages entries by the time it was built, and counts a running or waiting workspace as live work", () => {
     const entry = { id: "A1", title: "t", updatedAt: now - 11 * 60_000 };
     const lookup = createReportedWorkLookup(
       [item({ pluginId: "paseo-asks", inProgress: [entry] })],
       now,
     );
     expect(lookup("s", "w", { status: "attention" })).toBe("needs_you");
-    expect(lookup("s", "w", { status: "running", runningFromBackgroundWork: true })).toBe(
-      "working",
-    );
+    for (const status of ["running", "waiting"] as const) {
+      expect(lookup("s", "w", { status, runningFromBackgroundWork: true })).toBe("working");
+    }
     expect(
       createReportedWorkLookup(
         [item({ pluginId: "paseo-asks", inProgress: [entry] })],
