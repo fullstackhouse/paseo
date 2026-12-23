@@ -72,6 +72,14 @@ export function resolveUsageSidebarItem(input: {
   return { kind: "entry" };
 }
 
+/**
+ * FSH: whether the wide footer gives the Usage item a row. It takes one only for values that are
+ * final, so a load never flashes a row that then goes away; "Always show usage" keeps it throughout.
+ */
+export function usageItemNeedsRow(state: UsageSidebarItemState, alwaysInSidebar: boolean): boolean {
+  return alwaysInSidebar || (state.kind === "summary" && state.complete);
+}
+
 /** Changes whenever the summary's text could take a different width. */
 export function pinnedUsageMeasureKey(sources: readonly PinnedUsageSource[]): string {
   return sources

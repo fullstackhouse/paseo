@@ -18,7 +18,7 @@ import { AddHostProvider, AddHostFlowHost } from "@/hosts/add-host";
 import { HostRefusalSheetHost } from "@/hosts/host-refusal-sheet";
 import { useActiveWorkspaceExplorerIntent } from "@/shell-layout/use-active-workspace-explorer-intent";
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
-import { useUsageInSidebar } from "@/usage";
+import { useUsageFooterRowShown } from "@/usage";
 import { ComposerEditingSessionsProvider } from "@/composer/editing-session";
 import { SheetHostScope } from "@/components/ui/isolated-bottom-sheet-modal";
 import "@/styles/unistyles";
@@ -416,7 +416,7 @@ function AppShellLayoutProvider({
   const mobilePanelTarget = usePanelStore(selectPresentedMobilePanel);
   const explorerIntent = useActiveWorkspaceExplorerIntent({ enabled: isWorkspaceRoute });
   const hasTopLeftWindowControls = useHasWindowChromeObstruction("top-left");
-  const { inSidebar: leadingUsageItemShown } = useUsageInSidebar();
+  const leadingUsageItemShown = useUsageFooterRowShown();
   const hasMountedSidebar = useLatchedBoolean(chromeEnabled);
 
   const intent = useMemo<ShellIntent>(

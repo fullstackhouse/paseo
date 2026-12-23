@@ -45,6 +45,7 @@ import {
   showUsageAs,
   refreshAllUsage,
   togglePin,
+  expectUsageCollapsed,
   expectUsageEntryRow,
   usageItem,
   usageModal,
@@ -704,7 +705,6 @@ for (const shape of ["seven-day-only", "Spark"] as const) {
     try {
       await page.setViewportSize({ width: 1440, height: 900 });
       await gotoAppShell(page);
-      await expect(usageItem(page)).toBeVisible();
       await openUsageFromItem(page);
       await qaScreenshot(page, `codex-${shape}-card-and-summary`);
       await expectCodexReportedWindows(page, shape);
@@ -869,10 +869,11 @@ for (const compact of [false, true]) {
       await expectRetainedLoginUsage(page, "Claude: Rate limited");
       await expectLoginUsageFreshness(page, "Last updated 1h ago", compact);
       // FSH: a reading kept from before a failed refresh has no forecast, so the sidebar leaves
-      // it out and the Usage item is the plain Usage row.
+      // it out: a plain Usage row on a phone, only the Usage icon in the wide footer.
       await qaScreenshot(page, `usage-error-detail-${compact ? "compact" : "desktop"}`);
       await closeUsage(page);
-      await expectUsageEntryRow(page);
+      if (compact) await expectUsageEntryRow(page);
+      else await expectUsageCollapsed(page);
       await openUsageFromItem(page);
       await expectRetainedLoginUsage(page, "Claude: Rate limited");
 
@@ -888,7 +889,7 @@ for (const compact of [false, true]) {
       await expectRetainedLoginUsage(page, "Claude: No active quota");
       await expectLoginUsageFreshness(page, "Last updated 1h ago", compact);
       // FSH: still a kept reading, so still no forecast and nothing in the sidebar summary.
-      if (!compact) await expectUsageEntryRow(page);
+      if (!compact) await expectUsageCollapsed(page);
 
       await fixture.setReport({
         status: "available",
@@ -1243,6 +1244,6 @@ test("transient rate-limit backoff stays calm until explicitly refreshed, and su
   );
   await expect(card.getByTestId("usage-notice")).toHaveCount(0);
   await closeUsage(page);
-  // FSH: a failed source has no forecast, so the Usage item is the plain Usage row.
-  await expectUsageEntryRow(page);
+  // FSH: a failed source has no forecast, so the footer has only the Usage icon.
+  await expectUsageCollapsed(page);
 });

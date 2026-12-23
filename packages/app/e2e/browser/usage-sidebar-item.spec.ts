@@ -16,6 +16,7 @@ import {
 } from "../support/helpers/settings";
 import { openPhoneMoreSheet } from "../support/helpers/phone-sidebar";
 import {
+  expectFooterIconRow,
   expectFooterItemSetting,
   expectFooterSeparator,
   leaveSettings,
@@ -35,12 +36,15 @@ import {
   expectNoUsageItem,
   expectPinnedUsage,
   expectUsageItemHeldItsPlace,
+  expectUsageCollapsed,
   expectUsageEntryRow,
   expectUsageItemLoading,
   liftPressOpensUsage,
   openUsageFromEntryRow,
   pressUsageItem,
+  readUsageItemFrames,
   recordUsageItemFramesFromLoad,
+  seedAlwaysShowUsage,
   seedUsagePins,
   expectSummaryInSidebar,
   expectUnpinnableRows,
@@ -339,7 +343,6 @@ test.describe("Usage item", () => {
         await seedSidebarFooterPreferences(page, [{ key: "usage", visible: true }]);
         await gotoAppShell(page);
         await showSidebar(page);
-        await expect(usageItem(page)).toBeInViewport();
         await openUsageFromItem(page);
         const content = usageModal(page);
         await expect(content.getByText("Window 20", { exact: true })).toHaveCount(1);
@@ -494,14 +497,14 @@ test.describe("Usage item", () => {
       await expect(screen.getByText("Claude", { exact: true })).toBeVisible({ timeout: 10_000 });
     });
 
-    await test.step("unpinning everything leaves a plain Usage row, after a reload too", async () => {
+    await test.step("unpinning everything leaves the Usage icon, after a reload too", async () => {
       await togglePin(screen, "Claude", "Session");
       await togglePin(screen, "Codex", "Weekly");
-      await expectUsageEntryRow(page);
+      await expectUsageCollapsed(page);
       await page.reload();
-      await openUsageFromEntryRow(page);
+      await openUsageFromIcon(page);
       await expect(screen.getByText("88% left")).toBeVisible({ timeout: 10_000 });
-      await expectUsageEntryRow(page);
+      await expectUsageCollapsed(page);
       await expect(pinRow(screen, "Claude", "Session")).not.toBeChecked();
       await expect(pinRow(screen, "Claude", "Weekly")).not.toBeChecked();
       await expect(pinRow(screen, "Codex", "Session")).not.toBeChecked();
@@ -545,10 +548,13 @@ function reportsInTwoParts(reports: UsageReportEntry[]) {
   };
 }
 
-test("the Usage item holds its place from the first frame while reports load", async ({ page }) => {
+test("with Always show usage the item holds its place from the first frame while reports load", async ({
+  page,
+}) => {
   const reports = heldReports(claudeAndCodexReports());
   await installUsageReportsFixture(page, { lists: [() => reports.response] });
   await seedSidebarFooterPreferences(page, [{ key: "usage", visible: true }]);
+  await seedAlwaysShowUsage(page);
   await recordUsageItemFramesFromLoad(page);
   await page.setViewportSize(WIDE);
   await gotoAppShell(page);
@@ -626,6 +632,7 @@ test("a summary that wrapped onto two lines holds both while it loads again", as
     { sourceId: "cursor", windowId: "plan_usage" },
     { sourceId: "openrouter", balanceId: "spend_daily" },
   ]);
+  await seedAlwaysShowUsage(page);
   await seedDockedSidebarWidth(page, 300);
   await page.setViewportSize(WIDE);
   await gotoAppShell(page);
@@ -655,7 +662,9 @@ test("a summary that wrapped onto two lines holds both while it loads again", as
   });
 });
 
-test("without summary data the Usage item is a Usage row that opens Usage", async ({ page }) => {
+test("with Always show usage and no summary data the Usage item is a Usage row that opens Usage", async ({
+  page,
+}) => {
   const reports = heldReports([
     {
       id: "alpha:a",
@@ -671,6 +680,7 @@ test("without summary data the Usage item is a Usage row that opens Usage", asyn
   ]);
   await installUsageReportsFixture(page, { lists: [() => reports.response] });
   await seedSidebarFooterPreferences(page, [{ key: "usage", visible: true }]);
+  await seedAlwaysShowUsage(page);
   await recordUsageItemFramesFromLoad(page);
   await page.setViewportSize(WIDE);
   await gotoAppShell(page);
@@ -697,6 +707,50 @@ function onTrackReport(entry: UsageReportEntry): UsageReportEntry {
   return { ...entry, report: { ...entry.report, windows } };
 }
 
+test("the Usage row takes space only once a limit is about to run out", async ({ page }) => {
+  const reports = heldReports(claudeAndCodexReports());
+  const responses = [() => reports.response, () => claudeAndCodexReports().map(onTrackReport)];
+  await installUsageReportsFixture(page, { lists: responses });
+  await seedSidebarFooterPreferences(page, [{ key: "usage", visible: true }]);
+  await recordUsageItemFramesFromLoad(page);
+  await page.setViewportSize(WIDE);
+  await gotoAppShell(page);
+  const footerHeight = async () => (await footerClip(page)).height;
+
+  await test.step("while reports load, the footer is its icon line alone", async () => {
+    await expectUsageCollapsed(page);
+    await expectFooterIconRow(page, { usageIcon: true });
+    await expectFooterSeparator(page, false);
+    await qaScreenshot(page, "footer-loading", { kind: "footer" });
+  });
+  const collapsedHeight = await footerHeight();
+
+  await test.step("limits at risk bring the row back, and the icon leaves", async () => {
+    reports.release();
+    await expectPinnedUsage(page, ["31% 5h", "54% wk", "7% 5h", "12% wk"]);
+    await expectFooterIconRow(page, { usageIcon: false });
+    expect(await footerHeight()).toBeGreaterThan(collapsedHeight);
+    await qaScreenshot(page, "footer-at-risk", { kind: "footer" });
+  });
+
+  await test.step("no painted frame offered Usage twice or not at all", async () => {
+    const frames = await readUsageItemFrames(page);
+    const offered = frames.map((frame) => Number(frame.itemName !== null) + Number(frame.icon));
+    // The icon line paints no buttons until the sidebar has measured.
+    const fromFirstOffer = offered.slice(offered.findIndex((count) => count > 0));
+    expect(fromFirstOffer.filter((count) => count !== 1)).toEqual([]);
+  });
+
+  await test.step("back on track, the row goes away again", async () => {
+    await page.reload();
+    await expectUsageCollapsed(page);
+    await openUsageFromIcon(page);
+    await expect(usageModal(page).getByText("31% used")).toBeVisible();
+    await expectUsageCollapsed(page);
+    expect(await footerHeight()).toBe(collapsedHeight);
+  });
+});
+
 test("Always show usage keeps windows that are on track in the sidebar", async ({ page }) => {
   await installUsageReportsFixture(page, {
     lists: [() => claudeAndCodexReports().map(onTrackReport)],
@@ -705,9 +759,10 @@ test("Always show usage keeps windows that are on track in the sidebar", async (
   await gotoAppShell(page);
   const alwaysShow = page.getByRole("switch", { name: "Always show usage", exact: true });
 
-  await test.step("off by default: windows on track leave the plain Usage row", async () => {
-    await expectUsageEntryRow(page);
-    await openUsageFromEntryRow(page);
+  await test.step("off by default: windows on track leave only the Usage icon", async () => {
+    await expectUsageCollapsed(page);
+    await qaScreenshot(page, "footer-on-track", { kind: "footer" });
+    await openUsageFromIcon(page);
     await openUsageOptions(page);
     await expect(alwaysShow).toHaveAttribute("aria-checked", "false");
     await qaScreenshot(page, "menu-off");

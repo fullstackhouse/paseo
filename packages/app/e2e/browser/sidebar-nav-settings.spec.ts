@@ -58,11 +58,11 @@ test("developer toasts leave concurrent sidebar layout checks uninterrupted", as
   await showDeveloperToast(page);
   await expect(page.locator('[data-testid="sidebar-search"]:visible')).toBeVisible();
   await expect(page.locator('[data-testid="sidebar-global-new-workspace"]:visible')).toBeVisible();
-  await expectFooterIconRow(page, { usageIcon: false });
+  await expectFooterIconRow(page, { usageIcon: true });
   await expect(page.locator("#error-toast")).toBeHidden();
 });
 
-test("Usage is offered once: as the Usage item, or while it is off as the footer icon or a More row on a phone", async ({
+test("Usage is offered once: as the Usage item, or as the footer icon while it is off or a More row on a phone", async ({
   page,
 }) => {
   test.setTimeout(120_000);
