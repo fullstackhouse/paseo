@@ -207,9 +207,9 @@ describe("sortUngroupedWorkspaces", () => {
       "srv:needs-input",
       "srv:failed",
       "srv:attention",
+      "srv:waiting",
       "srv:running-newer",
       "srv:running-older",
-      "srv:waiting",
       "srv:done-newest",
       "srv:done-null",
     ]);
