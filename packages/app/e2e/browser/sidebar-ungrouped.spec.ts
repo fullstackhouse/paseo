@@ -237,12 +237,13 @@ test.describe("Sidebar group: none", () => {
 
     await expect(page.locator('[data-testid^="sidebar-status-group-attention"]')).toHaveCount(0);
     await expect(page.locator('[data-testid^="sidebar-project-row-"]')).toHaveCount(0);
+    // Waiting ranks with Working, and it changed status last.
     await expectFlatListOrder(page, [
       needsInput,
       failed,
       attention,
-      running,
       waiting,
+      running,
       doneNewer,
       doneOlder,
     ]);
@@ -253,8 +254,8 @@ test.describe("Sidebar group: none", () => {
     await expectFlatListOrder(page, [
       needsInput,
       failed,
-      running,
       waiting,
+      running,
       attention,
       doneNewer,
       doneOlder,
@@ -266,8 +267,8 @@ test.describe("Sidebar group: none", () => {
       doneOlder,
       needsInput,
       failed,
-      running,
       waiting,
+      running,
       attention,
       doneNewer,
     ]);
@@ -279,8 +280,8 @@ test.describe("Sidebar group: none", () => {
       doneOlder,
       needsInput,
       failed,
-      running,
       waiting,
+      running,
       attention,
       doneNewer,
     ]);
