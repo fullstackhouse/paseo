@@ -3590,6 +3590,13 @@ export const en = {
     general: {
       title: "General",
       sending: "Sending",
+      newWorkspace: {
+        applyLastSetup: {
+          label: "Project cards restore the last setup",
+          description:
+            "Picking a recent or pinned project also applies the model, mode and thinking its last agent used",
+        },
+      },
       setup: {
         label: "Setup",
         description: "Run the welcome guide again",

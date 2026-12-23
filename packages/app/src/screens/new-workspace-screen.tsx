@@ -71,6 +71,7 @@ import {
 } from "@/stores/workspace-draft-submission-store";
 import { useActionHandler, useActionScope } from "@/actions";
 import { useFormPreferences } from "@/hooks/use-form-preferences";
+import { useAppSettings } from "@/hooks/use-settings";
 import type { CreateAgentInitialValues } from "@/hooks/use-agent-form-state";
 import { toErrorMessage } from "@/utils/error-messages";
 import {
@@ -1842,15 +1843,33 @@ export function NewWorkspaceScreen({
     },
   });
 
-  // A card picks only its project; the composer keeps its model, mode and thinking.
+  const chatComposerState = chatDraft.composerState;
+  // A card picks its project. With the setting on, it also applies the setup the project's last
+  // agent ran with, which the card then shows; otherwise the composer keeps its own.
+  const { projectCardsApplyLastSetup } = useAppSettings().settings;
   const handleSelectRecentProject = useCallback(
-    (recent: RecentProjectChoice) => handleSelectProjectOption(recent.optionId),
-    [handleSelectProjectOption],
+    (recent: RecentProjectChoice) => {
+      handleSelectProjectOption(recent.optionId);
+      const agentSetup = projectCardsApplyLastSetup ? recent.agentSetup : null;
+      if (agentSetup) {
+        chatComposerState?.applyAgentSetup({
+          provider: agentSetup.provider,
+          modelId: agentSetup.modelId,
+          modeId: agentSetup.modeId,
+          thinkingOptionId: agentSetup.thinkingOptionId,
+          options: agentSetup.featureValues,
+          systemPrompt: "",
+        });
+      }
+    },
+    [chatComposerState, handleSelectProjectOption, projectCardsApplyLastSetup],
   );
   const recentProjects = useMemo(
     () => (
       <RecentProjectCards
         layout={isCompact ? "scroll" : "grid"}
+        serverId={selectedServerId}
+        showSetup={projectCardsApplyLastSetup}
         choices={recentProjectChoices}
         iconDataByProjectViewKey={projectIconDataByProjectViewKey}
         selectedOptionId={selectedProjectOptionId}
@@ -1863,9 +1882,11 @@ export function NewWorkspaceScreen({
       handleSelectRecentProject,
       isCompact,
       isPending,
+      projectCardsApplyLastSetup,
       projectIconDataByProjectViewKey,
       recentProjectChoices,
       selectedProjectOptionId,
+      selectedServerId,
     ],
   );
   const pinnedProjects = useMemo(
@@ -1873,6 +1894,8 @@ export function NewWorkspaceScreen({
       <RecentProjectCards
         kind="pinned"
         layout={isCompact ? "scroll" : "grid"}
+        serverId={selectedServerId}
+        showSetup={projectCardsApplyLastSetup}
         choices={pinnedProjectChoices}
         iconDataByProjectViewKey={projectIconDataByProjectViewKey}
         selectedOptionId={selectedProjectOptionId}
@@ -1886,8 +1909,10 @@ export function NewWorkspaceScreen({
       isCompact,
       isPending,
       pinnedProjectChoices,
+      projectCardsApplyLastSetup,
       projectIconDataByProjectViewKey,
       selectedProjectOptionId,
+      selectedServerId,
     ],
   );
 

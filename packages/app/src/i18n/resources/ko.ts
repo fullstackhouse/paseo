@@ -3487,6 +3487,13 @@ export const ko: TranslationResources = {
     general: {
       title: "일반",
       sending: "전송",
+      newWorkspace: {
+        applyLastSetup: {
+          label: "프로젝트 카드로 마지막 설정 복원",
+          description:
+            "최근 또는 고정된 프로젝트를 선택하면 마지막 에이전트가 사용한 모델, 모드, 사고 수준도 적용합니다",
+        },
+      },
       setup: {
         label: "설정",
         description: "시작 가이드를 다시 엽니다",

@@ -3357,6 +3357,13 @@ export const zhCN: TranslationResources = {
     general: {
       title: "通用",
       sending: "发送",
+      newWorkspace: {
+        applyLastSetup: {
+          label: "项目卡片恢复上次的设置",
+          description:
+            "选择最近或已固定的项目时，同时应用其上一个 Agent 使用的模型、模式和思考强度",
+        },
+      },
       setup: {
         label: "设置",
         description: "重新打开欢迎指南",

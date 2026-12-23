@@ -3538,6 +3538,13 @@ export const fr: TranslationResources = {
     general: {
       title: "Général",
       sending: "Envoi",
+      newWorkspace: {
+        applyLastSetup: {
+          label: "Les cartes de projet restaurent la dernière configuration",
+          description:
+            "Choisir un projet récent ou épinglé applique aussi le modèle, le mode et la réflexion utilisés par son dernier agent",
+        },
+      },
       setup: {
         label: "Configuration",
         description: "Rouvrir le guide de bienvenue",
