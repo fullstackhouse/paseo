@@ -4223,6 +4223,14 @@ export class AgentManager {
     return this.awaitedAgents?.beginAgentArchive?.(agentId) ?? (() => undefined);
   }
 
+  /**
+   * Whether the agent has a turn, or something that can start another one: background work, agents
+   * it awaits, a pending wake-up, a queued message or an open prompt.
+   */
+  hasActiveWork(agentId: string): boolean {
+    return this.capturePreClosureActiveState(agentId).wasActive;
+  }
+
   /** Captures whether an agent currently has active work before archive/delete tears it down. */
   capturePreClosureActiveState(agentId: string): {
     wasActive: boolean;

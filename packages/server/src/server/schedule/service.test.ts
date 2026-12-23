@@ -424,6 +424,15 @@ class PromptingScheduleSession implements AgentSession {
     this.emit({ type: "turn_completed", provider: this.provider, turnId });
   }
 
+  /** Replaces the background work the session reports running. */
+  setBackgroundWork(...ids: string[]): void {
+    this.emit({
+      type: "background_work",
+      provider: this.provider,
+      items: ids.map((id) => ({ id, kind: "other", description: id })),
+    });
+  }
+
   async respondToPermission(requestId: string, response: AgentPermissionResponse): Promise<void> {
     this.pending.delete(requestId);
     this.emit({
@@ -2227,6 +2236,156 @@ describe("ScheduleService", () => {
       expect((await restarted.inspect(t.id)).runs).toMatchObject([interrupted, interrupted]);
       expect(archived).toEqual([]);
     });
+  });
+
+  describe("a run whose agent waits on work it started", () => {
+    /** A run whose first turn ended with a subagent still working. */
+    async function startWaitingRun(
+      options: { resolveRunAttention?: ScheduleServiceOptions["resolveRunAttention"] } = {},
+    ) {
+      const client = new PromptingScheduleClient();
+      const manager = new AgentManager({
+        logger: createTestLogger(),
+        clients: { claude: client },
+        registry: agentStorage,
+      });
+      const archived: string[] = [];
+      const revealed: string[] = [];
+      const resumed = new Set<string>();
+      const service = createScheduleService({
+        paseoHome: tempDir,
+        logger: createTestLogger(),
+        agentManager: manager,
+        agentStorage,
+        providerSnapshotManager: NO_UNATTENDED_SCHEDULE_POLICY,
+        resolveRunAttention: options.resolveRunAttention,
+        archiveWorkspace: async (workspaceId) => {
+          archived.push(workspaceId);
+        },
+        revealWorkspace: async (workspaceId) => {
+          revealed.push(workspaceId);
+        },
+        willResume: (agentId) => resumed.has(agentId),
+        workEndGraceMs: 50,
+        now: () => now,
+      });
+      const { id } = await service.create({
+        prompt: "triage",
+        cadence: { type: "every", everyMs: 60_000 },
+        target: {
+          type: "new-agent",
+          config: { provider: "claude", model: "test-model", cwd: tempDir },
+        },
+      });
+      const ticked = service.tick();
+      const session = await client.turn(0);
+      session.setBackgroundWork("subagent");
+      session.complete("waiting for the subagent");
+      // The tick lets go of a run that waits, so other schedules go on.
+      await ticked;
+      const runs = async () => (await service.inspect(id)).runs;
+      const run = (await runs())[0]!;
+      const wake = async () => {
+        await startAgentRun(manager, run.agentId!, "Subagent finished.", createTestLogger(), {
+          runOptions: { origin: { kind: "system" } },
+        });
+        await client.turn(1);
+      };
+      const waitForRun = (expected: object) =>
+        vi.waitFor(async () => expect((await runs())[0]).toMatchObject(expected), {
+          timeout: RUN_START_TIMEOUT_MS,
+        });
+      return {
+        client,
+        manager,
+        service,
+        session,
+        runs,
+        run,
+        wake,
+        waitForRun,
+        archived,
+        revealed,
+        resumed,
+      };
+    }
+
+    test("stays running and hidden until the turn that work starts ends", async () => {
+      const t = await startWaitingRun();
+      expect(t.run).toMatchObject({ status: "running", endedAt: null });
+      expect(t.archived).toEqual([]);
+
+      await t.wake();
+      t.session.setBackgroundWork();
+      t.session.complete("report");
+
+      await t.waitForRun({ status: "succeeded", output: "report", attention: null });
+      expect(t.archived).toEqual([t.run.workspaceId]);
+      expect(t.revealed).toEqual([]);
+    });
+
+    test("survives the gap between work ending and the turn it starts", async () => {
+      const t = await startWaitingRun();
+      t.session.setBackgroundWork();
+      await t.wake();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect((await t.runs())[0]).toMatchObject({ status: "running" });
+      expect(t.archived).toEqual([]);
+
+      t.session.complete("report");
+      await t.waitForRun({ status: "succeeded", output: "report" });
+    });
+
+    test("ends when the work ends without starting a turn", async () => {
+      const t = await startWaitingRun();
+      t.session.setBackgroundWork();
+      await t.waitForRun({ status: "succeeded", output: "waiting for the subagent" });
+      expect(t.archived).toEqual([t.run.workspaceId]);
+    });
+
+    test("shows up at once when a plugin flags it, and keeps its workspace", async () => {
+      const t = await startWaitingRun({
+        resolveRunAttention: async () => ({ reason: "plugin", message: "1 open ask" }),
+      });
+      await t.waitForRun({ status: "succeeded", attention: { reason: "plugin" } });
+      expect(t.revealed).toEqual([t.run.workspaceId]);
+      expect(t.archived).toEqual([]);
+    });
+
+    test("doesn't block the next run while it waits", async () => {
+      const t = await startWaitingRun();
+      now = new Date("2026-01-01T00:01:00.000Z");
+      const ticked = t.service.tick();
+      (await t.client.turn(1)).complete("second");
+      await ticked;
+      expect(await t.runs()).toMatchObject([{ status: "running" }, { status: "succeeded" }]);
+    });
+
+    test("fails and keeps its workspace when you stop a later turn", async () => {
+      const t = await startWaitingRun();
+      await t.wake();
+      await t.manager.cancelAgentRun(t.run.agentId!);
+      await t.waitForRun({ status: "failed" });
+      expect(t.archived).toEqual([]);
+      expect(t.revealed).toEqual([t.run.workspaceId]);
+    });
+
+    test.each([
+      { resume: true, status: "running", revealed: false },
+      { resume: false, status: "failed", revealed: true },
+    ])(
+      "keeps its workspace through a shutdown (resume: $resume)",
+      async ({ resume, status, revealed }) => {
+        const t = await startWaitingRun();
+        if (resume) t.resumed.add(t.run.agentId!);
+        t.service.prepareForShutdown();
+        await t.manager.closeAgent(t.run.agentId!);
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        await t.waitForRun({ status });
+        expect(t.archived).toEqual([]);
+        expect(t.revealed).toEqual(revealed ? [t.run.workspaceId] : []);
+      },
+    );
   });
 
   describe("a run a daemon restart cut off", () => {
