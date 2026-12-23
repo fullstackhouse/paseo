@@ -77,10 +77,18 @@ const MANUAL_GROUP_STATUS = {
   blocked: "blocked",
 } as const satisfies Record<WorkspaceManualGroup["group"], SidebarStateBucket>;
 
+/**
+ * Whether anything runs in the workspace: a turn ("running"), or background work an idle agent waits
+ * on ("waiting"; hosts before v0.22.1 send "running" for that too).
+ */
+export function hasLiveWork(status: SidebarStateBucket): boolean {
+  return status === "running" || status === "waiting";
+}
+
 /** Whether the workspace is idle enough for a report or a move by hand to decide its group. */
 export function isOpenToRegrouping(turn: TurnStatus): boolean {
   // An old host sends "running" where a new one sends "waiting" for background work.
-  if (turn.status === "running" || turn.status === "waiting") {
+  if (hasLiveWork(turn.status)) {
     return turn.runningFromBackgroundWork === true;
   }
   return turn.status === "attention" || turn.status === "done";
@@ -106,10 +114,14 @@ export function applyManualGroup(
 /**
  * The movement context the sidebar can see for a workspace. Every source that makes Overview call an
  * entry moving (its agent's turn, a background shell, a monitor) also holds the workspace's status
- * at running, so an idle workspace has none and a running one counts as live work throughout.
+ * at running or waiting, so an idle workspace has none and one of those counts as live throughout.
  */
 function sidebarMovement(turn: TurnStatus | undefined, now: number): TurnMovement {
-  return { runningAgentIds: NO_AGENTS, liveWork: turn?.status === "running", now };
+  return {
+    runningAgentIds: NO_AGENTS,
+    liveWork: turn !== undefined && hasLiveWork(turn.status),
+    now,
+  };
 }
 
 const NO_AGENTS: ReadonlySet<string> = new Set();
