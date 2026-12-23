@@ -956,7 +956,7 @@ describe("buildSidebarProjection (unified Phase 2 data model)", () => {
       ]);
     });
 
-    it("sorts status mode buckets in Needs input -> Failed -> Ready to review -> Working -> Waiting -> Done order", () => {
+    it("sorts status mode buckets in Needs input -> Failed -> Ready to review -> Working (waiting included) -> Done order", () => {
       const wDone = makeWorkspace("done", "done");
       const wWaiting = makeWorkspace("waiting", "waiting");
       const wRunning = makeWorkspace("running", "running");
@@ -983,7 +983,6 @@ describe("buildSidebarProjection (unified Phase 2 data model)", () => {
         "status:failed",
         "status:attention",
         "status:running",
-        "status:waiting",
         "status:done",
       ]);
       expect(PINNED_EXPAND_KEY).toBe("pinned");

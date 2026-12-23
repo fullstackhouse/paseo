@@ -98,7 +98,7 @@ test.describe("Collapsed sidebar containers", () => {
 
       await test.step("a folded status group keeps it, and so does Workspaces", async () => {
         await selectSidebarGrouping(page, "status");
-        await toggleStatusGroup(page, "waiting");
+        await toggleStatusGroup(page, "running");
         await expectOpenRowShownOnce(page, subject.workspaceId);
         await expectRowStillAWorkspaceRow(page, subject.workspaceId);
 
@@ -106,7 +106,7 @@ test.describe("Collapsed sidebar containers", () => {
         await expectOpenRowShownOnce(page, subject.workspaceId);
         await expect(sidebarRow(page, neighbourId)).toHaveCount(0);
         await toggleSidebarSection(page, "workspaces");
-        await toggleStatusGroup(page, "waiting");
+        await toggleStatusGroup(page, "running");
         await expect(sidebarRow(page, neighbourId)).toBeVisible();
         await expectOpenRowShownOnce(page, subject.workspaceId);
       });

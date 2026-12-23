@@ -2,7 +2,7 @@ import type { TFunction } from "i18next";
 import { STATUS_BUCKET_ORDER } from "@/utils/sidebar-agent-state";
 import type { SidebarWorkspaceEntry } from "@/hooks/sidebar-workspaces-view-model";
 
-/** A group in status grouping. A row is in the group named by its own status, and no other. */
+/** A group in status grouping: the row's own status, except that `groupBucketOf` folds waiting. */
 export type StatusBucket = SidebarWorkspaceEntry["statusBucket"];
 
 export { STATUS_BUCKET_ORDER };
@@ -30,6 +30,14 @@ export interface StatusGroup {
   rows: SidebarWorkspaceEntry[];
 }
 
+/**
+ * FSH: a waiting workspace (idle agent, live background work) is listed under Working. Either way
+ * nothing is up to you; the row's dashed ring and count tell the two apart.
+ */
+function groupBucketOf(workspace: SidebarWorkspaceEntry): StatusBucket {
+  return workspace.statusBucket === "waiting" ? "running" : workspace.statusBucket;
+}
+
 export function buildStatusGroups(
   workspaces: SidebarWorkspaceEntry[],
   projectNamesByViewKey: Map<string, string>,
@@ -38,7 +46,7 @@ export function buildStatusGroups(
   const bucketRows = new Map<StatusBucket, SidebarWorkspaceEntry[]>();
 
   for (const ws of workspaces) {
-    const bucket = ws.statusBucket;
+    const bucket = groupBucketOf(ws);
     let rows = bucketRows.get(bucket);
     if (!rows) {
       rows = [];
@@ -74,8 +82,8 @@ export function compareWorkspacesByStatus(
   projectNamesByViewKey: Map<string, string>,
 ): number {
   const rankDiff =
-    (STATUS_BUCKET_RANK.get(a.statusBucket) ?? STATUS_BUCKET_ORDER.length) -
-    (STATUS_BUCKET_RANK.get(b.statusBucket) ?? STATUS_BUCKET_ORDER.length);
+    (STATUS_BUCKET_RANK.get(groupBucketOf(a)) ?? STATUS_BUCKET_ORDER.length) -
+    (STATUS_BUCKET_RANK.get(groupBucketOf(b)) ?? STATUS_BUCKET_ORDER.length);
   if (rankDiff !== 0) return rankDiff;
   return compareStatusRows(a, b, projectNamesByViewKey);
 }
