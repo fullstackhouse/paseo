@@ -20,11 +20,15 @@ import type { Theme } from "@/styles/theme";
 import type { RecentAgentSetup } from "@/stores/session-store-hooks";
 import { formatCompactTimeAgo } from "@/utils/time";
 import { ProjectIcon } from "./form/icons";
+import { resolveProjectCardSetup } from "./project-card-setup";
 import type { RecentProjectChoice } from "./project-picker";
+
+/** `setup` is what the card shows and the composer should take on; null leaves the composer alone. */
+type SelectRecentProject = (choice: RecentProjectChoice, setup: RecentAgentSetup | null) => void;
 
 /**
  * "Recent projects": the host's latest projects as cards. Choosing one picks the project; with
- * `showSetup` each card also names the setup its last agent ran with, which the pick applies.
+ * `showSetup` each card also names the setup its last agent ran with and hands it to the pick.
  * `grid` sits under the composer on wide layouts; `scroll` is a single swipeable row above the
  * compact fields. Cards keep their order when you pick, so one never moves under the pointer.
  * Right click (long press on touch) pins or unpins the card's project, for sidebars grouped by
@@ -51,7 +55,7 @@ export function RecentProjectCards({
   iconDataByProjectViewKey: Map<string, string | null>;
   selectedOptionId: string;
   disabled: boolean;
-  onSelect: (choice: RecentProjectChoice) => void;
+  onSelect: SelectRecentProject;
   style?: StyleProp<ViewStyle>;
 }): ReactElement | null {
   const { t } = useTranslation();
@@ -157,13 +161,17 @@ function RecentProjectCard({
   iconDataUri: string | null;
   selected: boolean;
   disabled: boolean;
-  onSelect: (choice: RecentProjectChoice) => void;
+  onSelect: SelectRecentProject;
   testID: string;
 }): ReactElement {
   const { project, agentSetup, lastUsedAt } = choice;
-  const summary = showSetup && agentSetup ? summarizeAgentSetup(agentSetup, entries) : "";
+  const setup = useMemo(
+    () => (showSetup && agentSetup ? resolveProjectCardSetup(agentSetup, entries) : null),
+    [agentSetup, entries, showSetup],
+  );
+  const summary = setup ? summarizeAgentSetup(setup, entries) : "";
   const timeAgo = lastUsedAt > 0 ? formatCompactTimeAgo(new Date(lastUsedAt)) : "";
-  const handlePress = useCallback(() => onSelect(choice), [choice, onSelect]);
+  const handlePress = useCallback(() => onSelect(choice, setup), [choice, onSelect, setup]);
   const cardStyle = useCallback(
     ({ pressed, hovered, open }: MenuTriggerState) => [
       styles.card,

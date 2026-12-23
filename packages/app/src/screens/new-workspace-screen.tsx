@@ -57,7 +57,7 @@ import {
   useSessionStore,
   type WorkspaceDescriptor,
 } from "@/stores/session-store";
-import { useWorkspace } from "@/stores/session-store-hooks";
+import { useWorkspace, type RecentAgentSetup } from "@/stores/session-store-hooks";
 import { buildNewWorkspaceDraftKey, generateDraftId } from "@/stores/draft-keys";
 import {
   recordNewWorkspaceDraft,
@@ -1844,13 +1844,12 @@ export function NewWorkspaceScreen({
   });
 
   const chatComposerState = chatDraft.composerState;
-  // A card picks its project. With the setting on, it also applies the setup the project's last
-  // agent ran with, which the card then shows; otherwise the composer keeps its own.
+  // A card picks its project. With the setting on, it also hands over the setup it shows; otherwise
+  // the composer keeps its own.
   const { projectCardsApplyLastSetup } = useAppSettings().settings;
   const handleSelectRecentProject = useCallback(
-    (recent: RecentProjectChoice) => {
+    (recent: RecentProjectChoice, agentSetup: RecentAgentSetup | null) => {
       handleSelectProjectOption(recent.optionId);
-      const agentSetup = projectCardsApplyLastSetup ? recent.agentSetup : null;
       if (agentSetup) {
         chatComposerState?.applyAgentSetup({
           provider: agentSetup.provider,
@@ -1862,7 +1861,7 @@ export function NewWorkspaceScreen({
         });
       }
     },
-    [chatComposerState, handleSelectProjectOption, projectCardsApplyLastSetup],
+    [chatComposerState, handleSelectProjectOption],
   );
   const recentProjects = useMemo(
     () => (
