@@ -33,6 +33,13 @@ import type {
 import type { FirstAgentContext } from "@getpaseo/protocol/messages";
 
 const SCHEDULE_TICK_INTERVAL_MS = 1000;
+/**
+ * How long an agent must have nothing left to wait on before its run ends. Finished work leaves the
+ * agent's list a moment before the message that wakes the agent is queued.
+ */
+const WORK_END_GRACE_MS = 5_000;
+/** A run stops waiting on work that started no turn for this long, such as a dev server. */
+const BACKGROUND_WORK_LIMIT_MS = 24 * 60 * 60 * 1000;
 const INTERRUPTED_RUN_MESSAGE = "Daemon restarted before the scheduled run completed";
 
 // A run failed because its target no longer exists: the agent was deleted or
@@ -319,6 +326,7 @@ type ScheduleAgentManager = Pick<
     AgentManager,
     | "createAgentFromRecord"
     | "getRegisteredProviderIds"
+    | "hasActiveWork"
     | "isWaitingForPermission"
     | "onStop"
     | "resumeAgentFromPersistence"
@@ -400,13 +408,15 @@ export interface ScheduleServiceOptions {
    */
   willResume: (agentId: string) => boolean;
   /**
-   * Lets plugins decide that a finished run needs a human (e.g. it left open asks). Runs once
-   * per run that reached its agent; returns the attention to record, or null for none.
+   * Lets plugins decide that a run needs a human (e.g. it left open asks). Runs each time the
+   * run's agent ends a turn, until one is flagged or nothing the agent started is still working;
+   * returns the attention to record, or null for none.
    */
   resolveRunAttention?: (
     input: ScheduleRunFinishInput,
   ) => Promise<ScheduleRunAttentionInput | null>;
   now?: () => Date;
+  workEndGraceMs?: number;
   runner?: (schedule: StoredSchedule, runId: string) => Promise<ScheduleExecutionResult>;
 }
 
@@ -443,7 +453,11 @@ export class ScheduleService {
     runId: string,
   ) => Promise<ScheduleExecutionResult>;
   private readonly liveRuns: LiveScheduleRuns;
-  /** Lets go of a run's caller at its first prompt; the run goes on in the background. */
+  private readonly workEndGraceMs: number;
+  /** Agents of live runs that ended a turn and wait on work they started. */
+  private readonly agentsAwaitingWork = new Set<string>();
+  private shuttingDown = false;
+  /** Lets go of a run's caller once the run waits on a prompt or on background work; the run goes on in the background. */
   private readonly releaseCallers = new Map<string, () => void>();
   private readonly heartbeatStops = new Map<string, () => Promise<void>>();
   private recovering = false;
@@ -457,9 +471,12 @@ export class ScheduleService {
   constructor(options: ScheduleServiceOptions) {
     this.logger = options.logger.child({ module: "schedule-service" });
     this.agentManager = options.agentManager;
-    this.liveRuns = new LiveScheduleRuns((agentId) =>
-      this.agentManager.isWaitingForPermission(agentId),
+    // Work that never ends, such as a dev server left running, can't stop the schedule either.
+    this.liveRuns = new LiveScheduleRuns(
+      (agentId) =>
+        this.agentManager.isWaitingForPermission(agentId) || this.agentsAwaitingWork.has(agentId),
     );
+    this.workEndGraceMs = options.workEndGraceMs ?? WORK_END_GRACE_MS;
     this.store = new ScheduleStore(
       join(options.paseoHome, "schedules"),
       this.logger,
@@ -526,6 +543,7 @@ export class ScheduleService {
    * and the next start follows it. Other runs end as before.
    */
   prepareForShutdown(): void {
+    this.shuttingDown = true;
     for (const agentId of this.liveRuns.agentIds()) {
       if (this.willResume(agentId)) this.heldAgents.add(agentId);
     }
@@ -1112,8 +1130,8 @@ export class ScheduleService {
   }
 
   /**
-   * Starts a run and returns once it ends or first waits on a permission prompt. A run that
-   * waits goes on in the background and is recorded when its turn ends.
+   * Starts a run and returns once it ends or first waits, on a permission prompt or on work its
+   * agent started. A run that waits goes on in the background and is recorded when it ends.
    */
   private async runSchedule(
     schedule: StoredSchedule,
@@ -1139,7 +1157,7 @@ export class ScheduleService {
       ended.catch((error) => {
         this.logger.error(
           { err: error, scheduleId: schedule.id, runId },
-          "Failed to record scheduled run that waited on a permission prompt",
+          "Failed to record scheduled run that went on in the background",
         );
       });
     }
@@ -1504,6 +1522,104 @@ export class ScheduleService {
     }
   }
 
+  /** Follows a run past its first turn, until it needs you or its agent has nothing left to do. */
+  private async followRunToEnd(input: {
+    schedule: StoredSchedule;
+    runId: string;
+    agentId: string;
+    workspaceId: string | null;
+    firstTurn: RunTurn;
+  }): Promise<{ turn: RunTurn; attention: ScheduleRunAttentionInput | null }> {
+    const { firstTurn, ...run } = input;
+    let turn = firstTurn;
+    while (true) {
+      if (turn.canceled) {
+        throw new Error(`Scheduled agent ${run.agentId} was canceled`);
+      }
+      const attention = await this.resolveFinishedRunAttention({
+        ...run,
+        waitResult: turn.waitResult,
+      });
+      if (attention || turn.waitResult.permission) return { turn, attention };
+      // Archiving now would kill the work the agent waits on.
+      const next = await this.waitForNextTurn(run.runId, run.agentId);
+      if (!next) return { turn, attention };
+      turn = next;
+    }
+  }
+
+  /**
+   * Follows an agent that ended its turn while work it started goes on (subagents, shells, watches)
+   * into the turn that work starts. Returns null once nothing is left that could start one.
+   */
+  private async waitForNextTurn(runId: string, agentId: string): Promise<RunTurn | null> {
+    if (!this.agentManager.hasActiveWork(agentId)) return null;
+    let canceled = false;
+    const stopWatchingStop = this.agentManager.onStop((stoppedId) => {
+      if (stoppedId === agentId) canceled = true;
+    });
+    this.agentsAwaitingWork.add(agentId);
+    this.releaseCallers.get(runId)?.();
+    try {
+      const turnStarted = await this.waitUntilTurnStartsOrWorkEnds(agentId);
+      this.agentsAwaitingWork.delete(agentId);
+      if (!turnStarted) return null;
+      const waitResult = await this.waitForTurnEnd(agentId);
+      if (waitResult.status === "closed") {
+        throw new Error(`Scheduled agent ${agentId} closed before its turn ended`);
+      }
+      return { waitResult, canceled, timelineText: "", finalText: waitResult.lastMessage ?? "" };
+    } finally {
+      this.agentsAwaitingWork.delete(agentId);
+      stopWatchingStop();
+      await this.assertRunAgentNotArchived(agentId);
+    }
+  }
+
+  /** Resolves true when the agent starts a turn or fails, false when its work ended without one. */
+  private async waitUntilTurnStartsOrWorkEnds(agentId: string): Promise<boolean> {
+    let unsubscribe = () => {};
+    let graceTimer: ReturnType<typeof setTimeout> | undefined;
+    let limitTimer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await new Promise<boolean>((resolve, reject) => {
+        const check = () => {
+          // Closing the agents ends their work without finishing it.
+          if (this.shuttingDown) {
+            reject(new Error("Daemon shut down before the scheduled run completed"));
+            return;
+          }
+          const lifecycle = this.agentManager.getAgent(agentId)?.lifecycle;
+          if (
+            this.agentManager.hasInFlightRun(agentId) ||
+            lifecycle === "running" ||
+            lifecycle === "error"
+          ) {
+            resolve(true);
+            return;
+          }
+          if (this.agentManager.hasActiveWork(agentId)) {
+            clearTimeout(graceTimer);
+            graceTimer = undefined;
+            return;
+          }
+          graceTimer ??= setTimeout(() => resolve(false), this.workEndGraceMs);
+        };
+        limitTimer = setTimeout(() => {
+          this.logger.warn({ agentId }, "Ending a scheduled run whose background work never ended");
+          resolve(false);
+        }, BACKGROUND_WORK_LIMIT_MS);
+        limitTimer.unref();
+        unsubscribe = this.agentManager.subscribe(check, { agentId, replayState: false });
+        check();
+      });
+    } finally {
+      clearTimeout(graceTimer);
+      clearTimeout(limitTimer);
+      unsubscribe();
+    }
+  }
+
   /** Waits until the agent's turn ends, however many permission prompts it waits on. */
   private async waitForTurnEnd(agentId: string): Promise<WaitForAgentResult> {
     let waitResult = await this.agentManager.waitForAgentEvent(agentId, { waitForActive: true });
@@ -1669,19 +1785,17 @@ export class ScheduleService {
       stopRevealing = this.revealRunWhenNeeded(agentId, reveal, () => {
         personJoined = true;
       });
-      const { waitResult, canceled, timelineText, finalText } = resumed
+      const firstTurn = resumed
         ? await this.waitForResumedTurn(agentId)
         : await this.runUntilTurnEnds(agentId, schedule.prompt);
-      if (canceled) {
-        throw new Error(`Scheduled agent ${agentId} was canceled`);
-      }
-      const attention = await this.resolveFinishedRunAttention({
+      const { turn, attention } = await this.followRunToEnd({
         schedule,
         runId,
         agentId,
         workspaceId: run.workspaceId,
-        waitResult,
+        firstTurn,
       });
+      const { waitResult, timelineText, finalText } = turn;
       // An agent whose turn ended with a prompt open stays, whatever plugins decide.
       keepWorkspace = attention !== null || waitResult.permission !== null || personJoined;
       return {

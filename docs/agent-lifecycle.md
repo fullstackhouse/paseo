@@ -47,6 +47,10 @@ of `willResume` once its resume settles. A run whose agent isn't
 resumed fails: at shutdown when closing its agent ends its turn, otherwise at startup as `Daemon
 restarted before the scheduled run completed`. Like any failed run with an agent, it keeps its
 workspace and moves it into the sidebar, so the agent stays reachable, from **Resume all** too.
+A run whose agent ended its turn but still has active work (`AgentManager.hasActiveWork`) hasn't
+ended: archiving its workspace would kill that work. Restart recovery resumes such an agent only for
+work the stop killed, so a run that waited on nothing but a PR watch or another agent fails at the
+restart and shows up in the sidebar.
 Startup archives only the workspace of a run that had no agent yet. Don't archive a resumed run's
 workspace at startup: recovery skips agents in archived workspaces.
 
