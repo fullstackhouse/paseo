@@ -64,7 +64,7 @@ import { requestSubagentsTrackOpen } from "@/subagents/track-open-request";
 import { normalizeWorkspaceOpaqueId } from "@/utils/workspace-identity";
 import { useWorkspaceAttention } from "@/workspace-attention/attention";
 import { hasRunningAgent } from "@/workspace-attention/model";
-import { useReportedWorkLookup } from "@/workspace-status/reported-work";
+import { hasLiveWork, useReportedWorkLookup } from "@/workspace-status/reported-work";
 import { deriveStatusCard } from "@/workspace-status/attention";
 import { showExplorerForAttention } from "@/workspace-attention/auto-show";
 import { openExplorerSidebarView } from "@/workspace-tabs/explorer-sidebar";
@@ -155,8 +155,8 @@ function selectWorkspaceFacts(workspace: WorkspaceDescriptor) {
     isGitWorkspace: workspace.workspaceKind !== "directory",
     isWorktree: workspace.workspaceKind === "worktree",
     isPaseoOwnedWorktree: workspace.gitRuntime?.isPaseoOwnedWorktree === true,
-    // Monitors and subagents hold it running without runningFromBackgroundWork; any of them is live work.
-    isRunning: workspace.status === "running",
+    // Monitors and subagents hold it live without runningFromBackgroundWork; any of them is live work.
+    isRunning: hasLiveWork(workspace.status),
     runningFromBackgroundWork: workspace.runningFromBackgroundWork === true,
     branch: workspace.gitRuntime?.currentBranch ?? null,
     ahead: workspace.gitRuntime?.aheadOfOrigin ?? null,
