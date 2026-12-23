@@ -286,15 +286,25 @@ never rotate it casually.
 
 ## Install the iOS app
 
-Our own build of the mobile app, from `fsh`: bundle ID `house.fullstack.paseo`, "Paseo FSH" in
-TestFlight, next to the store app. It ships on Jacek's individual Apple Developer team
-(`E9382PM67R`), so App Store Connect lists Jacek as the seller.
+Our own build of the mobile app, from `fsh`: bundle ID `house.fullstack.paseo`, "Paseo FSH"
+(App Store Connect app `6851215627`), next to the store app. It ships on Jacek's individual Apple
+Developer team (`E9382PM67R`), so it lists Jacek as the seller.
 
-Every push to `fsh` builds a signed IPA on GitHub's macOS runners (`fsh-ios.yml`); with the Actions
-variable `TESTFLIGHT_UPLOAD_ENABLED=true` it uploads to App Store Connect. Signing is
-cloud-managed through an App Store Connect API key (Admin role): key ID and issuer ID are the
-Actions variables `ASC_API_KEY_ID` and `ASC_API_ISSUER_ID`, the `.p8` is the secret
-`ASC_API_KEY_P8`, backed up in GCP Secret Manager as `paseo-asc-api-key-p8`.
+1. Ask Jacek to add you to the **FSH** internal TestFlight group. Internal testers must be users
+   of his App Store Connect team, so he invites you there first (Users and Access).
+2. Accept the TestFlight email on the iPhone, install **TestFlight**, then install Paseo FSH from it.
+   New builds arrive in TestFlight by themselves.
+3. Add hosts as in step 4 of the Android steps above.
+
+Push notifications don't work on iOS yet: the Expo project has no APNs key.
+
+Every push to `fsh` builds a signed IPA on GitHub's macOS runners (`fsh-ios.yml`) and uploads it to
+App Store Connect (Actions variable `TESTFLIGHT_UPLOAD_ENABLED=true`). Apple takes 5–30 minutes to
+process a build before TestFlight offers it. Signing is cloud-managed through an App Store Connect
+API key (Admin role): key ID and issuer ID are the Actions variables `ASC_API_KEY_ID` and
+`ASC_API_ISSUER_ID`, the `.p8` is the secret `ASC_API_KEY_P8`, backed up in GCP Secret Manager as
+`paseo-asc-api-key-p8`. Creating a new app on this team needs the Paid Apps agreement accepted in
+App Store Connect → Business.
 
 ## FSH plugins
 
