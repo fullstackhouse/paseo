@@ -429,11 +429,15 @@ export async function openUsageFromPhoneMore(page: Page): Promise<void> {
 }
 
 /**
- * The footer's Usage item, in whichever state it is: loading, the summary, or the Usage row. On a
- * phone the sidebar drawer has to be open.
+ * The sidebar's way to Usage, whichever it is right now: the item's row, or in the wide footer the
+ * icon that stands in while the item has nothing to show. On a phone the sidebar drawer has to be
+ * open.
  */
 export async function openUsageFromItem(page: Page): Promise<void> {
-  await usageItem(page).click({ timeout: 30_000 });
+  await page
+    .locator('[data-testid="sidebar-usage"]:visible, [data-testid="sidebar-usage-icon"]:visible')
+    .first()
+    .click({ timeout: 30_000 });
   await expect(usageModal(page)).toBeVisible();
 }
 
@@ -572,6 +576,19 @@ export async function expectCompactSidebarOpen(page: Page): Promise<void> {
   );
 }
 
+/** Starts the device with Always show usage on, so the wide footer keeps the item's row. */
+export async function seedAlwaysShowUsage(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const key = "@paseo:app-settings";
+    const settings = JSON.parse(localStorage.getItem(key) ?? "{}");
+    if (settings.usage?.alwaysInSidebar !== undefined) return;
+    localStorage.setItem(
+      key,
+      JSON.stringify({ ...settings, usage: { ...settings.usage, alwaysInSidebar: true } }),
+    );
+  });
+}
+
 type SeededUsagePin =
   | { sourceId: string; windowId: string }
   | { sourceId: string; balanceId: string };
@@ -601,6 +618,8 @@ export interface UsageItemFrame {
   /** The item's accessible name, which says whether it is loading. */
   itemName: string | null;
   busy: boolean;
+  /** Whether the icon line shows its Usage icon. */
+  icon: boolean;
 }
 
 declare global {
@@ -630,6 +649,7 @@ export async function recordUsageItemFramesFromLoad(page: Page): Promise<void> {
           itemHeight: itemRect ? Math.round(itemRect.height) : null,
           itemName: item?.getAttribute("aria-label") ?? null,
           busy: item?.getAttribute("aria-busy") === "true",
+          icon: shown("sidebar-usage-icon") !== undefined,
         });
       }
       requestAnimationFrame(tick);
@@ -685,7 +705,13 @@ export async function expectUsageItemLoading(page: Page): Promise<void> {
   await expect(item.getByTestId("sidebar-usage-skeleton")).toBeVisible();
 }
 
-/** With no pinned value to show, the Usage item is a plain Usage row. */
+/** FSH: in the wide footer, an item with nothing to show is the Usage icon and takes no row. */
+export async function expectUsageCollapsed(page: Page): Promise<void> {
+  await expect(visible(page, "sidebar-usage-icon")).toBeVisible();
+  await expect(page.locator('[data-testid="sidebar-usage"]:visible')).toHaveCount(0);
+}
+
+/** Where a row is kept, an item with no pinned value to show is a plain Usage row. */
 export async function expectUsageEntryRow(page: Page): Promise<void> {
   const item = usageItem(page);
   await expect(item).toHaveAccessibleName("Usage");

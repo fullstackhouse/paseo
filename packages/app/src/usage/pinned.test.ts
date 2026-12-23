@@ -5,6 +5,7 @@ import {
   choosePinnedUsageLayout,
   resolvePinnedUsage,
   resolveUsageSidebarItem,
+  usageItemNeedsRow,
   type PinnedUsageSource,
   type PinnedUsageValue,
 } from "./pinned";
@@ -135,6 +136,25 @@ describe("resolveUsageSidebarItem", () => {
     expect(
       resolveUsageSidebarItem({ hostPending: false, reportsSettled: true, sources: [] }),
     ).toEqual({ kind: "entry" });
+  });
+});
+
+describe("usageItemNeedsRow", () => {
+  const sources: PinnedUsageSource[] = [
+    { key: "claude:default", icon: null, hasError: false, values: [] },
+  ];
+
+  it("takes a row only for a final summary", () => {
+    expect(usageItemNeedsRow({ kind: "loading" }, false)).toBe(false);
+    expect(usageItemNeedsRow({ kind: "entry" }, false)).toBe(false);
+    expect(usageItemNeedsRow({ kind: "summary", sources, complete: false }, false)).toBe(false);
+    expect(usageItemNeedsRow({ kind: "summary", sources, complete: true }, false)).toBe(true);
+  });
+
+  it("keeps the row in every state with Always show usage", () => {
+    expect(usageItemNeedsRow({ kind: "loading" }, true)).toBe(true);
+    expect(usageItemNeedsRow({ kind: "entry" }, true)).toBe(true);
+    expect(usageItemNeedsRow({ kind: "summary", sources, complete: false }, true)).toBe(true);
   });
 });
 
