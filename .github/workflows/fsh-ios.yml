@@ -1,0 +1,172 @@
+# FSH fork: our own iOS app, distributed through TestFlight, built here instead of on Expo's
+# build service (same reasoning as fsh-android.yml).
+#
+# - Pull requests that touch the iOS build: an unsigned build, as a gate.
+# - Pushes to `fsh` and manual runs: a signed App Store build. With the Actions variable
+#   TESTFLIGHT_UPLOAD_ENABLED=true it is uploaded to App Store Connect, where TestFlight picks it
+#   up; otherwise the IPA is kept as a workflow artifact.
+#
+# Variant `fsh` (packages/app/app.config.js): bundle ID `house.fullstack.paseo`, so it installs
+# next to the store app. The build number is this workflow's run number (FSH_IOS_BUILD_NUMBER):
+# App Store Connect rejects a build number it has already seen for the same version.
+#
+# Signing is cloud-managed: xcodebuild creates and fetches the distribution certificate and
+# profile itself, authenticated with an App Store Connect API key (Admin role) on Jacek's
+# individual team. Key ID and issuer ID are Actions variables ASC_API_KEY_ID and ASC_API_ISSUER_ID;
+# the .p8 is the secret ASC_API_KEY_P8, backed up in GCP Secret Manager as paseo-asc-api-key-p8.
+name: FSH iOS build
+
+on:
+  push:
+    branches: [fsh]
+    paths-ignore: [FSH.md, README.md, "docs/fsh/**"]
+  pull_request:
+    branches: [fsh]
+    paths:
+      - packages/app/app.config.js
+      - packages/app/package.json
+      - packages/app/plugins/**
+      - packages/app/modules/**
+      - .github/workflows/fsh-ios.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fsh-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APPLE_TEAM_ID: E9382PM67R
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: package-lock.json
+
+      - name: Install JS dependencies
+        run: node scripts/npm-retry.mjs ci
+
+      - name: Build app dependencies
+        run: npm run build:app-deps
+
+      - name: Prebuild iOS
+        working-directory: packages/app
+        env:
+          APP_VARIANT: fsh
+        run: |
+          set -euo pipefail
+          export FSH_IOS_BUILD_NUMBER="$GITHUB_RUN_NUMBER"
+          echo "FSH_IOS_BUILD_NUMBER=$FSH_IOS_BUILD_NUMBER" >> "$GITHUB_ENV"
+          npx expo prebuild --platform ios
+          workspace="$(ls -d ios/*.xcworkspace | head -1)"
+          echo "IOS_WORKSPACE=$PWD/$workspace" >> "$GITHUB_ENV"
+          echo "IOS_SCHEME=$(basename "$workspace" .xcworkspace)" >> "$GITHUB_ENV"
+
+      - name: Decide signing
+        env:
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          ASC_API_KEY_ID: ${{ vars.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ vars.ASC_API_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            echo "IOS_SIGNED=false" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          if [ -z "$ASC_API_KEY_P8" ] || [ -z "$ASC_API_KEY_ID" ] || [ -z "$ASC_API_ISSUER_ID" ]; then
+            echo "::error::Set secret ASC_API_KEY_P8 and variables ASC_API_KEY_ID, ASC_API_ISSUER_ID"
+            exit 1
+          fi
+          key="$RUNNER_TEMP/AuthKey_${ASC_API_KEY_ID}.p8"
+          printf '%s' "$ASC_API_KEY_P8" > "$key"
+          {
+            echo "IOS_SIGNED=true"
+            echo "ASC_KEY_PATH=$key"
+            echo "ASC_API_KEY_ID=$ASC_API_KEY_ID"
+            echo "ASC_API_ISSUER_ID=$ASC_API_ISSUER_ID"
+          } >> "$GITHUB_ENV"
+
+      - name: Build unsigned
+        if: env.IOS_SIGNED == 'false'
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            -workspace "$IOS_WORKSPACE" -scheme "$IOS_SCHEME" -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Paseo.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO | tail -200
+
+      - name: Archive
+        if: env.IOS_SIGNED == 'true'
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            -workspace "$IOS_WORKSPACE" -scheme "$IOS_SCHEME" -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Paseo.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_API_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_API_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic | tail -200
+
+      # destination=upload sends the build straight to App Store Connect; it needs the app record
+      # for house.fullstack.paseo to exist there, hence the variable.
+      - name: Export (and upload to TestFlight)
+        if: env.IOS_SIGNED == 'true'
+        env:
+          UPLOAD: ${{ github.event_name != 'pull_request' && vars.TESTFLIGHT_UPLOAD_ENABLED == 'true' }}
+        run: |
+          set -euo pipefail
+          destination=export
+          [ "$UPLOAD" = "true" ] && destination=upload
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>${destination}</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Paseo.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_API_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_API_ISSUER_ID"
+          echo "Exported with destination=${destination}, build ${FSH_IOS_BUILD_NUMBER}"
+
+      - name: Upload IPA artifact
+        if: env.IOS_SIGNED == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: paseo-fsh-ipa
+          path: ${{ runner.temp }}/export/*.ipa
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Remove API key
+        if: always()
+        run: rm -f "${ASC_KEY_PATH:-/nonexistent}"

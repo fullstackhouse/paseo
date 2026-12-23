@@ -284,6 +284,18 @@ our key), so either can update the other. Every build is signed with the FSH key
 `PASEO_ANDROID_KEYSTORE_PASSWORD`). Android only accepts updates signed with the same key, so
 never rotate it casually.
 
+## Install the iOS app
+
+Our own build of the mobile app, from `fsh`: bundle ID `house.fullstack.paseo`, "Paseo FSH" in
+TestFlight, next to the store app. It ships on Jacek's individual Apple Developer team
+(`E9382PM67R`), so App Store Connect lists Jacek as the seller.
+
+Every push to `fsh` builds a signed IPA on GitHub's macOS runners (`fsh-ios.yml`); with the Actions
+variable `TESTFLIGHT_UPLOAD_ENABLED=true` it uploads to App Store Connect. Signing is
+cloud-managed through an App Store Connect API key (Admin role): key ID and issuer ID are the
+Actions variables `ASC_API_KEY_ID` and `ASC_API_ISSUER_ID`, the `.p8` is the secret
+`ASC_API_KEY_P8`, backed up in GCP Secret Manager as `paseo-asc-api-key-p8`.
+
 ## FSH plugins
 
 These work on upstream Paseo too (0.12+). Which `fullstackhouse/paseo-*` plugins each machine gets, and why the
@@ -318,7 +330,7 @@ Agents that already existed when a plugin was installed don't get its MCP tools.
 
   A Paseo schedule tries this every Sunday: a low-risk result lands on `fsh` by itself; anything else stays a draft PR for you to land. Keep the
   `fsh`-only commits (this file, the pointers at the top of
-  `README.md` / `CLAUDE.md`, `.github/workflows/fsh-desktop.yml`, `.github/workflows/fsh-android.yml`, `.github/workflows/fsh-cli.yml`, `scripts/install-fsh.sh`,
+  `README.md` / `CLAUDE.md`, `.github/workflows/fsh-desktop.yml`, `.github/workflows/fsh-android.yml`, `.github/workflows/fsh-ios.yml`, `.github/workflows/fsh-cli.yml`, `scripts/install-fsh.sh`,
   the `fsh` variant in `packages/app/app.config.js` and `plugins/with-fsh-release-signing.js`).
 
 - **Build**: every push to `fsh` (except edits to this file, `README.md` or `docs/fsh/`) builds the DMG, the Linux RPM and the Android APK

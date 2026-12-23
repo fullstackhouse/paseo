@@ -42,7 +42,7 @@ function resolveSecretFile(params) {
   return undefined;
 }
 
-function resolveBuildProfile(isFdroidBuild) {
+function resolveBuildProfile(isFdroidBuild, appVariant) {
   if (isFdroidBuild) {
     return {
       androidPermissions: [
@@ -83,6 +83,9 @@ function resolveBuildProfile(isFdroidBuild) {
           color: "#20744A",
           // Lets the daemon's silent push remove read agents' notifications (best-effort on iOS).
           enableBackgroundRemoteNotifications: true,
+          // FSH fork: fsh-ios.yml signs App Store builds itself, so push must use APNs
+          // production. Upstream's EAS builds pick this per profile.
+          ...(appVariant === "fsh" ? { mode: "production" } : {}),
         },
       ],
     ],
@@ -127,7 +130,8 @@ function resolveVariant(appVariant, isAndroidNightly) {
         fallbackRelativePath: "./.secrets/GoogleService-Info.debug.plist",
       }),
     },
-    // FSH fork: our own Android build, installable next to the store app (fsh-android.yml).
+    // FSH fork: our own Android and iOS builds, installable next to the store app
+    // (fsh-android.yml, fsh-ios.yml).
     // Push goes through our own Expo project and Firebase (fsh-monorepo infra/paseo-push).
     // versionCode comes from CI (FSH_ANDROID_VERSION_CODE, a run counter): Google Play needs
     // it to grow with every upload, and it must stay above the earlier F-Droid-style builds.
@@ -140,6 +144,9 @@ function resolveVariant(appVariant, isAndroidNightly) {
       versionCode: process.env.FSH_ANDROID_VERSION_CODE
         ? Number(process.env.FSH_ANDROID_VERSION_CODE)
         : undefined,
+      // TestFlight rejects a build number it has already seen for the same version, so CI
+      // passes a run counter here too (FSH_IOS_BUILD_NUMBER).
+      iosBuildNumber: process.env.FSH_IOS_BUILD_NUMBER,
     },
   };
 
@@ -151,6 +158,12 @@ function resolveAndroidVersionCode(variant, appConfigVersion) {
   if (variant.versionCode != null) return { versionCode: variant.versionCode };
   const androidVersionCode = appConfigVersion.native?.androidVersionCode;
   return androidVersionCode != null ? { versionCode: androidVersionCode } : {};
+}
+
+// FSH fork: the fsh variant's iOS build number comes from CI; other builds keep upstream's.
+function resolveIosBuildNumber(variant, appConfigVersion) {
+  const buildNumber = variant.iosBuildNumber ?? appConfigVersion.native?.iosBuildNumber;
+  return buildNumber ? { buildNumber } : {};
 }
 
 // FSH fork: the fsh variant pushes through its own Expo project.
@@ -175,7 +188,7 @@ module.exports = ({ config } = {}) => {
     : (config?.version ?? pkg.version);
   const nightlyCommit = readTrimmedEnv("PASEO_NIGHTLY_COMMIT");
 
-  const buildProfile = resolveBuildProfile(isFdroidBuild);
+  const buildProfile = resolveBuildProfile(isFdroidBuild, appVariant);
   const variant = resolveVariant(appVariant, isAndroidNightly);
   const easProject = resolveEasProject(variant);
   const appConfigVersion = getAppConfigVersion(nightlyVersionInput, {
@@ -203,9 +216,7 @@ module.exports = ({ config } = {}) => {
       ...(variant.googleServiceInfoPlist
         ? { googleServicesFile: variant.googleServiceInfoPlist }
         : {}),
-      ...(appConfigVersion.native?.iosBuildNumber
-        ? { buildNumber: appConfigVersion.native.iosBuildNumber }
-        : {}),
+      ...resolveIosBuildNumber(variant, appConfigVersion),
     },
     android: {
       adaptiveIcon: {
