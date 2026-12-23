@@ -70,19 +70,34 @@ describe("buildStatusGroups", () => {
     expect(groups[2]?.label).toBe("Done");
   });
 
-  it("gives waiting workspaces their own Waiting group between Working and Done", () => {
+  it("lists waiting workspaces under Working, by time entered, keeping their own status", () => {
     const workspaces = [
-      ws({ workspaceKey: "srv:done-ws", statusBucket: "done", name: "done-ws" }),
-      ws({ workspaceKey: "srv:waiting-ws", statusBucket: "waiting", name: "waiting-ws" }),
-      ws({ workspaceKey: "srv:running-ws", statusBucket: "running", name: "running-ws" }),
+      ws({ workspaceKey: "srv:done", statusBucket: "done" }),
+      ws({
+        workspaceKey: "srv:run-old",
+        statusBucket: "running",
+        statusEnteredAt: d("2026-01-01T10:00:00Z"),
+      }),
+      ws({
+        workspaceKey: "srv:wait",
+        statusBucket: "waiting",
+        statusEnteredAt: d("2026-01-01T11:00:00Z"),
+      }),
+      ws({
+        workspaceKey: "srv:run-new",
+        statusBucket: "running",
+        statusEnteredAt: d("2026-01-01T12:00:00Z"),
+      }),
     ];
 
     const groups = buildStatusGroups(workspaces, emptyProjectNames, i18n.t);
 
-    expect(groups.map((g) => g.bucket)).toEqual(["running", "waiting", "done"]);
-    expect(groups.map((g) => g.label)).toEqual(["Working", "Waiting", "Done"]);
-    expect(groups[0]?.rows.map((w) => w.name)).toEqual(["running-ws"]);
-    expect(groups[1]?.rows.map((w) => w.name)).toEqual(["waiting-ws"]);
+    expect(groups.map((g) => g.label)).toEqual(["Working", "Done"]);
+    expect(groups[0]?.rows.map((w) => [w.workspaceKey, w.statusBucket])).toEqual([
+      ["srv:run-new", "running"],
+      ["srv:wait", "waiting"],
+      ["srv:run-old", "running"],
+    ]);
   });
 
   it("orders waiting rows like every other group, newest entry first", () => {
@@ -220,11 +235,6 @@ describe("buildStatusGroups", () => {
         statusBucket: "running",
         statusEnteredAt: d("2026-01-01T00:00:00Z"),
       }),
-      ws({
-        workspaceKey: "srv:wait",
-        statusBucket: "waiting",
-        statusEnteredAt: d("2026-01-01T00:00:00Z"),
-      }),
       ws({ workspaceKey: "srv:dn", statusBucket: "done", statusEnteredAt: null }),
       ws({
         workspaceKey: "srv:blk",
@@ -235,10 +245,12 @@ describe("buildStatusGroups", () => {
 
     const groups = buildStatusGroups(workspaces, emptyProjectNames, i18n.t);
 
-    expect(groups.map((g) => g.bucket)).toEqual(STATUS_BUCKET_ORDER);
+    // Waiting has no group of its own.
+    const groupOrder = STATUS_BUCKET_ORDER.filter((b) => b !== "waiting");
+    expect(groups.map((g) => g.bucket)).toEqual(groupOrder);
     expect(groups.at(-1)?.label).toBe("Blocked");
     expect(groups.map((g) => g.label)).toEqual(
-      STATUS_BUCKET_ORDER.map((b) => getStatusBucketLabel(b, i18n.t)),
+      groupOrder.map((b) => getStatusBucketLabel(b, i18n.t)),
     );
     // Each group has exactly one row with the matching bucket
     for (const group of groups) {

@@ -99,7 +99,7 @@ test.describe("Waiting on background work", () => {
     expect(await rowHeight(page, subject.workspaceId)).toBe(waitingHeight);
   });
 
-  test("status grouping files the row under Waiting, then under Ready to review", async ({
+  test("status grouping files the row under Working, then under Ready to review", async ({
     page,
   }) => {
     const other = await seedMockAgentWorkspace({
@@ -118,14 +118,15 @@ test.describe("Waiting on background work", () => {
     const rowTestId = `sidebar-workspace-row-${getServerId()}:${subject.workspaceId}`;
     const group = (bucket: string) => page.getByTestId(`sidebar-status-group-rows-${bucket}`);
 
-    await expect(group("waiting").getByTestId(rowTestId)).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId("sidebar-status-group-waiting")).toContainText("Waiting");
-    await expect(group("running").getByTestId(rowTestId)).toHaveCount(0);
+    const row = group("running").getByTestId(rowTestId);
+    const badge = row.getByTestId("project-status-badge");
+    await expect(badge.getByTestId("status-waiting-ring")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("sidebar-status-group-waiting")).toHaveCount(0);
 
     await expect(group("attention").getByTestId(rowTestId)).toBeVisible({
       timeout: BACKGROUND_COMMAND_MS + 15_000,
     });
-    await expect(group("waiting").getByTestId(rowTestId)).toHaveCount(0);
+    await expect(row).toHaveCount(0);
   });
 
   test("the row counts the background work, never changes height, and follows the Waiting count toggle", async ({
