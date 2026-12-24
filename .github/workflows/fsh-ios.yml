@@ -14,6 +14,10 @@
 # profile itself, authenticated with an App Store Connect API key (Admin role) on Jacek's
 # individual team. Key ID and issuer ID are Actions variables ASC_API_KEY_ID and ASC_API_ISSUER_ID;
 # the .p8 is the secret ASC_API_KEY_P8, backed up in GCP Secret Manager as paseo-asc-api-key-p8.
+#
+# Job `public-testflight` then hands each uploaded build to the TestFlight public-link group
+# (.github/scripts/fsh-testflight-public.mjs): Apple adds builds to internal groups by itself, never
+# to external ones.
 name: FSH iOS build
 
 on:
@@ -39,11 +43,16 @@ concurrency:
 
 env:
   APPLE_TEAM_ID: E9382PM67R
+  ASC_APP_ID: "6851215627"
+  TESTFLIGHT_PUBLIC_GROUP_ID: 7b59ea3a-0a8a-4d2c-abef-148853a52119
 
 jobs:
   ipa:
     runs-on: macos-26
     timeout-minutes: 90
+    outputs:
+      build_number: ${{ steps.prebuild.outputs.build_number }}
+      uploaded: ${{ steps.export.outputs.uploaded }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -66,6 +75,7 @@ jobs:
         run: npm run build:app-deps
 
       - name: Prebuild iOS
+        id: prebuild
         working-directory: packages/app
         env:
           APP_VARIANT: fsh
@@ -73,6 +83,7 @@ jobs:
           set -euo pipefail
           export FSH_IOS_BUILD_NUMBER="$GITHUB_RUN_NUMBER"
           echo "FSH_IOS_BUILD_NUMBER=$FSH_IOS_BUILD_NUMBER" >> "$GITHUB_ENV"
+          echo "build_number=$FSH_IOS_BUILD_NUMBER" >> "$GITHUB_OUTPUT"
           npx expo prebuild --platform ios
           workspace="$(ls -d ios/*.xcworkspace | head -1)"
           echo "IOS_WORKSPACE=$PWD/$workspace" >> "$GITHUB_ENV"
@@ -127,6 +138,7 @@ jobs:
       # destination=upload sends the build straight to App Store Connect; it needs the app record
       # for house.fullstack.paseo to exist there, hence the variable.
       - name: Export (and upload to TestFlight)
+        id: export
         if: env.IOS_SIGNED == 'true'
         env:
           UPLOAD: ${{ github.event_name != 'pull_request' && vars.TESTFLIGHT_UPLOAD_ENABLED == 'true' }}
@@ -157,6 +169,7 @@ jobs:
             -authenticationKeyID "$ASC_API_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_API_ISSUER_ID"
           echo "Exported with destination=${destination}, build ${FSH_IOS_BUILD_NUMBER}"
+          if [ "$destination" = "upload" ]; then echo "uploaded=true" >> "$GITHUB_OUTPUT"; fi
 
       - name: Upload IPA artifact
         if: env.IOS_SIGNED == 'true'
@@ -170,3 +183,27 @@ jobs:
       - name: Remove API key
         if: always()
         run: rm -f "${ASC_KEY_PATH:-/nonexistent}"
+
+  # Linux, not macOS: it only waits on App Store Connect (up to an hour) and calls its API.
+  public-testflight:
+    needs: ipa
+    if: needs.ipa.outputs.uploaded == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+
+      - name: Send the build to the public link
+        env:
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          ASC_API_KEY_ID: ${{ vars.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ vars.ASC_API_ISSUER_ID }}
+          FSH_IOS_BUILD_NUMBER: ${{ needs.ipa.outputs.build_number }}
+        run: node .github/scripts/fsh-testflight-public.mjs

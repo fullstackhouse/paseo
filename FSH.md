@@ -290,21 +290,27 @@ Our own build of the mobile app, from `fsh`: bundle ID `house.fullstack.paseo`, 
 (App Store Connect app `6851215627`), next to the store app. It ships on Jacek's individual Apple
 Developer team (`E9382PM67R`), so it lists Jacek as the seller.
 
-1. Ask Jacek to add you to the **FSH** internal TestFlight group. Internal testers must be users
-   of his App Store Connect team, so he invites you there first (Users and Access).
-2. Accept the TestFlight email on the iPhone, install **TestFlight**, then install Paseo FSH from it.
-   New builds arrive in TestFlight by themselves.
+1. On the iPhone, open **[the TestFlight public link](https://testflight.apple.com/join/SST4q43R)**,
+   install **TestFlight** if asked, then install Paseo FSH from it. Anyone with the link can join;
+   no invite needed.
+2. Allow notifications when the app asks.
 3. Add hosts as in step 4 of the Android steps above.
 
-Push notifications don't work on iOS yet: the Expo project has no APNs key.
+New builds reach the public link after Apple's beta review: the first build of each app version
+waits for it, usually about a day; later builds of an approved version go out once processed.
+Jacek's internal **FSH** group gets every build right away, without review; its members must be
+users of his App Store Connect team.
 
 Every push to `fsh` builds a signed IPA on GitHub's macOS runners (`fsh-ios.yml`) and uploads it to
 App Store Connect (Actions variable `TESTFLIGHT_UPLOAD_ENABLED=true`). Apple takes 5–30 minutes to
-process a build before TestFlight offers it. Signing is cloud-managed through an App Store Connect
-API key (Admin role): key ID and issuer ID are the Actions variables `ASC_API_KEY_ID` and
-`ASC_API_ISSUER_ID`, the `.p8` is the secret `ASC_API_KEY_P8`, backed up in GCP Secret Manager as
-`paseo-asc-api-key-p8`. Creating a new app on this team needs the Paid Apps agreement accepted in
-App Store Connect → Business.
+process a build; the workflow's `public-testflight` job then adds it to the public-link group and
+submits it for beta review, because Apple never adds builds to external groups by itself. Signing
+is cloud-managed through an App Store Connect API key (Admin role): key ID and issuer ID are the
+Actions variables `ASC_API_KEY_ID` and `ASC_API_ISSUER_ID`, the `.p8` is the secret
+`ASC_API_KEY_P8`, backed up in GCP Secret Manager as `paseo-asc-api-key-p8`. Push goes through the
+Expo project with the APNs key in GCP secret `paseo-apns-key-p8` (key `S2KW648HLM`, valid for every
+app on the team). Creating a new app on this team needs the Paid Apps agreement accepted in App
+Store Connect → Business.
 
 ## FSH plugins
 
@@ -340,7 +346,7 @@ Agents that already existed when a plugin was installed don't get its MCP tools.
 
   A Paseo schedule tries this every Sunday: a low-risk result lands on `fsh` by itself; anything else stays a draft PR for you to land. Keep the
   `fsh`-only commits (this file, the pointers at the top of
-  `README.md` / `CLAUDE.md`, `.github/workflows/fsh-desktop.yml`, `.github/workflows/fsh-android.yml`, `.github/workflows/fsh-ios.yml`, `.github/workflows/fsh-cli.yml`, `scripts/install-fsh.sh`,
+  `README.md` / `CLAUDE.md`, `.github/workflows/fsh-desktop.yml`, `.github/workflows/fsh-android.yml`, `.github/workflows/fsh-ios.yml` with `.github/scripts/fsh-testflight-public.mjs`, `.github/workflows/fsh-cli.yml`, `scripts/install-fsh.sh`,
   the `fsh` variant in `packages/app/app.config.js` and `plugins/with-fsh-release-signing.js`).
 
 - **Build**: every push to `fsh` (except edits to this file, `README.md` or `docs/fsh/`) builds the DMG, the Linux RPM and the Android APK
