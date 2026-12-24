@@ -43,11 +43,12 @@ function token() {
 }
 
 async function asc(method, path, body) {
-  const response = await fetch(`https://api.appstoreconnect.apple.com${path}`, {
+  const init = {
     method,
     headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  };
+  if (body) init.body = JSON.stringify(body);
+  const response = await fetch(`https://api.appstoreconnect.apple.com${path}`, init);
   const text = await response.text();
   return { status: response.status, json: text ? JSON.parse(text) : null };
 }
