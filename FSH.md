@@ -189,6 +189,7 @@ temporary by design: every patch is meant to go upstream and then drop out of `f
 - FSH-only (upstreamable): refreshing a checkout (`checkout.refresh.request`) waits for a new read when another forced refresh is already running, instead of joining it. The running one may have read the files before the change the user wants to see, so Refresh could answer with an old diff stat
 
 - FSH-only (upstreamable): agents and scripts can pin a workspace. The MCP `update_workspace` tool takes `pinned`, `paseo workspace pin` and `paseo workspace unpin` do the same, and `pinnedAt` shows in `list_workspaces`, `inspect_workspace` and `paseo workspace ls`
+- FSH-only (upstreamable): plugins see workspaces that belong to no project, and their agents. The plugin connection didn't advertise `projectless_workspaces`, so hooks fired for such an agent but looking it up said it didn't exist: Asks never reminded it of an unrecorded ask, and nothing said so in the app
 
 Keep this list in sync with what's merged into `fsh`.
 
