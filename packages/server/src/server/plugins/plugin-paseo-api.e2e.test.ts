@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test } from "vitest";
 import { z } from "zod";
+import { CLIENT_CAPS } from "@getpaseo/protocol/client-capabilities";
 import { DaemonClient } from "../test-utils/daemon-client.js";
 import { createTestPaseoDaemon } from "../test-utils/paseo-daemon.js";
 import { createTestAgentClient, createTestAgentClients } from "../test-utils/fake-agent-client.js";
@@ -251,6 +252,97 @@ export default function contribute(server: PluginServerContext) {
     expect(agents.entries.map((entry) => entry.agent.id)).toContain(
       Reflect.get(created, "agentId"),
     );
+  } finally {
+    await client.close().catch(() => undefined);
+    await daemon.close();
+  }
+}, 60_000);
+
+test("plugins reach agents in workspaces that belong to no project", async () => {
+  const pluginDirectory = await mkdtemp(path.join(tmpdir(), "paseo-projectless-plugin-"));
+  roots.push(pluginDirectory);
+  await writeFile(
+    path.join(pluginDirectory, "paseo-plugin.json"),
+    JSON.stringify({
+      id: "projectless-reader",
+      requirements: { paseo: `>=${resolveDaemonVersion(import.meta.url)}` },
+    }),
+  );
+  await writeFile(
+    path.join(pluginDirectory, "index.server.ts"),
+    `import { defineRpc } from "@getpaseo/plugin";
+import { type PluginServerContext } from "@getpaseo/plugin/server";
+import { z } from "zod";
+
+const read = defineRpc({
+  name: "read",
+  input: z.object({ agentId: z.string(), workspaceId: z.string() }),
+  output: z.object({
+    agentId: z.string().nullable(),
+    workspaceId: z.string().nullable(),
+    projectId: z.string().nullable(),
+    listedAgentIds: z.array(z.string()),
+    listedWorkspaceIds: z.array(z.string()),
+  }),
+});
+
+export default function contribute(server: PluginServerContext) {
+  server.handle(read, async ({ agentId, workspaceId }, { paseo }) => {
+    const agent = await paseo.agents.ref(agentId).refresh();
+    const workspace = await paseo.workspaces.ref(workspaceId).refresh();
+    const agents = await paseo.agents.list({ page: { limit: 100 } });
+    const workspaces = await paseo.workspaces.list({ page: { limit: 100 } });
+    return {
+      agentId: agent?.agent.id ?? null,
+      workspaceId: workspace?.id ?? null,
+      projectId: workspace?.projectId ?? null,
+      listedAgentIds: agents.entries.map((entry) => entry.agent.id),
+      listedWorkspaceIds: workspaces.entries.map((entry) => entry.id),
+    };
+  });
+  return () => undefined;
+}`,
+  );
+
+  const daemon = await createTestPaseoDaemon({
+    agentClients: { ...createTestAgentClients(), pi: createTestAgentClient("pi") },
+  });
+  const client = new DaemonClient({
+    url: `ws://127.0.0.1:${daemon.port}/ws`,
+    capabilities: { [CLIENT_CAPS.projectlessWorkspaces]: true },
+  });
+
+  try {
+    await client.connect();
+    await client.patchDaemonConfig({ pluginsEnabled: true });
+    await expect(client.installDirectoryPlugin(pluginDirectory)).resolves.toMatchObject({
+      status: "running",
+    });
+    const { workspace } = await client.createWorkspace({
+      source: { kind: "managed_directory" },
+      title: "No project",
+    });
+    if (!workspace) throw new Error("The daemon did not create a workspace");
+    expect(workspace.projectId).toBeNull();
+    const agent = await client.createAgent({
+      provider: "pi",
+      model: "test",
+      cwd: workspace.workspaceDirectory,
+      workspaceId: workspace.id,
+    });
+
+    await expect(
+      client.invokePluginRpc("projectless-reader", "read", {
+        agentId: agent.id,
+        workspaceId: workspace.id,
+      }),
+    ).resolves.toEqual({
+      agentId: agent.id,
+      workspaceId: workspace.id,
+      projectId: null,
+      listedAgentIds: [agent.id],
+      listedWorkspaceIds: [workspace.id],
+    });
   } finally {
     await client.close().catch(() => undefined);
     await daemon.close();

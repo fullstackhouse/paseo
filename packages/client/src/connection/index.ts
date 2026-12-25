@@ -159,7 +159,7 @@ export const DEFAULT_CLIENT_CAPABILITIES = {
   [CLIENT_CAPS.explicitEventSubscriptions]: true,
   [CLIENT_CAPS.workspaceWaitingStatus]: true,
   // COMPAT(projectlessWorkspaces): opt-in per consumer, since a workspace may then have no project.
-  // The app and CLI opt in; other SDK consumers keep receiving project-owned workspaces only.
+  // The app, the CLI and plugins opt in; other SDK consumers keep receiving project-owned workspaces only.
   // COMPAT(workspaceArchiveWarnings): opt-in per consumer, since warned archives block with warnings.
   // The app, the CLI and the SDK (`createPaseoClient`, routed hosts, plugins) opt in; a bare
   // DaemonClient keeps legacy non-blocking behavior until it opts in.

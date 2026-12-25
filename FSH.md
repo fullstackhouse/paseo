@@ -188,6 +188,7 @@ temporary by design: every patch is meant to go upstream and then drop out of `f
 - FSH-only (upstreamable): file links keep a `#anchor` that names no line (`/abs/plan.html#Q1`), and the HTML preview opens scrolled to it. The fragment is the page's own `location.hash`, so `:target` styles and hash routing work on web and desktop from the first script; on native it is set once the page has loaded. The Markdown preview does not scroll to headings yet
 
 - FSH-only (upstreamable): agents and scripts can pin a workspace. The MCP `update_workspace` tool takes `pinned`, `paseo workspace pin` and `paseo workspace unpin` do the same, and `pinnedAt` shows in `list_workspaces`, `inspect_workspace` and `paseo workspace ls`
+- FSH-only (upstreamable): plugins see workspaces that belong to no project, and their agents. The plugin connection didn't advertise `projectless_workspaces`, so hooks fired for such an agent but looking it up said it didn't exist: Asks never reminded it of an unrecorded ask, and nothing said so in the app
 
 Keep this list in sync with what's merged into `fsh`.
 

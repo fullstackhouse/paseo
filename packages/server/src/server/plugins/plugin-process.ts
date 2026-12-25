@@ -608,8 +608,13 @@ export function createPluginWorker(options: {
       // The runtime re-attaches a session when the daemon drops this socket.
       reconnect: { enabled: true },
       transportFactory,
-      // Plugins archiving through the SDK get the daemon's archive warnings and `force`.
-      capabilities: { [CLIENT_CAPS.workspaceArchiveWarnings]: true },
+      capabilities: {
+        // Plugins archiving through the SDK get the daemon's archive warnings and `force`.
+        [CLIENT_CAPS.workspaceArchiveWarnings]: true,
+        // Without it the daemon answers "no such agent" for every agent in a workspace with no
+        // project, while hooks still fire for them.
+        [CLIENT_CAPS.projectlessWorkspaces]: true,
+      },
       // The channel is a pipe to the daemon (or an in-process queue for built-in plugins); its
       // loss is reported directly, so a 10 s ping would only wake both sides.
       livenessHeartbeat: false,
