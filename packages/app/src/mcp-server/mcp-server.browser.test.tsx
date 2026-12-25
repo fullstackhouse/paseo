@@ -1,3 +1,4 @@
+import { PortalProvider } from "@gorhom/portal";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -93,7 +94,9 @@ function mount(node: React.ReactNode) {
       <ActionRegistryProvider actions={actions} scopes={scopes}>
         <QueryClientProvider client={queryClient}>
           <I18nextProvider i18n={i18n}>
-            <ToastProvider>{node}</ToastProvider>
+            <ToastProvider>
+              <PortalProvider>{node}</PortalProvider>
+            </ToastProvider>
           </I18nextProvider>
         </QueryClientProvider>
       </ActionRegistryProvider>,
