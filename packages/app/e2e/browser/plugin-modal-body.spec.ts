@@ -1,9 +1,13 @@
+import { readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { daemonWsRoutePattern } from "../support/helpers/daemon-port";
 import { approveClientPluginsInUi } from "../support/helpers/plugin-execution-approval";
 import { copyPluginExample } from "../support/helpers/plugin-fixture";
 import { expect, test as base, type Page } from "../support/fixtures";
 import { gotoAppShell } from "../support/helpers/app";
 import { connectNewWorkspaceDaemonClient } from "../support/helpers/new-workspace";
 import { waitForSettledPosition } from "../support/helpers/sheet-layout";
+import { parseWsJsonFrame } from "../support/helpers/ws-frames";
 
 async function openExample(page: Page, example: string) {
   await page.getByRole("button", { name: `Open ${example}`, exact: true }).click();
@@ -30,6 +34,39 @@ async function copyAndPaste(page: Page) {
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.press("ControlOrMeta+V");
   await expect(page.getByRole("textbox", { name: "Paste here" })).toHaveValue("Copied from Paseo");
+}
+
+/** Points the example's field at an agent and gives that agent one skill. */
+async function suggestSkills(page: Page, directory: string) {
+  const file = path.join(directory, "client/examples.tsx");
+  const source = await readFile(file, "utf8");
+  const patched = source.replace(
+    "<TextInput\n",
+    '<TextInput\n        autocompleteAgent={{ agentId: "example-agent" }}\n',
+  );
+  expect(patched).not.toBe(source);
+  await writeFile(file, patched);
+  await page.routeWebSocket(daemonWsRoutePattern(), (browser) => {
+    const server = browser.connectToServer();
+    server.onMessage((frame) => {
+      const envelope = parseWsJsonFrame<{ message?: { type?: string; payload?: object } }>(frame);
+      if (envelope?.message?.type !== "list_commands_response") return browser.send(frame);
+      Object.assign(envelope.message.payload ?? {}, {
+        commands: [{ name: "review", description: "Review", argumentHint: "", kind: "skill" }],
+        error: null,
+      });
+      browser.send(JSON.stringify(envelope));
+    });
+  });
+}
+
+/** The list must draw above the dialog or sheet: a covered row never receives the click. */
+async function pickSkill(page: Page) {
+  const field = page.getByRole("textbox", { name: "Paste here" });
+  await field.fill("");
+  await field.pressSequentially("/rev");
+  await page.getByLabel("/review, Review", { exact: true }).click();
+  await expect(field).toHaveValue("/review ");
 }
 
 async function scrollToLastRow(page: Page) {
@@ -72,6 +109,7 @@ async function exerciseBodies(page: Page) {
   await openExample(page, "Form");
   await expectSingleInset(page);
   await copyAndPaste(page);
+  await pickSkill(page);
   await closeExample(page);
   await openExample(page, "Custom inset");
   await expectSingleInset(page, "8px", "40px");
@@ -102,6 +140,7 @@ const test = base.extend<{ modalExample: Page }>({
     const previous = await client.getDaemonConfig();
     const example = await copyPluginExample("modal-ui");
     try {
+      await suggestSkills(page, example.directory);
       await client.patchDaemonConfig({ pluginsEnabled: true });
       await client.installDirectoryPlugin(example.directory);
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
