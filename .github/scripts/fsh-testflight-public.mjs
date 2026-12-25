@@ -93,10 +93,20 @@ if (existing.status === 200 && existing.json.data) {
       relationships: { build: { data: { type: "builds", id: buildId } } },
     },
   });
-  if (submitted.status !== 201) {
+  const busy = submitted.json?.errors?.some(
+    (error) => error.code === "ENTITY_UNPROCESSABLE.ANOTHER_BUILD_IN_REVIEW",
+  );
+  if (busy) {
+    // Apple reviews one build per version at a time. This build stays in the group unreviewed;
+    // the first push after that review ends submits its own, newer build.
+    console.log(
+      "::notice::Another build of this version is in beta review; this one was not submitted",
+    );
+  } else if (submitted.status !== 201) {
     throw new Error(
       `Beta review submission failed: ${submitted.status} ${JSON.stringify(submitted.json)}`,
     );
+  } else {
+    console.log(`Beta review: ${submitted.json.data.attributes.betaReviewState}`);
   }
-  console.log(`Beta review: ${submitted.json.data.attributes.betaReviewState}`);
 }
