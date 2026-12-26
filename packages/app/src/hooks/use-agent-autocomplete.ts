@@ -57,6 +57,11 @@ interface UseAgentAutocompleteInput {
   onClientSlashCommand?: (command: ClientSlashCommand) => void;
   canExecuteClientSlashCommand?: boolean;
   pluginClientSlashCommands?: readonly PluginClientSlashCommand[];
+  /**
+   * The text reaches the agent inside a larger message, so `/` offers only skills even at the
+   * start: a command runs only when it opens the message.
+   */
+  quoted?: boolean;
 }
 
 interface AgentAutocompleteKeyPressEvent {
@@ -778,6 +783,15 @@ function useChangeRequestMentionMenu(input: {
   ]);
 }
 
+function resolveActiveSlashCommand(input: {
+  text: string;
+  cursorIndex: number;
+  quoted: boolean | undefined;
+}): SlashCommandRange | null {
+  const range = findActiveSlashCommand(input);
+  return range && input.quoted ? { ...range, position: "inline" } : range;
+}
+
 export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAutocompleteResult {
   const { t } = useTranslation();
   const {
@@ -791,15 +805,12 @@ export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAut
     onClientSlashCommand,
     canExecuteClientSlashCommand,
     pluginClientSlashCommands = [],
+    quoted,
   } = input;
 
   const activeSlashCommand = useMemo(
-    () =>
-      findActiveSlashCommand({
-        text: userInput,
-        cursorIndex,
-      }),
-    [cursorIndex, userInput],
+    () => resolveActiveSlashCommand({ text: userInput, cursorIndex, quoted }),
+    [cursorIndex, quoted, userInput],
   );
   const showCommandAutocomplete = activeSlashCommand !== null;
   const commandFilterQuery = activeSlashCommand?.query ?? "";

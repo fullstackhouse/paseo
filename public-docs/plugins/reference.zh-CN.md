@@ -1638,6 +1638,16 @@ async function copyResult() {
 
 要接收图片，请给该 `TextInput` 传入 `onPasteImages`。它收到 `{ data, mimeType }[]`（base64），正是 `agents.ref(id).send(text, { images })` 接受的格式：在网页和桌面端来自剪贴板粘贴（粘贴的文本不会进入输入框），在 iOS 和 Android 上来自粘贴菜单。如需照片按钮，`useImagePicker().pickImages()` 在手机上打开相册，在其他平台打开文件对话框，取消时返回 `[]`。早于这些功能的宿主会忽略 `onPasteImages`，`useImagePicker` 为 undefined；调用前请先检查。
 
+如果文本是写给 agent 看的，请传入 `autocompleteAgent={{ agentId, hostId }}`，输入框会给出与聊天输入框相同的建议：`/` 列出该 agent 的技能，`@` 列出其目录中的文件，`#` 列出 pull request。只能作为整条消息运行的命令（如 `/compact`）不会列出。`hostId` 默认为插件所在的宿主。
+
+```tsx
+<View>
+  <TextInput multiline value={reply} onChangeText={setReply} autocompleteAgent={{ agentId }} />
+</View>
+```
+
+输入框必须通过 `value` 受控。列表在输入框的父视图上方打开，因此请给输入框一个单独的父视图。列表打开时，它使用的按键（方向键、Tab、Enter）不会传给你的 `onKeyPress`，所以 Enter 会选中技能而不是发送。旧版宿主会忽略该属性。
+
 可运行的[弹窗 UI 示例](https://github.com/getpaseo/paseo/tree/main/plugin-examples/modal-ui)包含一个带内边距的表单、全宽的行、一个虚拟化列表、水平标签页和一个支持复制/粘贴的输入框。
 
 ### Toast {#toasts}

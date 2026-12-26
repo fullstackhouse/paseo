@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/autocomplete";
 import {
   measureFloatingPanelPortalHost,
-  useFloatingPanelPortalHostName,
+  useTopPanelHostName,
 } from "@/components/ui/floating-panel-portal";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { KeyboardTranslateView, useKeyboardAnchor, useKeyboardShift } from "@/keyboard/shift";
@@ -55,7 +55,7 @@ export function AutocompletePopover({
   );
   const [anchorAtRest, setAnchorAtRest] = useState<AnchorAtRest | null>(null);
   const windowDimensions = useWindowDimensions();
-  const portalHostName = useFloatingPanelPortalHostName();
+  const portalHostName = useTopPanelHostName();
   const { isMoving } = useKeyboardShift();
   const anchor = useKeyboardAnchor();
   const { measureAtRest } = anchor;

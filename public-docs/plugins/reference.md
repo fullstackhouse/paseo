@@ -2167,6 +2167,21 @@ photo button, `useImagePicker().pickImages()` opens the photo library on phones 
 elsewhere, and resolves `[]` when cancelled. Hosts older than these ignore `onPasteImages` and leave
 `useImagePicker` undefined; check it before calling.
 
+For text an agent will read, pass `autocompleteAgent={{ agentId, hostId }}` to suggest what the chat
+composer does: `/` lists that agent's skills, `@` files in its directory, and `#` pull requests.
+Commands that only run as a whole message, such as `/compact`, are left out. `hostId` defaults to the
+plugin's host.
+
+```tsx
+<View>
+  <TextInput multiline value={reply} onChangeText={setReply} autocompleteAgent={{ agentId }} />
+</View>
+```
+
+The field must be controlled with `value`. The list opens above the field's parent view, so give the
+field a parent of its own. While the list is open, the keys it uses (arrows, Tab, Enter) don't reach
+your `onKeyPress`, so Enter picks a skill instead of sending. Older hosts ignore the prop.
+
 The runnable [modal UI example](https://github.com/getpaseo/paseo/tree/main/plugin-examples/modal-ui)
 contains a padded form, full-width rows, a virtualized list, horizontal tabs, and a copy/paste input.
 

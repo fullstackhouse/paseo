@@ -44,6 +44,32 @@ export function useFloatingPanelPortalHostName(): string {
   return useContext(FloatingPanelPortalHostNameContext);
 }
 
+const OverlayPanelHostNameContext = createContext<string | null>(null);
+
+/**
+ * Names the host that draws above a sheet or dialog, for the content inside it. The surrounding
+ * screen's host is underneath, where a panel opened from that content would be hidden.
+ */
+export function OverlayPanelHostNameProvider({
+  hostName,
+  children,
+}: {
+  hostName: string;
+  children: ReactNode;
+}): ReactElement {
+  return (
+    <OverlayPanelHostNameContext.Provider value={hostName}>
+      {children}
+    </OverlayPanelHostNameContext.Provider>
+  );
+}
+
+/** The host above the sheet or dialog this renders in, or the screen's own outside one. */
+export function useTopPanelHostName(): string {
+  const screenHostName = useFloatingPanelPortalHostName();
+  return useContext(OverlayPanelHostNameContext) ?? screenHostName;
+}
+
 export function FloatingPanelPortalHost({
   name = DEFAULT_FLOATING_PANEL_PORTAL_HOST,
 }: {

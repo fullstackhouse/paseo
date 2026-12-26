@@ -17,15 +17,21 @@ export type {
 export { fetchAgentCommands } from "./use-query";
 
 type CommandQuery = ReturnType<typeof useAgentCommandsQuery>;
-const QueryContext = createContext<CommandQuery | null>(null);
+const QueryContext = createContext<{
+  serverId: string;
+  agentId: string;
+  query: CommandQuery;
+} | null>(null);
 export interface CommandHints {
   names: ReadonlySet<string>;
   insert(command: string): void;
 }
 const HintsContext = createContext<CommandHints | null>(null);
 
-function useLiveAgentCommands() {
-  return useContext(QueryContext);
+/** The enclosing panel's commands, only for its own agent: a plugin field in it may be about another. */
+function useLiveAgentCommands(serverId: string, agentId: string): CommandQuery | null {
+  const live = useContext(QueryContext);
+  return live?.serverId === serverId && live.agentId === agentId ? live.query : null;
 }
 export function useAutocompleteCommands(input: {
   serverId: string;
@@ -33,7 +39,7 @@ export function useAutocompleteCommands(input: {
   enabled: boolean;
   draftConfig?: DraftCommandConfig;
 }) {
-  const live = useLiveAgentCommands();
+  const live = useLiveAgentCommands(input.serverId, input.agentId);
   const fallback = useAgentCommandsQuery({
     serverId: input.serverId,
     agentId: input.agentId,
@@ -91,8 +97,12 @@ export function AgentCommandsProvider({
     [agentId, editingSession, queryClient, serverId],
   );
   const hints = useMemo(() => ({ names, insert }), [names, insert]);
+  const live = useMemo(
+    () => (enabled ? { serverId, agentId, query } : null),
+    [agentId, enabled, query, serverId],
+  );
   return (
-    <QueryContext.Provider value={enabled ? query : null}>
+    <QueryContext.Provider value={live}>
       <HintsContext.Provider value={enabled ? hints : null}>{children}</HintsContext.Provider>
     </QueryContext.Provider>
   );
