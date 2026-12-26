@@ -4,14 +4,20 @@ import android.content.Context
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import android.widget.HorizontalScrollView
+import com.facebook.react.uimanager.events.NativeGestureUtil
 import kotlin.math.abs
 
-/** Claims overflowing blocks before ancestor gesture handlers can activate. */
+/**
+ * Claims overflowing blocks before ancestor gesture handlers can activate, and cancels the touch in
+ * JS once the block scrolls, as React Native's own ScrollView does. JS responders see touches
+ * whatever the native views claim, so without the cancel a swipeable parent moves along.
+ */
 internal class ClaimingHorizontalScrollView(context: Context) : HorizontalScrollView(context) {
   private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
   private var downX = 0f
   private var downY = 0f
   private var claimed = false
+  private var jsTouchCancelled = false
 
   override fun dispatchTouchEvent(event: MotionEvent): Boolean {
     if (event.actionMasked == MotionEvent.ACTION_DOWN) {
@@ -31,10 +37,19 @@ internal class ClaimingHorizontalScrollView(context: Context) : HorizontalScroll
             // Release after native dispatch, which can itself disallow interception.
             parent.requestDisallowInterceptTouchEvent(false)
             claimed = false
+          } else if (dx > touchSlop && !jsTouchCancelled) {
+            jsTouchCancelled = true
+            NativeGestureUtil.notifyNativeGestureStarted(this, event)
           }
         }
       }
-      MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> claimed = false
+      MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+        claimed = false
+        if (jsTouchCancelled) {
+          jsTouchCancelled = false
+          NativeGestureUtil.notifyNativeGestureEnded(this, event)
+        }
+      }
     }
     return handled
   }

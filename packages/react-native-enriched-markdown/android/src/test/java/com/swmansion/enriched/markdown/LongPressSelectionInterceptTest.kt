@@ -18,6 +18,7 @@ import android.widget.TextView
 import com.facebook.react.bridge.JavaOnlyArray
 import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.uimanager.DisplayMetricsHolder
+import com.facebook.react.uimanager.RootView
 import com.swmansion.enriched.markdown.parser.MarkdownASTNode
 import com.swmansion.enriched.markdown.parser.MarkdownASTNode.NodeType
 import com.swmansion.enriched.markdown.renderer.BlockStyle
@@ -59,7 +60,27 @@ class LongPressSelectionInterceptTest {
 
   private class RecordingParent(
     context: Context,
-  ) : FrameLayout(context) {
+  ) : FrameLayout(context),
+    RootView {
+    /** What React Native's root view heard; "started" cancels the touch in JS. */
+    val nativeGestures = mutableListOf<String>()
+
+    override fun onChildStartedNativeGesture(
+      childView: View?,
+      ev: MotionEvent,
+    ) {
+      nativeGestures.add("started")
+    }
+
+    override fun onChildEndedNativeGesture(
+      childView: View,
+      ev: MotionEvent,
+    ) {
+      nativeGestures.add("ended")
+    }
+
+    override fun handleException(t: Throwable) = throw t
+
     var disallowIntercept = false
       private set
     val calls = mutableListOf<Boolean>()
@@ -228,14 +249,7 @@ class LongPressSelectionInterceptTest {
 
   @Test
   fun overflowingTableHorizontalDragKeepsParentInterceptDisallowedAndScrollsTable() {
-    val table = TableContainerView(context, createStyleConfig())
-    val cells =
-      (1..6).map { i ->
-        MarkdownASTNode(NodeType.TableCell, children = listOf(text("Column $i wide cell content")))
-      }
-    val row = MarkdownASTNode(NodeType.TableRow, children = cells)
-    val body = MarkdownASTNode(NodeType.TableBody, children = listOf(row))
-    table.applyTableNode(MarkdownASTNode(NodeType.Table, children = listOf(body)))
+    val table = createTable(columns = 6)
     val parent = layoutInParent(table, width = 240)
 
     val horizontalScrollView = findFirstViewOfType(table, HorizontalScrollView::class.java)
@@ -259,6 +273,60 @@ class LongPressSelectionInterceptTest {
 
     table.dispatchTouchEvent(motionEvent(downTime, MotionEvent.ACTION_UP, startX - slop * 6f, startY))
   }
+
+  @Test
+  fun overflowingTableHorizontalDragCancelsTheTouchInJsOnce() {
+    val table = createTable(columns = 6)
+    val parent = layoutInParent(table, width = 240)
+    val slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+
+    drag(table, dx = -slop * 2f, dy = 0f)
+
+    assertEquals(listOf("started", "ended"), parent.nativeGestures)
+  }
+
+  @Test
+  fun touchesThatDoNotScrollTheTableStayInJs() {
+    val slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+    val wide = createTable(columns = 6)
+    val wideParent = layoutInParent(wide, width = 240)
+    drag(wide, dx = 0f, dy = 0f)
+    drag(wide, dx = 0f, dy = slop * 2f)
+    assertEquals("Taps and vertical drags on a wide table", emptyList<String>(), wideParent.nativeGestures)
+
+    val narrow = createTable(columns = 1)
+    val narrowParent = layoutInParent(narrow, width = 1000)
+    drag(narrow, dx = -slop * 2f, dy = 0f)
+    assertEquals("Sideways drags on a table that fits", emptyList<String>(), narrowParent.nativeGestures)
+  }
+
+  private fun createTable(columns: Int): TableContainerView {
+    val cells =
+      (1..columns).map { i ->
+        MarkdownASTNode(NodeType.TableCell, children = listOf(text("Column $i wide cell content")))
+      }
+    val row = MarkdownASTNode(NodeType.TableRow, children = cells)
+    val body = MarkdownASTNode(NodeType.TableBody, children = listOf(row))
+    return TableContainerView(context, createStyleConfig()).apply {
+      applyTableNode(MarkdownASTNode(NodeType.Table, children = listOf(body)))
+    }
+  }
+
+  /** Down, two moves of [dx], [dy] each, up. */
+  private fun drag(
+    view: View,
+    dx: Float,
+    dy: Float,
+  ) {
+    val x = view.width / 2f
+    val y = view.height / 2f
+    val downTime = SystemClock.uptimeMillis()
+    view.dispatchTouchEvent(motionEvent(downTime, MotionEvent.ACTION_DOWN, x, y))
+    view.dispatchTouchEvent(motionEvent(downTime, MotionEvent.ACTION_MOVE, x + dx, y + dy))
+    view.dispatchTouchEvent(motionEvent(downTime, MotionEvent.ACTION_MOVE, x + dx * 2, y + dy * 2))
+    view.dispatchTouchEvent(motionEvent(downTime, MotionEvent.ACTION_UP, x + dx * 2, y + dy * 2))
+  }
+
   @Test
   fun tableCellsUseNativeTextSelectionInsteadOfWholeTableLongPress() {
     val table = TableContainerView(context, createStyleConfig())
