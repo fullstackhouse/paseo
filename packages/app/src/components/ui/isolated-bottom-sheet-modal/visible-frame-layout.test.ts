@@ -173,3 +173,39 @@ it("resizes above the lowest snap and never returns negative or unmeasured heigh
     getBottomSheetVisibleContentHeight({ ...layout, contentPosition: 100, containerHeight: -999 }),
   ).toBe(0);
 });
+
+// Android takes focus from a field whose parent loses its size, so opening the keyboard must not
+// squeeze the frame while the sheet has yet to rise.
+describe("a sheet the keyboard lifts", () => {
+  const layout = {
+    containerHeight: 914,
+    handleHeight: 24,
+    lowestDetentPosition: 536,
+    keyboardHeight: 343,
+    isKeyboardVisible: true,
+    keyboardLiftsSheet: true,
+  };
+
+  it("keeps a short sheet's frame height from the keyboard's first frame to rest", () => {
+    const heights = [536, 424, 229, 193].map((contentPosition) =>
+      getBottomSheetVisibleContentHeight({ ...layout, contentPosition }),
+    );
+    expect(heights).toEqual([354, 354, 354, 354]);
+  });
+
+  it("shrinks a tall sheet's frame to the space above the keyboard", () => {
+    const tall = { ...layout, lowestDetentPosition: 183 };
+    expect(getBottomSheetVisibleContentHeight({ ...tall, contentPosition: 183 })).toBe(547);
+    expect(getBottomSheetVisibleContentHeight({ ...tall, contentPosition: 0 })).toBe(547);
+  });
+
+  it("returns to the resting height when the keyboard hides", () => {
+    expect(
+      getBottomSheetVisibleContentHeight({
+        ...layout,
+        contentPosition: 536,
+        isKeyboardVisible: false,
+      }),
+    ).toBe(354);
+  });
+});
