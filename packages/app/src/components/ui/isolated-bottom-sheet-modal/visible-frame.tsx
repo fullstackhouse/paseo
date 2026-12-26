@@ -40,6 +40,7 @@ export function SheetVisibleFrame({
   children,
   footer,
   safeAreaInset = "footer",
+  keyboardLiftsSheet = false,
 }: {
   children: ReactNode;
   footer?: ReactNode;
@@ -50,6 +51,8 @@ export function SheetVisibleFrame({
    * - `"none"`: caller owns safe-area clearance.
    */
   safeAreaInset?: "footer" | "frame" | "none";
+  /** Set when the sheet uses `keyboardBehavior="interactive"`. */
+  keyboardLiftsSheet?: boolean;
 }) {
   const { bottom: safeAreaBottom } = useSafeAreaInsets();
   const { animatedDetentsState, animatedKeyboardState, animatedLayoutState, animatedPosition } =
@@ -67,6 +70,7 @@ export function SheetVisibleFrame({
         lowestDetentPosition: animatedDetentsState.get().detents?.[0],
         keyboardHeight: keyboard.heightWithinContainer,
         isKeyboardVisible,
+        keyboardLiftsSheet,
       }),
       paddingBottom: padFrame
         ? getBottomSheetSafeAreaPaddingBottom({
@@ -81,6 +85,7 @@ export function SheetVisibleFrame({
     animatedKeyboardState,
     animatedLayoutState,
     animatedPosition,
+    keyboardLiftsSheet,
     padFrame,
     safeAreaBottom,
   ]);
