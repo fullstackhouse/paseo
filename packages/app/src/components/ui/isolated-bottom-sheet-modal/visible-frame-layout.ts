@@ -5,6 +5,8 @@ export interface BottomSheetVisibleContentHeightInput {
   handleHeight: number;
   keyboardHeight: number;
   isKeyboardVisible: boolean;
+  /** The sheet uses `keyboardBehavior="interactive"`: it rises by the keyboard's height. */
+  keyboardLiftsSheet?: boolean;
 }
 
 export interface BottomSheetSafeAreaPaddingInput {
@@ -29,6 +31,14 @@ export function getBottomSheetEffectiveKeyboardHeight(
   return keyboardHeight;
 }
 
+/**
+ * Height of the sheet's content above the keyboard and the screen edge.
+ *
+ * A sheet the keyboard lifts is still at its old position when the keyboard height arrives. Its
+ * frame takes the height it will have once risen and travels with the sheet: subtracting the
+ * keyboard from the old position leaves a short sheet no height for a few frames, and Android
+ * takes focus from a field whose parent has no size.
+ */
 export function getBottomSheetVisibleContentHeight({
   containerHeight,
   contentPosition,
@@ -36,14 +46,17 @@ export function getBottomSheetVisibleContentHeight({
   handleHeight,
   keyboardHeight,
   isKeyboardVisible,
+  keyboardLiftsSheet = false,
 }: BottomSheetVisibleContentHeightInput): number {
   "worklet";
   if (containerHeight < 0 || handleHeight < 0) return 0;
-  const position = Math.min(contentPosition, lowestDetentPosition ?? contentPosition);
   const effectiveKeyboardHeight = getBottomSheetEffectiveKeyboardHeight(
     keyboardHeight,
     isKeyboardVisible,
   );
+  const lift = keyboardLiftsSheet ? effectiveKeyboardHeight : 0;
+  const lowestRestPosition = Math.max(0, (lowestDetentPosition ?? contentPosition) - lift);
+  const position = Math.min(contentPosition, lowestRestPosition);
   return Math.max(0, containerHeight - position - handleHeight - effectiveKeyboardHeight);
 }
 

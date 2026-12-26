@@ -668,6 +668,7 @@ function CompactSheetBody({
   testID,
   footer,
   scrollable,
+  keyboardLiftsSheet,
   bodyStyle,
   contentStyle,
   children,
@@ -678,6 +679,7 @@ function CompactSheetBody({
   testID?: string;
   footer: ReactNode;
   scrollable: boolean;
+  keyboardLiftsSheet: boolean;
   bodyStyle?: StyleProp<ViewStyle>;
   contentStyle?: StyleProp<ViewStyle>;
   children: ReactNode;
@@ -688,7 +690,11 @@ function CompactSheetBody({
   // system bar and still clear it at rest.
   const bodyClearanceStyle = useBottomSheetSafeAreaPaddingStyle(scrollable && !footer);
   return (
-    <SheetVisibleFrame footer={footer} safeAreaInset={scrollable ? "footer" : "frame"}>
+    <SheetVisibleFrame
+      footer={footer}
+      safeAreaInset={scrollable ? "footer" : "frame"}
+      keyboardLiftsSheet={keyboardLiftsSheet}
+    >
       {header ? (
         <SheetHeaderView
           header={header}
@@ -973,6 +979,7 @@ function AdaptiveModalSheetPresentation({
   });
 
   if (surface === "sheet") {
+    const keyboardBehavior = getCompactSheetKeyboardBehavior(resolvedSnapPoints);
     return (
       <IsolatedBottomSheetModal
         ref={sheetRef}
@@ -986,7 +993,7 @@ function AdaptiveModalSheetPresentation({
         enablePanDownToClose
         backgroundComponent={SheetBackground}
         handleComponent={SheetHandle}
-        keyboardBehavior={getCompactSheetKeyboardBehavior(resolvedSnapPoints)}
+        keyboardBehavior={keyboardBehavior}
         keyboardBlurBehavior="restore"
         accessible={false}
         presentation={presentation}
@@ -1000,6 +1007,7 @@ function AdaptiveModalSheetPresentation({
               testID={testID}
               footer={footerView}
               scrollable={scrollable}
+              keyboardLiftsSheet={keyboardBehavior === "interactive"}
               bodyStyle={bodyStyle}
               contentStyle={contentStyle}
             >

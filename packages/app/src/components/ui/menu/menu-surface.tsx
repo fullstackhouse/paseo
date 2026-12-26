@@ -865,6 +865,8 @@ function MenuSheetCanvasBody({
         lowestDetentPosition,
         keyboardHeight: keyboard.heightWithinContainer,
         isKeyboardVisible: keyboard.status === KEYBOARD_STATUS.SHOWN,
+        // Matches `keyboardBehavior="interactive"` on the sheet.
+        keyboardLiftsSheet: true,
       }),
     };
   }, [
