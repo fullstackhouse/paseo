@@ -31,6 +31,7 @@ on:
       - packages/app/package.json
       - packages/app/plugins/**
       - packages/app/modules/**
+      - packages/react-native-enriched-markdown/ios/**
       - .github/workflows/fsh-ios.yml
   workflow_dispatch:
 

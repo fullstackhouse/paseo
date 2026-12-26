@@ -11,7 +11,6 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import com.swmansion.enriched.markdown.accessibility.AccessibilityLabels
 import com.swmansion.enriched.markdown.math.LatexErrorReporter
 import com.swmansion.enriched.markdown.spans.MathMeasureHelper
@@ -19,6 +18,7 @@ import com.swmansion.enriched.markdown.spans.MathMeasureRequest
 import com.swmansion.enriched.markdown.spans.MathRenderMode
 import com.swmansion.enriched.markdown.styles.MathStyle
 import com.swmansion.enriched.markdown.styles.StyleConfig
+import com.swmansion.enriched.markdown.views.ClaimingHorizontalScrollView
 import com.swmansion.enriched.markdown.views.ContextMenuPopup
 import io.ratex.RaTeXEngine
 import io.ratex.RaTeXFontLoader
@@ -31,7 +31,7 @@ class MathContainerView(
 ) : FrameLayout(context),
   BlockSegmentView {
   private val mathStyle: MathStyle = styleConfig.mathStyle
-  private val scrollView = HorizontalScrollView(context)
+  private val scrollView = ClaimingHorizontalScrollView(context)
   private var cachedLatex: String = ""
 
   var accessibilityLabels: AccessibilityLabels = AccessibilityLabels()
