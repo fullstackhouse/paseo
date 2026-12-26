@@ -194,6 +194,15 @@ export interface PluginTextInputProps extends TextInputProps {
    * field), the paste menu on iOS and Android. Hosts older than the prop ignore it.
    */
   onPasteImages?: (images: PluginImage[]) => void;
+  /**
+   * Suggests what the chat composer does for this agent while the user types: `/` its skills, `@`
+   * files in its directory, `#` pull requests. For text the agent will read, so commands that only
+   * run as a whole message, such as `/compact`, are left out. The list opens above the field's
+   * parent view. Needs a controlled `value`. While the list is open, the keys it uses (arrows, Tab,
+   * Enter) don't reach `onKeyPress`. `hostId` defaults to the plugin's host. Hosts older than the
+   * prop ignore it.
+   */
+  autocompleteAgent?: { agentId: string; hostId?: string };
 }
 
 /** Native input focus integrated with modal keyboard positioning. */

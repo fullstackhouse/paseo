@@ -83,7 +83,8 @@ Two escape hatches in the codebase:
   full-screen. This is the right default when you must keep IME attachment.
   Choose the host by layer: app-global overlays use the root host; content
   overlays can use the current `FloatingPanelPortalHost` so sliding sidebars
-  cover them.
+  cover them. A sheet or desktop web dialog covers that host, so each has its own on
+  top: `useTopPanelHostName()` picks it inside one, and the screen's host elsewhere.
 
   Choose Modal vs Portal by whether the underlying input can lose its keyboard.
 

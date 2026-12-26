@@ -15,6 +15,10 @@ import {
   type ViewStyle,
 } from "react-native";
 import { useSharedValue } from "react-native-reanimated";
+import {
+  FloatingPanelPortalHost,
+  OverlayPanelHostNameProvider,
+} from "@/components/ui/floating-panel-portal";
 
 /**
  * Hosts the sheets presented from inside it.
@@ -41,6 +45,7 @@ export function SheetHostScope({
 }) {
   const parent = useBottomSheetModalInternal();
   const hostName = `sheet-host-${useId()}`;
+  const panelHostName = `${hostName}-panels`;
   const containerLayoutState = useSharedValue({ ...INITIAL_CONTAINER_LAYOUT });
   const hostRef = useRef<View>(null);
 
@@ -77,7 +82,10 @@ export function SheetHostScope({
         {children}
         {enabled ? (
           <View ref={hostRef} style={styles.host} pointerEvents="box-none" onLayout={handleLayout}>
-            <PortalHost name={hostName} />
+            <OverlayPanelHostNameProvider hostName={panelHostName}>
+              <PortalHost name={hostName} />
+            </OverlayPanelHostNameProvider>
+            <FloatingPanelPortalHost name={panelHostName} />
           </View>
         ) : null}
       </View>

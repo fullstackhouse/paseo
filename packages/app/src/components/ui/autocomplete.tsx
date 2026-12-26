@@ -82,6 +82,10 @@ const ROW_ICON_SIZE = 14;
 const ROW_MIN_HEIGHT = 36;
 const DEFAULT_MAX_HEIGHT = 220;
 
+/** Marks the list in the DOM, so a field can tell a press on it from leaving the field. */
+const LIST_DATASET = { autocompleteList: "" };
+export const AUTOCOMPLETE_LIST_SELECTOR = "[data-autocomplete-list]";
+
 const BOLT_GLYPH_PATTERN = /⚡|️/gu;
 
 function removeBoltGlyphs(value?: string): string | undefined {
@@ -349,14 +353,14 @@ export function Autocomplete({
 
   if (shownStatus) {
     return (
-      <View style={containerStyle}>
+      <View style={containerStyle} dataSet={LIST_DATASET}>
         <AutocompleteStatusRow status={shownStatus} />
       </View>
     );
   }
 
   return (
-    <View style={containerStyle}>
+    <View style={containerStyle} dataSet={LIST_DATASET}>
       <AutocompleteRows
         key={scroller.key}
         rows={rows}

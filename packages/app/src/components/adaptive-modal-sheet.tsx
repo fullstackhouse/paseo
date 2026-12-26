@@ -1,6 +1,6 @@
 import { ActionScope } from "@/actions";
 import { useOverlayRegistration, type KeyboardInputEvent } from "@/keyboard";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -32,6 +32,10 @@ import { ScrollView } from "@/components/ui/scroll-view";
 import { isWeb } from "@/constants/platform";
 import { BottomSafeAreaInset } from "@/components/ui/bottom-safe-area-inset";
 import { EditingTextInput, type EditingTextInputHandle } from "@/components/ui/text-input";
+import {
+  FloatingPanelPortalHost,
+  OverlayPanelHostNameProvider,
+} from "@/components/ui/floating-panel-portal";
 import { useDismissibleOverlay } from "@/components/ui/overlay-dismissal";
 import {
   DialogFadeOverlay,
@@ -761,6 +765,21 @@ export function getDialogPresentation({
   };
 }
 
+function DialogContentScope({
+  activation,
+  panelHostName,
+  children,
+}: Pick<ComponentProps<typeof ActionScope>, "activation"> & {
+  panelHostName: string;
+  children: ReactNode;
+}) {
+  return (
+    <OverlayPanelHostNameProvider hostName={panelHostName}>
+      <ActionScope activation={activation}>{children}</ActionScope>
+    </OverlayPanelHostNameProvider>
+  );
+}
+
 export function AdaptiveModalSheet(props: AdaptiveModalSheetProps) {
   const panelActive = useRetainedPanelActive();
   const isCompact = useIsCompactFormFactor();
@@ -903,6 +922,7 @@ function AdaptiveModalSheetPresentation({
     onBack: handleBack,
   });
   const modalLayer = useGlobalOverlayLayer("modal", dialog.present);
+  const panelHostName = `dialog-panels-${useId()}`;
   const handleDismiss = useCallback(() => {
     handleSheetDismiss();
     onSheetDismissed();
@@ -1043,8 +1063,11 @@ function AdaptiveModalSheetPresentation({
         aria-modal
         tabIndex={-1}
       >
-        <ActionScope activation={overlayHandle.actionScope}>{cardInner}</ActionScope>
+        <DialogContentScope activation={overlayHandle.actionScope} panelHostName={panelHostName}>
+          {cardInner}
+        </DialogContentScope>
       </View>
+      <FloatingPanelPortalHost name={panelHostName} />
     </DialogFadeOverlay>
   );
 
