@@ -1077,31 +1077,34 @@ describe("bundled Paseo skill", () => {
   it.each([
     [
       "create_agent",
-      "Hide the agent from the UI. Inherits your visibility when omitted. Omit unless the user asks for a specific value.",
+      "Hide the agent from the UI, including your subagents track. Inherits your visibility when omitted. Omit unless the user asks for a specific value. To keep a subagent's own workspace out of the sidebar, set background on create_workspace instead.",
     ],
     [
       "create_workspace",
-      "Hide the workspace from the UI. Inherits your visibility when omitted. Omit unless the user asks for a specific value.",
+      "Hide the workspace from the sidebar; its agents stay in your subagents track. Inherits your visibility when omitted. Pass true for a workspace you create for your own subagent, false for one the user asked for or a handoff.",
     ],
-  ])("describes %s background without suggesting when to set it", async (name, description) => {
-    const server = await createAgentMcpServer({
-      agentManager: new BoundaryAgentManagerFake() as AgentManager,
-      agentStorage: new BoundaryAgentStorageFake() as AgentStorage,
-      providerSnapshotManager:
-        new BoundaryProviderSnapshotManagerFake() as unknown as ProviderSnapshotManager,
-      logger: createTestLogger(),
-    });
-    const client = await connectInMemoryMcpClient(server);
+  ])(
+    "tells agents to hide a subagent's workspace, never the agent: %s",
+    async (name, description) => {
+      const server = await createAgentMcpServer({
+        agentManager: new BoundaryAgentManagerFake() as AgentManager,
+        agentStorage: new BoundaryAgentStorageFake() as AgentStorage,
+        providerSnapshotManager:
+          new BoundaryProviderSnapshotManagerFake() as unknown as ProviderSnapshotManager,
+        logger: createTestLogger(),
+      });
+      const client = await connectInMemoryMcpClient(server);
 
-    try {
-      const { tools } = await client.listTools();
-      const tool = tools.find((entry) => entry.name === name)!;
-      expect(tool.inputSchema.properties!.background).toMatchObject({ description });
-    } finally {
-      await client.close();
-      await server.close();
-    }
-  });
+      try {
+        const { tools } = await client.listTools();
+        const tool = tools.find((entry) => entry.name === name)!;
+        expect(tool.inputSchema.properties!.background).toMatchObject({ description });
+      } finally {
+        await client.close();
+        await server.close();
+      }
+    },
+  );
 });
 
 describe("Paseo tool timeline presentation", () => {

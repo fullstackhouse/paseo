@@ -1496,7 +1496,7 @@ function createToolCatalog(
       .boolean()
       .optional()
       .describe(
-        "Hide the agent from the UI. Inherits your visibility when omitted. Omit unless the user asks for a specific value.",
+        "Hide the agent from the UI, including your subagents track. Inherits your visibility when omitted. Omit unless the user asks for a specific value. To keep a subagent's own workspace out of the sidebar, set background on create_workspace instead.",
       ),
   };
   const legacyCreateAgentPlacementFields = {
@@ -1717,7 +1717,7 @@ function createToolCatalog(
           .boolean()
           .optional()
           .describe(
-            "Hide the workspace from the UI. Inherits your visibility when omitted. Omit unless the user asks for a specific value.",
+            "Hide the workspace from the sidebar; its agents stay in your subagents track. Inherits your visibility when omitted. Pass true for a workspace you create for your own subagent, false for one the user asked for or a handoff.",
           ),
         mode: z
           .enum(["branch-off", "checkout-branch", "checkout-pr"])
