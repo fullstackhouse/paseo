@@ -44,7 +44,7 @@ For a local daemon, `project create` defaults to the current directory and resol
 
 **`create_workspace`** — create a workspace independently of any agent. Required: `isolation` (`local`, `worktree`, or `managed`). `managed` creates a standalone directory without a project (`path` and `projectId` must be omitted). Worktree isolation supports `mode: "branch-off" | "checkout-branch" | "checkout-pr"`: use `branchName`/`baseBranch` for a new branch, `branch` for an existing branch, or `prNumber` plus optional `forge` for a change request. Use `path` for a local directory or source checkout and `projectId` for the owning project; when no path is supplied, a worktree may resolve its source from `projectId`. `worktreeSlug` controls the managed path, and `metadata` attaches initial structured JSON metadata. Returns the workspace descriptor centered on `workspaceId` (including `metadata`).
 
-`background` hides the workspace from the UI. It inherits your visibility when omitted. Omit it unless the user asks for a specific value.
+`background` hides the workspace from the sidebar; its agents stay in your subagents track. It inherits your visibility when omitted. Pass `true` for a workspace you create for your own subagent, `false` for one the user asked for or a handoff. See **Agent delegation**.
 
 Choose `baseBranch` explicitly: `origin/main` selects the remote-tracking branch; `refs/heads/main` selects local main. Bare `main` prefers local main when it exists, otherwise origin/main. Paseo retains the resolved ref for workspace comparisons, even after rebasing the branch or changing its PR target.
 
@@ -103,6 +103,12 @@ Agent-scoped `create_agent` defaults `subscribe` to `true` when attached (`detac
 **`archive_agent`** — `{ agentId }`. Interrupts if running, removes from active list.
 
 ### Agent delegation
+
+Pick where delegated work runs, so the user's sidebar lists only workspaces they work in:
+
+1. **It reports back to you:** use your provider's built-in subagent. Use a Paseo agent when the user asks for one, or the work needs another provider or model.
+2. **It reports back but needs another host or its own workspace:** `create_workspace` with `background: true`, then `create_agent` with that `workspaceId`. Leave `background` off `create_agent`: there it also removes the agent from your subagents track. Example: from a laptop, one overnight item on the build server.
+3. **The user takes it over:** a workspace they asked for, or a handoff. `create_workspace` with `background: false`.
 
 - Create a managed child from its intended Paseo parent using agent-scoped `create_agent`. Use `workspaceId` to place the child in another workspace. If a provider-native child cannot confirm its Paseo caller scope, have the intended parent make the call.
 - Before delegating with the CLI, verify that `PASEO_AGENT_ID` identifies the intended parent on the target daemon. If the ID is missing or differs, have the intended parent make an agent-scoped call. User-initiated top-level launches can run without a caller.
