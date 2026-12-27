@@ -488,10 +488,11 @@ describe("Phase 2 ShellLayout Frame-1 rendering", () => {
     const host = "exact-fit-host";
     const plugin = "exact-fit-footer";
     const queryClient = new QueryClient();
-    // 241px sidebar = 240px rowWidth, 16px horizontal padding, 0.5px tolerance, 28px controls -> 8 slots:
-    // 6 core actions + 2 plugin footer icons fit inline without an overflow button.
+    // 269px sidebar = 268px rowWidth, 16px horizontal padding, 0.5px tolerance, 28px controls -> 9 slots:
+    // 7 core actions + 2 plugin footer icons fit inline without an overflow button. FSH: the Usage row
+    // has no reports here, so it stays the icon line's Usage icon (#516), one slot more than upstream.
     const exactIntent = makeIntent({
-      leadingPreferredWidth: 241,
+      leadingPreferredWidth: 269,
       touchPrimaryPointer: false,
     });
     const bundle = `(function(require) {
@@ -828,14 +829,15 @@ describe("Phase 2 ShellLayout Frame-1 rendering", () => {
     expect(container.querySelector('[data-testid="sync-header-compact"]')).toBeNull();
     expect(container.querySelector('[data-testid="sidebar-usage-icon"]')).not.toBeNull();
 
-    // Showing the Usage sidebar row removes the duplicate footer icon while keeping the full header.
+    // FSH: turning the Usage item on with no reports to show keeps the footer icon (#516), and the
+    // full header stays.
     await act(async () => {
       queryClient.setQueryData(APP_SETTINGS_QUERY_KEY, {
         ...DEFAULT_APP_SETTINGS,
         sidebarFooterItems: [{ key: "usage", visible: true }],
       });
     });
-    expect(container.querySelector('[data-testid="sidebar-usage-icon"]')).toBeNull();
+    expect(container.querySelector('[data-testid="sidebar-usage-icon"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="sync-header-full"]')).not.toBeNull();
 
     // Crossing below 600px switches AdaptiveWorkspaceChrome to compact synchronously.
