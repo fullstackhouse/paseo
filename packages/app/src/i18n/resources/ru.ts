@@ -77,6 +77,8 @@ export const ru: TranslationResources = {
   },
   interruptedAgents: {
     title_one: "Прерван {{count}} агент",
+    title_few: "Прервано {{count}} агента",
+    title_many: "Прервано {{count}} агентов",
     title_other: "Прервано агентов: {{count}}",
     description: "Paseo перезапустился во время их работы: {{names}}",
     untitled: "Агент без названия",
@@ -85,10 +87,14 @@ export const ru: TranslationResources = {
   },
   resumeAgents: {
     unreached_one: "Не удалось перезапустить агентов: {{count}} ({{names}})",
+    unreached_few: "Не удалось перезапустить агентов: {{count}} ({{names}})",
+    unreached_many: "Не удалось перезапустить агентов: {{count}} ({{names}})",
     unreached_other: "Не удалось перезапустить агентов: {{count}} ({{names}})",
   },
   failedAgents: {
     title_one: "Сбой агента: {{count}}",
+    title_few: "Сбой агентов: {{count}}",
+    title_many: "Сбой агентов: {{count}}",
     title_other: "Сбой агентов: {{count}}",
     description: "Их ход прервался из-за ошибки сети или API: {{names}}",
     pill: "Сбой",
@@ -1297,6 +1303,8 @@ export const ru: TranslationResources = {
       sync: {
         uncommitted: "Незакоммиченные изменения",
         filesUncommitted_one: "{{count}} незакоммиченный файл",
+        filesUncommitted_few: "{{count}} незакоммиченных файла",
+        filesUncommitted_many: "{{count}} незакоммиченных файлов",
         filesUncommitted_other: "Незакоммиченных файлов: {{count}}",
         toPush: "К отправке: {{number}}",
         toPull: "К получению: {{number}}",
@@ -2970,6 +2978,8 @@ export const ru: TranslationResources = {
       readyToArchive: "Можно архивировать",
       archiveDeletesUncommitted: "Незакоммиченные изменения будут удалены при архивации",
       archiveKeepsCommits_one: "{{count}} неотправленный коммит останется в ветке {{branch}}",
+      archiveKeepsCommits_few: "{{count}} неотправленных коммита останутся в ветке {{branch}}",
+      archiveKeepsCommits_many: "{{count}} неотправленных коммитов останутся в ветке {{branch}}",
       archiveKeepsCommits_other: "Неотправленных коммитов: {{count}}, останутся в ветке {{branch}}",
       reviewChanges: "Посмотреть изменения",
       inProgress: "В работе",

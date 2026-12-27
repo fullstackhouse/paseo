@@ -4657,6 +4657,7 @@ type ProjectConfirmationPluralKey =
   `${"workspaceCount" | "agentCount" | "runningAgentCount"}_${PluralCategory}`;
 type LabelDeletePluralKey = `deleteMessage_${PluralCategory}`;
 type ProjectSuggestionsPluralKey = `addSelected_${PluralCategory}`;
+type FshPluralKey<K extends string> = `${K}_${PluralCategory}`;
 type ArchiveWarningPluralKey = `${
   | "agentCloses"
   | "noAgentToClose"
@@ -4669,6 +4670,16 @@ type ArchiveWarningPluralKey = `${
 // i18next plural categories differ by locale, so locale catalogs may add the
 // explicit v4 suffixes they need while retaining the canonical fallback keys.
 export type TranslationResources = TranslationResourcesBase & {
+  interruptedAgents: TranslationResourcesBase["interruptedAgents"] &
+    Partial<Record<FshPluralKey<"title">, string>>;
+  resumeAgents: TranslationResourcesBase["resumeAgents"] &
+    Partial<Record<FshPluralKey<"unreached">, string>>;
+  failedAgents: TranslationResourcesBase["failedAgents"] &
+    Partial<Record<FshPluralKey<"title">, string>>;
+  panels: TranslationResourcesBase["panels"] & {
+    overview: TranslationResourcesBase["panels"]["overview"] &
+      Partial<Record<FshPluralKey<"archiveKeepsCommits">, string>>;
+  };
   composer: TranslationResourcesBase["composer"] & {
     queue: TranslationResourcesBase["composer"]["queue"] &
       Partial<Record<ComposerQueuePluralKey, string>>;
@@ -4687,6 +4698,8 @@ export type TranslationResources = TranslationResourcesBase & {
         archiveWarning: TranslationResourcesBase["workspace"]["git"]["actions"]["archiveWarning"] &
           Partial<Record<ArchiveWarningPluralKey, string>>;
       };
+      sync: TranslationResourcesBase["workspace"]["git"]["sync"] &
+        Partial<Record<FshPluralKey<"filesUncommitted">, string>>;
     };
   };
   sidebar: TranslationResourcesBase["sidebar"] &

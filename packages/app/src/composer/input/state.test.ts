@@ -247,6 +247,7 @@ describe("dictation transcript behavior", () => {
     const actions: string[] = [];
 
     applyDictationTranscript("spoken prompt", {
+      isSubmitDisabled: false,
       value: "",
       defaultSendBehavior: "interrupt",
       isAgentRunning: true,

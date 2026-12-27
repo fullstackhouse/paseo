@@ -6247,7 +6247,6 @@ class ClaudeAgentSession implements AgentSession {
   }
 
   private takeCompactionMarkerClose(outcome: "failed" | "canceled"): AgentStreamEvent | null {
-    this.compacting = false;
     if (!this.compactionMarkerOpen) {
       return null;
     }

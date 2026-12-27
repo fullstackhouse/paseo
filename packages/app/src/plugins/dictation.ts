@@ -11,7 +11,7 @@ export function pluginDictationStatus(input: {
   isRecording: boolean;
   failed: boolean;
 }): PluginDictationStatus {
-  switch (input.status) {
+  switch (input.status.kind) {
     case "recording":
     case "paused":
       // The app reports `recording` as soon as start is pressed, before the microphone opens.
@@ -21,6 +21,8 @@ export function pluginDictationStatus(input: {
     case "failed":
       return "error";
     case "idle":
+    // Finished without text: nothing is being recorded or transcribed.
+    case "empty":
       return input.failed ? "error" : "idle";
   }
 }

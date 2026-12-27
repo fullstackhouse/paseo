@@ -422,6 +422,7 @@ describe("translation resources", () => {
         "settings.voice.providers.openai",
         "sidebar.help.appName",
         "sidebar.help.discord",
+        "sidebar.workspace.snooze.customPlaceholder",
         "workspaceSwitcher.hints.cycleKey",
       ].sort(),
     );

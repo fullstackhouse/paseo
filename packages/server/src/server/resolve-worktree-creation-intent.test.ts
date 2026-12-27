@@ -222,6 +222,7 @@ describe("resolveWorktreeCreationIntent", () => {
       headRepositorySshUrl: null,
       headRepositoryUrl: null,
       isCrossRepository: false,
+      headTrust: { trusted: true },
     });
 
     const intent = await resolveWorktreeCreationIntent(
@@ -250,6 +251,7 @@ describe("resolveWorktreeCreationIntent", () => {
       headRepositorySshUrl: null,
       headRepositoryUrl: null,
       isCrossRepository: false,
+      headTrust: { trusted: true },
     });
 
     const intent = await resolveWorktreeCreationIntent(

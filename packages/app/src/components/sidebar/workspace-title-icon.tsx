@@ -2,7 +2,7 @@ import { View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { Icon, isRenderablePluginIcon } from "@/plugins/icons";
 import type { Theme } from "@/styles/theme";
-import { SIDEBAR_ROW_TITLE_LINE } from "./sidebar-metrics";
+import { sidebarMetrics } from "./sidebar-metrics";
 
 const ThemedIcon = withUnistyles(Icon);
 
@@ -24,7 +24,7 @@ export function WorkspaceTitleIcon({ name }: { name: string | null }) {
 const styles = StyleSheet.create((theme) => ({
   // Pulled toward the title so it reads as part of it rather than as a separate item on the row.
   titleIcon: {
-    height: SIDEBAR_ROW_TITLE_LINE,
+    height: sidebarMetrics(theme.fontSize.base).titleLine,
     justifyContent: "center",
     marginRight: -theme.spacing[1],
   },

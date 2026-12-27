@@ -1238,7 +1238,7 @@ export class CheckoutSession {
       const prompt = buildPrAgentPrompt({
         forge: forge?.forge ?? null,
         baseBranch,
-        diffBase: comparisonBaseRef ? shortRefName(comparisonBaseRef) : baseBranch,
+        diffBase: comparisonBaseRef ? shortRefName(comparisonBaseRef.ref) : baseBranch,
         template,
         preferences: overrides?.pullRequest?.instructions ?? null,
         merge: msg.merge === true,

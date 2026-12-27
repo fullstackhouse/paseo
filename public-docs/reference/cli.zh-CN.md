@@ -239,8 +239,8 @@ paseo agent update abc123 --thinking high
 | `paseo workspace create`                        | 使用托管目录、本地目录或 git worktree 创建工作区。        |
 | `paseo workspace ls`                            | 列出活跃工作区。传入 `--background` 同时包含后台工作区。  |
 | `paseo workspace rename <workspace-id> [title]` | 设置工作区标题，或传入 `--reset` 恢复为分支名或目录名。   |
-| `paseo workspace pin <workspace-id>`            | 将工作区置顶在侧边栏顶部。                               |
-| `paseo workspace unpin <workspace-id>`          | 取消工作区在侧边栏的置顶。                               |
+| `paseo workspace pin <workspace-id>`            | 将工作区置顶在侧边栏顶部。                                |
+| `paseo workspace unpin <workspace-id>`          | 取消工作区在侧边栏的置顶。                                |
 | `paseo workspace archive <workspace-id>`        | 归档工作区及其会话。传入 `--force` 忽略归档警告强制执行。 |
 | `paseo workspace setup <workspace-id>`          | 批准并运行该工作区的初始化设置。                          |
 

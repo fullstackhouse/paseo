@@ -162,6 +162,17 @@ function appendToolCallEntries(
     appendBody(entries, call.detail.text);
 }
 
+function appendTodoEntries(
+  entries: ActivityEntry[],
+  items: Extract<AgentTimelineItem, { type: "todo" }>["items"],
+): void {
+  entries.push(activityEntry("[Tasks]"));
+  for (const entry of items) {
+    const checkbox = entry.completed ? "[x]" : "[ ]";
+    entries.push(activityEntry(`- ${checkbox} ${entry.text}`));
+  }
+}
+
 export function curateProjectedActivityEntries(
   items: readonly AgentTimelineItem[],
   options?: ActivityCuratorOptions,
@@ -192,12 +203,7 @@ export function curateProjectedActivityEntries(
         appendToolCallEntries(entries, item, options);
         break;
       case "todo":
-        entries.push(activityEntry("[Tasks]"));
-        for (const entry of item.items) {
-          const checkbox = entry.completed ? "[x]" : "[ ]";
-          const text = `- ${checkbox} ${entry.text}`;
-          entries.push(activityEntry(text));
-        }
+        appendTodoEntries(entries, item.items);
         break;
       case "notification":
       case "error":

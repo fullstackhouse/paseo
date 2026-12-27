@@ -1,12 +1,8 @@
 import Download from "lucide-react-native/icons/download";
 import Gift from "lucide-react-native/icons/gift";
-<<<<<<< HEAD
-import { type ReactNode, useEffect, useRef, useState } from "react";
-=======
 import RefreshCw from "lucide-react-native/icons/refresh-cw";
 import FlaskConical from "lucide-react-native/icons/flask-conical";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
->>>>>>> 6c3d02fea (feat(app): add "Check for Paseo updates" to the command palette (#221))
 import { View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, useUnistyles, withUnistyles } from "react-native-unistyles";

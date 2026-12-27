@@ -113,17 +113,7 @@ export class PushTokenStore {
     if (!normalized) return;
     const now = this.now();
     const current = this.subscriptions.get(normalized);
-    // COMPAT(pushNotificationHidePreviews): added in v0.22.0, remove after 2027-06-18.
-    const normalizedPreferences =
-      preferences !== undefined
-        ? normalizeNotificationPreferences({
-            ...(current?.preferences?.hidePreviews !== undefined &&
-            preferences.hidePreviews === undefined
-              ? { hidePreviews: current.preferences.hidePreviews }
-              : {}),
-            ...preferences,
-          })
-        : undefined;
+    const normalizedPreferences = normalizeRenewedPreferences(preferences, current?.preferences);
     const nextPreferences = normalizedPreferences ?? current?.preferences;
     const preferencesChanged =
       normalizedPreferences !== undefined &&
@@ -258,4 +248,18 @@ export class PushTokenStore {
       throw err;
     }
   }
+}
+
+function normalizeRenewedPreferences(
+  preferences: NotificationPreferencesInput | undefined,
+  current: NotificationPreferences | undefined,
+): NotificationPreferences | undefined {
+  if (preferences === undefined) return undefined;
+  // COMPAT(pushNotificationHidePreviews): added in v0.22.0, remove after 2027-06-18.
+  return normalizeNotificationPreferences({
+    ...(current?.hidePreviews !== undefined && preferences.hidePreviews === undefined
+      ? { hidePreviews: current.hidePreviews }
+      : {}),
+    ...preferences,
+  });
 }

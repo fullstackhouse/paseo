@@ -135,7 +135,7 @@ Updates a workspace's `title` and/or structured `metadata`. At least one of `tit
 | `workspaceId` | `string`                  | Top-level | Workspace ID to update. Omit in agent scope to update the current workspace.                                                         |
 | `title`       | `string \| null`          | No        | New title, or `null` to clear and revert to the derived name.                                                                        |
 | `metadata`    | `Record<string, unknown>` | No        | Top-level JSON patch: keys replace their values; `null` removes a key. Common keys include `issues`, `body`, `summary`, and `notes`. |
-| `pinned`      | `boolean`                 | No        | `true` pins the workspace at the top of the sidebar; `false` unpins it. |
+| `pinned`      | `boolean`                 | No        | `true` pins the workspace at the top of the sidebar; `false` unpins it.                                                              |
 | `serverId`    | `string`                  | No        | Destination host ID from `list_hosts`. Omit for this host.                                                                           |
 
 :::

@@ -1281,26 +1281,26 @@ Paseo only sees the returned promise, so detached work gets no error reporting a
 
 ### Hook list {#hook-list}
 
-| Hook                       | Waits | Payload                                                | Handler may change                                                     |
-| -------------------------- | ----- | ------------------------------------------------------ | ---------------------------------------------------------------------- |
-| `workspace.create.before`  | yes   | `{ request }`                                          | Entire create request                                                  |
-| `workspace.create.after`   | no    | `{ workspace }`                                        |                                                                        |
-| `workspace.archive.before` | yes   | `{ workspace }`                                        | Nothing; return `{ warnings }` to block a non-forced archive           |
-| `workspace.archive.after`  | no    | `{ workspace }`                                        |                                                                        |
-| `worktree.create.before`   | yes   | `{ request }`                                          | Creation options and destination                                       |
-| `worktree.create.after`    | yes   | `{ worktree }`                                         | Files in the worktree; throw to abort creation                         |
-| `agent.create.before`      | yes   | `{ request: { config, env?, metadata, workspaceId } }` | Saved config except `cwd`; `env`; `metadata`                           |
-| `agent.create.after`       | no    | `{ agent }`                                            |                                                                        |
-| `agent.open.before`        | yes   | `{ request }`                                          | Launch-only `env`, `appendSystemPrompt`, `tools`, `mcpServers`, `wrap` |
-| `agent.close.after`        | no    | `{ agent }`                                            |                                                                        |
-| `agent.archive.after`      | no    | `{ agent, archivedAt }`                                |                                                                        |
-| `agent.turn.before`        | no    | `{ agent, turnId, origin? }`                            |                                                                        |
-| `agent.turn.after`         | no    | `{ agent, turnId, outcome }`                           |                                                                        |
-| `agent.permission.before`  | no    | `{ agent, request }`                                   |                                                                        |
-| `agent.permission.after`   | no    | `{ agent, requestId, resolution }`                     |                                                                        |
-| `schedule.run.finish.before` | yes | `{ request }` | `attention` only |
-| `terminal.create.before`   | yes   | `{ request }`                                          | `env`, `wrap`; throw to refuse                                         |
-| `command.run.before`       | yes   | `{ request }`                                          | `env`, `wrap`; throw to refuse                                         |
+| Hook                         | Waits | Payload                                                | Handler may change                                                     |
+| ---------------------------- | ----- | ------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `workspace.create.before`    | yes   | `{ request }`                                          | Entire create request                                                  |
+| `workspace.create.after`     | no    | `{ workspace }`                                        |                                                                        |
+| `workspace.archive.before`   | yes   | `{ workspace }`                                        | Nothing; return `{ warnings }` to block a non-forced archive           |
+| `workspace.archive.after`    | no    | `{ workspace }`                                        |                                                                        |
+| `worktree.create.before`     | yes   | `{ request }`                                          | Creation options and destination                                       |
+| `worktree.create.after`      | yes   | `{ worktree }`                                         | Files in the worktree; throw to abort creation                         |
+| `agent.create.before`        | yes   | `{ request: { config, env?, metadata, workspaceId } }` | Saved config except `cwd`; `env`; `metadata`                           |
+| `agent.create.after`         | no    | `{ agent }`                                            |                                                                        |
+| `agent.open.before`          | yes   | `{ request }`                                          | Launch-only `env`, `appendSystemPrompt`, `tools`, `mcpServers`, `wrap` |
+| `agent.close.after`          | no    | `{ agent }`                                            |                                                                        |
+| `agent.archive.after`        | no    | `{ agent, archivedAt }`                                |                                                                        |
+| `agent.turn.before`          | no    | `{ agent, turnId, origin? }`                           |                                                                        |
+| `agent.turn.after`           | no    | `{ agent, turnId, outcome }`                           |                                                                        |
+| `agent.permission.before`    | no    | `{ agent, request }`                                   |                                                                        |
+| `agent.permission.after`     | no    | `{ agent, requestId, resolution }`                     |                                                                        |
+| `schedule.run.finish.before` | yes   | `{ request }`                                          | `attention` only                                                       |
+| `terminal.create.before`     | yes   | `{ request }`                                          | `env`, `wrap`; throw to refuse                                         |
+| `command.run.before`         | yes   | `{ request }`                                          | `env`, `wrap`; throw to refuse                                         |
 
 ### Shared payloads
 
@@ -2078,7 +2078,6 @@ server.addHook("schedule.run.finish.before", async ({ request }) => {
   return { ...request, attention: { reason: "plugin", message: `${open} open items` } };
 });
 ```
-
 
 ### Background agents
 

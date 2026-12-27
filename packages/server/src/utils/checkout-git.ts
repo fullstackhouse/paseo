@@ -2068,7 +2068,7 @@ async function resolveQualifiedComparisonBaseRef(
   return resolveCommitComparisonRef(cwd, ref, context);
 }
 
-interface SelectedBaseRef {
+export interface SelectedBaseRef {
   ref: string;
   name: string;
 }
@@ -3630,7 +3630,7 @@ export async function resolveCheckoutComparisonBaseRef({
   cwd: string;
   currentBranch: string;
   context?: CheckoutContext;
-}): Promise<string | null> {
+}): Promise<SelectedBaseRef | null> {
   const { resolvedBaseRef } = await resolveBaseRefForCwd(cwd, context);
   const normalizedBaseRef = resolvedBaseRef ? branchNameFromRef(resolvedBaseRef) : null;
   const comparisonBaseRef = await tryResolveCheckoutCommitsBaseRef(

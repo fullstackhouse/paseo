@@ -135,7 +135,7 @@ Paseo 全部 71 个内置工具的完整参考，分为两个作用域：
 | `workspaceId` | `string`                  | 顶层调用必填 | 要更新的工作区 ID。在 Agent 作用域省略时更新当前工作区。                                       |
 | `title`       | `string \| null`          | 否           | 新标题，传入 `null` 清除标题并恢复推导名称。                                                   |
 | `metadata`    | `Record<string, unknown>` | 否           | 顶层 JSON 补丁：键替换原值，`null` 删除该键。常用键包括 `issues`、`body`、`summary`、`notes`。 |
-| `pinned`      | `boolean`                 | 否        | `true` 在侧边栏中置顶该工作区，`false` 取消置顶。 |
+| `pinned`      | `boolean`                 | 否           | `true` 在侧边栏中置顶该工作区，`false` 取消置顶。                                              |
 | `serverId`    | `string`                  | 否           | 来自 `list_hosts` 的目标主机 ID；省略表示当前主机。                                            |
 
 :::
