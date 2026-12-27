@@ -274,6 +274,8 @@ describe("arrangeSidebarItems on wide", () => {
         place: "footer",
         rows: [
           { key: "usage", move: [false, true] },
+          // FSH: Host load sits in the footer rows, hidden by default.
+          { key: "host-load", move: [true, true] },
           { key: linearKey, move: [true, false] },
           { key: inboxIconKey, move: [false, true] },
           { key: toolsIconKey, move: [true, false] },

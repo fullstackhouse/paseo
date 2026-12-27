@@ -1765,8 +1765,13 @@ describe("ForgeService", () => {
   });
 
   it.skipIf(isPlatform("win32")).each([
-    { initial: "timeout", ticks: [120000], expected: [77, 42], selected: "" },
-    { initial: "origin", ticks: [120000], expected: [42, 77], selected: "other/widgets" },
+    { initial: "timeout", ticks: [EXPECTED_GITHUB_IDLE_POLL_MS], expected: [77, 42], selected: "" },
+    {
+      initial: "origin",
+      ticks: [EXPECTED_GITHUB_IDLE_POLL_MS],
+      expected: [42, 77],
+      selected: "other/widgets",
+    },
     {
       initial: "pending",
       ticks: [20000, 40000, 60000],
@@ -1919,7 +1924,7 @@ describe("ForgeService", () => {
       await vi.advanceTimersByTimeAsync(0);
       expect(statuses[0]?.checksStatus).toBe("failure");
       now = 10 * 60_000;
-      await vi.advanceTimersByTimeAsync(EXPECTED_GITHUB_SLOW_POLL_MS);
+      await vi.advanceTimersByTimeAsync(EXPECTED_GITHUB_IDLE_POLL_MS);
       expect(statuses[1]?.checksStatus).toBe("success");
     } finally {
       service.dispose?.();
@@ -1951,8 +1956,20 @@ describe("ForgeService", () => {
           { __typename: "StatusContext", context: "ci", state: "FAILURE" },
         ]),
       }),
+      // FSH: idle PRs poll every 10 minutes, so the 10-minute frozen-checks TTL has lapsed by the
+      // next poll and each host reads its checks again.
       discoveryA,
       discoveryB,
+      batchPollStatusJson({
+        t0: batchPollChecksAliasJson([
+          { __typename: "StatusContext", context: "ci", state: "SUCCESS" },
+        ]),
+      }),
+      batchPollStatusJson({
+        t0: batchPollChecksAliasJson([
+          { __typename: "StatusContext", context: "ci", state: "FAILURE" },
+        ]),
+      }),
     ]);
     const service = createGitHubService({
       runner: runner.runner,
@@ -1986,13 +2003,13 @@ describe("ForgeService", () => {
       expect(statusesA).toEqual([expect.objectContaining({ checksStatus: "success" })]);
       expect(statusesB).toEqual([expect.objectContaining({ checksStatus: "failure" })]);
 
-      now = EXPECTED_GITHUB_SLOW_POLL_MS;
-      await vi.advanceTimersByTimeAsync(EXPECTED_GITHUB_SLOW_POLL_MS);
+      now = EXPECTED_GITHUB_IDLE_POLL_MS;
+      await vi.advanceTimersByTimeAsync(EXPECTED_GITHUB_IDLE_POLL_MS);
       await vi.waitFor(() => expect([...statusesA, ...statusesB]).toHaveLength(4));
 
-      expect(runner.calls).toHaveLength(6);
-      expect(runner.calls[4]?.args[3]).not.toContain("pullRequest(number:");
-      expect(runner.calls[5]?.args[3]).not.toContain("pullRequest(number:");
+      expect(runner.calls).toHaveLength(8);
+      expect(runner.calls[6]?.envOverlay?.GH_HOST).toBe("code.a.internal");
+      expect(runner.calls[7]?.envOverlay?.GH_HOST).toBe("code.b.internal");
       expect(statusesA).toEqual([
         expect.objectContaining({ checksStatus: "success" }),
         expect.objectContaining({ checksStatus: "success" }),

@@ -779,12 +779,15 @@ export function SidebarFooter({
       item.kind === "plugin" && isPluginSidebarFooterIcon(item.group),
   );
   const iconKeys = iconItems.map((item) => item.key);
+  // FSH: the Usage row shrinks to the icon line's Usage icon while it has nothing to show.
+  const usageRowShown = useUsageFooterRowShown();
   const layout = resolveSidebarFooterLayout({
     rowWidth: geometry.footerRowWidth,
     controlSize: geometry.footerControlSize,
     rowPadding: FOOTER_ROW_PADDING,
     actions: sidebarFooterActions({
-      usageItemShown: footerItems.some((item) => item.kind === "builtin" && item.id === "usage"),
+      usageItemShown:
+        usageRowShown && footerItems.some((item) => item.kind === "builtin" && item.id === "usage"),
     }),
     pluginActions: iconKeys,
   });

@@ -240,6 +240,7 @@ function createUpstreamServedPrForkClone() {
       headRepositorySshUrl: remoteDir,
       headRepositoryUrl: remoteDir,
       isCrossRepository: false,
+      headTrust: { trusted: true },
       checkoutRefs: [{ remoteName: "upstream", remoteRef: "refs/pull/1790/head" }],
     }),
   };

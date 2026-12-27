@@ -467,7 +467,8 @@ test("a local schedule run in an existing Paseo worktree stays in its project", 
     },
     runOnCreate: false,
   });
-  await ctx.client.fetchWorkspaces({ subscribe: {} });
+  // FSH: an archive-on-finish run starts in a background workspace (#372).
+  await ctx.client.fetchWorkspaces({ filter: { includeBackground: true }, subscribe: {} });
   const events = collectLifecycleUpdates();
 
   try {
@@ -597,7 +598,8 @@ test("archiveOnFinish=true leaves a dirty run worktree active and preserves unco
     },
     runOnCreate: false,
   });
-  await ctx.client.fetchWorkspaces({ subscribe: {} });
+  // FSH: an archive-on-finish run starts in a background workspace (#372).
+  await ctx.client.fetchWorkspaces({ filter: { includeBackground: true }, subscribe: {} });
   let dirtyFile: string | null = null;
   let runWorkspaceId: string | null = null;
   const unsubscribe = ctx.client.on("workspace_update", (message) => {

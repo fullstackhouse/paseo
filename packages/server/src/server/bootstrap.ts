@@ -1765,6 +1765,8 @@ async function assemblePaseoDaemon({
         { workspaceId, warnings: result.warnings },
         "Scheduled run workspace stayed active because archive checks returned warnings",
       );
+      // FSH: a run that started hidden would linger where nobody can clean it up.
+      await setWorkspaceBackground({ workspaceRegistry, agentManager }, workspaceId, false);
     }
   };
   const scheduleService = new ScheduleService({
