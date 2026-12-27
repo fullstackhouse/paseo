@@ -3,6 +3,7 @@ import { getPluginClientApi } from "./client-state/api";
 import { callPluginRpc } from "@getpaseo/plugin/client/host";
 import type {
   PluginAgentCommandContext,
+  PluginBrowsers,
   PluginCommandCapabilities,
   PluginPanelLocation,
   PluginScreenParams,
@@ -14,6 +15,12 @@ import { buildPluginPanelTarget } from "./workspace-panels/resolution";
 import { parsePluginOpenScreenInput } from "./surface-contribution";
 import type { InstalledPlugin } from "./types";
 import { pluginWorkspaceLayoutSource } from "./workspace-layout";
+import { createPluginBrowsers } from "./browsers";
+import { getIsElectron } from "@/constants/platform";
+import { getDesktopHost } from "@/desktop/host";
+import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
+import { getFocusedBrowserId } from "@/stores/workspace-layout-actions";
+import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
 
 export interface PluginPanelOpenPayload {
   params?: Record<string, string | number>;
@@ -105,9 +112,25 @@ export function createPluginCapabilities(
     openScreen,
     composers: (selector) => pluginComposersSource(plugin).resolve(selector),
     screenTabLocations: SCREEN_TAB_LOCATIONS,
+    browsers: createDesktopPluginBrowsers(plugin.serverId),
     // COMPAT(pluginSidebarAliases): added in v0.11.0, remove after 2027-03-29
     openSurface: (screenId) => openScreen({ screenId }),
   };
+}
+
+function createDesktopPluginBrowsers(serverId: string): PluginBrowsers | undefined {
+  const execute = getIsElectron() ? getDesktopHost()?.browser?.executeAutomationCommand : undefined;
+  if (!execute) return undefined;
+  return createPluginBrowsers({
+    execute: (request) => execute(request, { serverId, uploadRoot: null }),
+    findFocusedBrowserId(workspaceId) {
+      const workspaceKey = buildWorkspaceTabPersistenceKey({ serverId, workspaceId });
+      if (workspaceKey == null) return null;
+      return getFocusedBrowserId(
+        useWorkspaceLayoutStore.getState().layoutByWorkspace[workspaceKey],
+      );
+    },
+  });
 }
 
 export function createPluginAgentActionContext(input: {
