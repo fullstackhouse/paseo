@@ -4364,6 +4364,8 @@ export const ja: TranslationResources = {
       noEditableTarget: "このホストではこのプロジェクトを編集できません。",
       backToProjects: "プロジェクトに戻る",
       sidebarTitle: "サイドバー",
+      pinHint:
+        "新しいワークスペース画面の上部にある「ピン留めしたプロジェクト」に表示します。このデバイスに保存されます。",
       categoryHint:
         "サイドバーをカテゴリで絞り込むと、そのカテゴリのプロジェクトだけが表示されます。この端末に保存されます。",
       edit: {

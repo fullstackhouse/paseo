@@ -4486,6 +4486,8 @@ export const fr: TranslationResources = {
       noEditableTarget: "Ce projet n’est pas modifiable sur cet hôte.",
       backToProjects: "Retour aux projets",
       sidebarTitle: "Barre latérale",
+      pinHint:
+        "L'afficher dans Projets épinglés, en haut de Nouvel espace de travail. Enregistré sur cet appareil.",
       categoryHint:
         "Filtrez la barre latérale par catégorie pour n'afficher que ses projets. Enregistré sur cet appareil.",
       edit: {
