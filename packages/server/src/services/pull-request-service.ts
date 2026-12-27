@@ -33,6 +33,11 @@ export const PULL_REQUEST_ERROR_BACKOFF_CAP_MS = 300_000;
  * due read landing in the same moment from different timers don't both go to the forge.
  */
 const OBSERVED_READ_REUSE_MS = 30_000;
+/**
+ * How long `subscribe` waits for the forge before it answers with what it has; the rest is pushed. Well under the
+ * client's 60 s request timeout, which would drop the subscription and start it over.
+ */
+export const PULL_REQUEST_SUBSCRIBE_WAIT_MS = 10_000;
 /** One-shot readers count toward a PR's demand this long, for budget accounting. */
 const READER_DEMAND_MS = 60_000;
 const USAGE_WINDOW_MS = 60 * 60_000;
@@ -56,7 +61,10 @@ export interface PullRequestSubscriptionUpdate {
 }
 
 export interface PullRequestSubscription {
-  /** Every result and branch at subscribe time. */
+  /**
+   * Every result and branch at subscribe time. One the forge hasn't answered within
+   * `PULL_REQUEST_SUBSCRIBE_WAIT_MS` is `ok: false` here and arrives through `onUpdate`.
+   */
   initial: PullRequestSubscriptionUpdate;
   unsubscribe(): void;
 }
@@ -329,6 +337,8 @@ export function createPullRequestService({
   const branches = new Map<string, BranchEntry>();
   const subscribers = new Map<number, Subscriber>();
   const inflight = new Map<string, Promise<Outcome>>();
+  /** Branch key → its running lookup, until the forge answers. */
+  const branchLookups = new Map<string, Promise<void>>();
   const observedForges = new Map<string, () => void>();
   const pendingUpdates = new Map<
     number,
@@ -541,7 +551,7 @@ export function createPullRequestService({
   function readOf(entry: Entry, url: string): ChangeRequestRead {
     if (entry.failure) return failureRead(url, entry.failure);
     if (entry.result) return toChangeRequestRead(url, entry.result);
-    return failureRead(url, new Error(`Could not read ${url}.`));
+    return failureRead(url, new Error(`${url} has not been read yet.`));
   }
 
   /** Applies a read outcome to an entry and queues pushes when what subscribers see changed. */
@@ -712,6 +722,8 @@ export function createPullRequestService({
   async function refresh(targets: Entry[]): Promise<void> {
     const byForge = new Map<string, Entry[]>();
     for (const entry of targets) {
+      // Not due again while in flight: its outcome schedules the next read.
+      entry.nextDueAt = Infinity;
       const list = byForge.get(entry.forge) ?? [];
       list.push(entry);
       byForge.set(entry.forge, list);
@@ -834,7 +846,6 @@ export function createPullRequestService({
     const dueBranches = [...branches.values()].filter(
       (branch) => branch.subscribers.size > 0 && branch.nextDueAt <= at,
     );
-    for (const branch of dueBranches) branch.nextDueAt = Infinity;
     const dueEntries = [...entries.values()].filter(
       (entry) => subscribersOf(entry).size > 0 && entry.nextDueAt <= at,
     );
@@ -852,42 +863,57 @@ export function createPullRequestService({
         entry.nextDueAt = nextDue(entry, at);
         continue;
       }
-      entry.nextDueAt = Infinity;
       toRead.push(entry);
     }
     await Promise.all([...dueBranches.map(lookupBranch), refresh(toRead)]);
     armTimer();
   }
 
-  async function lookupBranch(branch: BranchEntry): Promise<void> {
-    const source = router.source(branch.forge);
-    let failure: Error | null = null;
-    let found: string[] = [];
+  /** Looks a branch up, sharing a lookup already waiting for the forge. */
+  function lookupBranch(branch: BranchEntry): Promise<void> {
+    branch.nextDueAt = Infinity;
+    const running = branchLookups.get(branch.key);
+    if (running) return running;
+    const started = runBranchLookup(branch);
+    branchLookups.set(branch.key, started);
+    return started;
+  }
+
+  async function listBranch({
+    forge,
+    repo,
+    headRef,
+    includeClosed,
+  }: BranchEntry): Promise<string[] | Error> {
+    const source = router.source(forge);
     if (!source?.listForBranch) {
-      failure = new ChangeRequestReadError(
-        `Looking up a branch's pull requests is not supported for ${branch.forge} yet.`,
+      return new ChangeRequestReadError(
+        `Looking up a branch's pull requests is not supported for ${forge} yet.`,
         { reason: "unsupported" },
       );
-    } else {
-      try {
-        const list = await source.listForBranch({
-          repo: branch.repo,
-          headRef: branch.headRef,
-          includeClosed: branch.includeClosed,
-        });
-        found = list.map((item) => item.url);
-      } catch (error) {
-        failure = asError(error);
-      }
     }
+    try {
+      const list = await source.listForBranch({ repo, headRef, includeClosed });
+      return list.map((item) => item.url);
+    } catch (error) {
+      return asError(error);
+    }
+  }
+
+  async function runBranchLookup(lookedUp: BranchEntry): Promise<void> {
+    const found = await listBranch(lookedUp);
+    branchLookups.delete(lookedUp.key);
+    // Whoever follows the branch now: everyone may have left meanwhile, or left and come back.
+    const branch = branches.get(lookedUp.key);
+    if (!branch) return;
     const at = now();
-    if (failure) {
-      branch.failure = failure;
-      const paused = failure instanceof ChangeRequestReadError && failure.reason === "paused";
+    if (found instanceof Error) {
+      branch.failure = found;
+      const paused = found instanceof ChangeRequestReadError && found.reason === "paused";
       if (!paused) branch.consecutiveErrors += 1;
       branch.nextDueAt =
-        paused && failure instanceof ChangeRequestReadError
-          ? (failure.retryAt ?? at + PULL_REQUEST_SLOW_INTERVAL_MS)
+        paused && found instanceof ChangeRequestReadError
+          ? (found.retryAt ?? at + PULL_REQUEST_SLOW_INTERVAL_MS)
           : at + backoff(branch.consecutiveErrors);
     } else {
       branch.failure = null;
@@ -1097,6 +1123,19 @@ export function createPullRequestService({
     armTimer();
   }
 
+  /** Resolves when `work` does, or after `ms` with `work` still running. */
+  async function settledWithin(ms: number, work: Promise<void>): Promise<void> {
+    let deadline: unknown;
+    const elapsed = new Promise<void>((resolve) => {
+      deadline = setTimer(resolve, ms);
+    });
+    try {
+      await Promise.race([work, elapsed]);
+    } finally {
+      clearTimer(deadline);
+    }
+  }
+
   const service: PullRequestService = {
     async read(urls, options) {
       const caller = options?.caller;
@@ -1166,13 +1205,19 @@ export function createPullRequestService({
       const followedBranches = await followBranches(subscriber, target.branches ?? []);
 
       const at = now();
-      await Promise.all([
-        refresh(urls.followed.filter((entry) => needsInitialRead(entry, subscriber, at))),
-        ...followedBranches.followed.filter((branch) => branch.readAt === null).map(lookupBranch),
-      ]);
+      await settledWithin(
+        PULL_REQUEST_SUBSCRIBE_WAIT_MS,
+        Promise.all([
+          refresh(urls.followed.filter((entry) => needsInitialRead(entry, subscriber, at))),
+          ...followedBranches.followed.filter((branch) => branch.readAt === null).map(lookupBranch),
+          // Arms after a late answer too: nothing else does for the due times these set.
+        ]).then(armTimer),
+      );
       // A subscriber that looks (visible) speeds up what it follows; one that doesn't changes nothing.
-      for (const entry of urls.followed)
-        entry.nextDueAt = Math.min(entry.nextDueAt, nextDue(entry, entry.readAt ?? at));
+      for (const entry of urls.followed) {
+        if (Number.isFinite(entry.nextDueAt))
+          entry.nextDueAt = Math.min(entry.nextDueAt, nextDue(entry, entry.readAt ?? at));
+      }
       for (const branch of followedBranches.followed) {
         if (branch.readAt !== null && Number.isFinite(branch.nextDueAt))
           branch.nextDueAt = Math.min(branch.nextDueAt, nextBranchLookup(branch, branch.readAt));

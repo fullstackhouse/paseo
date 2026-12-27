@@ -17,6 +17,7 @@ import {
   PULL_REQUEST_BACKGROUND_INTERVAL_MS,
   PULL_REQUEST_FAST_INTERVAL_MS,
   PULL_REQUEST_SLOW_INTERVAL_MS,
+  PULL_REQUEST_SUBSCRIBE_WAIT_MS,
   branchCostId,
   createPullRequestService,
   type PullRequestSubscriptionUpdate,
@@ -54,12 +55,25 @@ function harness() {
   const openLists = new Map<string, ChangeRequestListEntry[] | Error>();
   const listReads: ChangeRequestListQuery[] = [];
   const observers = new Set<ChangeRequestReadObserver>();
+  /** While set, reads and branch lookups wait for it, like a forge with a long queue. */
+  let held: Promise<void> | null = null;
+  function hold(): () => void {
+    let release = () => {};
+    held = new Promise((resolve) => {
+      release = () => {
+        held = null;
+        resolve();
+      };
+    });
+    return release;
+  }
   const source: ChangeRequestSource = {
     resolve: (url) => url.toLowerCase(),
     describe: (url) => url,
     observe: () => () => {},
     async read(urls, options) {
       reads.push({ urls, ...(options ? { options } : {}) });
+      await held;
       return new Map(
         urls.map((url) => [url, results.get(url) ?? new Error(`Could not read ${url}.`)]),
       );
@@ -67,6 +81,7 @@ function harness() {
     resolveRepository: (url) => url.toLowerCase().replace(/\/pull\/\d+$/, ""),
     async listForBranch(query) {
       branchReads.push(query);
+      await held;
       const list = branchLists.get(query.headRef) ?? [];
       if (list instanceof Error) throw list;
       return list;
@@ -128,6 +143,7 @@ function harness() {
     openLists,
     listReads,
     observers,
+    hold,
     advance,
     get now() {
       return clock;
@@ -449,6 +465,69 @@ describe("createPullRequestService", () => {
     ]);
     expect(last.results).toEqual([expect.objectContaining({ url: PR_B, number: 2 })]);
     expect(h.branchReads).toHaveLength(2);
+  });
+
+  it("answers a subscribe before a slow forge does and pushes the rest", async () => {
+    const h = harness();
+    h.results.set(PR_A, result());
+    h.results.set(PR_B, result({ number: 2 }));
+    h.branchLists.set("feat/login", [{ url: PR_B, number: 2, state: "open" }]);
+    const release = h.hold();
+    const { updates, onUpdate } = collect();
+    const subscribing = h.service.subscribe(
+      "plugin:paseo-prs",
+      { urls: [PR_A], branches: [{ repo: REPO, headRef: "feat/login" }] },
+      onUpdate,
+    );
+    await settle();
+    await h.advance(PULL_REQUEST_SUBSCRIBE_WAIT_MS);
+    const { initial } = await subscribing;
+    expect(initial.results).toEqual([expect.objectContaining({ url: PR_A, ok: false })]);
+    expect(initial.branches).toEqual([{ repo: REPO, headRef: "feat/login", ok: false, urls: [] }]);
+
+    // The running reads answer; nothing is asked twice meanwhile.
+    await h.advance(PULL_REQUEST_SUBSCRIBE_WAIT_MS);
+    expect(h.reads).toHaveLength(1);
+    expect(h.branchReads).toHaveLength(1);
+    release();
+    await settle();
+    expect(updates.flatMap((update) => update.results)).toEqual([
+      expect.objectContaining({ url: PR_A, ok: true }),
+      expect.objectContaining({ url: PR_B, ok: true }),
+    ]);
+    expect(updates.flatMap((update) => update.branches)).toEqual([
+      { repo: REPO, headRef: "feat/login", ok: true, urls: [PR_B] },
+    ]);
+
+    // The late reads scheduled the next ones.
+    await h.advance(PULL_REQUEST_BACKGROUND_INTERVAL_MS);
+    expect(h.reads.at(-1)!.urls).toEqual([PR_A, PR_B]);
+    expect(h.branchReads).toHaveLength(2);
+  });
+
+  it("shares a waiting branch lookup with subscribers that come back", async () => {
+    const h = harness();
+    h.results.set(PR_A, result());
+    h.branchLists.set("feat/login", [{ url: PR_A, number: 1, state: "open" }]);
+    const release = h.hold();
+    const target = { branches: [{ repo: REPO, headRef: "feat/login" }] };
+    const dropped = h.service.subscribe("plugin:paseo-prs", target, () => {});
+    await settle();
+    await h.advance(PULL_REQUEST_SUBSCRIBE_WAIT_MS);
+    (await dropped).unsubscribe();
+
+    const { updates, onUpdate } = collect();
+    const returned = h.service.subscribe("plugin:paseo-prs", target, onUpdate);
+    await settle();
+    release();
+    const { initial } = await returned;
+    expect(h.branchReads).toHaveLength(1);
+    expect(initial.branches).toEqual([
+      { repo: REPO, headRef: "feat/login", ok: true, urls: [PR_A] },
+    ]);
+    expect(initial.results).toEqual([expect.objectContaining({ url: PR_A, ok: true })]);
+    await settle();
+    expect(updates).toEqual([]);
   });
 
   it("reads idle PRs nobody looks at every 10 minutes, and pending ones every 2", async () => {

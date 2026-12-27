@@ -50,6 +50,8 @@ await sub.unsubscribe();
 
 The daemon names the caller from the connection, not from the request: `plugin:<id>` for a plugin server, `app` for app and CLI sessions. Subscriptions end with the connection; a reconnecting client resubscribes and gets a fresh `initial`.
 
+`subscribe` waits at most 10 s for the forge (`PULL_REQUEST_SUBSCRIBE_WAIT_MS`). What it hasn't answered by then is `ok: false` in `initial` and arrives as an update. Without that bound, a slow queue outlasts the client's 60 s request timeout, and a client that gives up and subscribes again adds its lookups to the same queue.
+
 Gate on `server_info.features.changeRequestSubscriptions` (`COMPAT(changeRequestSubscriptions)`). Without it, keep the plugin's old path or tell the user to update Paseo; no other fallback.
 
 ## Open pull requests of a repository
@@ -91,6 +93,8 @@ Per PR, from all its subscribers:
 Branch lookups run every 120 s while a `visible` subscriber follows a branch with no open PR yet (an agent is about to open one), every 10 minutes otherwise, and whenever a subscribed PR on that branch changes state. A lookup only finds new PRs on the branch; the open PR's own reads keep its state current.
 
 Use `visible` only for what a person is looking at. At 120 s each, ~300 followed PRs and branches cost about 1,100 GraphQL points an hour on their own; at 10 minutes they cost a fifth of that. All due reads in a tick go out in the forge's shared batches (25 PRs per GitHub query), behind the same reserve pause as the workspace poller.
+
+GitHub queries run one at a time per host. Reads, branch lookups and lists that wait for their turn are sent together, up to 25 of one kind per query, so hundreds of plugin subscriptions after a reconnect cost tens of `gh` calls instead of one each. A branch lookup already running is shared by everyone who follows that branch, including a client that left and came back.
 
 ## Rate-limit pause
 
