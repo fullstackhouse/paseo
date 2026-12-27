@@ -22,6 +22,11 @@ import { formatCompactTimeAgo } from "@/utils/time";
 import { ProjectIcon } from "./form/icons";
 import { resolveProjectCardSetup } from "./project-card-setup";
 import type { RecentProjectChoice } from "./project-picker";
+import { SortableCards } from "./sortable-cards";
+
+function choiceKey(choice: RecentProjectChoice): string {
+  return choice.optionId;
+}
 
 /** `setup` is what the card shows and the composer should take on; null leaves the composer alone. */
 type SelectRecentProject = (choice: RecentProjectChoice, setup: RecentAgentSetup | null) => void;
@@ -32,7 +37,7 @@ type SelectRecentProject = (choice: RecentProjectChoice, setup: RecentAgentSetup
  * `grid` sits under the composer on wide layouts; `scroll` is a single swipeable row above the
  * compact fields. Cards keep their order when you pick, so one never moves under the pointer.
  * Right click (long press on touch) pins or unpins the card's project, for sidebars grouped by
- * status that show no project rows.
+ * status that show no project rows. Pinned cards also drag into a new order on web and desktop.
  */
 export function RecentProjectCards({
   kind = "recent",
@@ -51,7 +56,7 @@ export function RecentProjectCards({
   layout: "grid" | "scroll";
   serverId: string;
   showSetup: boolean;
-  choices: readonly RecentProjectChoice[];
+  choices: RecentProjectChoice[];
   iconDataByProjectViewKey: Map<string, string | null>;
   selectedOptionId: string;
   disabled: boolean;
@@ -62,9 +67,13 @@ export function RecentProjectCards({
   const { entries } = useProvidersSnapshot(showSetup && choices.length > 0 ? serverId : null, {
     cwd: null,
   });
-  if (choices.length === 0) return null;
-  const cards = choices.map((choice) => (
-    <View key={choice.optionId} style={layout === "grid" ? styles.gridCell : styles.scrollCell}>
+  const reorderPins = usePinnedProjectsStore((state) => state.reorderPins);
+  const handleReorder = useCallback(
+    (next: RecentProjectChoice[]) => reorderPins(next.map((choice) => choice.project.viewKey)),
+    [reorderPins],
+  );
+  const renderCard = useCallback(
+    (choice: RecentProjectChoice) => (
       <RecentProjectCard
         choice={choice}
         entries={entries}
@@ -75,8 +84,29 @@ export function RecentProjectCards({
         onSelect={onSelect}
         testID={`new-workspace-${kind}-project-${choice.project.viewKey}`}
       />
-    </View>
-  ));
+    ),
+    [disabled, entries, iconDataByProjectViewKey, kind, onSelect, selectedOptionId, showSetup],
+  );
+  if (choices.length === 0) return null;
+  const cellStyle = layout === "grid" ? styles.gridCell : styles.scrollCell;
+  const cards =
+    kind === "pinned" ? (
+      <SortableCards
+        data={choices}
+        keyExtractor={choiceKey}
+        renderCard={renderCard}
+        layout={layout}
+        cellStyle={cellStyle}
+        disabled={disabled || choices.length < 2}
+        onReorder={handleReorder}
+      />
+    ) : (
+      choices.map((choice) => (
+        <View key={choiceKey(choice)} style={cellStyle}>
+          {renderCard(choice)}
+        </View>
+      ))
+    );
   return (
     <SettingsSection
       title={
