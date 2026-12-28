@@ -95,10 +95,11 @@ flowchart LR
     Grouped by project, each row names its status and the project with the most urgent row comes
     first, so what needs the owner stays near the top. The choice is remembered per device,
     separately from the sidebar's.
-11. **A row tells the story without opening it** (owner, 2026-12-28): the goal under the name, then
-    Done (the last two), Now (the current milestone and what it waits on) and Left (the next two),
-    each with a count of the rest. Rows get about 100 px tall, so a long list scrolls; what needs
-    the owner is on top. Beside an open panel and on the phone, Done and Left show one each.
+11. **A row tells the story without opening it, always in one order** (owner, 2026-12-28). First what it
+    is: name, goal, where it runs. Then the plan in time order: the milestone count, Done (the last
+    two), Now, Left (the next two), each with a count of the rest. Last, whose move it is: "You" in
+    orange, or "Waits for". Beside an open panel and on the phone, Done and Left show one each; the
+    order never changes.
 12. **Rows use plain words, never PR or ask numbers.** A milestone names a result ("Products and
     their prices"); its number goes in `ref`, shown in the details only.
 
@@ -129,9 +130,9 @@ project, a group's rows follow the status order first.
   - A host is offline → a banner, "build-box is offline. Its 4 workspaces show their last known state."
     Its rows stay, dimmed.
   - A host with an older paseo-status → its rows show "No milestones yet".
-  - Nothing is left after the current milestone → "Nothing after this". Work without an end → "Ongoing".
+  - Nothing is left after the current milestone → no Left line.
   - Everything is done → Now reads "Everything is finished".
-  - It waits on someone else or a date → "Waits for: Sam's review" under the current milestone.
+  - It waits on someone else or a date → the last line reads "Waits for", "Sam's review".
   - The goal is long → two lines, then "…".
   - Grouped by project → each row names its status in place of the project: "Moving · build-box · 4m ago".
   - No workspaces → "No open workspaces" and New workspace, no switch.
