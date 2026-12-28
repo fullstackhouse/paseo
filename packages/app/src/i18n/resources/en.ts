@@ -4523,6 +4523,7 @@ export const en = {
       noEditableTarget: "This project isn't editable on this host.",
       backToProjects: "Back to projects",
       sidebarTitle: "Sidebar",
+      pinHint: "Show it under Pinned projects at the top of New workspace. Saved on this device.",
       categoryHint:
         "Filter the sidebar by category to show only its projects. Saved on this device.",
       edit: {

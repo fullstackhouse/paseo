@@ -38,6 +38,7 @@ import { useProjects } from "@/hooks/use-projects";
 import type { ProjectEditFormSnapshot } from "@/projects/edit-form";
 import { ProjectCategorySelect } from "@/projects/categories/menu";
 import { useProjectIcons } from "@/projects/icons";
+import { usePinnedProjectsStore } from "@/projects/pins/store";
 import { createProjectIconTarget } from "@/projects/icon-target";
 import { useRemoveProject } from "@/projects/use-remove-project";
 import { useHostRuntimeClient, useHostRuntimeSnapshot } from "@/runtime/host-runtime";
@@ -381,6 +382,7 @@ function ProjectSettingsBody({
           >
             <ProjectCategorySelect projectViewKey={project.viewKey} />
           </SettingsRow>
+          <ProjectPinRow projectViewKey={project.viewKey} />
         </SettingsCard>
       </SettingsSection>
 
@@ -402,6 +404,23 @@ function ProjectSettingsBody({
         <ProjectDangerZone removing={isRemoving} onRemove={onRemoveProject} />
       ) : null}
     </View>
+  );
+}
+
+function ProjectPinRow({ projectViewKey }: { projectViewKey: string }) {
+  const { t } = useTranslation();
+  const isPinned = usePinnedProjectsStore((state) => state.pinnedViewKeys.includes(projectViewKey));
+  const togglePin = usePinnedProjectsStore((state) => state.togglePin);
+  const handleToggle = useCallback(() => togglePin(projectViewKey), [projectViewKey, togglePin]);
+  return (
+    <SettingsRow label={t("sidebar.project.actions.pin")} hint={t("settings.project.pinHint")}>
+      <Switch
+        value={isPinned}
+        onValueChange={handleToggle}
+        accessibilityLabel={t("sidebar.project.actions.pin")}
+        testID="project-settings-pin-switch"
+      />
+    </SettingsRow>
   );
 }
 

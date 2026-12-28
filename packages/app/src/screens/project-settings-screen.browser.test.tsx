@@ -11,6 +11,7 @@ import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { ToastProvider } from "@/contexts/toast-context";
 import { defaultHostAppearance } from "@/hosts/appearance";
 import { i18n } from "@/i18n/i18next";
+import { usePinnedProjectsStore } from "@/projects/pins/store";
 import { getHostRuntimeStore, type HostRuntimeController } from "@/runtime/host-runtime";
 import ProjectSettingsScreen from "@/screens/project-settings-screen";
 import { CompactViewportContext } from "@/shell-layout/viewport-context";
@@ -222,6 +223,25 @@ async function mountProjectSettings(options?: {
     },
   };
 }
+
+describe("ProjectSettingsScreen pin project", () => {
+  it("pins and unpins the project on this device", async () => {
+    usePinnedProjectsStore.setState({ pinnedViewKeys: [] });
+    const { container } = await mountProjectSettings();
+    const pinSwitch = container.querySelector<HTMLElement>(
+      '[data-testid="project-settings-pin-switch"]',
+    )!;
+    expect(pinSwitch.getAttribute("aria-checked")).toBe("false");
+
+    act(() => pinSwitch.click());
+    expect(pinSwitch.getAttribute("aria-checked")).toBe("true");
+    expect(usePinnedProjectsStore.getState().pinnedViewKeys).toHaveLength(1);
+
+    act(() => pinSwitch.click());
+    expect(pinSwitch.getAttribute("aria-checked")).toBe("false");
+    expect(usePinnedProjectsStore.getState().pinnedViewKeys).toEqual([]);
+  });
+});
 
 describe("ProjectSettingsScreen remove project", () => {
   it("asks for confirmation and leaves project intact when canceled", async () => {
