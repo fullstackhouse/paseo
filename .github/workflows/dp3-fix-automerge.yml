@@ -12,4 +12,5 @@ concurrency:
 jobs:
   dp3:
     uses: fullstackhouse/.github/.github/workflows/dp3-fix-automerge.yml@main
-    permissions: { contents: write, pull-requests: write, checks: read, statuses: read, actions: write }
+    permissions:
+      { contents: write, pull-requests: write, checks: read, statuses: read, actions: write }

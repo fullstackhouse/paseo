@@ -10,4 +10,5 @@ concurrency:
 jobs:
   automerge:
     uses: fullstackhouse/.github/.github/workflows/dependabot-security-automerge.yml@main
-    permissions: { contents: write, pull-requests: write, checks: read, statuses: read, actions: write }
+    permissions:
+      { contents: write, pull-requests: write, checks: read, statuses: read, actions: write }
