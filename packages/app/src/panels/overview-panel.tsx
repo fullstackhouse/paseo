@@ -300,11 +300,13 @@ function useOverviewStatus(input: {
   const agents = useSessionStore((state) => state.sessions[serverId]?.agents);
   const chosen = useMemo(() => {
     const chats = selectChats(agents, workspaceId);
-    const requested = chats.find((agent) => agent.id === agentId);
+    const agent = agentId ? agents?.get(agentId) : undefined;
+    const requested = agent?.workspaceId === workspaceId && !agent.archivedAt ? agent : undefined;
     return {
       ...chooseStatus(item, {
         agentId,
         isOpen: requested !== undefined,
+        isChat: chats.some((chat) => chat.id === agentId),
       }),
       title: requested?.title ?? null,
       chatCount: chats.length,
@@ -641,7 +643,7 @@ function NoStatus({ chat, request }: { chat: StatusChat; request: StatusRequest 
     <View style={styles.story} testID="overview-no-status">
       <FromChat chat={chat} />
       <Text style={styles.summaryStale}>{t("panels.overview.noStatus")}</Text>
-      <View style={styles.leadActions}>
+      <View style={styles.askForStatus}>
         <Button
           variant="secondary"
           disabled={request.pending}
@@ -2345,6 +2347,9 @@ const styles = StyleSheet.create((theme) => {
     leadFacts: {
       fontSize: theme.fontSize.sm,
       color: theme.colors.foregroundMuted,
+    },
+    askForStatus: {
+      flexDirection: "row",
     },
     leadActions: {
       flexDirection: "row",

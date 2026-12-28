@@ -332,16 +332,19 @@ export interface OverviewStatusChoice {
 
 /**
  * Overview opened from a chat's status pill shows that chat's card, or that it has none. The goal
- * falls back to the workspace's, since a second chat's card often has none. A chat that is gone, and
- * a plugin that sends cards without their text, leave the workspace's newest card.
+ * falls back to the workspace's, since a second chat's card often has none. A chat that is gone, a
+ * subagent without a card (its parent reports for it), and a plugin that doesn't send every card's
+ * text leave the workspace's newest card.
  */
 export function chooseStatus(
   item: WorkspaceSummaryItem | null,
-  requested: { agentId: string | null; isOpen: boolean },
+  requested: { agentId: string | null; isOpen: boolean; isChat: boolean },
 ): OverviewStatusChoice {
   const { agentId } = requested;
   if (!agentId || !requested.isOpen) return { item, agentId: null };
+  if (item && !item.cards) return { item, agentId: null };
   const card = item?.cards?.find((candidate) => candidate.agentId === agentId);
+  if (!card && !requested.isChat) return { item, agentId: null };
   if (!item || !card) return { item: null, agentId };
   if (!card.status) return { item, agentId: null };
   const goal = card.status.goal ?? item.status?.goal;

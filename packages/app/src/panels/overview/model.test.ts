@@ -403,34 +403,54 @@ describe("chooseStatus", () => {
   });
 
   it("shows the workspace's newest card when no chat was asked for", () => {
-    expect(chooseStatus(item, { agentId: null, isOpen: false })).toEqual({ item, agentId: null });
+    expect(chooseStatus(item, { agentId: null, isOpen: false, isChat: false })).toEqual({
+      item,
+      agentId: null,
+    });
   });
 
   it("shows the asked-for chat's own card, with the workspace's goal when it has none", () => {
-    const choice = chooseStatus(item, { agentId: "a1", isOpen: true });
+    const choice = chooseStatus(item, { agentId: "a1", isOpen: true, isChat: true });
     expect(choice.agentId).toBe("a1");
     expect(choice.item?.status).toEqual({ ...own, goal: "Ship it" });
     expect(choice.item?.cards?.map((card) => card.agentId)).toEqual(["a1"]);
   });
 
   it("says a chat has no card rather than showing another chat's", () => {
-    expect(chooseStatus(item, { agentId: "a3", isOpen: true })).toEqual({
+    expect(chooseStatus(item, { agentId: "a3", isOpen: true, isChat: true })).toEqual({
       item: null,
       agentId: "a3",
     });
-    expect(chooseStatus(null, { agentId: "a3", isOpen: true })).toEqual({
+    expect(chooseStatus(null, { agentId: "a3", isOpen: true, isChat: true })).toEqual({
       item: null,
       agentId: "a3",
     });
   });
 
+  it("shows a subagent's own card, and the newest one when it has none", () => {
+    const subagent = { isOpen: true, isChat: false };
+    expect(chooseStatus(item, { agentId: "a1", ...subagent }).agentId).toBe("a1");
+    expect(chooseStatus(item, { agentId: "a3", ...subagent })).toEqual({ item, agentId: null });
+  });
+
+  it("falls back to the newest card for a plugin that doesn't list its cards", () => {
+    const single = summaryItem({ status: newest });
+    expect(chooseStatus(single, { agentId: "a1", isOpen: true, isChat: true })).toEqual({
+      item: single,
+      agentId: null,
+    });
+  });
+
   it("falls back to the newest card for a closed chat, or a plugin that sends no card text", () => {
-    expect(chooseStatus(item, { agentId: "a1", isOpen: false })).toEqual({ item, agentId: null });
+    expect(chooseStatus(item, { agentId: "a1", isOpen: false, isChat: false })).toEqual({
+      item,
+      agentId: null,
+    });
     const bare = summaryItem({
       status: newest,
       cards: [{ agentId: "a1", state: "done", updatedAt: 5 }],
     });
-    expect(chooseStatus(bare, { agentId: "a1", isOpen: true })).toEqual({
+    expect(chooseStatus(bare, { agentId: "a1", isOpen: true, isChat: true })).toEqual({
       item: bare,
       agentId: null,
     });
