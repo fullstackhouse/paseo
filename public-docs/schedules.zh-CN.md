@@ -91,6 +91,16 @@ heartbeat CLI 命令依赖 Paseo 在 Agent 会话内自动注入的 `PASEO_AGENT
 
 针对远程 daemon 执行命令时，请在命令前加上 `paseo --host <target> schedule ...` 并显式传入 `--cwd`，避免 daemon 默认认为远程机器上存在相同的本地工作目录。
 
+## 跟随 Agent 配置 {#follow-an-agent-profile}
+
+定时任务可以跟随 [Agent 配置](/docs/agent-profiles)，而不必单独保存模型。每次运行都会使用该配置当时的 Provider、模型、模式、思考级别、选项和系统提示词。要让所有定时任务改用新模型，只需修改一次配置。
+
+- **在应用中**：在定时任务表单中选择 **Agent profile**。主机上有配置时才会显示该选项。
+- **在 CLI 中**：使用 `paseo schedule create --profile "Nightly" ...` 或 `paseo schedule update <id> --profile "Nightly"`。`--no-profile` 可停止跟随。
+- **通过 MCP**：向 `create_schedule` 或 `update_schedule` 传入 `profile`。
+
+为定时任务设置不同的模型、模式或思考级别也会停止跟随。如果换用其他 Provider，配置中的系统提示词和选项也会一并移除。删除配置后，定时任务的运行会失败并指出缺少哪个配置，不会改用其他模型。
+
 ## 运行周期与时区 {#cadence-and-time-zones}
 
 cron 是标准的周期格式（`--cron "<5-field expr>"`）。对于新建 Agent 的定时任务，`--every <duration>` 支持 `5m` 或 `1h` 等常见预设，并会将其编译为 cron，而不是保存以创建时间为基准的滚动间隔。

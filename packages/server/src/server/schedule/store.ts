@@ -76,6 +76,11 @@ function targetIdentity(target: ScheduleTarget): unknown {
   // Archive on finish decides what happens after a run, not what runs, so a
   // repeated create that only changes it refreshes the existing schedule.
   const { archiveOnFinish: _archiveOnFinish, ...config } = target.config;
+  if (config.profileId) {
+    // The launch values are the profile's, copied; editing the profile doesn't make it another target.
+    const { profileId, cwd, isolation, title, mcpServers } = config;
+    return { type: target.type, config: { profileId, cwd, isolation, title, mcpServers } };
+  }
   return {
     type: target.type,
     config,

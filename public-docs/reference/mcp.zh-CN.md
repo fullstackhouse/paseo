@@ -471,6 +471,7 @@ Paseo 全部 71 个内置工具的完整参考，分为两个作用域：
 | `timezone`        | `string`                | 否           | cron 周期的 IANA 时区（例如 `America/New_York`）。默认 `UTC`。                                                             |
 | `name`            | `string`                | 否           | 可选定时任务名称。                                                                                                         |
 | `provider`        | `string`                | 顶层调用必填 | Provider 或 `provider/model`（例如 `codex` 或 `codex/gpt-5.4`）。在 Agent 作用域默认继承调用方 Provider。                  |
+| `profile`         | `string`                | 否           | 要跟随的 [Agent 配置](/docs/schedules#follow-an-agent-profile)名称或 ID，代替 `provider`。                                 |
 | `cwd`             | `string`                | 否           | 工作目录。Agent 作用域默认调用方 `cwd`，顶层作用域默认 daemon `cwd`。                                                      |
 | `isolation`       | `"local" \| "worktree"` | 否           | 定时运行的工作区隔离方式。                                                                                                 |
 | `archiveOnFinish` | `boolean`               | 否           | 运行结束后是否归档该次运行的工作区与 Agent（**Archive on finish**）。默认 `true`；传入 `archiveOnFinish: false` 保持活跃。 |
@@ -534,21 +535,22 @@ Paseo 全部 71 个内置工具的完整参考，分为两个作用域：
 
 更新已有新 Agent 定时任务的指定字段，未提供的字段保持不变。传入 `archiveOnFinish: false` 可保留后续运行工作区处于活跃状态。
 
-| 参数              | 类型              | 必填 | 说明                                                                    |
-| ----------------- | ----------------- | ---- | ----------------------------------------------------------------------- |
-| `id`              | `string`          | 是   | 定时任务 ID。                                                           |
-| `cron`            | `string`          | 否   | 新的五字段 cron 表达式。                                                |
-| `timezone`        | `string`          | 否   | cron 周期的 IANA 时区（需同时提供 `cron`）。                            |
-| `name`            | `string \| null`  | 否   | 新名称，传入 `null` 清除。                                              |
-| `prompt`          | `string`          | 否   | 替换后的提示词文本。                                                    |
-| `maxRuns`         | `integer \| null` | 否   | 新的正整数次数上限，传入 `null` 清除。                                  |
-| `provider`        | `string`          | 否   | 新的 Provider 或 `provider/model`。                                     |
-| `model`           | `string \| null`  | 否   | 新模型 ID，传入 `null` 清除。                                           |
-| `mode`            | `string \| null`  | 否   | 新运行模式 ID，传入 `null` 清除。                                       |
-| `cwd`             | `string`          | 否   | 新工作目录。                                                            |
-| `archiveOnFinish` | `boolean`         | 否   | 后续运行结束后是否归档工作区与 Agent（**Archive on finish**）。         |
-| `expiresIn`       | `string`          | 否   | 新的相对过期时长（整数秒或 `s`/`m`/`h` 单位）。与 `clearExpires` 互斥。 |
-| `clearExpires`    | `boolean`         | 否   | 传入 `true` 清除定时任务过期时间。                                      |
+| 参数              | 类型              | 必填 | 说明                                                                                                   |
+| ----------------- | ----------------- | ---- | ------------------------------------------------------------------------------------------------------ |
+| `id`              | `string`          | 是   | 定时任务 ID。                                                                                          |
+| `cron`            | `string`          | 否   | 新的五字段 cron 表达式。                                                                               |
+| `timezone`        | `string`          | 否   | cron 周期的 IANA 时区（需同时提供 `cron`）。                                                           |
+| `name`            | `string \| null`  | 否   | 新名称，传入 `null` 清除。                                                                             |
+| `prompt`          | `string`          | 否   | 替换后的提示词文本。                                                                                   |
+| `maxRuns`         | `integer \| null` | 否   | 新的正整数次数上限，传入 `null` 清除。                                                                 |
+| `provider`        | `string`          | 否   | 新的 Provider 或 `provider/model`。                                                                    |
+| `model`           | `string \| null`  | 否   | 新模型 ID，传入 `null` 清除。                                                                          |
+| `mode`            | `string \| null`  | 否   | 新运行模式 ID，传入 `null` 清除。                                                                      |
+| `profile`         | `string \| null`  | 否   | 要跟随的 Agent 配置名称或 ID，代替 `provider`、`model` 和 `mode`。传入 `null` 停止跟随并保留当前设置。 |
+| `cwd`             | `string`          | 否   | 新工作目录。                                                                                           |
+| `archiveOnFinish` | `boolean`         | 否   | 后续运行结束后是否归档工作区与 Agent（**Archive on finish**）。                                        |
+| `expiresIn`       | `string`          | 否   | 新的相对过期时长（整数秒或 `s`/`m`/`h` 单位）。与 `clearExpires` 互斥。                                |
+| `clearExpires`    | `boolean`         | 否   | 传入 `true` 清除定时任务过期时间。                                                                     |
 
 :::
 

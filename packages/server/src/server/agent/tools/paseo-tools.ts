@@ -39,6 +39,7 @@ import {
   AgentProfileSchema,
   type DaemonPermission,
 } from "@getpaseo/protocol/messages";
+import { findAgentProfile } from "@getpaseo/protocol/agent-profile";
 import type { DaemonConfigStore } from "../../daemon-config-store.js";
 import { normalizeDaemonToolGroups, type ResolvedDaemonToolsConfig } from "../../tools-config.js";
 import {
@@ -539,6 +540,9 @@ function resolveScheduleUpdateProviderAndModel(params: {
 const SCHEDULE_DESCRIPTION_HELP =
   'One sentence on what the schedule does, not how it runs. For example: "Keeps orbit\'s main CI green: reruns flaky tests and merges low-risk fixes."';
 
+const PROFILE_CONFLICT_MESSAGE =
+  "profile sets the provider, model and mode; leave those out, or pass them without profile";
+
 interface ScheduleUpdateToolInput {
   id: string;
   every?: string;
@@ -551,6 +555,7 @@ interface ScheduleUpdateToolInput {
   provider?: string;
   model?: string | null;
   mode?: string | null;
+  profile?: string | null;
   cwd?: string;
   archiveOnFinish?: boolean;
   isolation?: "local" | "worktree";
@@ -682,6 +687,7 @@ function resolveScheduleCwd(baseCwd: string, cwd: string): string {
 function buildScheduleUpdateInput(
   input: ScheduleUpdateToolInput,
   getBaseCwd: () => string,
+  resolveProfileId: (reference: string) => string,
 ): UpdateScheduleInput {
   const cadence = resolveScheduleUpdateCadence(input);
   const expiresAt = resolveScheduleUpdateExpiresAt(input);
@@ -689,7 +695,13 @@ function buildScheduleUpdateInput(
     provider: input.provider,
     model: input.model,
   });
+  if (input.profile && (input.provider ?? input.model ?? input.mode)) {
+    throw new PaseoToolInputError(PROFILE_CONFLICT_MESSAGE);
+  }
   const newAgentConfig = {
+    ...(input.profile !== undefined
+      ? { profileId: input.profile === null ? null : resolveProfileId(input.profile) }
+      : {}),
     ...(providerModelPatch.provider !== undefined ? { provider: providerModelPatch.provider } : {}),
     ...(providerModelPatch.model !== undefined ? { model: providerModelPatch.model } : {}),
     ...(input.mode !== undefined ? { modeId: input.mode } : {}),
@@ -708,6 +720,14 @@ function buildScheduleUpdateInput(
     ...(expiresAt !== undefined ? { expiresAt } : {}),
     ...(Object.keys(newAgentConfig).length > 0 ? { newAgentConfig } : {}),
   };
+}
+
+function resolveNewAgentScheduleCwd(
+  callerCwd: string | undefined,
+  requestedCwd: string | undefined,
+): string {
+  if (!requestedCwd?.trim()) return callerCwd ?? process.cwd();
+  return callerCwd ? resolveScheduleCwd(callerCwd, requestedCwd) : expandUserPath(requestedCwd);
 }
 
 function resolveChildAgentCwd(params: {
@@ -1271,7 +1291,7 @@ function createToolCatalog(
     }
     return {
       provider: resolvedProvider,
-      cwd: params?.cwd?.trim() ? resolveScheduleCwd(callerAgent.cwd, params.cwd) : callerAgent.cwd,
+      cwd: resolveNewAgentScheduleCwd(callerAgent.cwd, params?.cwd),
       ...(callerAgent.currentModeId && callerAgent.provider === resolvedProvider
         ? {
             modeId: callerAgent.currentModeId,
@@ -1282,8 +1302,42 @@ function createToolCatalog(
     };
   };
 
+  const resolveScheduleProfile = (reference: string) => {
+    try {
+      return findAgentProfile(daemonConfigStore?.get().agentProfiles ?? [], reference);
+    } catch (error) {
+      throw new PaseoToolInputError(error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  const buildProfileScheduleTarget = (params: {
+    profile: string;
+    provider?: string;
+    cwd?: string;
+    isolation?: "local" | "worktree";
+    archiveOnFinish?: boolean;
+  }) => {
+    if (params.provider) throw new PaseoToolInputError(PROFILE_CONFLICT_MESSAGE);
+    const { id: profileId, provider } = resolveScheduleProfile(params.profile);
+    const callerAgent = resolveCallerAgent();
+    const { mcpServers } = callerAgent?.config ?? {};
+    const { isolation, archiveOnFinish } = params;
+    return {
+      type: "new-agent" as const,
+      config: {
+        provider,
+        profileId,
+        cwd: resolveNewAgentScheduleCwd(callerAgent?.cwd, params.cwd),
+        ...(mcpServers ? { mcpServers } : {}),
+        ...(isolation ? { isolation } : {}),
+        ...(archiveOnFinish === undefined ? {} : { archiveOnFinish }),
+      },
+    };
+  };
+
   const resolveNewAgentScheduleTarget = (params?: {
     provider?: string;
+    profile?: string;
     cwd?: string;
     isolation?: "local" | "worktree";
     archiveOnFinish?: boolean;
@@ -1291,6 +1345,9 @@ function createToolCatalog(
     const archiveOnFinish =
       params?.archiveOnFinish === undefined ? {} : { archiveOnFinish: params.archiveOnFinish };
     const callerAgent = resolveCallerAgent();
+    if (params?.profile) {
+      return buildProfileScheduleTarget({ ...params, profile: params.profile });
+    }
     if (callerAgent) {
       return {
         type: "new-agent" as const,
@@ -1314,7 +1371,7 @@ function createToolCatalog(
       type: "new-agent" as const,
       config: {
         provider: resolvedProviderModel.provider,
-        cwd: params?.cwd?.trim() ? expandUserPath(params.cwd) : process.cwd(),
+        cwd: resolveNewAgentScheduleCwd(undefined, params.cwd),
         ...(resolvedProviderModel.model ? { model: resolvedProviderModel.model } : {}),
         ...(params?.isolation ? { isolation: params.isolation } : {}),
         ...archiveOnFinish,
@@ -3654,9 +3711,17 @@ function createToolCatalog(
             .describe("IANA time zone for the cron cadence. For example: America/New_York."),
           name: z.string().optional(),
           description: z.string().optional().describe(SCHEDULE_DESCRIPTION_HELP),
-          provider: (scope === "agent" ? AgentProviderEnum.optional() : AgentProviderEnum).describe(
-            "Provider, or provider/model (for example: codex or codex/gpt-5.4). Defaults to the caller's provider in an agent-scoped session.",
+          provider: AgentProviderEnum.optional().describe(
+            "Provider, or provider/model (for example: codex or codex/gpt-5.4). Without profile, defaults to the caller's provider in an agent-scoped session and is required elsewhere.",
           ),
+          profile: z
+            .string()
+            .trim()
+            .min(1)
+            .optional()
+            .describe(
+              "Name or id of an agent profile from list_profiles, instead of provider. Each run uses what the profile holds then, so editing it changes later runs.",
+            ),
           cwd: z.string().optional(),
           isolation: z.enum(["local", "worktree"]).optional(),
           archiveOnFinish: z
@@ -3678,6 +3743,7 @@ function createToolCatalog(
       name,
       description,
       provider,
+      profile,
       cwd,
       isolation,
       archiveOnFinish,
@@ -3695,7 +3761,13 @@ function createToolCatalog(
           cron,
           ...(timezone !== undefined ? { timezone } : {}),
         }),
-        target: resolveNewAgentScheduleTarget({ provider, cwd, isolation, archiveOnFinish }),
+        target: resolveNewAgentScheduleTarget({
+          provider,
+          profile,
+          cwd,
+          isolation,
+          archiveOnFinish,
+        }),
         ...(name?.trim() ? { name: name.trim() } : {}),
         ...(description?.trim() ? { description: description.trim() } : {}),
         ...(maxRuns === undefined ? {} : { maxRuns }),
@@ -4020,6 +4092,15 @@ function createToolCatalog(
             .nullable()
             .optional()
             .describe("New mode for new-agent target (null to clear)."),
+          profile: z
+            .string()
+            .trim()
+            .min(1)
+            .nullable()
+            .optional()
+            .describe(
+              "Name or id of an agent profile each run follows; null stops following and keeps its current values. Setting a different provider, model or mode also stops following.",
+            ),
           cwd: z.string().trim().min(1).optional().describe("New cwd for new-agent target."),
           archiveOnFinish: z
             .boolean()
@@ -4045,7 +4126,11 @@ function createToolCatalog(
 
       await requireScheduleTarget(input.id, "new-agent");
       const schedule = await scheduleService.update(
-        buildScheduleUpdateInput(input, () => resolveCallerAgent()?.cwd ?? process.cwd()),
+        buildScheduleUpdateInput(
+          input,
+          () => resolveCallerAgent()?.cwd ?? process.cwd(),
+          (reference) => resolveScheduleProfile(reference).id,
+        ),
       );
 
       return {
@@ -4163,6 +4248,7 @@ function createToolCatalog(
         "`provider` and `model` combined as `provider/model` go to `provider`, `modeId` to " +
         "`settings.modeId`, `thinkingOptionId` to `settings.thinkingOptionId`, `systemPrompt` " +
         "to `settings.systemPrompt`, and `options` to `settings.features`. " +
+        "create_schedule and update_schedule do take a `profile`, and follow its later edits. " +
         "Returns an empty list if none are configured. When host usage reporting is enabled, " +
         "usage is keyed by report ID and matching profiles reference it in usageReportIds. " +
         "Factor usage, exhaustion, reset times and staleness into profile choice alongside notes.",

@@ -1,4 +1,4 @@
-import type { ServerInfoStatusPayload } from "@getpaseo/protocol/messages";
+import type { MutableDaemonConfig, ServerInfoStatusPayload } from "@getpaseo/protocol/messages";
 
 export type ScheduleStatus = "active" | "paused" | "completed";
 
@@ -29,6 +29,7 @@ export type ScheduleTarget =
       config: {
         provider: string;
         cwd: string;
+        profileId?: string;
         modeId?: string;
         model?: string;
         thinkingOptionId?: string;
@@ -144,6 +145,7 @@ export interface ScheduleRunOncePayload {
 }
 
 export interface UpdateScheduleNewAgentConfig {
+  profileId?: string | null;
   provider?: string;
   model?: string | null;
   modeId?: string | null;
@@ -179,6 +181,7 @@ export interface ScheduleDaemonClient {
   scheduleDelete(input: { id: string }): Promise<ScheduleDeletePayload>;
   scheduleRunOnce(input: { id: string }): Promise<ScheduleRunOncePayload>;
   scheduleUpdate(input: UpdateScheduleInput): Promise<ScheduleUpdatePayload>;
+  getDaemonConfig(): Promise<{ config: MutableDaemonConfig }>;
   getLastServerInfoMessage(): ServerInfoStatusPayload | null;
   close(): Promise<void>;
 }

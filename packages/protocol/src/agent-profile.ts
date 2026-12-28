@@ -33,6 +33,28 @@ export const AgentProfileSchema = z
 
 export type AgentProfile = z.infer<typeof AgentProfileSchema>;
 
+/** The profile a person or agent names by id or by name (any case). Throws when none or several match. */
+export function findAgentProfile(
+  profiles: readonly AgentProfile[],
+  reference: string,
+): AgentProfile {
+  const wanted = reference.trim();
+  const byId = profiles.find((profile) => profile.id === wanted);
+  if (byId) return byId;
+  const named = profiles.filter(
+    (profile) => profile.name.trim().toLowerCase() === wanted.toLowerCase(),
+  );
+  if (named.length === 1) return named[0]!;
+  if (named.length > 1) {
+    const ids = named.map((profile) => profile.id).join(", ");
+    throw new Error(`Several agent profiles are named "${wanted}"; use an id: ${ids}`);
+  }
+  const names = profiles.map((profile) => profile.name).join(", ");
+  throw new Error(
+    `No agent profile "${wanted}" on this host. ${names ? `Available: ${names}` : "It has none."}`,
+  );
+}
+
 export const AgentSkillSelectionSchema = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("all") }),
   z.object({ mode: z.literal("custom"), skills: z.array(z.string()) }),

@@ -21,6 +21,7 @@ import { useStoreWithEqualityFn } from "zustand/traditional";
 import { AdaptiveModalSheet, type SheetHeader } from "@/components/adaptive-modal-sheet";
 import { ComboboxItem } from "@/components/ui/combobox";
 import { Button } from "@/components/ui/button";
+import { useAgentProfiles } from "@/agent-profiles";
 import { CombinedModelSelector } from "@/components/combined-model-selector";
 import { HostStatusIcon } from "@/hosts/host-status-icon";
 import { createControlGeometry, type ControlSize } from "@/components/ui/control-geometry";
@@ -51,6 +52,7 @@ import { useScheduleFormModel } from "@/schedules/use-schedule-form-model";
 import { useScheduleFormProviderSnapshot } from "@/schedules/use-schedule-form-provider-snapshot";
 import {
   resolveScheduleDescriptionSubmit,
+  resolveScheduleLaunchSubmit,
   type ScheduleFormDisplay,
   type ScheduleFormHost,
   type ScheduleFormModel,
@@ -127,6 +129,9 @@ function selectScheduleHosts(
       // COMPAT(scheduleDescription): FSH-only, added after v0.21.2, remove gate after 2027-06-16.
       supportsScheduleDescription:
         state.sessions[host.serverId]?.serverInfo?.features?.scheduleDescription === true,
+      // COMPAT(scheduleProfiles): FSH-only, added after v0.22.4, remove gate after 2027-06-28.
+      supportsScheduleProfiles:
+        state.sessions[host.serverId]?.serverInfo?.features?.scheduleProfiles === true,
     }));
 }
 
@@ -273,6 +278,13 @@ function OpenScheduleFormSheet({
   const model = useScheduleFormModel(snapshot);
   const state = useSyncExternalStore(model.subscribe, model.getState, model.getState);
   const providerSnapshot = useScheduleFormProviderSnapshot(model, state);
+  const { profiles } = useAgentProfiles(state.selectedServerId);
+  const profilesServerId = state.selectedServerId;
+  useEffect(() => {
+    if (profilesServerId) {
+      model.applyProfiles(profilesServerId, profiles);
+    }
+  }, [model, profiles, profilesServerId]);
   const { agents } = useAggregatedAgents({ includeArchived: true });
   const mutationServerId = state.selectedServerId ?? serverId ?? "";
   const { createSchedule, updateSchedule, isCreating, isUpdating } = useScheduleMutations({
@@ -299,7 +311,8 @@ function OpenScheduleFormSheet({
 
   const persistPreferences = useCallback(async () => {
     const provider = state.selectedProvider;
-    if (!provider) {
+    // A profile's values aren't a choice made here, so they don't become the next form's defaults.
+    if (!provider || state.selectedProfileId) {
       return;
     }
     await updatePreferences((current) =>
@@ -316,6 +329,7 @@ function OpenScheduleFormSheet({
     state.isolation,
     state.selectedMode,
     state.selectedModel,
+    state.selectedProfileId,
     state.selectedProvider,
     state.selectedThinkingOptionId,
     updatePreferences,
@@ -333,9 +347,9 @@ function OpenScheduleFormSheet({
   }, [schedule, state.submitCadence, updateSchedule]);
 
   const submitNewAgent = useCallback(async (): Promise<boolean> => {
-    const provider = state.selectedProvider;
+    const launch = resolveScheduleLaunchSubmit(state);
     const cwd = state.workingDir.trim();
-    if (!provider || !cwd) {
+    if (!launch || !cwd) {
       return false;
     }
 
@@ -349,10 +363,17 @@ function OpenScheduleFormSheet({
         prompt: state.prompt.trim(),
         ...(state.submitCadence ? { cadence: state.submitCadence } : {}),
         newAgentConfig: {
-          provider,
-          model: state.selectedModel || null,
-          modeId: state.selectedMode || null,
-          thinkingOptionId: state.selectedThinkingOptionId || null,
+          ...(launch.profileId !== undefined
+            ? { profileId: launch.profileId }
+            : {
+                ...(schedule.target.type === "new-agent" && schedule.target.config.profileId
+                  ? { profileId: null }
+                  : {}),
+                provider: launch.provider,
+                model: launch.model ?? null,
+                modeId: launch.modeId ?? null,
+                thinkingOptionId: launch.thinkingOptionId ?? null,
+              }),
           cwd,
           ...(state.submitArchiveOnFinish !== undefined
             ? { archiveOnFinish: state.submitArchiveOnFinish }
@@ -372,11 +393,8 @@ function OpenScheduleFormSheet({
       target: {
         type: "new-agent",
         config: {
-          provider,
+          ...launch,
           cwd,
-          model: state.selectedModel || undefined,
-          modeId: state.selectedMode || undefined,
-          thinkingOptionId: state.selectedThinkingOptionId || undefined,
           ...(state.submitArchiveOnFinish !== undefined
             ? { archiveOnFinish: state.submitArchiveOnFinish }
             : {}),
@@ -774,6 +792,10 @@ function ScheduleTargetFields({
         />
       ) : null}
 
+      {state.disclosure.showProfileField ? (
+        <ScheduleProfileField model={model} state={state} size={controlSize} />
+      ) : null}
+
       {state.disclosure.showModelField ? (
         <Field label={t("modelSelector.model")}>
           <CombinedModelSelector
@@ -843,6 +865,63 @@ function ScheduleTargetFields({
         </Field>
       ) : null}
     </>
+  );
+}
+
+const NO_PROFILE_OPTION: SelectFieldOption<string> = {
+  id: "none",
+  value: "",
+  label: "None, choose a model",
+  testID: "schedule-profile-option-none",
+};
+
+function ScheduleProfileField({
+  model,
+  state,
+  size,
+}: {
+  model: ScheduleFormModel;
+  state: ScheduleFormState;
+  size: ControlSize;
+}): ReactElement {
+  const { profiles, selectedProfileId } = state;
+  const options = useMemo<SelectFieldOption<string>[]>(
+    () => [
+      NO_PROFILE_OPTION,
+      ...(profiles ?? []).map((profile) => ({
+        id: profile.id,
+        value: profile.id,
+        label: profile.name,
+        testID: `schedule-profile-option-${profile.id}`,
+      })),
+    ],
+    [profiles],
+  );
+  const selected = profiles?.find((profile) => profile.id === selectedProfileId) ?? null;
+  const isMissing = selectedProfileId !== "" && profiles !== null && selected === null;
+  const selectedDisplay = useMemo<SelectFieldDisplay>(() => {
+    if (!selectedProfileId) return { label: NO_PROFILE_OPTION.label };
+    if (selected) return { label: selected.name };
+    return { label: isMissing ? "Deleted agent profile" : selectedProfileId };
+  }, [isMissing, selected, selectedProfileId]);
+  let hint: string | undefined;
+  if (isMissing) hint = "Runs fail until you pick another agent profile or a model.";
+  else if (selectedProfileId) hint = "Each run uses this agent profile's current settings.";
+  return (
+    <SelectField
+      label="Agent profile"
+      value={selectedProfileId}
+      selectedDisplay={selectedDisplay}
+      options={options}
+      onChange={model.setProfile}
+      placeholder={NO_PROFILE_OPTION.label}
+      emptyText="No agent profiles found"
+      hint={hint}
+      searchable={options.length > 6}
+      title="Select agent profile"
+      size={size}
+      triggerTestID="schedule-profile-trigger"
+    />
   );
 }
 

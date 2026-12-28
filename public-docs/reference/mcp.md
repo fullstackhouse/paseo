@@ -471,6 +471,7 @@ Creates a cron schedule that starts a fresh agent on every run. Run workspaces a
 | `timezone`        | `string`                | No        | IANA time zone for the cron cadence (for example `America/New_York`). Default: `UTC`.                                                                 |
 | `name`            | `string`                | No        | Optional schedule name.                                                                                                                               |
 | `provider`        | `string`                | Top-level | Provider or `provider/model` (for example `codex` or `codex/gpt-5.4`). Defaults to the caller's provider in agent scope.                              |
+| `profile`         | `string`                | No        | [Agent profile](/docs/schedules#follow-an-agent-profile) name or ID to follow, instead of `provider`.                                                 |
 | `cwd`             | `string`                | No        | Working directory. Defaults to the caller's `cwd` in agent scope, or the daemon `cwd` in top-level scope.                                             |
 | `isolation`       | `"local" \| "worktree"` | No        | Workspace isolation for scheduled runs.                                                                                                               |
 | `archiveOnFinish` | `boolean`               | No        | Archive each run's workspace and agent when the run ends (**Archive on finish**). Default: `true`; pass `archiveOnFinish: false` to keep them active. |
@@ -534,21 +535,22 @@ Permanently deletes a new-agent schedule.
 
 Updates fields on an existing new-agent schedule; omitted fields stay unchanged. Pass `archiveOnFinish: false` to keep later run workspaces active.
 
-| Parameter         | Type              | Required | Description                                                                                                  |
-| ----------------- | ----------------- | -------- | ------------------------------------------------------------------------------------------------------------ |
-| `id`              | `string`          | Yes      | Schedule ID.                                                                                                 |
-| `cron`            | `string`          | No       | New five-field cron expression.                                                                              |
-| `timezone`        | `string`          | No       | IANA time zone for the cron cadence (requires `cron`).                                                       |
-| `name`            | `string \| null`  | No       | New schedule name, or `null` to clear.                                                                       |
-| `prompt`          | `string`          | No       | Replacement prompt text.                                                                                     |
-| `maxRuns`         | `integer \| null` | No       | New positive run limit, or `null` to clear.                                                                  |
-| `provider`        | `string`          | No       | New provider or `provider/model`.                                                                            |
-| `model`           | `string \| null`  | No       | New model ID, or `null` to clear.                                                                            |
-| `mode`            | `string \| null`  | No       | New mode ID, or `null` to clear.                                                                             |
-| `cwd`             | `string`          | No       | New working directory.                                                                                       |
-| `archiveOnFinish` | `boolean`         | No       | Whether to archive later runs' workspaces when each run ends (**Archive on finish**).                        |
-| `expiresIn`       | `string`          | No       | New relative expiry duration (integer seconds or `s`/`m`/`h` units). Mutually exclusive with `clearExpires`. |
-| `clearExpires`    | `boolean`         | No       | Pass `true` to clear any schedule expiry.                                                                    |
+| Parameter         | Type              | Required | Description                                                                                                                                  |
+| ----------------- | ----------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`              | `string`          | Yes      | Schedule ID.                                                                                                                                 |
+| `cron`            | `string`          | No       | New five-field cron expression.                                                                                                              |
+| `timezone`        | `string`          | No       | IANA time zone for the cron cadence (requires `cron`).                                                                                       |
+| `name`            | `string \| null`  | No       | New schedule name, or `null` to clear.                                                                                                       |
+| `prompt`          | `string`          | No       | Replacement prompt text.                                                                                                                     |
+| `maxRuns`         | `integer \| null` | No       | New positive run limit, or `null` to clear.                                                                                                  |
+| `provider`        | `string`          | No       | New provider or `provider/model`.                                                                                                            |
+| `model`           | `string \| null`  | No       | New model ID, or `null` to clear.                                                                                                            |
+| `mode`            | `string \| null`  | No       | New mode ID, or `null` to clear.                                                                                                             |
+| `profile`         | `string \| null`  | No       | Agent profile name or ID to follow, instead of `provider`, `model`, and `mode`. Pass `null` to stop following and keep the current settings. |
+| `cwd`             | `string`          | No       | New working directory.                                                                                                                       |
+| `archiveOnFinish` | `boolean`         | No       | Whether to archive later runs' workspaces when each run ends (**Archive on finish**).                                                        |
+| `expiresIn`       | `string`          | No       | New relative expiry duration (integer seconds or `s`/`m`/`h` units). Mutually exclusive with `clearExpires`.                                 |
+| `clearExpires`    | `boolean`         | No       | Pass `true` to clear any schedule expiry.                                                                                                    |
 
 :::
 

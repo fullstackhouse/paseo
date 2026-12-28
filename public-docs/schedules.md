@@ -93,6 +93,16 @@ Heartbeat CLI commands require `PASEO_AGENT_ID`, which Paseo sets automatically 
 
 When targeting a remote daemon, prefix commands with `paseo --host <target> schedule ...` and pass `--cwd` explicitly so the daemon does not assume your local working directory exists remotely.
 
+## Follow an agent profile {#follow-an-agent-profile}
+
+A schedule can follow an [agent profile](/docs/agent-profiles) instead of storing its own model. Every run starts with what the profile holds at that moment: provider, model, mode, thinking level, options, and system prompt. To move all your schedules to a new model, edit the profile once.
+
+- **In the app:** choose an **Agent profile** in the schedule form. It appears when the host has profiles.
+- **In the CLI:** `paseo schedule create --profile "Nightly" ...`, or `paseo schedule update <id> --profile "Nightly"`. `--no-profile` stops following it.
+- **Over MCP:** pass `profile` to `create_schedule` or `update_schedule`.
+
+Setting a different model, mode, or thinking level on the schedule also stops it from following the profile. If you switch to another provider, the profile's system prompt and options are dropped too. If you delete the profile, the schedule's runs fail and say which profile is missing. They never fall back to another model.
+
 ## Cadence and time zones
 
 Cron is the canonical cadence format (`--cron "<5-field expr>"`). For new-agent schedules, `--every <duration>` accepts common presets such as `5m` or `1h` and compiles them to cron rather than storing a rolling interval anchored to creation time.

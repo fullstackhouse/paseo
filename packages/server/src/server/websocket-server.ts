@@ -2818,6 +2818,8 @@ export class VoiceAssistantWebSocketServer {
         scheduleRunAttention: true,
         // COMPAT(scheduleDescription): FSH-only, added after v0.21.2, remove gate after 2027-06-16.
         scheduleDescription: true,
+        // COMPAT(scheduleProfiles): FSH-only, added after v0.22.4, remove gate after 2027-06-28.
+        scheduleProfiles: true,
         // COMPAT(skillManagement): added in v0.4.0, remove gate after 2027-08-16.
         skillManagement: true,
         // COMPAT(idleRuntimeCleanupSetting): added in v0.13.0, remove gate after 2027-04-26.

@@ -1287,6 +1287,8 @@ export interface CreateScheduleOptions {
         config: {
           provider: AgentProvider;
           cwd: string;
+          /** Needs `server_info.features.scheduleProfiles`. */
+          profileId?: string;
           modeId?: string;
           model?: string;
           thinkingOptionId?: string;
@@ -1308,6 +1310,8 @@ export interface InspectScheduleOptions {
   requestId?: string;
 }
 export interface UpdateScheduleNewAgentConfig {
+  /** Needs `server_info.features.scheduleProfiles`; null stops following the profile. */
+  profileId?: string | null;
   provider?: string;
   model?: string | null;
   modeId?: string | null;

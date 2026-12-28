@@ -30,7 +30,7 @@ When creating an agent session, open the model picker and select a saved entry u
 
 The **System prompt** applies to new agent sessions only. Paseo ignores it when you apply an agent profile to a session that is already running.
 
-Applying an agent profile writes its values and does not bind the session to that profile. Editing a saved agent profile affects future selections only and does not change running agent sessions.
+Applying an agent profile writes its values and does not bind the session to that profile. Editing a saved agent profile affects future selections only and does not change running agent sessions. The exception is a [schedule that follows a profile](/docs/schedules#follow-an-agent-profile): each of its runs uses the profile's current settings.
 
 ## Guide delegation with notes {#guide-delegation-with-notes}
 

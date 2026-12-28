@@ -10,6 +10,7 @@ import { buildProjectOptionId, type ScheduleProjectTarget } from "./schedule-pro
 import {
   openScheduleForm,
   resolveScheduleDescriptionSubmit,
+  resolveScheduleLaunchSubmit,
   type ScheduleFormSnapshot,
 } from "./schedule-form-model";
 
@@ -407,6 +408,7 @@ describe("schedule form model", () => {
     expect(form.getState().disclosure).toEqual({
       showDescriptionField: false,
       showProjectField: true,
+      showProfileField: false,
       showModelField: false,
       showThinkingField: false,
       showModeField: false,
@@ -419,6 +421,7 @@ describe("schedule form model", () => {
     expect(form.getState().disclosure).toEqual({
       showDescriptionField: false,
       showProjectField: true,
+      showProfileField: false,
       showModelField: true,
       showThinkingField: false,
       showModeField: false,
@@ -432,6 +435,7 @@ describe("schedule form model", () => {
     expect(form.getState().disclosure).toEqual({
       showDescriptionField: false,
       showProjectField: true,
+      showProfileField: false,
       showModelField: true,
       showThinkingField: true,
       showModeField: true,
@@ -876,5 +880,76 @@ describe("schedule form model", () => {
       selectedMode: "load-test",
       isolation: "worktree",
     });
+  });
+});
+
+describe("following an agent profile", () => {
+  const PROFILES = [{ id: "p1", name: "reviewer", provider: "mock", model: "model-a" }];
+
+  function openEdit(input: { profileId?: string; supported?: boolean }) {
+    const schedule = scheduleOnHost({
+      serverId: "host-a",
+      serverName: "Host A",
+      cwd: "/repo/a",
+      model: "model-a",
+    });
+    if (schedule.target.type !== "new-agent") throw new Error("expected a new-agent schedule");
+    schedule.target.config.profileId = input.profileId;
+    const form = openScheduleForm({
+      mode: "edit",
+      schedule,
+      hosts: [{ ...HOSTS[0], supportsScheduleProfiles: input.supported ?? true }],
+      defaults: { projectTargets: PROJECT_TARGETS },
+    });
+    form.applyProfiles("host-a", PROFILES);
+    return form;
+  }
+
+  it("replaces model, thinking and mode with the profile, and sends only the profile", () => {
+    const form = openEdit({});
+    expect(form.getState().disclosure).toMatchObject({
+      showProfileField: true,
+      showModelField: true,
+    });
+    form.setProfile("p1");
+    expect(form.getState().disclosure).toMatchObject({
+      showProfileField: true,
+      showModelField: false,
+      showThinkingField: false,
+      showModeField: false,
+    });
+    expect(form.getState().canSubmit).toBe(true);
+    expect(resolveScheduleLaunchSubmit(form.getState())).toEqual({
+      provider: "mock",
+      profileId: "p1",
+    });
+  });
+
+  it("can't be saved while its profile is deleted, until another choice is made", () => {
+    const form = openEdit({ profileId: "gone" });
+    expect(form.getState().disclosure.showProfileField).toBe(true);
+    expect(form.getState().canSubmit).toBe(false);
+    form.setProfile("p1");
+    expect(form.getState().canSubmit).toBe(true);
+  });
+
+  it("goes back to the model when the profile is cleared", () => {
+    const form = openEdit({ profileId: "p1" });
+    form.setProfile("");
+    expect(form.getState().disclosure.showModelField).toBe(true);
+    expect(resolveScheduleLaunchSubmit(form.getState())).toMatchObject({
+      provider: "mock",
+      model: "model-a",
+    });
+  });
+
+  it("offers no profile on a host whose schedules can't follow one", () => {
+    expect(openEdit({ supported: false }).getState().disclosure.showProfileField).toBe(false);
+  });
+
+  it("drops the profile when the host changes", () => {
+    const form = openEdit({ profileId: "p1" });
+    form.setHost("host-b");
+    expect(form.getState()).toMatchObject({ selectedProfileId: "", profiles: null });
   });
 });
