@@ -14,6 +14,10 @@ export const WB_ICONS = {
   history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
   layers: '<path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h13"/>',
   server: '<rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6 6h.01"/><path d="M6 18h.01"/>',
+  refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  loader: '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
+  pause: '<circle cx="12" cy="12" r="10"/><path d="M10 15V9"/><path d="M14 15V9"/>',
+  gauge: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
   'chevron-down': '<path d="m6 9 6 6 6-6"/>',
   'chevron-right': '<path d="m9 18 6-6-6-6"/>',
   'arrow-left': '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
@@ -31,13 +35,14 @@ const GROUPS = [
 const RANK = GROUPS.map(([id]) => id)
 const LABEL = Object.fromEntries(GROUPS)
 
-function pieces(kit) {
+export function pieces(kit) {
   const { ic, esc } = kit
 
   // ── shell ──────────────────────────────────────────────────────────
-  const sidebar = `<aside class="wb-side"><div class="wb-chrome"><i></i><i></i><i></i><span>${ic('panel-left')}</span></div>
-    <nav class="wb-nav">${[['plus', 'New workspace'], ['layers', 'Workspaces', true], ['history', 'History'], ['search', 'Search']].map(([i, l, on]) => `<div class="wb-nav-row${on ? ' is-on' : ''}">${ic(i)}<span>${l}</span></div>`).join('')}</nav>
-    <div class="wb-side-head">Workspaces</div>${WORKSPACES.slice(0, 9).map((w) => `<div class="wb-ws"><i class="is-${w.group}"></i><span>${esc(w.name)}</span></div>`).join('')}</aside>`
+  const sidebarFor = (here) => `<aside class="wb-side"><div class="wb-chrome"><i></i><i></i><i></i><span>${ic('panel-left')}</span></div>
+    <nav class="wb-nav">${[['plus', 'New workspace'], ['layers', 'Workspaces', !here], ['history', 'History'], ['search', 'Search']].map(([i, l, on]) => `<div class="wb-nav-row${on ? ' is-on' : ''}">${ic(i)}<span>${l}</span></div>`).join('')}</nav>
+    <div class="wb-side-head">Workspaces</div>${WORKSPACES.slice(0, 9).map((w) => `<div class="wb-ws${here === w.name ? ' is-on' : ''}"><i class="is-${w.group}"></i><span>${esc(w.name)}</span></div>`).join('')}</aside>`
+  const sidebar = sidebarFor()
   const hostNames = [...new Set(WORKSPACES.map((w) => w.host))]
   const switcher = (by) => `<span class="wb-seg"><small>Group by</small><span${by === 'status' ? ' class="is-on"' : ''}>Status</span><span${by === 'project' ? ' class="is-on"' : ''}>Project</span></span>`
   const filters = ({ host = 'All hosts', hosts = true, by = 'status' } = {}) => `<div class="wb-filters">${hosts ? `<span class="wb-ctl">${ic('server')}${esc(host)}${ic('chevron-down')}</span>` : ''}<span class="wb-ctl wb-search">${ic('search')}Search workspaces</span>${by ? switcher(by) : ''}</div>`
@@ -64,7 +69,7 @@ function pieces(kit) {
   const ident = (w, o) => `<div class="wb-id"><b>${esc(w.name)}</b>${w.goal ? `<span class="wb-goal">${esc(w.goal)}</span>` : ''}${meta(w, o)}</div>`
   const line = (label, text, cls = '') => `<div class="wb-ln ${cls}"><i>${label}</i><span>${text}</span></div>`
   const items = (list, n, what) => `${list.map(esc).join(' · ')}${more(n, what)}`
-  const plan = (w, n) => {
+  const plan = (w, n, { move: showMove = true, brief = false } = {}) => {
     if (w.noCard) return `<div class="wb-plan"><span class="wb-muted">This agent hasn’t said what it is doing.</span><span class="wb-btn wb-sm">Ask for status</span></div>`
     const d = w.d.slice(-n)
     const l = w.l.slice(0, n)
@@ -72,8 +77,9 @@ function pieces(kit) {
     const bar = /<span class="wb-segs.*?<\/i><\/span>/.exec(progress(w))
     const theirs = w.group === 'needs' || w.group === 'waiting'
     const head = bar ? line(w.openEnded ? `${w.done} done` : `${w.done} of ${w.total}`, `${bar[0]}${w.was ? `<small>was ${w.was}</small>` : ''}${w.openEnded ? '<small>ongoing</small>' : ''}`, 'is-count') : line('', 'No milestones yet')
+    if (brief) return `<div class="wb-plan">${head}</div>`
     const now = w.now ? `<b>${esc(w.now)}</b>${!theirs && w.act ? ` <small>${esc(w.act)}</small>` : ''}${theirs && w.act ? '' : ` ${due(w)}`}` : 'Everything is finished'
-    const move = theirs && w.act ? line(w.group === 'needs' ? 'You' : 'Waits for', `${esc(w.act)} ${due(w)}${w.more ? `<small>+${w.more} more</small>` : ''}`, `is-move is-${w.group}`) : ''
+    const move = showMove && theirs && w.act ? line(w.group === 'needs' ? 'You' : 'Waits for', `${esc(w.act)} ${due(w)}${w.more ? `<small>+${w.more} more</small>` : ''}`, `is-move is-${w.group}`) : ''
     return `<div class="wb-plan">${head}${d.length ? line('Done', items(d, w.done - d.length, 'earlier')) : ''}${line('Now', now, 'is-now')}${l.length ? line('Left', items(l, rest, 'more')) : ''}${move}</div>`
   }
   const row = (w, o = {}) => `<div class="wb-row${o.open === w.name ? ' is-open' : ''}${o.dim === w.host ? ' is-dim' : ''}${o.phone ? ' is-phone' : ''}">${ident(w, o)}${plan(w, o.narrow ? 1 : 2)}</div>`
@@ -102,7 +108,7 @@ function pieces(kit) {
   const panel = (inner) => `<aside class="wb-panel">${inner}</aside>`
   const log = (d) => `<div class="wb-dhead"><div class="wb-back">${ic('arrow-left')}<b>All ${d.updates} updates</b></div><span class="wb-x">${ic('x')}</span></div><div class="wb-log">${LOG.map((l) => `<div><small>${esc(l.d)} · ${esc(l.s)}</small><span>${esc(l.t)}</span></div>`).join('')}</div>`
   const empty = `<div class="wb-empty">${ic('layers')}<b>No open workspaces</b><span class="wb-btn is-primary">${ic('plus')}New workspace</span></div>`
-  return { switcher, desktop, phone, pane, list, byProject, note, details, panel, log, empty, hostNames }
+  return { sidebarFor, plan, timeline, switcher, desktop, phone, pane, list, byProject, note, details, panel, log, empty, hostNames }
 }
 
 export function workspacesMockups(kit) {

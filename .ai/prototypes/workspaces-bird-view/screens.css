@@ -505,7 +505,7 @@
 .wb-nav-row.is-on { background: var(--app-surface2); }
 .wb-side-head { padding: 14px 16px 6px; font-size: 12.5px; color: var(--app-fg-muted); }
 .wb-ws { display: flex; align-items: center; gap: 10px; padding: 7px 18px; }
-.wb-ws span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb-ws.is-on { background: var(--app-surface2); } .wb-ws span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wb-ws i { width: 7px; height: 7px; border-radius: 99px; background: var(--app-fg-xmuted); flex: none; }
 .wb-ws i.is-needs { background: var(--app-warn); } .wb-ws i.is-moving { background: var(--app-ok); }
 .wb-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -575,3 +575,27 @@
 .wb-phone .wb-scroll { padding: 12px 14px 24px; }
 .wb-status { display: flex; justify-content: space-between; padding: 12px 22px 6px; font-size: 13px; font-weight: 600; }
 .wb-phead { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; border-bottom: 1px solid var(--app-line); font-weight: 500; }
+/* ── One workspace: Overview and the status pill (wo-). ── */
+.wb-win.wo-pane { width: 420px; min-height: 0; zoom: 1; display: block; padding-bottom: 8px; }
+.wo-tabs { display: flex; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--app-line); } .wo-tabs span { padding: 5px 10px; border-radius: var(--radius-md); color: var(--app-fg-muted); font-size: 13px; } .wo-tabs .is-on { background: var(--app-surface2); color: var(--app-fg); }
+.wo-ov { display: flex; flex-direction: column; gap: 20px; padding: 18px; }
+.wo-id { display: flex; flex-direction: column; gap: 3px; } .wo-id b { font-size: 17px; font-weight: 600; } .wo-id span { color: var(--app-fg-muted); }
+.wo-card { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 14px; border-radius: var(--radius-xl); background: var(--app-surface1); } .wo-card > .wb-btn { align-self: flex-start; }
+.wo-side .wo-card { background: var(--app-surface2); } .wo-card p, .wo-pop p { margin: 0; } .wo-card p.is-stale { color: var(--app-fg-muted); } .wo-stale { font-size: 12.5px; color: var(--app-warn); }
+.wo-state { display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 13px; } .wo-state i { width: 8px; height: 8px; border-radius: 99px; background: currentColor; } .wo-state.is-warn { color: var(--app-warn); } .wo-state.is-ok { color: var(--app-ok); } .wo-state small { font-size: 12.5px; font-weight: 400; color: var(--app-fg-muted); }
+.wo-re { margin-left: auto; color: var(--app-fg-muted); display: inline-flex; } .wo-chat { font-size: 12.5px; color: var(--app-fg-muted); }
+.wo-plan { padding-top: 12px; border-top: 1px solid var(--app-line); }
+.wo-more { display: flex; justify-content: space-between; align-items: center; color: var(--app-fg-muted); padding-top: 10px; border-top: 1px solid var(--app-line); } .wo-chev { color: var(--app-fg-xmuted); display: inline-flex; } .wo-tl { padding-top: 4px; }
+.wo-sec { display: flex; flex-direction: column; gap: 8px; } .wo-sec h4 { margin: 0; font-size: 12.5px; font-weight: 500; color: var(--app-fg-muted); }
+.wo-move { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: var(--radius-xl); background: var(--app-warn-tint); } .wo-move > div:first-child { display: flex; gap: 10px; } .wo-move b { font-weight: 500; } .wo-move > div:first-child svg { color: var(--app-warn); margin-top: 2px; } .wo-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.wo-row { display: flex; gap: 10px; align-items: center; } .wo-row span:not(.wo-chev) { flex: 1; min-width: 0; } .wo-row small { font-size: 12.5px; color: var(--app-fg-muted); } .wo-row small.is-merged { color: var(--app-merged); }
+.wo-main { flex: 1; min-width: 0; display: flex; flex-direction: column; } .wo-side { min-height: 852px; }
+.wo-talk { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 20px; } .wo-talk p { margin: 0; max-width: 620px; } .wo-talk .is-me { align-self: flex-end; padding: 10px 14px; border-radius: var(--radius-xl); background: var(--app-surface2); }
+.wo-comp { padding: 0 14px 18px; } .wo-pills { display: flex; gap: 8px; padding: 8px 0; } .wo-box { min-height: 76px; padding: 12px 14px; border: 1px solid var(--app-line); border-radius: var(--radius-xl); background: var(--app-surface1); color: var(--app-fg-muted); }
+.wo-pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--app-line); border-radius: 99px; background: var(--app-surface1); font-size: 12.5px; white-space: nowrap; color: var(--app-fg-muted); } .wb-win .wo-pill svg, .wb-phone .wo-pill svg { width: 13px; height: 13px; }
+.wo-pill.is-needs { color: var(--app-warn); } .wo-pill.is-on { background: var(--app-surface3); }
+.wo-faces { display: flex; flex-direction: column; gap: 10px; padding: 18px; }
+.wo-phone { position: relative; height: 844px; display: flex; flex-direction: column; } .wo-veil { position: absolute; inset: 0; background: rgb(0 0 0 / .5); }
+.wo-sheet { position: absolute; inset: 84px 0 0; background: var(--app-surface0); border-top: 1px solid var(--app-line); border-radius: 16px 16px 0 0; overflow: hidden; } .wo-grab { width: 36px; height: 4px; border-radius: 99px; background: var(--app-surface3); margin: 8px auto 2px; }
+.wo-shead { display: flex; justify-content: space-between; padding: 6px 18px 0; color: var(--app-fg-muted); } .wo-shead b { font-weight: 500; }
+.wo-pop { margin: 18px 18px 8px; padding: 14px; border: 1px solid var(--app-line); border-radius: var(--radius-xl); background: var(--app-surface1); display: flex; flex-direction: column; gap: 8px; } .wo-pop small { font-size: 12.5px; color: var(--app-fg-muted); } .wo-pop + .wo-pills { padding: 0 18px 12px; }

@@ -11,7 +11,7 @@ export const WORKSPACES = [
   ws('Edits no longer clash', 'orbit', 'build-box', 'moving', 5, 8, '4m ago', 'Two people can edit the same record and both changes stay', ['Shipments', 'Addresses'], 'Products and their prices', 'Last checks are running', ['Order lines', 'Undo'], { was: 7 }),
   ws('Lists on shared code', 'orbit', 'build-box', 'moving', 35, 0, '20m ago', 'Replace each module’s own list code with the shared one', ['Option templates', 'Tax classes'], 'Work orders', 'Fixing a conflict with another change', [], { openEnded: true, start: { k: 'start', d: '24 Dec', label: 'Started as', t: 'Replace each module’s own list code with the shared one' }, recent: [
     { k: 'done', d: '27 Dec', t: 'Work centers' }, { k: 'done', d: '28 Dec', t: 'Option templates' }, { k: 'done', d: '28 Dec', t: 'Tax classes' }, { k: 'current', d: 'now', t: 'Work orders' }] }),
-  ws('Record history labels', 'orbit', 'build-box', 'moving', 0, 0, '1h ago', 'Name every change in a record’s history in plain words', ['Unknown names show as stored'], 'Built, not pushed; browser tests are running', '', ['Push it and check it in the browser'], { steps: [
+  ws('Record history labels', 'orbit', 'build-box', 'moving', 0, 0, '1h ago', 'Name every change in a record’s history in plain words', ['Unknown names show as stored'], 'Built, not pushed; browser tests are running', '', ['Push it and check it in the browser'], { summary: 'Names without a label now show as stored, so the change got much smaller.', steps: [
     { k: 'start', d: '26 Dec', label: 'Started as', t: 'Explain how records are declared today' },
     { k: 'goal', d: '28 Dec', label: 'Goal changed', t: 'Name every change in a record’s history' }] }),
   ws('CI bill under $3k', 'orbit', 'studio-mac', 'moving', 4, 6, '1h ago', 'Bring the monthly CI bill from $4.9k to under $3k', ['Fewer test machines per change', 'Two batches tested at once'], 'Two days of merge times measured', '', ['The rest of the savings found'], { due: '2 Jan' }),
@@ -23,6 +23,10 @@ export const WORKSPACES = [
 ]
 
 export const DETAIL = {
+  summary: 'Six of seven are merged. Tradely’s login form is filled in; it needs you to press Log in.',
+  buttons: ['Open the login page', 'Skip Tradely'],
+  prs: [['212', 'Teardown: Kioskly', 'merged'], ['209', 'Teardown: Vendora', 'merged']],
+  talk: ['Take Tradely next, then we are done.', 'Kioskly is merged. Tradely asks for a login, so I filled in the form and need you to press Log in.'],
   w: WORKSPACES[1], updates: 40,
   asks: ['Log in to the Tradely trial'],
   steps: [

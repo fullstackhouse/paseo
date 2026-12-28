@@ -53,7 +53,8 @@ Atlas in `.ai/prototypes/workspaces-bird-view/`, generated from the sections bel
 
 Paseo `fsh` at 7ca3f729c3 and paseo-status at 4364983 (2026-12-28). No screen covers all hosts.
 paseo-status has a Status screen per host (⌘K → "Open status across workspaces") with full cards.
-The sidebar groups workspaces by `deriveWorkspaceAttention`; Overview shows one workspace's goal,
+The status pill opens a popover (a sheet on the phone) with a copy of the card; on the phone Overview is
+reached through the Explorer drawer. The sidebar groups workspaces by `deriveWorkspaceAttention`; Overview shows one workspace's goal,
 status and asks.
 
 ## Navigation
@@ -68,6 +69,8 @@ command opens this screen.
 flowchart LR
   A1[A1 Workspaces] -->|row| A2[A2 Workspace details]
   A2 -->|close| A1
+  A2 -->|Open workspace| B2[B2 Status pill]
+  B2 -->|press| B1[B1 Overview]
 ```
 
 ## Decisions
@@ -102,6 +105,14 @@ flowchart LR
     order never changes.
 12. **Rows use plain words, never PR or ask numbers.** A milestone names a result ("Products and
     their prices"); its number goes in `ref`, shown in the details only.
+
+13. **Overview shows the same plan** (owner, 2026-12-28). Its status card gains the count, Done, Now and
+    Left, and "From start to finish" unfolds the timeline in their place. Whose move it is stays in Your
+    move, right below, with the buttons to answer. One component draws the plan everywhere.
+14. **The status pill opens Overview; its popover goes** (phone: owner, 2026-12-28; desktop: proposed, A4). On the phone Overview opens
+    in a sheet over the chat, one press instead of drawer, then tab. On the desktop the same press opens
+    the tab beside the chat, and closes it again. The popover repeated the card without the asks.
+15. **The pill counts** (proposed, A4): "waiting on you · 6 of 7". The age moves into Overview.
 
 ## Open questions
 
@@ -158,6 +169,39 @@ project, a group's rows follow the status order first.
 - **Permission.** `workspace.read`.
 - **Get here.** Workspaces → a row.
 
+## B — One workspace
+
+Overview and the pill answer, inside one workspace, what a row answers from outside, in the same order:
+what it is, the plan, your move.
+
+### B1 Overview
+
+- **Change.** Changed: the status card gains the plan, "From start to finish" and Refresh; a workspace
+  with no status says so and offers Ask for status; opened from a pill, the card is that chat's.
+  Sections, their order and Your move stay.
+- **Edge cases.**
+  - No milestones → Done, Now and Left come from the card, with "No milestones yet".
+  - No status at all → "This agent hasn't said what it is doing." and Ask for status.
+  - You replied after the card was written → "You replied 5m ago. This may be out of date."
+  - Several chats in the workspace → the newest card; from a pill, that chat's, with 'From "Page
+    captures", one of 2 chats here'.
+  - The timeline can't be loaded → "Couldn't load the history." and Try again, in its place.
+- **Permission.** `workspace.read`.
+- **Get here.** The status pill; desktop: Explorer → Overview; phone: also Explorer → Overview.
+
+### B2 Status pill
+
+- **Change.** Changed: it opens Overview instead of a popover, and shows the milestone count.
+- **Edge cases.**
+  - No milestones → state and age, as today: "working · 1h".
+  - Work without an end → "working · 35 done".
+  - Two or more turns ended since the card was written → "· stale" at the end.
+  - No status → "No status"; the press still opens Overview, which offers Ask for status.
+  - An app without this change → the plugin keeps the popover.
+  - Desktop with Explorer hidden → the press shows it on Overview; the next press hides it again.
+- **Permission.** `workspace.read`.
+- **Get here.** Any chat, above the message box.
+
 ## How It Works
 
 ```mermaid
@@ -189,20 +233,27 @@ sequenceDiagram
 - **Plugin contract** (`PluginWorkspaceStatus`): `progress?: { done: number; total?: number; was?:
 number; milestones: …; lastProgressAt?: number }`. An app without it ignores the field; an app
   with it shows "No milestones yet" for a plugin without it.
+- **Overview can be opened by a plugin**: a public id, `paseo/overview`, with an optional `agentId`, and a
+  `compactSheet` rule in its manifest, as files and plugin screens have. The pill's behavior becomes an
+  `action` that opens it through `workspaceLayout`; without that id it stays a `popover`.
 - **`status.history`** (plugin RPC): the derived timeline, and the raw updates page by page.
 - Agents created before the change keep the old tool and show no milestones until they are asked;
   they can send them in the `paseo-status` reply block.
 
 ## Implementation Approach
 
-1. **paseo-status: milestones and history.** The field, the append-only history, the derived
-   timeline, milestones on today's card. Useful on its own.
-2. **paseo-status: one-time import** of older updates from Claude transcripts, so running work has
+1. **Overview, one press away**: Paseo opens Overview in a phone sheet and gives it a public id;
+   paseo-status then points its pill there. Needs no milestones.
+2. **paseo-status: milestones and history.** The field, the append-only history, the derived
+   timeline, milestones on the card and the count on the pill. Useful on its own.
+3. **paseo-status: one-time import** of older updates from Claude transcripts, so running work has
    a past. Codex chats start their history at the upgrade.
-3. **Paseo: the Workspaces screen**, then remove the per-host Status screen.
+4. **Paseo: the plan and the timeline in Overview.**
+5. **Paseo: the Workspaces screen**, on the same components, then remove the per-host Status screen.
 
 Tests: the timeline and the refusals as pure functions with fixtures; grouping by status against
-`deriveWorkspaceAttention`, and by project with its order; one browser spec with two hosts, one going offline.
+`deriveWorkspaceAttention`, and by project with its order; one browser spec with two hosts, one going offline;
+one at phone width where the pill opens Overview and an ask is answered there.
 
 **How we know it works:** after two weeks, at least 80% of open workspaces with a status card have
 milestones, and the list changed within two turns of the last merged PR. If not, the instructions

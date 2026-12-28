@@ -13,6 +13,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runAtlas } from './atlas.mjs'
+import { overviewMockups } from './mockups-overview.mjs'
 import { WB_ICONS, workspacesMockups } from './mockups-workspaces.mjs'
 
 const OUT = path.dirname(fileURLToPath(import.meta.url))
@@ -26,10 +27,10 @@ runAtlas({
   title: 'Bird view of all workspaces — UI atlas',
   // Areas whose views are drawn: each of their views needs a mockup module entry, and each entry
   // a view in the spec. The other areas show their bullets with "mockups pending".
-  mockupAreas: ['A'],
+  mockupAreas: ['A', 'B'],
   frameLabel: 'Desktop window · 1440 (phone · 390)',
   // CSS variable → frame width it must fit; the atlas sets it to scale frames to the column.
   frameScales: { '--wb-scale': 1444, '--wb-phone-scale': 394 },
   icons: WB_ICONS,
-  states: [workspacesMockups],
+  states: [workspacesMockups, overviewMockups],
 })
