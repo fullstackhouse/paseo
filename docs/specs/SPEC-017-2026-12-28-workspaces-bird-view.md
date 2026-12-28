@@ -270,8 +270,8 @@ See Decisions above.
 - **Forgotten ticks.** "Last progress" shows age, and the existing stale-card prompt covers
   milestones too.
 - **History size.** The longest chat measured has 297 updates in 4 days. At the field limits an
-  update is at most about 10 KB. History is removed 30 days after its last update once the workspace is
-  gone, since archiving can be undone.
+  update is at most about 10 KB. History is removed 30 days after the workspace is gone,
+  since archiving can be undone.
 
 ## Changelog
 
