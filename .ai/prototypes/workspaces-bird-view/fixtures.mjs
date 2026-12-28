@@ -1,29 +1,25 @@
-// Fictional data for the atlas. group: needs | moving | waiting | done (deriveWorkspaceAttention's verdict).
-const ws = (name, project, host, group, done, total, act, last, extra = {}) => ({ name, project, host, group, done, total, act, last, ...extra })
+// Fictional data for the atlas.
+// goal: what the work is for. d: the last finished milestones, now: the current one, l: the next ones.
+// act: what the current one waits on. group: needs | moving | waiting | done (deriveWorkspaceAttention's verdict).
+const ws = (name, project, host, group, done, total, last, goal, d, now, act, l, extra = {}) => ({ name, project, host, group, done, total, last, goal, d, now, act, l, ...extra })
 
 export const WORKSPACES = [
-  ws('Leaking roof claim', 'home', 'studio-mac', 'needs', 4, 7, 'Send the email to the roofer', '9h ago', { more: 2, due: '29 Dec', steps: [
-    { k: 'start', d: '3 Dec', label: 'Started as', t: 'Find out where the damp in the attic comes from' },
-    { k: 'goal', d: '11 Dec', label: 'Goal changed', t: 'Get the repair paid by whoever is responsible' },
-    { k: 'done', d: '5 Dec', t: 'Plumbing ruled out' },
-    { k: 'done', d: '11 Dec', t: 'Cause agreed with the inspector' },
-    { k: 'current', d: 'now', t: 'Roofer confirms a visit' },
-    { k: 'left', t: 'Insurer decides' }] }),
-  ws('Marketplace teardowns', 'atlas-research', 'studio-mac', 'needs', 6, 7, 'Log in to the Tradely trial', '1d ago'),
-  ws('New hire: Ola Lis', 'office', 'laptop', 'needs', 2, 5, 'Create her mail account', '5h ago', { due: '2 Jan' }),
-  ws('Flights to Lisbon', 'home', 'studio-mac', 'needs', 2, 4, 'Pick the dates and the flight', '9d ago', { due: '22 Dec', overdue: true, stale: true }),
-  ws('Edits no longer clash', 'orbit', 'build-box', 'moving', 5, 8, 'Product form is in checks', '4m ago', { was: 7 }),
-  ws('Lists on shared code', 'orbit', 'build-box', 'moving', 35, 0, 'Moving work orders', '20m ago', { openEnded: true, start: { k: 'start', d: '24 Dec', label: 'Started as', t: 'Replace each module’s own list code with the shared one' }, recent: [
+  ws('Leaking roof claim', 'home', 'studio-mac', 'needs', 4, 7, '9h ago', 'Find out why the attic is damp and get the repair paid by whoever is responsible', ['Cause agreed with the inspector', 'Claim sent to the insurer'], 'Roofer confirms a visit', 'Send the email to the roofer', ['Insurer decides', 'Repair is done'], { more: 2, due: '29 Dec' }),
+  ws('Marketplace teardowns', 'atlas-research', 'studio-mac', 'needs', 6, 7, '1d ago', 'Learn how 7 marketplaces handle orders, from real trial accounts', ['Vendora', 'Kioskly'], 'Tradely, the last one', 'Log in to the Tradely trial', []),
+  ws('New hire: Ola Lis', 'office', 'laptop', 'needs', 2, 5, '5h ago', 'Ola can start work on 2 January', ['Contract drafted', 'Welcome mail sent'], 'Accounts for mail and chat', 'Create her mail account', ['Contract signed', 'First-day plan agreed'], { due: '2 Jan' }),
+  ws('Flights to Lisbon', 'home', 'studio-mac', 'needs', 2, 4, '9d ago', 'A cheap week in Lisbon in February', ['Prices compared for 4 weeks', 'Three flights shortlisted'], 'Choosing the dates', 'Pick the dates and the flight', ['Tickets bought'], { due: '22 Dec', overdue: true, stale: true }),
+  ws('Edits no longer clash', 'orbit', 'build-box', 'moving', 5, 8, '4m ago', 'Two people can edit the same record and both changes stay', ['Shipments', 'Addresses'], 'Products and their prices', 'Last checks are running', ['Order lines', 'Undo'], { was: 7 }),
+  ws('Lists on shared code', 'orbit', 'build-box', 'moving', 35, 0, '20m ago', 'Replace each module’s own list code with the shared one', ['Option templates', 'Tax classes'], 'Work orders', 'Fixing a conflict with another change', [], { openEnded: true, start: { k: 'start', d: '24 Dec', label: 'Started as', t: 'Replace each module’s own list code with the shared one' }, recent: [
     { k: 'done', d: '27 Dec', t: 'Work centers' }, { k: 'done', d: '28 Dec', t: 'Option templates' }, { k: 'done', d: '28 Dec', t: 'Tax classes' }, { k: 'current', d: 'now', t: 'Work orders' }] }),
-  ws('Record history labels', 'orbit', 'build-box', 'moving', 0, 0, 'Browser tests are running', '1h ago', { steps: [
+  ws('Record history labels', 'orbit', 'build-box', 'moving', 0, 0, '1h ago', 'Name every change in a record’s history in plain words', ['Unknown names show as stored'], 'Built, not pushed; browser tests are running', '', ['Push it and check it in the browser'], { steps: [
     { k: 'start', d: '26 Dec', label: 'Started as', t: 'Explain how records are declared today' },
     { k: 'goal', d: '28 Dec', label: 'Goal changed', t: 'Name every change in a record’s history' }] }),
-  ws('CI bill under $3k', 'orbit', 'studio-mac', 'moving', 4, 6, 'Measuring for two days', '1h ago', { due: '2 Jan' }),
-  ws('Keep main green', 'orbit', 'build-box', 'moving', 0, 0, 'Fixing a flaky order test', '', { noCard: true }),
-  ws('Pantry moved to one cluster', 'pantry', 'studio-mac', 'waiting', 5, 6, 'Nightly check', '13h ago', { due: '29 Dec' }),
-  ws('Weekly meal picker', 'home', 'laptop', 'waiting', 2, 3, 'Saturday’s run', '1d ago', { due: '2 Jan' }),
-  ws('Ledger security sweep', 'ledger', 'studio-mac', 'waiting', 4, 5, 'Sam reviews the auto-merge fix', '13h ago'),
-  ws('Wall switches replaced', 'home', 'laptop', 'done', 3, 3, 'Everything is finished', '2mo ago'),
+  ws('CI bill under $3k', 'orbit', 'studio-mac', 'moving', 4, 6, '1h ago', 'Bring the monthly CI bill from $4.9k to under $3k', ['Fewer test machines per change', 'Two batches tested at once'], 'Two days of merge times measured', '', ['The rest of the savings found'], { due: '2 Jan' }),
+  ws('Keep main green', 'orbit', 'build-box', 'moving', 0, 0, '', '', [], '', '', [], { noCard: true }),
+  ws('Pantry moved to one cluster', 'pantry', 'studio-mac', 'waiting', 5, 6, '13h ago', 'Run Pantry on the shared cluster and drop the old one', ['Old cluster deleted', 'Stuck imports fixed'], 'First night without a stuck import', 'Tonight’s run', [], { due: '29 Dec' }),
+  ws('Weekly meal picker', 'home', 'laptop', 'waiting', 2, 3, '1d ago', 'Meals pick themselves every Saturday', ['Failing login fixed', 'Run by hand once, worked'], 'First automatic run', 'Saturday, 08:00', [], { due: '2 Jan' }),
+  ws('Ledger security sweep', 'ledger', 'studio-mac', 'waiting', 4, 5, '13h ago', 'No serious security alert left open in Ledger', ['Every alert fixed or closed', 'Automatic fixes turned on'], 'Safe updates merge themselves', 'Sam’s review', []),
+  ws('Wall switches replaced', 'home', 'laptop', 'done', 3, 3, '2mo ago', 'Replace the three failing wall switches', ['All three switches work', 'Old ones removed'], '', '', []),
 ]
 
 export const DETAIL = {

@@ -55,17 +55,31 @@ function pieces(kit) {
     return `<span class="wb-prog"><span class="wb-segs">${segs}</span><span class="wb-count"><b>${w.done} of ${w.total}</b>${w.was ? ` · was ${w.was}` : ''}</span></span>`
   }
   const due = (w) => (w.due ? `<span class="wb-due${w.overdue ? ' is-over' : ''}">${esc(w.due)}${w.overdue ? ' · overdue' : ''}</span>` : '')
-  const act = (w, o = {}) => `<span class="wb-act">${w.group === 'needs' ? ic('hand') : ''}<span>${o.status ? `<span class="wb-muted">${LABEL[w.group]} · </span>` : ''}${esc(w.act)}${w.more ? ` <span class="wb-muted">+${w.more} more</span>` : ''} ${due(w)}</span></span>`
-  const last = (w) => (w.noCard ? '<span class="wb-btn wb-sm">Ask for status</span>' : `<span class="wb-last">${esc(w.last)}${w.stale ? '<small>may be out of date</small>' : ''}</span>`)
   const where = (w, o) => `<span class="wb-where">${esc(w.project)}${o.hosts === false ? '' : ` · ${esc(w.host)}`}</span>`
+  const more = (n, what) => (n > 0 ? `<small>+${n} ${what}</small>` : '')
 
-  // ── rows ───────────────────────────────────────────────────────────
+  // ── rows: what it is for, done, now, left ──────────────────────────
+  const meta = (w, o) => `<span class="wb-where">${o.status ? `<b class="is-${w.group}">${LABEL[w.group]}</b>` : esc(w.project)} · ${esc(w.host)}${w.last ? ` · ${esc(w.last)}` : ''}${w.stale ? ' · <em>may be out of date</em>' : ''}</span>`
+  const ident = (w, o) => `<div class="wb-id"><b>${esc(w.name)}</b>${w.goal ? `<span class="wb-goal">${esc(w.goal)}</span>` : ''}${progress(w)}${meta(w, o)}</div>`
+  const move = (w) => (w.act ? `<span class="wb-move is-${w.group}">${w.group === 'needs' ? ic('hand') : ''}<span>${w.group === 'waiting' ? 'Waits for: ' : ''}${esc(w.act)}${w.more ? ` <small>+${w.more} more</small>` : ''} ${due(w)}</span></span>` : due(w))
+  const doneCell = (w, n) => { const d = w.d.slice(-n); return `<div class="wb-cell is-done">${d.map((t) => `<span>${ic('check')}${esc(t)}</span>`).join('')}${more(w.done - d.length, 'earlier')}</div>` }
+  const nowCell = (w) => `<div class="wb-cell is-now">${w.now ? `<b>${esc(w.now)}</b>` : '<span class="wb-muted">Everything is finished</span>'}${move(w)}</div>`
+  const leftCell = (w, n) => {
+    const l = w.l.slice(0, n)
+    const rest = w.total ? w.total - w.done - 1 - l.length : w.l.length - l.length
+    return `<div class="wb-cell is-left">${l.map((t) => `<span>${esc(t)}</span>`).join('')}${more(rest, 'more')}${!l.length && rest <= 0 && w.now ? `<small>${w.openEnded ? 'Ongoing' : 'Nothing after this'}</small>` : ''}</div>`
+  }
+  const bare = () => '<div class="wb-cell is-bare"><span class="wb-muted">This agent hasn’t said what it is doing.</span><span class="wb-btn wb-sm">Ask for status</span></div>'
   const row = (w, o = {}) => {
     const cls = `wb-row${o.open === w.name ? ' is-open' : ''}${o.dim === w.host ? ' is-dim' : ''}`
-    if (o.narrow) return `<div class="${cls} is-narrow"><span class="wb-name"><b>${esc(w.name)}</b>${o.phone ? where(w, o) : ''}</span>${progress(w)}${act(w, o)}</div>`
-    return `<div class="${cls}"><span class="wb-name"><b>${esc(w.name)}</b>${where(w, o)}</span>${progress(w)}${act(w, o)}${last(w)}${ic('chevron-right')}</div>`
+    if (o.narrow) {
+      const line = (label, cell) => `<div class="wb-ln"><i>${label}</i>${cell}</div>`
+      const lines = w.noCard ? bare() : `${w.d.length ? line('Done', doneCell(w, 1)) : ''}${line('Now', nowCell(w))}${w.l.length ? line('Left', leftCell(w, 1)) : ''}`
+      return `<div class="${cls} is-narrow${o.phone ? ' is-phone' : ''}">${ident(w, o)}<div class="wb-lines">${lines}</div></div>`
+    }
+    return `<div class="${cls}">${ident(w, o)}${w.noCard ? bare() : `${doneCell(w, 2)}${nowCell(w)}${leftCell(w, 2)}`}</div>`
   }
-  const section = (label, rows, o) => (rows.length ? `<section class="wb-group"><div class="wb-ghead"><b>${esc(label)}</b><span>${rows.length}</span></div><div class="wb-card">${rows.map((w) => row(w, o)).join('')}</div></section>` : '')
+  const section = (label, rows, o) => (rows.length ? `<section class="wb-group"><div class="wb-ghead"><div><b>${esc(label)}</b><span>${rows.length}</span></div>${o.narrow ? '' : '<i>Done</i><i>Now</i><i>Left</i>'}</div><div class="wb-card">${rows.map((w) => row(w, o)).join('')}</div></section>` : '')
   const list = (rows, o = {}) => `<div class="wb-scroll">${o.before || ''}${GROUPS.map(([id, label]) => section(label, rows.filter((w) => w.group === id), o)).join('')}</div>`
   // By project: the project with the most urgent row first; its rows in status order.
   const byProject = (rows, o = {}) => {
@@ -102,12 +116,12 @@ export function workspacesMockups(kit) {
   const lite = (extra) => ({ ...DETAIL, ...extra })
   const withPanel = (inner, w = DETAIL.w) => p.desktop(p.list(all, { narrow: true, open: w.name }), { panel: p.panel(inner) })
   const ongoing = all.find((w) => w.openEnded)
-  const bare = all.find((w) => !w.total && !w.openEnded && !w.noCard)
+  const plain = all.find((w) => !w.total && !w.openEnded && !w.noCard)
   return {
     A1: {
       name: 'Workspaces',
       states: [
-        { id: 's1', caption: 'Morning: every workspace on three hosts, what needs you on top', html: p.desktop(p.list(all)), notes: ['Includes the odd rows: scope that grew, no milestones, work without an end, no status card, a card that may be out of date.', 'Pressing a row opens A2.'] },
+        { id: 's1', caption: 'Morning: every workspace on three hosts, what needs you on top', html: p.desktop(p.list(all)), notes: ['Each row reads left to right: what it is for, the last things finished, the current one and what it waits on, what comes next.', 'Includes the odd rows: scope that grew, no milestones, work without an end, no status card, a card that may be out of date.', 'Pressing a row opens A2.'] },
         { id: 's2', caption: 'Filtered to one host', html: p.desktop(p.list(all.filter((w) => w.host === host)), { f: { host } }) },
         { id: 's3', caption: 'Nothing needs you', html: p.desktop(p.list(all.filter((w) => w.group !== 'needs'), { before: p.note('Nothing needs you right now.') })) },
         { id: 's4', caption: 'One host is offline: its rows stay, dimmed', html: p.desktop(p.list(all, { dim: host, before: p.note(`${host} is offline. Its ${off} workspaces show their last known state.`) })) },
@@ -123,7 +137,7 @@ export function workspacesMockups(kit) {
         { id: 's1', caption: 'How it started, what is done, what is left', html: withPanel(p.details(DETAIL)) },
         { id: 's2', caption: 'The scope changed: added and dropped milestones', html: withPanel(p.details(lite({ asks: [], ...GROWN })), GROWN.w) },
         { id: 's3', caption: 'Work without an end: finished milestones and the current one', html: withPanel(p.details(lite({ w: ongoing, asks: [], steps: [ongoing.start, { k: 'added', d: '', t: `Show ${ongoing.done - 3} earlier` }, ...ongoing.recent] })), ongoing) },
-        { id: 's4', caption: 'No milestones yet', html: withPanel(p.details(lite({ w: bare, asks: [], none: true, steps: bare.steps })), bare) },
+        { id: 's4', caption: 'No milestones yet', html: withPanel(p.details(lite({ w: plain, asks: [], none: true, steps: plain.steps })), plain) },
         { id: 's5', caption: 'All updates, newest first', html: withPanel(p.log(DETAIL)) },
         { id: 's6', caption: 'The host goes offline while the details are open', html: withPanel(p.details(DETAIL, { offline: `${DETAIL.w.host} is offline` })) },
         { id: 's7', caption: 'Phone: the details fill the screen', html: p.phone('Details', p.details(DETAIL), { back: true }) },

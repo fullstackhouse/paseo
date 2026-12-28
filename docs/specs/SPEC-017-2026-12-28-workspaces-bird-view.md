@@ -6,7 +6,7 @@
 ## TLDR
 
 One screen lists every workspace on every connected host, grouped by who has to act or by project, with
-one row each: how far it is, what happens now, when it last progressed. Progress is counted in milestones
+one row each: what it is for, what was finished last, what happens now, what is left. Progress is counted in milestones
 the agent keeps ("6 of 7"), not in percent, time or PRs, so it fits a PR series and a flight search
 alike. Opening a row shows how the work started, how the goal changed, what is done and what is left.
 
@@ -95,6 +95,12 @@ flowchart LR
     Grouped by project, each row names its status and the project with the most urgent row comes
     first, so what needs the owner stays near the top. The choice is remembered per device,
     separately from the sidebar's.
+11. **A row tells the story without opening it** (owner, 2026-12-28): the goal under the name, then
+    Done (the last two), Now (the current milestone and what it waits on) and Left (the next two),
+    each with a count of the rest. Rows get about 100 px tall, so a long list scrolls; what needs
+    the owner is on top. Beside an open panel and on the phone, Done and Left show one each.
+12. **Rows use plain words, never PR or ask numbers.** A milestone names a result ("Products and
+    their prices"); its number goes in `ref`, shown in the details only.
 
 ## Open questions
 
@@ -113,17 +119,21 @@ project, a group's rows follow the status order first.
 
 - **Change.** New.
 - **Edge cases.**
-  - The agent never sent milestones → "No milestones yet" in place of the segments; the rest of the
-    row is complete.
-  - No status card at all → the name, "No status yet" and Ask for status.
-  - Two or more turns ended since the card was written → "may be out of date" beside the last progress.
+  - The agent never sent milestones → "No milestones yet" in place of the segments; Done, Now and Left
+    come from the card's own `done`, `now` and `next`, so the row is useful before agents change.
+  - No status card at all → the name, "No status yet", "This agent hasn't said what it is doing." and Ask for status.
+  - Two or more turns ended since the card was written → "may be out of date" beside its age.
   - Several asks are open → the first one's title and "+2 more".
   - A date has passed → it reads "29 Dec · overdue" in red.
   - Nothing needs you → the screen starts with "Nothing needs you right now."
   - A host is offline → a banner, "build-box is offline. Its 4 workspaces show their last known state."
     Its rows stay, dimmed.
   - A host with an older paseo-status → its rows show "No milestones yet".
-  - Grouped by project → each row starts with its status: "Moving · Reviewing the import".
+  - Nothing is left after the current milestone → "Nothing after this". Work without an end → "Ongoing".
+  - Everything is done → Now reads "Everything is finished".
+  - It waits on someone else or a date → "Waits for: Sam's review" under the current milestone.
+  - The goal is long → two lines, then "…".
+  - Grouped by project → each row names its status in place of the project: "Moving · build-box · 4m ago".
   - No workspaces → "No open workspaces" and New workspace, no switch.
   - One host only → no host on the rows and no host filter.
 - **Permission.** `workspace.read` per host; a host that refuses it shows "build-box: Could not load
@@ -169,9 +179,12 @@ sequenceDiagram
 ## Protocol and API Contracts
 
 - **`status_set`** gains `milestones?: { id: string; title: string; state: "done" | "current" |
-"left"; due?: "YYYY-MM-DD" }[]` (max 40, titles max 80) and `openEnded?: boolean`. Sticky like
+"left"; due?: "YYYY-MM-DD"; ref?: string }[]` (max 40, titles max 80) and `openEnded?: boolean`. Sticky like
   `goal`: leaving it out keeps the previous list. A call that drops a done milestone, or repeats an
-  id, is refused with a message saying so.
+  id, is refused with a message saying so. So is a title holding a PR or ask number ("#5213", "A10"):
+  the message asks for the result in plain words, with the number in `ref`.
+- **`goal`** keeps its shape. Its instructions change: the first sentence says what the work is for,
+  without progress, because the row shows it.
 - **Plugin contract** (`PluginWorkspaceStatus`): `progress?: { done: number; total?: number; was?:
 number; milestones: …; lastProgressAt?: number }`. An app without it ignores the field; an app
   with it shows "No milestones yet" for a plugin without it.

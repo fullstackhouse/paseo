@@ -521,21 +521,25 @@
 .wb-seg span.is-on { background: var(--app-surface3); color: var(--app-fg); } .wb-filters .wb-seg { margin-left: auto; }
 .wb-btn.is-primary { background: var(--app-accent); border-color: transparent; color: var(--app-accent-fg); }
 .wb-btn.is-off { opacity: .45; } .wb-btn.wb-sm { height: 26px; font-size: 12.5px; }
-.wb-scroll { padding: 16px 24px 24px; display: flex; flex-direction: column; gap: 18px; }
-.wb-ghead { display: flex; gap: 8px; padding: 0 4px 8px; } .wb-ghead b { font-weight: 600; } .wb-ghead span { color: var(--app-fg-muted); }
+.wb-scroll { --wb-cols: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, .9fr); padding: 16px 24px 24px; display: flex; flex-direction: column; gap: 18px; }
+.wb-ghead { display: grid; grid-template-columns: var(--wb-cols); gap: 24px; padding: 0 17px 8px; align-items: baseline; } .wb-ghead div { display: flex; gap: 8px; margin-left: -13px; } .wb-ghead b { font-weight: 600; } .wb-ghead span { color: var(--app-fg-muted); }
+.wb-ghead:not(:has(i)) { display: block; } .wb-ghead i { font-style: normal; font-size: 12.5px; color: var(--app-fg-muted); }
 .wb-card { background: var(--app-surface1); border: 1px solid var(--app-line); border-radius: var(--radius-xl); overflow: hidden; }
 .wb-card > * + * { border-top: 1px solid var(--app-line); }
-.wb-row { display: grid; grid-template-columns: minmax(0, 1.05fr) 230px minmax(0, 1.2fr) 130px 16px; gap: 20px; align-items: center; padding: 11px 16px; }
-.wb-row > svg { color: var(--app-fg-xmuted); }
+.wb-row { display: grid; grid-template-columns: var(--wb-cols); gap: 24px; align-items: start; padding: 14px 16px; }
 .wb-row.is-open { background: var(--app-surface2); box-shadow: inset 3px 0 0 var(--app-accent); }
 .wb-row.is-dim { opacity: .5; }
-.wb-row.is-narrow { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; }
-.wb-row.is-narrow .wb-act { grid-column: 1 / -1; }
-.wb-name { display: flex; flex-direction: column; min-width: 0; } .wb-name b { font-weight: 500; }
-.wb-where, .wb-last small { font-size: 12.5px; color: var(--app-fg-muted); }
+.wb-row.is-narrow { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); } .wb-row.is-phone { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.wb-id { display: flex; flex-direction: column; gap: 3px; min-width: 0; } .wb-id > b { font-weight: 600; } .wb-id .wb-prog { flex-direction: row; align-items: center; gap: 10px; margin: 5px 0 2px; } .wb-id .wb-segs { width: 110px; }
+.wb-goal { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--app-fg); opacity: .8; } .wb-where b { font-weight: 500; color: var(--app-fg); } .wb-where b.is-needs, .wb-where em { color: var(--app-warn); font-style: normal; }
+.wb-cell { display: flex; flex-direction: column; gap: 5px; min-width: 0; } .wb-cell small { font-size: 12.5px; color: var(--app-fg-muted); } .wb-cell b { font-weight: 500; }
+.wb-cell.is-done span { display: flex; gap: 7px; color: var(--app-fg-muted); } .wb-cell.is-done svg { width: 13px; height: 13px; margin-top: 3px; color: var(--app-ok); } .wb-cell.is-done small { padding-left: 20px; }
+.wb-cell > .wb-due { align-self: flex-start; margin-left: 0; } .wb-cell.is-left { color: var(--app-fg-muted); } .wb-cell.is-bare { grid-column: 2 / -1; align-items: flex-start; }
+.wb-move { display: flex; gap: 7px; color: var(--app-fg-muted); } .wb-move svg { width: 15px; height: 15px; margin-top: 2px; } .wb-move.is-needs { color: var(--app-warn); }
+.wb-lines { display: flex; flex-direction: column; gap: 7px; min-width: 0; } .wb-ln { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 8px; } .wb-ln > i { font-style: normal; font-size: 12.5px; padding-top: 1px; color: var(--app-fg-muted); }
+.wb-ln .wb-cell { gap: 2px; } .wb-ln .wb-cell.is-done svg { display: none; } .wb-ln .wb-cell.is-done small { padding-left: 0; } .wb-ln .is-done, .wb-ln .is-left { flex-direction: row; flex-wrap: wrap; gap: 2px 8px; }
+.wb-where { font-size: 12.5px; color: var(--app-fg-muted); }
 .wb-muted { color: var(--app-fg-muted); }
-.wb-last { display: flex; flex-direction: column; color: var(--app-fg-muted); } .wb-last small { color: var(--app-warn); }
-.wb-act { display: flex; gap: 8px; align-items: flex-start; } .wb-act svg { color: var(--app-warn); margin-top: 2px; }
 .wb-due { display: inline-block; font-size: 12.5px; padding: 0 7px; margin-left: 4px; border-radius: 99px; background: var(--app-surface3); white-space: nowrap; }
 .wb-due.is-over { background: var(--app-danger-tint); color: var(--app-danger); }
 .wb-prog { display: flex; flex-direction: column; gap: 5px; }
