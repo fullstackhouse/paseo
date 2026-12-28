@@ -94,6 +94,46 @@ async function drag(from: number, dx: number, dy: number) {
   await frame();
 }
 
+function touch(card: HTMLElement, type: string, dx = 0) {
+  const { left, top } = container!.getBoundingClientRect();
+  const point = new Touch({
+    identifier: 0,
+    target: card,
+    clientX: left + 10 + dx,
+    clientY: top + 10,
+  });
+  const touches = type === "touchend" ? [] : [point];
+  const init = { bubbles: true, cancelable: true, touches, changedTouches: [point] };
+  act(() => void card.dispatchEvent(new TouchEvent(type, init)));
+}
+
+/** Holds the first card past the drag delay, then optionally gets the browser's long-press menu. */
+async function hold({ opensMenu }: { opensMenu: boolean }) {
+  const card = cards()[0];
+  touch(card, "touchstart");
+  await act(async () => {
+    await new Promise((resolve) => {
+      setTimeout(resolve, 250);
+    });
+  });
+  if (opensMenu) {
+    // A card's menu keeps the event to itself, so nothing above the card sees it bubble.
+    card.addEventListener("contextmenu", (event) => event.stopPropagation(), { once: true });
+    act(() => void card.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })));
+    await frame();
+  }
+  return card;
+}
+
+async function slideAndRelease(card: HTMLElement, dx: number) {
+  touch(card, "touchmove", dx);
+  await frame();
+  touch(card, "touchmove", dx);
+  await frame();
+  touch(card, "touchend", dx);
+  await frame();
+}
+
 describe("SortableCards", () => {
   it("moves a card along its line without choosing it", async () => {
     act(() => root?.render(<Cards disabled={false} />));
@@ -119,5 +159,20 @@ describe("SortableCards", () => {
     act(() => root?.render(<Cards disabled />));
     await drag(0, 200, 0);
     expect(order()).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("moves a card held by touch", async () => {
+    act(() => root?.render(<Cards disabled={false} />));
+    await slideAndRelease(await hold({ opensMenu: false }), 200);
+    expect(order()).toEqual(["b", "c", "a", "d"]);
+  });
+
+  it("puts a held card down when its menu opens", async () => {
+    act(() => root?.render(<Cards disabled={false} />));
+    await slideAndRelease(await hold({ opensMenu: true }), 200);
+    expect(order()).toEqual(["a", "b", "c", "d"]);
+
+    await slideAndRelease(await hold({ opensMenu: false }), 200);
+    expect(order()).toEqual(["b", "c", "a", "d"]);
   });
 });

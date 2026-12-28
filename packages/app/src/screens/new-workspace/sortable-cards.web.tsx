@@ -22,6 +22,35 @@ const MOUSE_OPTIONS = { activationConstraint: { distance: 6 } };
 const TOUCH_OPTIONS = { activationConstraint: { delay: 180, tolerance: 8 } };
 
 /**
+ * Holding a card on a touch screen first lifts it, then, if the finger stays put, the browser asks
+ * for the card's menu. The menu wins: the card goes back down instead of moving under it.
+ */
+class MenuAwareTouchSensor extends TouchSensor {
+  constructor(props: ConstructorParameters<typeof TouchSensor>[0]) {
+    const { target } = props.event;
+    const touch = new AbortController();
+    super({
+      ...props,
+      onEnd: () => {
+        touch.abort();
+        props.onEnd();
+      },
+      onCancel: () => {
+        touch.abort();
+        props.onCancel();
+      },
+    });
+    // Capture, because the card's menu trigger stops the event. A sensor has no public cancel, so
+    // this is the event it cancels on, sent to its own target only.
+    document.addEventListener(
+      "contextmenu",
+      () => target?.dispatchEvent(new Event("touchcancel")),
+      { capture: true, signal: touch.signal },
+    );
+  }
+}
+
+/**
  * Cards dragged by their whole body. There is no keyboard sensor: Enter and Space on a card
  * choose it.
  */
@@ -42,7 +71,7 @@ export function SortableCards<T>({
   });
   const sensors = useSensors(
     useSensor(MouseSensor, MOUSE_OPTIONS),
-    useSensor(TouchSensor, TOUCH_OPTIONS),
+    useSensor(MenuAwareTouchSensor, TOUCH_OPTIONS),
   );
   const ids = useMemo(() => items.map(keyExtractor), [items, keyExtractor]);
   return (

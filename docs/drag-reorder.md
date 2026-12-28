@@ -7,7 +7,7 @@ A list the user can reorder renders through `DraggableList` from `@/components/d
 | Web      | dnd-kit pointer drag. With `useDragHandle`, only the handle starts it, and the handle reorders by keyboard. Without it, the whole row starts it. |
 | Native   | Hold the handle for 180 ms without moving more than 4 px. The list then owns the touch until the finger lifts.                                   |
 
-Pinned project cards on the New workspace screen are the exception: they wrap into a grid, which `DraggableList` can't lay out, so they use `SortableCards` (`packages/app/src/screens/new-workspace/sortable-cards.web.tsx`). The whole card drags, and there is no keyboard drag because Enter and Space choose the card. On native they don't drag, because a hold opens the card's menu.
+Pinned project cards on the New workspace screen are the exception: they wrap into a grid, which `DraggableList` can't lay out, so they use `SortableCards` (`packages/app/src/screens/new-workspace/sortable-cards.web.tsx`). The whole card drags, and there is no keyboard drag because Enter and Space choose the card. On native they don't drag, because a hold opens the card's menu. In a touch browser, a hold lifts the card after 180 ms, and moving then drags it. If the finger stays put until the browser's long press (about 500 ms), the menu opens and the card goes back down.
 
 ## The scroll view must host the drag
 
