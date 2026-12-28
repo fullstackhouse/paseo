@@ -2681,6 +2681,15 @@ has `liveChildren`, and otherwise gets its own Your move row, rendered by the it
 with the agent id as `entryId`. The rules are in
 [workspace attention](https://github.com/fullstackhouse/paseo/blob/fsh/docs/workspace-attention.md).
 
+A card can carry its own text in `status` (the same shape as the item's `status`). Overview opened for
+that agent, with `paseo/overview` and its `agentId`, then shows that card.
+
+On FSH hosts, `addStatusRequestHandler(handler)` lets Overview ask agents for a status. The handler
+gets `{ workspaceId, agentId? }`, asks that agent or, without one, every agent in the workspace, and
+resolves to `{ asked }`, how many it asked. With a handler, Overview shows **Refresh** on the status
+card and **Ask for status** when there is none. The newest handler on a host wins; stopping the plugin
+removes it. Other hosts don't have the method, so check for it before calling.
+
 Use `"blocked"` when the work waits on something other than the human: another workspace or agent, a
 reviewer, CI. Blocked sits at the bottom of the sidebar with no needs-you mark. Hosts without the
 Blocked group drop the value and group the workspace by its turn.
@@ -4000,11 +4009,14 @@ Paseo's own panels use the `paseo` namespace:
 | `paseo/pull-request` | The workspace's pull request | none                             | workspace, explorer |
 | `paseo/changes`      | The Changes tree             | none                             | explorer            |
 | `paseo/files`        | The file tree                | `{ reveal? }`                    | explorer            |
+| `paseo/overview`     | The workspace's Overview     | `{ agentId? }`                   | explorer            |
 
 - `path` is relative to the workspace directory, or absolute. `lineEnd` needs `lineStart` and must
   not be smaller than it.
 - `reveal` is a path inside the workspace to expand and select. It is relative and has no `..`.
   Reads do not return it.
+- `paseo/overview` (FSH hosts only) with an `agentId` shows that chat's status card instead of the
+  workspace's newest. On a phone it opens in a sheet over the chat, unless you ask for the Explorer.
 - `paseo/new_tab`, `paseo/draft`, and `paseo/setup` appear in reads. `open` cannot open them.
 
 ### Read the layout

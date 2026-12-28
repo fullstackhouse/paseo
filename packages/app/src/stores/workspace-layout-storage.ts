@@ -40,7 +40,7 @@ const WorkspaceTabTargetStorageSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("files") }),
   z.strictObject({ kind: z.literal("pull_request") }),
   z.strictObject({ kind: z.literal("lineage") }),
-  z.strictObject({ kind: z.literal("overview") }),
+  z.strictObject({ kind: z.literal("overview"), agentId: z.string().optional() }),
   z.strictObject({
     kind: z.literal("file"),
     path: z.string(),

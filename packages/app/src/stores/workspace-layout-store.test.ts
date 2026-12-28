@@ -5426,6 +5426,20 @@ describe("compact workspace sheet", () => {
     expect(findPaneContainingTab(layout.root, sheetTabId ?? "")?.focusedTabId).toBe(sheetTabId);
   });
 
+  it("drops an Overview sheet when the layout widens, since no main pane hosts it", () => {
+    const store = createCompactStore();
+    store.getState().openTab({ workspaceKey, target: fileTarget, intent: "reveal" });
+    store
+      .getState()
+      .openTab({ workspaceKey, target: { kind: "overview", agentId: "a1" }, intent: "reveal" });
+    expect(topSheet(store)?.tab.target).toEqual({ kind: "overview", agentId: "a1" });
+
+    store.getState().setLayoutMode("split-panes");
+
+    expect(store.getState().sheetsByWorkspace).toEqual({});
+    expect(tabKinds(store)).toEqual(["terminal", "file"]);
+  });
+
   it("opens subagents and provider subagents in the sheet but keeps root agents as tabs", () => {
     seedAgents([
       { id: "root", parentAgentId: null, workspaceId: "sheet-ws" },

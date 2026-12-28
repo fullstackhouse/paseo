@@ -6,6 +6,7 @@ import type {
 } from "@getpaseo/plugin/client";
 import { revealWorkspaceExplorerEntry } from "@/file-explorer/workspace-tree";
 import { getPanelManifest, panelResourceKey } from "@/panels/panel-manifest";
+import { resolveCompactSheetPolicy } from "@/workspace-tabs/compact-sheet";
 import {
   collectAllPanes,
   findPaneById,
@@ -47,8 +48,10 @@ export function openTab(
   options: PluginOpenTabOptions = {},
 ): PluginTabLocation {
   const { target } = panel;
-  const destination = resolveDestination(workspace, target, options.placement);
   const intent = resolveIntent(target, options.intent ?? "reveal");
+  const destination: Destination = opensInSheet(workspace, target, intent, options.placement)
+    ? { type: "focused" }
+    : resolveDestination(workspace, target, options.placement);
   // An open tab stays where the user has it; placement only decides where a new one goes.
   const existing =
     intent === "new"
@@ -62,7 +65,9 @@ export function openTab(
     // Opening over a sheet would add a second tab for what the sheet already shows.
     tabId = existing.tab.tabId;
   } else {
-    const placement = existing ? undefined : preparePlacement(workspace, destination, intent);
+    const placement = existing
+      ? stayInExplorer(destination, existing.paneId)
+      : preparePlacement(workspace, destination, intent);
     const opened = useWorkspaceLayoutStore.getState().openTab({
       workspaceKey: workspace.key,
       target,
@@ -151,6 +156,33 @@ function reveal(workspace: Workspace, tabId: string): void {
 function resolveIntent(target: WorkspaceTabTarget, intent: OpenIntent): OpenIntent {
   if (intent === "new" && getPanelManifest(target.kind).oneTabPerInstance) return "reveal";
   return intent;
+}
+
+/**
+ * An Explorer-only panel with a sheet rule: asked for wherever the user is, a phone shows it over the
+ * chat instead of opening the Explorer drawer.
+ */
+function opensInSheet(
+  workspace: Workspace,
+  target: WorkspaceTabTarget,
+  intent: OpenIntent,
+  placement: PluginTabPlacement = { type: "focused" },
+): boolean {
+  return (
+    isCompactLayout() &&
+    intent !== "background" &&
+    placement.type === "focused" &&
+    !panelLocations(workspace.serverId, target).includes("workspace") &&
+    resolveCompactSheetPolicy(workspace.key, target) !== null
+  );
+}
+
+/** Names the open tab's own pane when the Explorer was asked for, so a phone doesn't pick a sheet. */
+function stayInExplorer(
+  destination: Destination,
+  paneId: string | null,
+): WorkspaceTabPlacement | undefined {
+  return destination.type === "explorer" && paneId ? { mode: "pane", paneId } : undefined;
 }
 
 function resolveDestination(

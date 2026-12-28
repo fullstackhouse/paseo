@@ -758,6 +758,47 @@ describe("opening", () => {
     expect(layout.move(location.tabId, { type: "focused" }).paneId).toBe("main");
     expect(layout.get().tabs.filter((open) => open.panelId === "paseo/file")).toHaveLength(1);
   });
+
+  it("opens Overview as a sheet on a phone, even with its Explorer tab open", () => {
+    const inExplorer = handle().open({ panelId: "paseo/overview" });
+    expect(inExplorer.paneId).toBe("explorer");
+    setMode("compact");
+    showOverlay("agent");
+    const layout = handle();
+
+    const sheet = layout.open({ panelId: "paseo/overview", params: { agentId: "a1" } });
+
+    expect(sheet.paneId).toBeNull();
+    expect(sheet.tabId).not.toBe(inExplorer.tabId);
+    expect(tab(layout, sheet.tabId).params).toEqual({ agentId: "a1" });
+    expect(layout.get().focusedTabId).toBe(sheet.tabId);
+    expect(overlayShown()).toBe("agent");
+  });
+
+  it("opens Overview in a phone's Explorer when asked for there", () => {
+    const { tabId } = handle().open({ panelId: "paseo/overview" });
+    setMode("compact");
+    showOverlay("agent");
+    const layout = handle();
+
+    const placement = { type: "explorer" } as const;
+    expect(layout.open({ panelId: "paseo/overview" }, { placement })).toEqual({
+      tabId,
+      paneId: "explorer",
+    });
+    expect(overlayShown()).toBe("file-explorer");
+  });
+
+  it("shows the one Overview tab for the chat asked for last on a wide layout", () => {
+    const layout = handle();
+    const first = layout.open({ panelId: "paseo/overview", params: { agentId: "a1" } });
+
+    expect(layout.open({ panelId: "paseo/overview", params: { agentId: "a2" } })).toEqual(first);
+
+    expect(first.paneId).toBe("explorer");
+    expect(tab(layout, first.tabId).params).toEqual({ agentId: "a2" });
+    expect(layout.get().explorer.visible).toBe(true);
+  });
 });
 
 describe("panels", () => {
@@ -781,6 +822,8 @@ describe("panels", () => {
       { path: "src/a.ts", lineStart: 2, lineEnd: 4 },
     ],
     ["paseo/diff", {}, {}],
+    ["paseo/overview", {}, {}],
+    ["paseo/overview", { agentId: "a1" }, { agentId: "a1" }],
     ["paseo/commit-diff", { sha: "abc1234" }, { sha: "abc1234" }],
   ];
 
@@ -818,6 +861,8 @@ describe("panels", () => {
     { panelId: "paseo/file", params: { path: "" } },
     { panelId: "paseo/file", params: { path: "a.ts", lineEnd: 4 } },
     { panelId: "paseo/commit-diff" },
+    { panelId: "paseo/overview", params: { agentId: 1 } },
+    { panelId: "paseo/overview", params: { workspaceId: "w1" } },
     { panelId: "overview", params: { extra: "yes" } },
     { panelId: "chat" },
   ];

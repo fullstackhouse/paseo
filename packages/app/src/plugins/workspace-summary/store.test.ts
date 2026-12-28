@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { StatusRequestStore } from "./status-requests";
 import { WorkspaceSummaryStore } from "./store";
 
 const owner = {
@@ -337,11 +338,63 @@ describe("WorkspaceSummaryStore", () => {
     expect(store.forWorkspace("s", "w")[0]?.cards).toEqual([]);
   });
 
+  it("keeps a card's own status text, and the card without it when the text is malformed", () => {
+    const store = new WorkspaceSummaryStore();
+    const status = { state: "working" as const, summary: " Drawing pages ", updatedAt: 10 };
+    store.add(owner, {
+      id: "status",
+      workspaceId: "w",
+      title: "Status",
+      cards: [
+        { agentId: "agent-1", state: "working", updatedAt: 10, status },
+        {
+          agentId: "agent-2",
+          state: "done",
+          updatedAt: 11,
+          status: { state: "done", summary: " ", updatedAt: 11 },
+        },
+      ],
+    });
+    expect(store.forWorkspace("s", "w")[0]?.cards).toEqual([
+      {
+        agentId: "agent-1",
+        state: "working",
+        updatedAt: 10,
+        status: { state: "working", summary: "Drawing pages", updatedAt: 10 },
+      },
+      { agentId: "agent-2", state: "done", updatedAt: 11 },
+    ]);
+  });
+
   it("keeps the entry component across updates", () => {
     const store = new WorkspaceSummaryStore();
     const EntryComponent = () => null;
     const item = store.add(owner, { id: "asks", workspaceId: "w", title: "Asks", EntryComponent });
     item.update({ count: 1, EntryComponent: () => null } as never);
     expect(store.forWorkspace("s", "w")[0]?.EntryComponent).toBe(EntryComponent);
+  });
+});
+
+describe("StatusRequestStore", () => {
+  it("uses a host's newest handler and falls back to the one before when it stops", () => {
+    const store = new StatusRequestStore();
+    const older = async () => ({ asked: 1 });
+    const newer = async () => ({ asked: 2 });
+    let changes = 0;
+    const unsubscribe = store.subscribe(() => {
+      changes += 1;
+    });
+
+    const removeOlder = store.add("s", older);
+    const removeNewer = store.add("s", newer);
+    expect(store.forHost("s")).toBe(newer);
+    expect(store.forHost("other")).toBeNull();
+
+    removeNewer();
+    expect(store.forHost("s")).toBe(older);
+    removeOlder();
+    expect(store.forHost("s")).toBeNull();
+    expect(changes).toBe(4);
+    unsubscribe();
   });
 });

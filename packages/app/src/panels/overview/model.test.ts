@@ -34,6 +34,7 @@ import {
   openMoveKey,
   pinOpenMove,
   overviewSubtitle,
+  chooseStatus,
   partitionSummaryItems,
   type YourMoveRow,
 } from "./model";
@@ -385,6 +386,53 @@ describe("partitionSummaryItems", () => {
       status,
       pullRequests: prs,
       more: [limits],
+    });
+  });
+});
+
+describe("chooseStatus", () => {
+  const newest = { state: "working", summary: "Exporting", goal: "Ship it", updatedAt: 9 } as const;
+  const own = { state: "done", summary: "Pages drawn", updatedAt: 5 } as const;
+  const item = summaryItem({
+    itemId: "status",
+    status: newest,
+    cards: [
+      { agentId: "a1", state: "done", updatedAt: 5, status: own },
+      { agentId: "a2", state: "working", updatedAt: 9, status: newest },
+    ],
+  });
+
+  it("shows the workspace's newest card when no chat was asked for", () => {
+    expect(chooseStatus(item, { agentId: null, isOpen: false })).toEqual({ item, agentId: null });
+  });
+
+  it("shows the asked-for chat's own card, with the workspace's goal when it has none", () => {
+    const choice = chooseStatus(item, { agentId: "a1", isOpen: true });
+    expect(choice.agentId).toBe("a1");
+    expect(choice.item?.status).toEqual({ ...own, goal: "Ship it" });
+    expect(choice.item?.cards?.map((card) => card.agentId)).toEqual(["a1"]);
+  });
+
+  it("says a chat has no card rather than showing another chat's", () => {
+    expect(chooseStatus(item, { agentId: "a3", isOpen: true })).toEqual({
+      item: null,
+      agentId: "a3",
+    });
+    expect(chooseStatus(null, { agentId: "a3", isOpen: true })).toEqual({
+      item: null,
+      agentId: "a3",
+    });
+  });
+
+  it("falls back to the newest card for a closed chat, or a plugin that sends no card text", () => {
+    expect(chooseStatus(item, { agentId: "a1", isOpen: false })).toEqual({ item, agentId: null });
+    const bare = summaryItem({
+      status: newest,
+      cards: [{ agentId: "a1", state: "done", updatedAt: 5 }],
+    });
+    expect(chooseStatus(bare, { agentId: "a1", isOpen: true })).toEqual({
+      item: bare,
+      agentId: null,
     });
   });
 });

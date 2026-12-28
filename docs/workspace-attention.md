@@ -11,6 +11,7 @@ Before this, Paseo core and paseo-status each decided it, with different rules. 
 | Agent turns, permissions, errors, background work | core         | agent state                                           |
 | Every agent's status card                         | paseo-status | `cards`                                               |
 | The newest card, for the Status section           | paseo-status | `status`                                              |
+| One chat's own card, for Overview opened from it  | paseo-status | `cards[].status`                                      |
 | Open asks, with their agent                       | paseo-asks   | `needsYou`, `entries[].agentId`                       |
 | Asks in progress                                  | paseo-asks   | `inProgress`                                          |
 | Pull request state                                | core         | the host PR service ([Pull requests](#pull-requests)) |

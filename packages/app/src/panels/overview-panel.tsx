@@ -16,6 +16,7 @@ import CircleDashed from "lucide-react-native/icons/circle-dashed";
 import FolderOpen from "lucide-react-native/icons/folder-open";
 import GitPullRequest from "lucide-react-native/icons/git-pull-request";
 import LayoutDashboard from "lucide-react-native/icons/layout-dashboard";
+import RefreshCw from "lucide-react-native/icons/refresh-cw";
 import MessageCircleQuestion from "lucide-react-native/icons/message-circle-question-mark";
 import ShieldQuestion from "lucide-react-native/icons/shield-question-mark";
 import User from "lucide-react-native/icons/user";
@@ -44,6 +45,7 @@ import {
   workspaceSummaryStore,
   type WorkspaceSummaryItem,
 } from "@/plugins/workspace-summary/store";
+import { useStatusRequestHandler } from "@/plugins/workspace-summary/status-requests";
 import { WorkspaceSummaryEntryView } from "@/plugins/workspace-summary/entry-view";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { useSessionStore, type Agent, type WorkspaceDescriptor } from "@/stores/session-store";
@@ -59,6 +61,7 @@ import { useLineageFocus } from "@/subagents/lineage-focus";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { openExternalUrl } from "@/utils/open-external-url";
 import { formatTimeAgo } from "@/utils/time";
+import { useToast } from "@/contexts/toast-context";
 import { useCompactTimeAgo, useTimeAgo } from "@/hooks/use-time-ago";
 import { requestSubagentsTrackOpen } from "@/subagents/track-open-request";
 import { normalizeWorkspaceOpaqueId } from "@/utils/workspace-identity";
@@ -67,11 +70,16 @@ import { hasRunningAgent } from "@/workspace-attention/model";
 import { hasLiveWork, useReportedWorkLookup } from "@/workspace-status/reported-work";
 import { deriveStatusCard } from "@/workspace-status/attention";
 import { showExplorerForAttention } from "@/workspace-attention/auto-show";
-import { openExplorerSidebarView } from "@/workspace-tabs/explorer-sidebar";
+import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
+import {
+  openExplorerSidebarView,
+  type ExplorerSidebarView,
+} from "@/workspace-tabs/explorer-sidebar";
 
 import {
   blockerKey,
   blockerTarget,
+  chooseStatus,
   canAnswerPermissionInPlace,
   countLabel,
   derivePullRequests,
@@ -115,6 +123,7 @@ import {
 const ThemedLayoutDashboard = withUnistyles(LayoutDashboard);
 const ThemedChevronRight = withUnistyles(ChevronRight);
 const ThemedArchive = withUnistyles(Archive);
+const ThemedRefresh = withUnistyles(RefreshCw);
 const ThemedAsk = withUnistyles(MessageCircleQuestion);
 const ThemedShield = withUnistyles(ShieldQuestion);
 const ThemedAlert = withUnistyles(CircleAlert);
@@ -142,6 +151,12 @@ export const overviewPanelPresentation = {
   tooltip: (t) => t("panels.overview.tooltip"),
   icon: ThemedLayoutDashboard,
 } satisfies PanelPresentation;
+
+/** A phone's Explorer is a drawer, under the sheet a status pill opens Overview in. */
+function openExplorerView(workspaceKey: string, view: ExplorerSidebarView): void {
+  const isCompact = useWorkspaceLayoutStore.getState().layoutMode === "compact";
+  openExplorerSidebarView({ isCompact, workspaceKey, view });
+}
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 type Tone = "run" | "warn" | "danger" | "ok" | "muted" | "merged";
@@ -182,16 +197,13 @@ function OverviewPanel(): ReactElement {
   const summaryItems = useWorkspaceSummaryItems(serverId, workspaceId);
   const partition = useMemo(() => partitionSummaryItems(summaryItems), [summaryItems]);
   const { pullRequests, more } = partition;
-  const agents = useSessionStore((state) => state.sessions[serverId]?.agents);
-  // The card as attention reads it, so Status agrees with the sidebar (docs/workspace-attention.md).
-  const status = useMemo(() => {
-    const item = partition.status;
-    if (!item) return null;
-    const card = deriveStatusCard(item, summaryItems, (id, host) =>
-      host ? remoteAgentTitle(host, id) : (agents?.get(id)?.title ?? null),
-    );
-    return card === item.status ? item : { ...item, status: card };
-  }, [agents, partition.status, summaryItems]);
+  const { statusCard, shownStatus, goal, chosen } = useOverviewStatus({
+    serverId,
+    workspaceId,
+    agentId: target.agentId ?? null,
+    item: partition.status,
+    summaryItems,
+  });
   const agentRunning = useSessionStore((state) =>
     hasRunningAgent(state.sessions[serverId]?.agents, workspaceId),
   );
@@ -209,7 +221,7 @@ function OverviewPanel(): ReactElement {
     agentRunning,
     facts,
     gitActions: git,
-    status: status?.status ?? null,
+    status: statusCard,
     summaryItems,
   });
   const { progress, subagentLines, openKey, setChosen } = useInProgress({
@@ -219,7 +231,6 @@ function OverviewPanel(): ReactElement {
     summaryItems,
     moves,
   });
-  const statusCard = status?.status ?? null;
   const name = facts?.name ?? null;
   const showPullRequests = isGitWorkspace && (gitStatusLoaded || pullRequests !== null);
 
@@ -230,20 +241,20 @@ function OverviewPanel(): ReactElement {
         <Identity
           name={name}
           subtitle={overviewSubtitle({
-            goal: statusCard?.goal ?? null,
+            goal,
             project: facts?.project ?? null,
           })}
-          isGoal={Boolean(statusCard?.goal)}
+          isGoal={goal !== null}
         />
         <StatusBlock
-          item={status}
+          item={shownStatus}
+          chat={chosen}
           serverId={serverId}
           workspaceId={workspaceId}
-          agentRunning={agentRunning}
           facts={facts}
           workspaceKey={workspaceKey}
         />
-        <WaitingOn item={status} serverId={serverId} />
+        <WaitingOn item={shownStatus} serverId={serverId} />
         <YourMove
           rows={moves}
           openKey={openKey}
@@ -275,6 +286,44 @@ function OverviewPanel(): ReactElement {
       </View>
     </ScrollView>
   );
+}
+
+/** The workspace's newest status, and the one to show: the asked-for chat's own while it is open. */
+function useOverviewStatus(input: {
+  serverId: string;
+  workspaceId: string;
+  agentId: string | null;
+  item: WorkspaceSummaryItem | null;
+  summaryItems: readonly WorkspaceSummaryItem[];
+}) {
+  const { serverId, workspaceId, agentId, item, summaryItems } = input;
+  const agents = useSessionStore((state) => state.sessions[serverId]?.agents);
+  const chosen = useMemo(() => {
+    const chats = selectChats(agents, workspaceId);
+    const requested = chats.find((agent) => agent.id === agentId);
+    return {
+      ...chooseStatus(item, {
+        agentId,
+        isOpen: requested !== undefined,
+      }),
+      title: requested?.title ?? null,
+      chatCount: chats.length,
+    };
+  }, [agents, item, agentId, workspaceId]);
+  // The card as attention reads it, so Status agrees with the sidebar (docs/workspace-attention.md).
+  const [status, shownStatus] = useMemo(() => {
+    const asAttentionReads = (source: WorkspaceSummaryItem | null) => {
+      if (!source) return null;
+      const card = deriveStatusCard(source, summaryItems, (id, host) =>
+        host ? remoteAgentTitle(host, id) : (agents?.get(id)?.title ?? null),
+      );
+      return card === source.status ? source : { ...source, status: card };
+    };
+    return [asAttentionReads(item), asAttentionReads(chosen.item)];
+  }, [agents, chosen.item, item, summaryItems]);
+  const statusCard = status?.status ?? null;
+  const goal = shownStatus?.status?.goal ?? statusCard?.goal ?? null;
+  return { statusCard, shownStatus, goal, chosen };
 }
 
 /**
@@ -386,48 +435,91 @@ function Identity({
 
 // ── 2. Where does it stand ───────────────────────────────────────────────
 
-/** Newest reply among the workspace's agents, to tell whether the status card is outdated. */
+/**
+ * Newest reply among the workspace's agents, or to `agentId` alone, to tell whether the status card is
+ * outdated.
+ */
 function selectLastPromptAt(
   agents: ReadonlyMap<string, Agent> | undefined,
   workspaceId: string,
+  agentId: string | null = null,
 ): number | null {
   if (!agents) return null;
   const target = normalizeWorkspaceOpaqueId(workspaceId);
   const inWorkspace = [...agents.values()].filter(
-    (agent) => normalizeWorkspaceOpaqueId(agent.workspaceId) === target,
+    (agent) =>
+      normalizeWorkspaceOpaqueId(agent.workspaceId) === target &&
+      (agentId === null || agent.id === agentId),
   );
   return newestReplyAt(inWorkspace);
+}
+
+/** The chats open in a workspace: its agents, without archived ones and subagents. */
+function selectChats(
+  agents: ReadonlyMap<string, Agent> | undefined,
+  workspaceId: string,
+): readonly Agent[] {
+  return agentsInWorkspace(agents, workspaceId).filter(
+    (agent) =>
+      !agent.archivedAt &&
+      isWorkspaceRootAgent(
+        agent,
+        agent.parentAgentId ? agents?.get(agent.parentAgentId) : undefined,
+      ),
+  );
+}
+
+/** Whose card Status shows. */
+interface StatusChat {
+  /** The chat Overview was opened for; null for the workspace's newest card. */
+  agentId: string | null;
+  title: string | null;
+  chatCount: number;
 }
 
 type StatusTone = "working" | "waiting_on_you" | "blocked" | "done" | "answered";
 
 function StatusBlock({
   item,
+  chat,
   serverId,
   workspaceId,
-  agentRunning,
   facts,
   workspaceKey,
 }: {
   item: WorkspaceSummaryItem | null;
+  chat: StatusChat;
   serverId: string;
   workspaceId: string;
-  agentRunning: boolean;
   facts: WorkspaceFacts | null;
   workspaceKey: string;
 }): ReactElement | null {
   const { t } = useTranslation();
   const status = item?.status;
   const lastPromptAt = useSessionStore((state) =>
-    selectLastPromptAt(state.sessions[serverId]?.agents, workspaceId),
+    selectLastPromptAt(state.sessions[serverId]?.agents, workspaceId, chat.agentId),
   );
+  const agentRunning = useSessionStore((state) => {
+    const agents = state.sessions[serverId]?.agents;
+    return chat.agentId
+      ? agents?.get(chat.agentId)?.status === "running"
+      : hasRunningAgent(agents, workspaceId);
+  });
+  const newestAgentId = useMemo(() => newestCardAgentId(item), [item]);
+  const request = useStatusRequest({
+    serverId,
+    workspaceId,
+    agentId: chat.agentId ?? newestAgentId,
+  });
   const open = useCallback(() => {
     if (item && workspaceKey) {
       showExplorerForAttention(workspaceKey, { kind: "plugin", key: item.key ?? "", item });
     }
   }, [item, workspaceKey]);
-  // No card says nothing worth a line: the title and Your move carry the workspace on their own.
-  if (!status) return null;
+  if (!status) {
+    // Without a chat to ask, or a plugin to ask it, the title and Your move carry the workspace.
+    return request && chat.chatCount > 0 ? <NoStatus chat={chat} request={request} /> : null;
+  }
   const state: StatusTone = status.answered ? "answered" : status.state;
   const outdated = isStatusOutdated({ updatedAt: status.updatedAt, agentRunning, lastPromptAt });
   // A Working card with nothing behind it: the agent forgot to update it, or its work died.
@@ -441,10 +533,11 @@ function StatusBlock({
         <StatePill state={state} />
         <StatusAge updatedAt={status.updatedAt} />
         <View style={styles.fill} />
-        {item?.panelId ? (
+        {item?.panelId && !request ? (
           <ThemedChevronRight size={SMALL_ICON_SIZE} uniProps={extraMutedColorMapping} />
         ) : null}
       </View>
+      <FromChat chat={chat} />
       <Text style={outdated ? styles.summaryStale : styles.summary} numberOfLines={5}>
         {status.summary}
       </Text>
@@ -461,24 +554,115 @@ function StatusBlock({
       ) : null}
     </>
   );
-  if (item?.panelId) {
-    return (
-      <PressHighlight
-        accessibilityRole="button"
-        accessibilityLabel={status.summary}
-        onPress={open}
-        style={styles.story}
-        highlightStyle={styles.pressed}
-        testID="overview-status"
-      >
-        {content}
-      </PressHighlight>
-    );
-  }
-  return (
+  const card = item?.panelId ? (
+    <PressHighlight
+      accessibilityRole="button"
+      accessibilityLabel={status.summary}
+      onPress={open}
+      style={styles.story}
+      highlightStyle={styles.pressed}
+      testID="overview-status"
+    >
+      {content}
+    </PressHighlight>
+  ) : (
     <View style={styles.story} testID="overview-status">
       {content}
     </View>
+  );
+  // Beside the card, not in it: a button can't hold another button.
+  return (
+    <View>
+      {card}
+      {request ? <RefreshStatus request={request} /> : null}
+    </View>
+  );
+}
+
+function newestCardAgentId(item: WorkspaceSummaryItem | null): string | null {
+  const at = item?.status?.updatedAt;
+  return item?.cards?.find((card) => card.updatedAt === at)?.agentId ?? null;
+}
+
+interface StatusRequest {
+  pending: boolean;
+  send: () => void;
+}
+
+/** Asks the agent, or without one the whole workspace, for a status. Null when no plugin can. */
+function useStatusRequest(input: {
+  serverId: string;
+  workspaceId: string;
+  agentId: string | null;
+}): StatusRequest | null {
+  const { serverId, workspaceId, agentId } = input;
+  const { t } = useTranslation();
+  const toast = useToast();
+  const handler = useStatusRequestHandler(serverId);
+  const [pending, setPending] = useState(false);
+  const send = useCallback(async () => {
+    if (!handler) return;
+    setPending(true);
+    try {
+      const { asked } = await handler({ workspaceId, ...(agentId ? { agentId } : {}) });
+      toast.show(t(asked > 0 ? "panels.overview.statusAsked" : "panels.overview.statusUpToDate"));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error));
+    } finally {
+      setPending(false);
+    }
+  }, [agentId, handler, t, toast, workspaceId]);
+  return useMemo(
+    () => (handler ? { pending, send: () => void send() } : null),
+    [handler, pending, send],
+  );
+}
+
+function RefreshStatus({ request }: { request: StatusRequest }): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <PressHighlight
+      accessibilityRole="button"
+      accessibilityLabel={t("panels.overview.refreshStatus")}
+      disabled={request.pending}
+      onPress={request.send}
+      style={styles.refresh}
+      highlightStyle={styles.pressed}
+      testID="overview-status-refresh"
+    >
+      <ThemedRefresh size={SMALL_ICON_SIZE} uniProps={mutedColorMapping} />
+    </PressHighlight>
+  );
+}
+
+function NoStatus({ chat, request }: { chat: StatusChat; request: StatusRequest }): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <View style={styles.story} testID="overview-no-status">
+      <FromChat chat={chat} />
+      <Text style={styles.summaryStale}>{t("panels.overview.noStatus")}</Text>
+      <View style={styles.leadActions}>
+        <Button
+          variant="secondary"
+          disabled={request.pending}
+          onPress={request.send}
+          testID="overview-ask-status"
+        >
+          {t("panels.overview.askForStatus")}
+        </Button>
+      </View>
+    </View>
+  );
+}
+
+/** Which chat the card is from, once the workspace has several and one was asked for. */
+function FromChat({ chat }: { chat: StatusChat }): ReactElement | null {
+  const { t } = useTranslation();
+  if (!chat.agentId || !chat.title || chat.chatCount < 2) return null;
+  return (
+    <Text style={styles.statusAge} numberOfLines={2} testID="overview-status-chat">
+      {t("panels.overview.fromChat", { title: chat.title, total: chat.chatCount })}
+    </Text>
   );
 }
 
@@ -1073,7 +1257,7 @@ function archiveMoveView(
     secondary: facts?.isDirty
       ? {
           action: t("panels.overview.reviewChanges"),
-          run: () => openExplorerSidebarView({ isCompact: false, workspaceKey, view: "changes" }),
+          run: () => openExplorerView(workspaceKey, "changes"),
         }
       : undefined,
   };
@@ -1591,10 +1775,7 @@ function HereRow({
   workspaceKey: string;
 }): ReactElement {
   const { t } = useTranslation();
-  const openLineage = useCallback(
-    () => openExplorerSidebarView({ isCompact: false, workspaceKey, view: "lineage" }),
-    [workspaceKey],
-  );
+  const openLineage = useCallback(() => openExplorerView(workspaceKey, "lineage"), [workspaceKey]);
   const content = (
     <>
       <Indent level={level} />
@@ -1918,10 +2099,7 @@ function PullRequests({
   const [expanded, setExpanded] = useState(false);
   const toggleExpanded = useCallback(() => setExpanded((shown) => !shown), []);
   const expandedState = useMemo(() => ({ expanded }), [expanded]);
-  const openChanges = useCallback(
-    () => openExplorerSidebarView({ isCompact: false, workspaceKey, view: "changes" }),
-    [workspaceKey],
-  );
+  const openChanges = useCallback(() => openExplorerView(workspaceKey, "changes"), [workspaceKey]);
   const list = useMemo(
     () =>
       derivePullRequests({
@@ -2004,7 +2182,7 @@ function PullRequestRowView({
   workspaceKey: string;
 }): ReactElement {
   const open = useCallback(() => {
-    if (row.isBranchPr) openExplorerSidebarView({ isCompact: false, workspaceKey, view: "pr" });
+    if (row.isBranchPr) openExplorerView(workspaceKey, "pr");
     else void openExternalUrl(row.url);
   }, [row.isBranchPr, row.url, workspaceKey]);
   return (
@@ -2099,6 +2277,13 @@ const styles = StyleSheet.create((theme) => {
       gap: theme.spacing[2],
     },
     fill: { flex: 1 },
+    refresh: {
+      position: "absolute",
+      top: theme.spacing[1],
+      right: theme.spacing[1],
+      padding: theme.spacing[2],
+      borderRadius: theme.borderRadius.md,
+    },
     dotRun: { ...dot, backgroundColor: theme.colors.statusDotRunning },
     dotWarn: { ...dot, backgroundColor: theme.colors.statusDotWarning },
     dotDanger: { ...dot, backgroundColor: theme.colors.statusDotDanger },
