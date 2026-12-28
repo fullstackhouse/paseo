@@ -28,6 +28,9 @@ const GROUPS = [
   ['done', 'Ready to close'],
 ]
 
+const RANK = GROUPS.map(([id]) => id)
+const LABEL = Object.fromEntries(GROUPS)
+
 function pieces(kit) {
   const { ic, esc } = kit
 
@@ -36,7 +39,8 @@ function pieces(kit) {
     <nav class="wb-nav">${[['plus', 'New workspace'], ['layers', 'Workspaces', true], ['history', 'History'], ['search', 'Search']].map(([i, l, on]) => `<div class="wb-nav-row${on ? ' is-on' : ''}">${ic(i)}<span>${l}</span></div>`).join('')}</nav>
     <div class="wb-side-head">Workspaces</div>${WORKSPACES.slice(0, 9).map((w) => `<div class="wb-ws"><i class="is-${w.group}"></i><span>${esc(w.name)}</span></div>`).join('')}</aside>`
   const hostNames = [...new Set(WORKSPACES.map((w) => w.host))]
-  const filters = ({ host = 'All hosts', hosts = true } = {}) => `<div class="wb-filters">${hosts ? `<span class="wb-ctl">${ic('server')}${esc(host)}${ic('chevron-down')}</span>` : ''}<span class="wb-ctl wb-search">${ic('search')}Search workspaces</span></div>`
+  const switcher = (by) => `<span class="wb-seg"><small>Group by</small><span${by === 'status' ? ' class="is-on"' : ''}>Status</span><span${by === 'project' ? ' class="is-on"' : ''}>Project</span></span>`
+  const filters = ({ host = 'All hosts', hosts = true, by = 'status' } = {}) => `<div class="wb-filters">${hosts ? `<span class="wb-ctl">${ic('server')}${esc(host)}${ic('chevron-down')}</span>` : ''}<span class="wb-ctl wb-search">${ic('search')}Search workspaces</span>${by ? switcher(by) : ''}</div>`
   const desktop = (list, { panel = '', f = {} } = {}) => `<div class="frame wb-frame"><div class="wb-win dark">${sidebar}<main class="wb-main"><header class="wb-head">Workspaces</header><div class="wb-body"><div class="wb-list">${filters(f)}${list}</div>${panel}</div></main></div></div>`
   const phone = (title, content, { back = false } = {}) => `<div class="frame wb-frame"><div class="wb-phone dark"><div class="wb-status"><span>9:41</span><span>●●● ▮</span></div><header class="wb-phead">${ic(back ? 'arrow-left' : 'menu')}<span>${esc(title)}</span></header>${content}</div></div>`
   const pane = (content) => `<div class="frame wb-frame"><div class="wb-pane dark">${content}</div></div>`
@@ -51,19 +55,23 @@ function pieces(kit) {
     return `<span class="wb-prog"><span class="wb-segs">${segs}</span><span class="wb-count"><b>${w.done} of ${w.total}</b>${w.was ? ` · was ${w.was}` : ''}</span></span>`
   }
   const due = (w) => (w.due ? `<span class="wb-due${w.overdue ? ' is-over' : ''}">${esc(w.due)}${w.overdue ? ' · overdue' : ''}</span>` : '')
-  const act = (w) => `<span class="wb-act">${w.group === 'needs' ? ic('hand') : ''}<span>${esc(w.act)}${w.more ? ` <span class="wb-muted">+${w.more} more</span>` : ''} ${due(w)}</span></span>`
+  const act = (w, o = {}) => `<span class="wb-act">${w.group === 'needs' ? ic('hand') : ''}<span>${o.status ? `<span class="wb-muted">${LABEL[w.group]} · </span>` : ''}${esc(w.act)}${w.more ? ` <span class="wb-muted">+${w.more} more</span>` : ''} ${due(w)}</span></span>`
   const last = (w) => (w.noCard ? '<span class="wb-btn wb-sm">Ask for status</span>' : `<span class="wb-last">${esc(w.last)}${w.stale ? '<small>may be out of date</small>' : ''}</span>`)
   const where = (w, o) => `<span class="wb-where">${esc(w.project)}${o.hosts === false ? '' : ` · ${esc(w.host)}`}</span>`
 
   // ── rows ───────────────────────────────────────────────────────────
   const row = (w, o = {}) => {
     const cls = `wb-row${o.open === w.name ? ' is-open' : ''}${o.dim === w.host ? ' is-dim' : ''}`
-    if (o.narrow) return `<div class="${cls} is-narrow"><span class="wb-name"><b>${esc(w.name)}</b>${o.phone ? where(w, o) : ''}</span>${progress(w)}${act(w)}</div>`
-    return `<div class="${cls}"><span class="wb-name"><b>${esc(w.name)}</b>${where(w, o)}</span>${progress(w)}${act(w)}${last(w)}${ic('chevron-right')}</div>${o.unfold === w.name ? `<div class="wb-unfold">${timeline(DETAIL)}</div>` : ''}`
+    if (o.narrow) return `<div class="${cls} is-narrow"><span class="wb-name"><b>${esc(w.name)}</b>${o.phone ? where(w, o) : ''}</span>${progress(w)}${act(w, o)}</div>`
+    return `<div class="${cls}"><span class="wb-name"><b>${esc(w.name)}</b>${where(w, o)}</span>${progress(w)}${act(w, o)}${last(w)}${ic('chevron-right')}</div>`
   }
   const section = (label, rows, o) => (rows.length ? `<section class="wb-group"><div class="wb-ghead"><b>${esc(label)}</b><span>${rows.length}</span></div><div class="wb-card">${rows.map((w) => row(w, o)).join('')}</div></section>` : '')
   const list = (rows, o = {}) => `<div class="wb-scroll">${o.before || ''}${GROUPS.map(([id, label]) => section(label, rows.filter((w) => w.group === id), o)).join('')}</div>`
-  const byProject = (rows) => `<div class="wb-scroll">${[...new Set(rows.map((w) => w.project))].map((p) => section(p, rows.filter((w) => w.project === p), {})).join('')}</div>`
+  // By project: the project with the most urgent row first; its rows in status order.
+  const byProject = (rows, o = {}) => {
+    const ranked = [...rows].sort((a, b) => RANK.indexOf(a.group) - RANK.indexOf(b.group))
+    return `<div class="wb-scroll">${o.before || ''}${[...new Set(ranked.map((w) => w.project))].map((p) => section(p, ranked.filter((w) => w.project === p), { ...o, status: true })).join('')}</div>`
+  }
   const note = (text) => `<div class="wb-note">${esc(text)}</div>`
 
   // ── details ────────────────────────────────────────────────────────
@@ -82,12 +90,11 @@ function pieces(kit) {
   const panel = (inner) => `<aside class="wb-panel">${inner}</aside>`
   const log = (d) => `<div class="wb-dhead"><div class="wb-back">${ic('arrow-left')}<b>All ${d.updates} updates</b></div><span class="wb-x">${ic('x')}</span></div><div class="wb-log">${LOG.map((l) => `<div><small>${esc(l.d)} · ${esc(l.s)}</small><span>${esc(l.t)}</span></div>`).join('')}</div>`
   const empty = `<div class="wb-empty">${ic('layers')}<b>No open workspaces</b><span class="wb-btn is-primary">${ic('plus')}New workspace</span></div>`
-  return { desktop, phone, pane, list, byProject, note, details, panel, log, empty, hostNames }
+  return { switcher, desktop, phone, pane, list, byProject, note, details, panel, log, empty, hostNames }
 }
 
 export function workspacesMockups(kit) {
   const p = pieces(kit)
-  const q = pieces(kit.unmarked)
   const all = WORKSPACES
   const host = p.hostNames[1]
   const off = all.filter((w) => w.host === host).length
@@ -96,7 +103,6 @@ export function workspacesMockups(kit) {
   const withPanel = (inner, w = DETAIL.w) => p.desktop(p.list(all, { narrow: true, open: w.name }), { panel: p.panel(inner) })
   const ongoing = all.find((w) => w.openEnded)
   const bare = all.find((w) => !w.total && !w.openEnded && !w.noCard)
-  const next = all.find((w) => w.group === 'needs' && w.name !== open && w.steps)
   return {
     A1: {
       name: 'Workspaces',
@@ -105,8 +111,10 @@ export function workspacesMockups(kit) {
         { id: 's2', caption: 'Filtered to one host', html: p.desktop(p.list(all.filter((w) => w.host === host)), { f: { host } }) },
         { id: 's3', caption: 'Nothing needs you', html: p.desktop(p.list(all.filter((w) => w.group !== 'needs'), { before: p.note('Nothing needs you right now.') })) },
         { id: 's4', caption: 'One host is offline: its rows stay, dimmed', html: p.desktop(p.list(all, { dim: host, before: p.note(`${host} is offline. Its ${off} workspaces show their last known state.`) })) },
-        { id: 's5', caption: 'No workspaces, one host', html: p.desktop(p.empty, { f: { hosts: false } }) },
-        { id: 's6', caption: 'Phone', html: p.phone('Workspaces', p.list(all, { narrow: true, phone: true })) },
+        { id: 's5', caption: 'No workspaces, one host', html: p.desktop(p.empty, { f: { hosts: false, by: '' } }) },
+        { id: 's6', caption: 'Phone', html: p.phone('Workspaces', p.list(all, { narrow: true, phone: true, before: p.switcher('status') })) },
+        { id: 's7', caption: 'Grouped by project: the project with the most urgent row first, each row names its status', html: p.desktop(p.byProject(all), { f: { by: 'project' } }) },
+        { id: 's8', caption: 'Phone, grouped by project', html: p.phone('Workspaces', p.byProject(all, { narrow: true, phone: true, before: p.switcher('project') })) },
       ],
     },
     A2: {
@@ -121,12 +129,5 @@ export function workspacesMockups(kit) {
         { id: 's7', caption: 'Phone: the details fill the screen', html: p.phone('Details', p.details(DETAIL), { back: true }) },
       ],
     },
-    Q1: [
-      { id: 's1', step: 'Marta presses the row she wants to know about.', cells: { a: q.desktop(q.list(all, { narrow: true, open }), { panel: q.panel(q.details(DETAIL)) }), b: q.desktop(q.list(all, { unfold: open, open })) } },
-      { id: 's2', step: 'She moves on to the next one.', cells: { a: q.desktop(q.list(all, { narrow: true, open: next.name }), { panel: q.panel(q.details(lite({ w: next, asks: [next.act], steps: next.steps, updates: 61 }))) }), b: q.desktop(q.list(all, { unfold: open, open: next.name })) } },
-    ],
-    Q2: [
-      { id: 's1', step: 'Marta opens the screen in the morning.', cells: { a: q.desktop(q.list(all)), b: q.desktop(q.byProject(all)) } },
-    ],
   }
 }

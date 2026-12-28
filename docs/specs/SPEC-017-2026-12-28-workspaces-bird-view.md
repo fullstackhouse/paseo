@@ -5,8 +5,8 @@
 
 ## TLDR
 
-One screen lists every workspace on every connected host, grouped by who has to act, with one row
-each: how far it is, what happens now, when it last progressed. Progress is counted in milestones
+One screen lists every workspace on every connected host, grouped by who has to act or by project, with
+one row each: how far it is, what happens now, when it last progressed. Progress is counted in milestones
 the agent keeps ("6 of 7"), not in percent, time or PRs, so it fits a PR series and a flight search
 alike. Opening a row shows how the work started, how the goal changed, what is done and what is left.
 
@@ -87,33 +87,27 @@ flowchart LR
    disagree. This screen adds no rule of its own.
 8. **The screen is read-only.** To change a milestone you tell the agent, as with the rest of its
    card.
-
-<!-- prettier-ignore-start -->
+9. **Details open in a panel beside the list** (Q1 → a, A2). The list stays and the next row is one
+   press away; it gets narrower, so what happens now moves under the name. On the phone the details
+   fill the screen.
+10. **The list groups by status or by project** (Q2 → both, A3). Status, meaning who has to act, is
+    the default; a Status / Project switch sits beside the filters, with the sidebar's wording.
+    Grouped by project, each row names its status and the project with the most urgent row comes
+    first, so what needs the owner stays near the top. The choice is remembered per device,
+    separately from the sidebar's.
 
 ## Open questions
 
-- **Q1. Where a workspace's details open.** Marta has 12 workspaces and wants to know where the
-  marketplace teardowns stand, then look at the next one.
-  - **(a) A panel beside the list (recommended).** The list stays; the next row is one press away.
-    *Trade-off:* the list gets narrower, and what happens now moves under the name.
-  - **(b) Unfolded in the list.** Nothing changes place, several can be open at once. *Trade-off:* the rows
-    below are pushed off the screen, so the overview is lost while you read.
-- **Q2. How the list is grouped.** Marta opens the screen in the morning, with four workspaces of
-  one project and the rest scattered.
-  - **(a) By who has to act (recommended).** What needs her is on top, whatever the project.
-    *Trade-off:* one project's workspaces are spread over the groups.
-  - **(b) By project.** Shows overlap within a project. *Trade-off:* what needs her is spread over
-    the groups; she has to scan them all.
-
-<!-- prettier-ignore-end -->
+None.
 
 ## A — Workspaces (`/workspaces`)
 
 Desktop and phone. Every connected host contributes its open workspaces; archived ones don't show.
 Several agents in one workspace give one row, with the newest milestones any of them sent, as
-Overview does with the goal. Groups, in order: **Needs you**, **Moving**, **Waiting** (on someone
+Overview does with the goal. Grouped by status, the groups are, in order: **Needs you**, **Moving**, **Waiting** (on someone
 else, a date, or nothing running) and **Ready to close**; an empty group doesn't show. Within a
-group, rows with a date come first by date, then the one that has waited longest.
+group, rows with a date come first by date, then the one that has waited longest. Grouped by
+project, a group's rows follow the status order first.
 
 ### A1 Workspaces
 
@@ -129,7 +123,8 @@ group, rows with a date come first by date, then the one that has waited longest
   - A host is offline → a banner, "build-box is offline. Its 4 workspaces show their last known state."
     Its rows stay, dimmed.
   - A host with an older paseo-status → its rows show "No milestones yet".
-  - No workspaces → "No open workspaces" and New workspace.
+  - Grouped by project → each row starts with its status: "Moving · Reviewing the import".
+  - No workspaces → "No open workspaces" and New workspace, no switch.
   - One host only → no host on the rows and no host filter.
 - **Permission.** `workspace.read` per host; a host that refuses it shows "build-box: Could not load
   workspaces".
@@ -192,8 +187,8 @@ number; milestones: …; lastProgressAt?: number }`. An app without it ignores t
    a past. Codex chats start their history at the upgrade.
 3. **Paseo: the Workspaces screen**, then remove the per-host Status screen.
 
-Tests: the timeline and the refusals as pure functions with fixtures; grouping against
-`deriveWorkspaceAttention`; one browser spec with two hosts, one going offline.
+Tests: the timeline and the refusals as pure functions with fixtures; grouping by status against
+`deriveWorkspaceAttention`, and by project with its order; one browser spec with two hosts, one going offline.
 
 **How we know it works:** after two weeks, at least 80% of open workspaces with a status card have
 milestones, and the list changed within two turns of the last merged PR. If not, the instructions

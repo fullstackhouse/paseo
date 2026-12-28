@@ -516,6 +516,9 @@
 .wb-ctl, .wb-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding: 0 11px; border: 1px solid var(--app-line); border-radius: var(--radius-lg); background: var(--app-surface1); white-space: nowrap; }
 .wb-ctl svg { width: 14px; height: 14px; color: var(--app-fg-muted); }
 .wb-search { width: 240px; justify-content: flex-start; color: var(--app-fg-muted); }
+.wb-seg { display: inline-flex; align-items: center; align-self: flex-start; gap: 2px; height: 32px; padding: 2px; border: 1px solid var(--app-line); border-radius: var(--radius-lg); background: var(--app-surface1); white-space: nowrap; }
+.wb-seg small { padding: 0 8px; font-size: 12.5px; color: var(--app-fg-muted); } .wb-seg span { padding: 3px 10px; border-radius: var(--radius-md); color: var(--app-fg-muted); }
+.wb-seg span.is-on { background: var(--app-surface3); color: var(--app-fg); } .wb-filters .wb-seg { margin-left: auto; }
 .wb-btn.is-primary { background: var(--app-accent); border-color: transparent; color: var(--app-accent-fg); }
 .wb-btn.is-off { opacity: .45; } .wb-btn.wb-sm { height: 26px; font-size: 12.5px; }
 .wb-scroll { padding: 16px 24px 24px; display: flex; flex-direction: column; gap: 18px; }
@@ -541,7 +544,6 @@
 .wb-segs.is-open i.is-current { flex: 0 0 24px; }
 .wb-count { font-size: 12.5px; color: var(--app-fg-muted); } .wb-count b { color: var(--app-fg); font-weight: 500; }
 .wb-note { padding: 10px 14px; border-radius: var(--radius-lg); background: var(--app-surface2); }
-.wb-unfold { padding: 14px 20px 16px 32px; background: var(--app-surface0); }
 .wb-panel { width: 420px; flex: none; border-left: 1px solid var(--app-line); background: var(--app-surface1); }
 .wb-dhead { display: flex; justify-content: space-between; gap: 12px; padding: 16px 20px 0; } .wb-dhead > div { display: flex; flex-direction: column; } .wb-dhead b { font-size: 16px; font-weight: 600; }
 .wb-dhead .wb-back { flex-direction: row; align-items: center; gap: 10px; } .wb-x { color: var(--app-fg-muted); }
