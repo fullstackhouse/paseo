@@ -1258,6 +1258,8 @@ test("GitHub Actions are pinned to full commit SHAs", () => {
     const source = readFileSync(new URL(path, repoRoot), "utf8");
     for (const match of source.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)) {
       if (match[1].startsWith("./")) continue;
+      // FSH-only: the DP3 callers track fullstackhouse/.github@main (fsh-monorepo DP3 contract).
+      if (match[1].startsWith("fullstackhouse/.github/")) continue;
       assert.match(match[1], /@[0-9a-f]{40}$/, `${path}: ${match[1]}`);
     }
   }
