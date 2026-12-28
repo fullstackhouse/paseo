@@ -19,6 +19,7 @@ import { InvalidScheduleIdError, ScheduleStore } from "./store.js";
 export { InvalidScheduleIdError };
 import { computeNextRunAt, validateScheduleCadence } from "./cron.js";
 import {
+  leaveProfile,
   patchLeavesProfile,
   resolveProfileConfig,
   resolveProfileTarget,
@@ -161,11 +162,12 @@ function applyNewAgentConfig(
   target: Extract<ScheduleTarget, { type: "new-agent" }>,
   patch: UpdateScheduleNewAgentConfig,
 ): Extract<ScheduleTarget, { type: "new-agent" }> {
-  const config = { ...target.config };
+  const leavesProfile =
+    Boolean(target.config.profileId) &&
+    (patch.profileId === null || patchLeavesProfile(target.config, patch));
+  const config = leavesProfile ? leaveProfile(target.config, patch) : { ...target.config };
   if (patch.profileId) {
     config.profileId = patch.profileId;
-  } else if (patch.profileId === null || patchLeavesProfile(config, patch)) {
-    delete config.profileId;
   }
   if (patch.provider !== undefined) {
     const trimmed = patch.provider.trim();

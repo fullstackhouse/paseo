@@ -1342,6 +1342,40 @@ describe("ScheduleService", () => {
       expect(configOf(left)?.profileId).toBeUndefined();
     });
 
+    test("an older form's defaults for what the profile leaves open keep following", async () => {
+      const { service, create, lastConfig, runNext } = setup([
+        { id: "p1", name: "reviewer", provider: "claude", model: "model-1" },
+      ]);
+      const { id } = await create();
+      const saved = await service.update({
+        id,
+        prompt: "Review again",
+        newAgentConfig: {
+          provider: "claude",
+          model: "model-1",
+          modeId: "default",
+          thinkingOptionId: "low",
+        },
+      });
+      expect(configOf(saved)?.profileId).toBe("p1");
+      await runNext();
+      expect(lastConfig()?.modeId).toBeUndefined();
+
+      const chosen = await service.update({ id, newAgentConfig: { modeId: "plan" } });
+      expect(configOf(chosen)).toMatchObject({ model: "model-1", modeId: "plan" });
+      expect(configOf(chosen)?.profileId).toBeUndefined();
+    });
+
+    test("leaving for another provider drops the profile's prompt, options, mode and thinking", async () => {
+      const { service, create } = setup([{ ...REVIEWER, options: { allowedTools: ["Bash"] } }]);
+      const { id } = await create();
+      const left = await service.update({
+        id,
+        newAgentConfig: { profileId: null, provider: "codex", model: "model-9" },
+      });
+      expect(configOf(left)).toEqual({ provider: "codex", model: "model-9", cwd: tempDir });
+    });
+
     test("null stops following and keeps the profile's current values", async () => {
       const { service, create, setProfiles } = setup([REVIEWER]);
       const { id } = await create();

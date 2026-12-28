@@ -89,17 +89,43 @@ export function withCurrentProfile(
 
 /**
  * Whether a patch that names no profile sets a launch value itself, which stops the schedule from
- * following its profile. A client that doesn't know profiles sends back the values it was shown;
- * those change nothing.
+ * following its profile. A form that doesn't know profiles sends every launch value on any save:
+ * the ones it was shown, plus defaults of its own for a mode or thinking level the profile leaves
+ * open. With the same provider and model, those defaults aren't a choice.
  */
 export function patchLeavesProfile(
   current: NewAgentConfig,
   patch: UpdateScheduleNewAgentConfig,
 ): boolean {
   if (!current.profileId || patch.profileId !== undefined) return false;
-  return PATCHABLE_LAUNCH_FIELDS.some(
-    (field) =>
-      patch[field] !== undefined &&
-      (trimmed(patch[field] ?? undefined) ?? null) !== (current[field] ?? null),
-  );
+  const isWholeForm =
+    Boolean(patch.provider && patch.model) &&
+    patch.provider?.trim() === current.provider &&
+    patch.model?.trim() === current.model;
+  return PATCHABLE_LAUNCH_FIELDS.some((field) => {
+    if (patch[field] === undefined) return false;
+    if (isWholeForm && current[field] === undefined) return false;
+    return (trimmed(patch[field] ?? undefined) ?? null) !== (current[field] ?? null);
+  });
+}
+
+/**
+ * The config a schedule keeps when it stops following its profile. Another provider can't use the
+ * profile's model, mode or options, and no form shows its system prompt, so those go with it.
+ */
+export function leaveProfile(
+  { profileId: _profileId, ...config }: NewAgentConfig,
+  patch: UpdateScheduleNewAgentConfig,
+): NewAgentConfig {
+  const provider = patch.provider?.trim();
+  if (!provider || provider === config.provider) return config;
+  const { cwd, title, isolation, archiveOnFinish, mcpServers } = config;
+  return {
+    provider,
+    cwd,
+    ...(title === undefined ? {} : { title }),
+    ...(isolation === undefined ? {} : { isolation }),
+    ...(archiveOnFinish === undefined ? {} : { archiveOnFinish }),
+    ...(mcpServers === undefined ? {} : { mcpServers }),
+  };
 }

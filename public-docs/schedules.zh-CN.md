@@ -99,7 +99,7 @@ heartbeat CLI 命令依赖 Paseo 在 Agent 会话内自动注入的 `PASEO_AGENT
 - **在 CLI 中**：使用 `paseo schedule create --profile "Nightly" ...` 或 `paseo schedule update <id> --profile "Nightly"`。`--no-profile` 可停止跟随。
 - **通过 MCP**：向 `create_schedule` 或 `update_schedule` 传入 `profile`。
 
-为定时任务设置不同的模型、模式或思考级别也会停止跟随。删除配置后，定时任务的运行会失败并指出缺少哪个配置，不会改用其他模型。
+为定时任务设置不同的模型、模式或思考级别也会停止跟随。如果换用其他 Provider，配置中的系统提示词和选项也会一并移除。删除配置后，定时任务的运行会失败并指出缺少哪个配置，不会改用其他模型。
 
 ## 运行周期与时区 {#cadence-and-time-zones}
 

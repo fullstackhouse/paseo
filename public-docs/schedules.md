@@ -101,7 +101,7 @@ A schedule can follow an [agent profile](/docs/agent-profiles) instead of storin
 - **In the CLI:** `paseo schedule create --profile "Nightly" ...`, or `paseo schedule update <id> --profile "Nightly"`. `--no-profile` stops following it.
 - **Over MCP:** pass `profile` to `create_schedule` or `update_schedule`.
 
-Setting a different model, mode, or thinking level on the schedule also stops it from following the profile. If you delete the profile, the schedule's runs fail and say which profile is missing. They never fall back to another model.
+Setting a different model, mode, or thinking level on the schedule also stops it from following the profile. If you switch to another provider, the profile's system prompt and options are dropped too. If you delete the profile, the schedule's runs fail and say which profile is missing. They never fall back to another model.
 
 ## Cadence and time zones
 
