@@ -72,10 +72,6 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
     ["settings.appearance.sidebar.footer.title", "settings.appearance.sidebar.footer.description"],
   ]),
   ...app("chat", [
-    [
-      "settings.general.newWorkspace.applyLastSetup.label",
-      "settings.general.newWorkspace.applyLastSetup.description",
-    ],
     ["settings.general.chatDisplay.label", "settings.general.chatDisplay.description"],
     ["settings.appearance.detailLevel.title"],
     [

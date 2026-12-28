@@ -5912,6 +5912,11 @@ export const ProjectLastAgentSetupSchema = z.object({
   // Agent feature values by feature id: toggles are booleans, selects strings.
   featureValues: z.record(z.string(), z.union([z.boolean(), z.string(), z.null()])),
   promptedAt: z.string(),
+  // COMPAT(projectLastAgentSetupProfile): FSH-only, added after v0.15.4 on 2026-12-28; older hosts
+  // omit both. Remove optional from agentId after 2027-06-28.
+  agentId: z.string().optional(),
+  /** The agent profile whose values the setup had, so clients can follow the profile's edits. */
+  profileId: z.string().optional(),
 });
 
 // COMPAT(workspaceProjects): added in v0.1.97, drop the optional gate when floor >= v0.1.97.
