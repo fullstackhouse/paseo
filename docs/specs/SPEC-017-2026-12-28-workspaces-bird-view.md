@@ -109,10 +109,10 @@ flowchart LR
 13. **Overview shows the same plan** (owner, 2026-12-28). Its status card gains the count, Done, Now and
     Left, and "From start to finish" unfolds the timeline in their place. Whose move it is stays in Your
     move, right below, with the buttons to answer. One component draws the plan everywhere.
-14. **The status pill opens Overview; its popover goes** (phone: owner, 2026-12-28; desktop: proposed, A4). On the phone Overview opens
+14. **The status pill opens Overview; its popover goes** (owner, 2026-12-28; desktop: A4). On the phone Overview opens
     in a sheet over the chat, one press instead of drawer, then tab. On the desktop the same press opens
     the tab beside the chat, and closes it again. The popover repeated the card without the asks.
-15. **The pill counts** (proposed, A4): "waiting on you · 6 of 7". The age moves into Overview.
+15. **The pill counts** (owner, A4): "waiting on you · 6 of 7". The age moves into Overview.
 
 ## Open questions
 
@@ -225,7 +225,7 @@ sequenceDiagram
 
 - **`status_set`** gains `milestones?: { id: string; title: string; state: "done" | "current" |
 "left"; due?: "YYYY-MM-DD"; ref?: string }[]` (max 40, titles max 80) and `openEnded?: boolean`. Sticky like
-  `goal`: leaving it out keeps the previous list. A call that drops a done milestone, or repeats an
+  `goal`: leaving it out keeps the previous list. A full list may leave out finished ones, which stay counted. A call that drops a done milestone, or repeats an
   id, is refused with a message saying so. So is a title holding a PR or ask number ("#5213", "A10"):
   the message asks for the result in plain words, with the number in `ref`.
 - **`goal`** keeps its shape. Its instructions change: the first sentence says what the work is for,
@@ -270,7 +270,8 @@ See Decisions above.
 - **Forgotten ticks.** "Last progress" shows age, and the existing stale-card prompt covers
   milestones too.
 - **History size.** The longest chat measured has 297 updates in 4 days. At the field limits an
-  update is at most about 10 KB, so history is removed with its workspace.
+  update is at most about 10 KB. History is removed 30 days after its last update once the workspace is
+  gone, since archiving can be undone.
 
 ## Changelog
 
