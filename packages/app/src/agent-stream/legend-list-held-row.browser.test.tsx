@@ -13,6 +13,8 @@ import { disclosureAnchor } from "./native-disclosure-hold";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const VIEWPORT_HEIGHT = 100;
+// react-native-web repeats onScroll with the DOM's offset this long after the last scroll event.
+const WEB_SCROLL_END_DELAY_MS = 100;
 
 interface Row {
   id: string;
@@ -128,7 +130,10 @@ function mountList(heldRowId: string) {
         .poll(() => Math.abs((listRef.current?.getState().scroll ?? -1) - step))
         .toBeLessThanOrEqual(1);
     }
-    await expect.poll(() => listRef.current?.getState().scrollVelocity ?? 1).toBe(0);
+    // The scroll-end event reports the DOM's offset, which ignores LegendList's adjustments, so one
+    // that arrives after an adjustment undoes it. Its timer started before the last offset was
+    // reached, so it fires before this equal one.
+    await wait(WEB_SCROLL_END_DELAY_MS);
   };
   const heldRowTop = () => {
     const state = listRef.current?.getState();
