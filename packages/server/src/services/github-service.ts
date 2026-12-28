@@ -913,12 +913,50 @@ interface GitHubPollQuery {
 
 interface GitHubPollResponse {
   aliases: Record<string, unknown>;
-  stdout: string;
+  errors: GraphqlBatchError[];
   rateLimit: z.infer<typeof GitHubGraphqlRateLimitSchema> | null;
   paused: boolean;
 }
 
 type GitHubPollReader = (query: GitHubPollQuery) => Promise<GitHubPollResponse>;
+
+interface PendingGitHubPollQuery {
+  query: GitHubPollQuery;
+  resolve(response: GitHubPollResponse): void;
+  reject(error: unknown): void;
+}
+
+/** Takes the queries that fit one request off the front of `waiting`, always at least one. */
+function takeQueryBatch(waiting: PendingGitHubPollQuery[]): PendingGitHubPollQuery[] {
+  let targets = 0;
+  let count = 0;
+  for (const { query } of waiting) {
+    targets += query.targetCount;
+    if (count > 0 && targets > GITHUB_POLL_BATCH_MAX) break;
+    count += 1;
+  }
+  return waiting.splice(0, count);
+}
+
+/** The part of a shared response whose aliases start with `prefix`, under the query's own aliases. */
+function responseForPrefix(response: GitHubPollResponse, prefix: string): GitHubPollResponse {
+  return {
+    ...response,
+    aliases: Object.fromEntries(
+      Object.entries(response.aliases).flatMap(([alias, value]) =>
+        alias.startsWith(prefix) ? [[alias.slice(prefix.length), value]] : [],
+      ),
+    ),
+    errors: response.errors.flatMap((error) => {
+      const [alias, ...rest] = error.path ?? [];
+      // An error that names no alias concerns every query in the request.
+      if (typeof alias !== "string") return [error];
+      return alias.startsWith(prefix)
+        ? [{ ...error, path: [alias.slice(prefix.length), ...rest] }]
+        : [];
+    }),
+  };
+}
 
 function renderGitHubPollQuery(name: string, selections: string[], fragments = ""): string {
   return `query ${name} {
@@ -1006,6 +1044,25 @@ function extractGraphqlBatchAliasesFromError(error: unknown): Record<string, unk
     return extractGraphqlBatchAliases(JSON.parse(error.stdout));
   } catch {
     return null;
+  }
+}
+
+const GraphqlBatchErrorSchema = z.object({
+  type: z.string().optional(),
+  path: z.array(z.union([z.string(), z.number()])).optional(),
+});
+
+type GraphqlBatchError = z.infer<typeof GraphqlBatchErrorSchema>;
+
+/** A body that can't be read counts as one error that names no alias. */
+function parseGraphqlBatchErrors(stdout: string): GraphqlBatchError[] {
+  try {
+    const { errors } = z
+      .object({ errors: z.array(GraphqlBatchErrorSchema).optional() })
+      .parse(JSON.parse(stdout));
+    return errors ?? [];
+  } catch {
+    return [{}];
   }
 }
 
@@ -1396,6 +1453,8 @@ export function createGitHubService(options: CreateGitHubServiceOptions = {}): G
   >({ max: GITHUB_POLL_REDIRECTS_MAX_ENTRIES });
   const pollPausedUntilByHost = new Map<string, number>();
   const hostQueries = new Map<string, Promise<unknown>>();
+  /** One-shot queries waiting for their host's turn, per host and query name. */
+  const waitingQueries = new Map<string, PendingGitHubPollQuery[]>();
   const activePollWaveHosts = new Set<string>();
   const authenticatedWatchHosts = new Set<string>();
   interface WatchedChecks {
@@ -2211,14 +2270,9 @@ export function createGitHubService(options: CreateGitHubServiceOptions = {}): G
   }
 
   function createCoDueGitHubPollReader(host: string): GitHubPollReader {
-    interface PendingQuery {
-      query: GitHubPollQuery;
-      resolve(response: GitHubPollResponse): void;
-      reject(error: unknown): void;
-    }
-    let pending: PendingQuery[] = [];
+    let pending: PendingGitHubPollQuery[] = [];
 
-    async function issue(batch: PendingQuery[]): Promise<void> {
+    async function issue(batch: PendingGitHubPollQuery[]): Promise<void> {
       const cwd = batch.length === 1 ? batch[0]!.query.cwd : process.cwd();
       let current: { query: GitHubPollQuery; selections: string[] }[] = [];
       try {
@@ -2273,6 +2327,60 @@ export function createGitHubService(options: CreateGitHubServiceOptions = {}): G
       });
   }
 
+  /**
+   * Reader for one-shot queries. Queries for a host run one at a time, so under load most of these
+   * wait: a request is filled when its turn comes, with every waiting query of the same name that
+   * fits. Only the same name, so a field one kind can't use on some host fails only that kind.
+   */
+  function createWaitingGitHubPollReader(host: string): GitHubPollReader {
+    return (query) =>
+      new Promise((resolve, reject) => {
+        const key = `${host} ${query.name}`;
+        const waiting = waitingQueries.get(key) ?? [];
+        waitingQueries.set(key, waiting);
+        waiting.push({ query, resolve, reject });
+        // A list that isn't empty already has a request on its way.
+        if (waiting.length === 1) void issueWaitingQueries(host, waiting);
+      });
+  }
+
+  async function issueWaitingQueries(
+    host: string,
+    waiting: PendingGitHubPollQuery[],
+  ): Promise<void> {
+    const cwd = process.cwd();
+    let batch: PendingGitHubPollQuery[] = [];
+    const prefixOf = (index: number) => (batch.length === 1 ? "" : `q${index}_`);
+    try {
+      const response = await runPollGraphql(
+        host,
+        () => {
+          batch = takeQueryBatch(waiting);
+          if (waiting.length) void issueWaitingQueries(host, waiting);
+          // Every selection starts with its alias, so a prefix keeps the queries' aliases apart.
+          const selections = batch.flatMap(({ query }, index) =>
+            query.selections().map((selection) => `${prefixOf(index)}${selection}`),
+          );
+          const graphql = renderGitHubPollQuery(batch[0]!.query.name, selections);
+          return run(["api", "graphql", "-f", `query=${graphql}`], { cwd }, host);
+        },
+        () => run(["api", "rate_limit"], { cwd }, host),
+        () =>
+          batch.map(({ query }) => ({
+            purpose: query.purpose ?? "workspace",
+            urls: query.urls?.() ?? [],
+            count: query.targetCount,
+          })),
+      );
+      for (const [index, { resolve }] of batch.entries())
+        resolve(responseForPrefix(response, prefixOf(index)));
+    } catch (error) {
+      // A paused host refuses the turn before anything is taken: that answers all that wait.
+      const failed = batch.length ? batch : waiting.splice(0);
+      for (const { reject } of failed) reject(error);
+    }
+  }
+
   function changeRequestSelectionReader(
     read: GitHubPollReader,
     name: string,
@@ -2294,16 +2402,7 @@ export function createGitHubService(options: CreateGitHubServiceOptions = {}): G
           selections.filter(({ url }) => isObserved(url)).map(({ graphql }) => graphql),
       });
       const data = { ...response.aliases };
-      const errors = z
-        .array(
-          z.object({
-            type: z.string().optional(),
-            path: z.array(z.union([z.string(), z.number()])).optional(),
-          }),
-        )
-        .optional()
-        .parse(JSON.parse(response.stdout).errors);
-      for (const error of errors ?? []) {
+      for (const error of response.errors) {
         const alias = error.path?.[0];
         if (typeof alias !== "string")
           throw new Error("GitHub could not complete the polling request.");
@@ -2400,7 +2499,7 @@ export function createGitHubService(options: CreateGitHubServiceOptions = {}): G
       nodes { ${input.fields} }
     }
   }`;
-      const response = await createCoDueGitHubPollReader(host)({
+      const response = await createWaitingGitHubPollReader(host)({
         name: input.name,
         cwd: process.cwd(),
         targetCount: 1,
@@ -2525,7 +2624,7 @@ export function createGitHubService(options: CreateGitHubServiceOptions = {}): G
           }
           const read = await readGitHubChangeRequests(hostUrls, {
             read: changeRequestSelectionReader(
-              createCoDueGitHubPollReader(host),
+              createWaitingGitHubPollReader(host),
               "PaseoChangeRequestRead",
               "read",
               () => true,
@@ -2732,7 +2831,7 @@ export function createGitHubService(options: CreateGitHubServiceOptions = {}): G
       if (rateLimit?.cost !== undefined && parts)
         emitQueryCost({ host, cost: rateLimit.cost, parts: parts() });
       const paused = rateLimit ? pauseGitHubPollsAtReserve(host, rateLimit) : false;
-      return { stdout, aliases, rateLimit, paused };
+      return { aliases, errors: parseGraphqlBatchErrors(stdout), rateLimit, paused };
     });
   }
 

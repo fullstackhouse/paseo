@@ -7221,6 +7221,135 @@ it("lists a branch's open pull requests, or all of them with includeClosed", asy
   }
 });
 
+it("sends branch lookups that wait for the host's turn as one query", async () => {
+  const resetAt = new Date(Date.now() + 100_000).toISOString();
+  const rateLimit = { limit: 5000, remaining: 4900, resetAt, cost: 1 };
+  const repo = "https://github.com/acme/widgets";
+  const queries: string[] = [];
+  let releaseFirst = () => {};
+  const firstHeld = new Promise<void>((resolve) => {
+    releaseFirst = resolve;
+  });
+  const service = createGitHubService({
+    resolveGhPath: async () => "gh",
+    runner: async (args, options) => {
+      const query = args.at(-1) ?? "";
+      queries.push(query);
+      if (queries.length === 1) await firstHeld;
+      const data: Record<string, unknown> = { rateLimit };
+      const errors: unknown[] = [];
+      // Each branch `change-N` has the pull request N; the repository `gone` doesn't exist.
+      for (const [, alias, name, number] of query.matchAll(
+        /(\w+): repository\(owner: "acme", name: "(\w+)"\) \{\s*pullRequests\(headRefName: "change-(\d+)"/g,
+      )) {
+        if (name === "gone") {
+          data[alias!] = null;
+          errors.push({ type: "NOT_FOUND", path: [alias] });
+          continue;
+        }
+        data[alias!] = {
+          pullRequests: {
+            nodes: [{ url: `${repo}/pull/${number}`, number: Number(number), state: "OPEN" }],
+          },
+        };
+      }
+      const stdout = JSON.stringify({ data, ...(errors.length ? { errors } : {}) });
+      if (!errors.length) return { stdout, stderr: "" };
+      throw new GitHubCommandError({ args, cwd: options.cwd, exitCode: 1, stderr: "", stdout });
+    },
+  });
+  const costs: { parts: unknown[] }[] = [];
+  service.changeRequests.observeReads!({ cost: (cost) => costs.push(cost) });
+  const lookUp = (number: number, repository = repo) =>
+    service.changeRequests.listForBranch!({ repo: repository, headRef: `change-${number}` });
+  try {
+    const first = lookUp(1);
+    await vi.waitFor(() => expect(queries).toHaveLength(1));
+    const numbers = Array.from({ length: 29 }, (_, index) => index + 2);
+    const waiting = numbers.map((number) => lookUp(number));
+    const gone = expect(lookUp(99, "https://github.com/acme/gone")).rejects.toMatchObject({
+      reason: "not_found",
+    });
+    releaseFirst();
+
+    const lists = await Promise.all([first, ...waiting]);
+    await gone;
+    expect(lists.map((list) => list.map((item) => item.number))).toEqual(
+      [1, ...numbers].map((number) => [number]),
+    );
+    // 1 alone, then the 30 that waited in full requests of 25.
+    expect(queries.map((query) => query.match(/pullRequests\(/g)?.length)).toEqual([1, 25, 5]);
+    expect(costs.map((cost) => cost.parts.length)).toEqual([1, 25, 5]);
+  } finally {
+    service.dispose?.();
+  }
+});
+
+it("answers one-shot reads that waited together with their own results", async () => {
+  const resetAt = new Date(Date.now() + 100_000).toISOString();
+  const rateLimit = { limit: 5000, remaining: 4900, resetAt, cost: 1 };
+  const queries: string[] = [];
+  let releaseFirst = () => {};
+  const firstHeld = new Promise<void>((resolve) => {
+    releaseFirst = resolve;
+  });
+  const service = createGitHubService({
+    resolveGhPath: async () => "gh",
+    runner: async (args, options) => {
+      const query = args.at(-1) ?? "";
+      queries.push(query);
+      if (queries.length === 1) await firstHeld;
+      const data: Record<string, unknown> = { rateLimit };
+      const aliases = [...query.matchAll(/^\s*(\w*request\d+):/gm)].map((match) => match[1]!);
+      for (const alias of aliases) data[alias] = null;
+      const errors = aliases.slice(-1).map((alias) => ({ type: "NOT_FOUND", path: [alias] }));
+      const stdout = JSON.stringify({ data, errors });
+      throw new GitHubCommandError({ args, cwd: options.cwd, exitCode: 1, stderr: "", stdout });
+    },
+  });
+  const url = (number: number) => `https://github.com/acme/widgets/pull/${number}`;
+  try {
+    const first = service.changeRequests.read!([url(1)]);
+    await vi.waitFor(() => expect(queries).toHaveLength(1));
+    const second = service.changeRequests.read!([url(2)]);
+    const third = service.changeRequests.read!([url(3)]);
+    releaseFirst();
+    await first;
+    // GitHub only called the last one missing: the other failed some other way.
+    expect((await second).get(url(2))).not.toMatchObject({ reason: "not_found" });
+    expect((await third).get(url(3))).toMatchObject({ reason: "not_found" });
+    expect(queries).toHaveLength(2);
+  } finally {
+    service.dispose?.();
+  }
+});
+
+it("answers every waiting lookup paused when the host reaches the reserve", async () => {
+  const resetAt = new Date(Date.now() + 100_000).toISOString();
+  const runner = createRunner([
+    batchPollStatusJson({
+      rateLimit: { limit: 5000, remaining: 100, resetAt },
+      request0: { pullRequests: { nodes: [] } },
+    }),
+  ]);
+  const service = createGitHubService({ runner: runner.runner, resolveGhPath: async () => "gh" });
+  const repo = "https://github.com/acme/widgets";
+  const lookUp = (headRef: string) => service.changeRequests.listForBranch!({ repo, headRef });
+  try {
+    const first = lookUp("main");
+    await vi.waitFor(() => expect(runner.calls).toHaveLength(1));
+    const waiting = await Promise.allSettled([first, lookUp("feat/a"), lookUp("feat/b")]);
+    expect(waiting).toEqual([
+      { status: "fulfilled", value: [] },
+      { status: "rejected", reason: expect.objectContaining({ reason: "paused" }) },
+      { status: "rejected", reason: expect.objectContaining({ reason: "paused" }) },
+    ]);
+    expect(runner.calls).toHaveLength(1);
+  } finally {
+    service.dispose?.();
+  }
+});
+
 it("lists a repository's open pull requests, most recently updated first", async () => {
   const resetAt = new Date(Date.now() + 100_000).toISOString();
   const runner = createRunner([
