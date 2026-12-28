@@ -346,6 +346,8 @@ export interface RecentAgentSetup {
   modeId: string;
   thinkingOptionId: string;
   featureValues: Record<string, unknown>;
+  /** The agent profile the setup matched when the host saved it. */
+  profileId?: string;
 }
 
 export interface RecentProjectActivity {
@@ -384,7 +386,19 @@ function savedAgentSetup(setup: ProjectLastAgentSetup): RecentAgentSetup {
     modeId: setup.modeId ?? "",
     thinkingOptionId: setup.thinkingOptionId ?? "",
     featureValues: { ...setup.featureValues },
+    ...(setup.profileId ? { profileId: setup.profileId } : {}),
   };
+}
+
+/** An open agent's setup, still tied to the saved one's agent profile until a setting changes. */
+function openAgentSetup(agent: Agent, saved: RecentAgentSetup | null): RecentAgentSetup {
+  const setup = agentSetup(agent);
+  const unchanged =
+    saved?.provider === setup.provider &&
+    saved.modelId === setup.modelId &&
+    saved.modeId === setup.modeId &&
+    saved.thinkingOptionId === setup.thinkingOptionId;
+  return unchanged && saved.profileId ? { ...setup, profileId: saved.profileId } : setup;
 }
 
 type RecentProjectEntry = RecentProjectActivity & { agentTime: number };
@@ -436,8 +450,8 @@ function applyOpenAgents(
     const time = activityTime(agent);
     // On a tie the open agent is the one the host saved; it also has any later setup change.
     if (time >= entry.agentTime) {
+      entry.agentSetup = openAgentSetup(agent, time === entry.agentTime ? entry.agentSetup : null);
       entry.agentTime = time;
-      entry.agentSetup = agentSetup(agent);
     }
     if (time > entry.lastUsedAt) entry.lastUsedAt = time;
   }

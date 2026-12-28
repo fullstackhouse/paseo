@@ -129,7 +129,6 @@ export interface AppSettings {
   chatDisplay: ChatDisplay;
   chatOutlineEnabled: boolean;
   /** FSH: a New workspace project card also applies the setup its project's last agent ran with. */
-  projectCardsApplyLastSetup: boolean;
   vimKeybindings: boolean;
   sendShortcut: SendShortcut;
   filePanelAssociations: Record<string, string>;
@@ -198,7 +197,6 @@ export const DEFAULT_CLIENT_SETTINGS: AppSettings = {
   autoExpandReasoning: false,
   chatDisplay: "collapseToolCalls",
   chatOutlineEnabled: true,
-  projectCardsApplyLastSetup: false,
   vimKeybindings: false,
   sendShortcut: "enter",
   filePanelAssociations: {},
@@ -314,7 +312,6 @@ const StoredAppSettingsSchema = z
     // COMPAT(compactToolCalls): migrated in v0.1.105, remove after 2027-01-12.
     compactToolCalls: z.boolean().optional().catch(undefined),
     chatOutlineEnabled: z.boolean().catch(true),
-    projectCardsApplyLastSetup: z.boolean().catch(false),
     vimKeybindings: z.boolean().catch(false),
     sendShortcut: z.enum(["enter", "mod-enter"]).catch("enter"),
     filePanelAssociations: z.record(z.string(), z.string()).catch({}),

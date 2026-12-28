@@ -463,6 +463,25 @@ function mapsEqual<TKey, TValue>(left: Map<TKey, TValue>, right: Map<TKey, TValu
   return true;
 }
 
+/**
+ * A running agent keeps the values it started with, so after its agent profile is edited it no
+ * longer matches. Prompting it again must not detach the project from that profile.
+ */
+function keepProfileOfUnchangedAgent(
+  stored: ProjectLastAgentSetup | null | undefined,
+  setup: ProjectLastAgentSetup,
+): ProjectLastAgentSetup {
+  if (setup.profileId || !stored?.profileId || !setup.agentId) return setup;
+  // Not the feature values: a provider may report its controls only after the first prompt.
+  const unchanged =
+    stored.agentId === setup.agentId &&
+    stored.provider === setup.provider &&
+    stored.model === setup.model &&
+    stored.modeId === setup.modeId &&
+    stored.thinkingOptionId === setup.thinkingOptionId;
+  return unchanged ? { ...setup, profileId: stored.profileId } : setup;
+}
+
 export class FileBackedProjectRegistry
   extends FileBackedRegistry<PersistedProjectRecord>
   implements ProjectRegistry
@@ -598,7 +617,7 @@ export class FileBackedProjectRegistry
       if (current.archivedAt) return current;
       if (stored && Date.parse(stored.promptedAt) >= Date.parse(setup.promptedAt)) return current;
       recorded = true;
-      return { ...current, lastAgentSetup: setup };
+      return { ...current, lastAgentSetup: keepProfileOfUnchangedAgent(stored, setup) };
     });
     return recorded ? project : null;
   }

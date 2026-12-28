@@ -758,6 +758,28 @@ describe("selectRecentProjects", () => {
     ]);
   });
 
+  it("keeps the saved agent profile for its open agent until a setting changes", () => {
+    initializeWorkspaces([
+      { ...createWorkspace({ id: "ws-a", projectId: "alpha" }), createdAt: at("2026-01-01") },
+    ]);
+    const open = {
+      id: "open",
+      workspaceId: "ws-a",
+      model: "opus",
+      currentModeId: "auto",
+      lastUserMessageAt: at("2026-01-05"),
+    };
+    saveSetup("alpha", { ...opusSetup, profileId: "p1" });
+    const setup = () => selectRecentProjects(useSessionStore.getState(), SERVER_ID)[0]?.agentSetup;
+
+    setAgents([agent(open)]);
+    expect(setup()).toMatchObject({ modelId: "opus", profileId: "p1" });
+
+    setAgents([agent({ ...open, model: "haiku" })]);
+    expect(setup()).toMatchObject({ modelId: "haiku" });
+    expect(setup()).not.toHaveProperty("profileId");
+  });
+
   it("prefers an open agent prompted after the saved setup", () => {
     initializeWorkspaces([
       { ...createWorkspace({ id: "ws-a", projectId: "alpha" }), createdAt: at("2026-01-01") },

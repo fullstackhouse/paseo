@@ -5,7 +5,12 @@ import Pin from "lucide-react-native/icons/pin";
 import PinOff from "lucide-react-native/icons/pin-off";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import type { ProviderSnapshotEntry } from "@getpaseo/protocol/agent-types";
-import { buildAgentProfileTags } from "@/agent-profiles";
+import {
+  buildAgentProfileTags,
+  useAgentProfiles,
+  type AgentProfile,
+  type MaterializedAgentProfile,
+} from "@/agent-profiles";
 import { SettingsSection } from "@/components/settings/headings/settings-section";
 import {
   ContextMenu,
@@ -17,10 +22,9 @@ import type { MenuTriggerState } from "@/components/ui/menu";
 import { useProvidersSnapshot } from "@/hooks/use-providers-snapshot";
 import { usePinnedProjectsStore } from "@/projects/pins/store";
 import type { Theme } from "@/styles/theme";
-import type { RecentAgentSetup } from "@/stores/session-store-hooks";
 import { formatCompactTimeAgo } from "@/utils/time";
 import { ProjectIcon } from "./form/icons";
-import { resolveProjectCardSetup } from "./project-card-setup";
+import { resolveProjectCard, type ProjectCardSetup } from "./project-card-setup";
 import type { RecentProjectChoice } from "./project-picker";
 import { SortableCards } from "./sortable-cards";
 
@@ -29,11 +33,14 @@ function choiceKey(choice: RecentProjectChoice): string {
 }
 
 /** `setup` is what the card shows and the composer should take on; null leaves the composer alone. */
-type SelectRecentProject = (choice: RecentProjectChoice, setup: RecentAgentSetup | null) => void;
+type SelectRecentProject = (
+  choice: RecentProjectChoice,
+  setup: MaterializedAgentProfile | null,
+) => void;
 
 /**
- * "Recent projects": the host's latest projects as cards. Choosing one picks the project; with
- * `showSetup` each card also names the setup its last agent ran with and hands it to the pick.
+ * "Recent projects": the host's latest projects as cards. Each names the setup its last agent ran
+ * with, or the agent profile that setup came from, and choosing one picks the project and applies it.
  * `grid` sits under the composer on wide layouts; `scroll` is a single swipeable row above the
  * compact fields. Cards keep their order when you pick, so one never moves under the pointer.
  * Right click (long press on touch) pins or unpins the card's project, for sidebars grouped by
@@ -43,7 +50,6 @@ export function RecentProjectCards({
   kind = "recent",
   layout,
   serverId,
-  showSetup,
   choices,
   iconDataByProjectViewKey,
   selectedOptionId,
@@ -55,7 +61,6 @@ export function RecentProjectCards({
   kind?: "recent" | "pinned";
   layout: "grid" | "scroll";
   serverId: string;
-  showSetup: boolean;
   choices: RecentProjectChoice[];
   iconDataByProjectViewKey: Map<string, string | null>;
   selectedOptionId: string;
@@ -64,9 +69,8 @@ export function RecentProjectCards({
   style?: StyleProp<ViewStyle>;
 }): ReactElement | null {
   const { t } = useTranslation();
-  const { entries } = useProvidersSnapshot(showSetup && choices.length > 0 ? serverId : null, {
-    cwd: null,
-  });
+  const { entries } = useProvidersSnapshot(choices.length > 0 ? serverId : null, { cwd: null });
+  const { profiles } = useAgentProfiles(serverId);
   const reorderPins = usePinnedProjectsStore((state) => state.reorderPins);
   const handleReorder = useCallback(
     (next: RecentProjectChoice[]) => reorderPins(next.map((choice) => choice.project.viewKey)),
@@ -77,7 +81,7 @@ export function RecentProjectCards({
       <RecentProjectCard
         choice={choice}
         entries={entries}
-        showSetup={showSetup}
+        profiles={profiles}
         iconDataUri={iconDataByProjectViewKey.get(choice.project.viewKey) ?? null}
         selected={choice.optionId === selectedOptionId}
         disabled={disabled}
@@ -85,7 +89,7 @@ export function RecentProjectCards({
         testID={`new-workspace-${kind}-project-${choice.project.viewKey}`}
       />
     ),
-    [disabled, entries, iconDataByProjectViewKey, kind, onSelect, selectedOptionId, showSetup],
+    [disabled, entries, iconDataByProjectViewKey, kind, onSelect, profiles, selectedOptionId],
   );
   if (choices.length === 0) return null;
   const cellStyle = layout === "grid" ? styles.gridCell : styles.scrollCell;
@@ -140,7 +144,7 @@ export function RecentProjectCards({
  * or when another provider offers the same model ("Claude (cloud) · Opus 5.5 · Auto").
  */
 export function summarizeAgentSetup(
-  setup: RecentAgentSetup,
+  setup: Pick<MaterializedAgentProfile, "provider" | "modelId" | "modeId" | "thinkingOptionId">,
   entries: readonly ProviderSnapshotEntry[] | undefined,
 ): string {
   // Agents may record a model alias ("haiku"); the catalog labels the model it stands for.
@@ -175,10 +179,31 @@ export function summarizeAgentSetup(
     .join(" · ");
 }
 
+/** "opus" for a card that follows an agent profile, plus what that profile leaves open. */
+export function summarizeProjectCard(
+  { setup, profile }: ProjectCardSetup,
+  entries: readonly ProviderSnapshotEntry[] | undefined,
+): string {
+  if (!profile) return summarizeAgentSetup(setup, entries);
+  const open = buildAgentProfileTags({
+    profile: {
+      id: "",
+      name: "",
+      provider: setup.provider,
+      model: profile.model?.trim() ? "" : setup.modelId,
+      modeId: profile.modeId?.trim() ? "" : setup.modeId,
+      thinkingOptionId: profile.thinkingOptionId?.trim() ? "" : setup.thinkingOptionId,
+    },
+    entries,
+    formatFeatureCount: () => "",
+  }).filter((tag) => tag.id !== "provider");
+  return [profile.name, ...open.map((tag) => tag.label)].join(" · ");
+}
+
 function RecentProjectCard({
   choice,
   entries,
-  showSetup,
+  profiles,
   iconDataUri,
   selected,
   disabled,
@@ -187,7 +212,7 @@ function RecentProjectCard({
 }: {
   choice: RecentProjectChoice;
   entries: readonly ProviderSnapshotEntry[] | undefined;
-  showSetup: boolean;
+  profiles: readonly AgentProfile[] | null;
   iconDataUri: string | null;
   selected: boolean;
   disabled: boolean;
@@ -195,11 +220,12 @@ function RecentProjectCard({
   testID: string;
 }): ReactElement {
   const { project, agentSetup, lastUsedAt } = choice;
-  const setup = useMemo(
-    () => (showSetup && agentSetup ? resolveProjectCardSetup(agentSetup, entries) : null),
-    [agentSetup, entries, showSetup],
+  const card = useMemo(
+    () => (agentSetup ? resolveProjectCard(agentSetup, entries, profiles) : null),
+    [agentSetup, entries, profiles],
   );
-  const summary = setup ? summarizeAgentSetup(setup, entries) : "";
+  const setup = card?.setup ?? null;
+  const summary = card ? summarizeProjectCard(card, entries) : "";
   const timeAgo = lastUsedAt > 0 ? formatCompactTimeAgo(new Date(lastUsedAt)) : "";
   const handlePress = useCallback(() => onSelect(choice, setup), [choice, onSelect, setup]);
   const cardStyle = useCallback(
@@ -241,11 +267,9 @@ function RecentProjectCard({
           {timeAgo ? <Text style={styles.time}>{timeAgo}</Text> : null}
         </View>
         {/* A no-break space when empty, so a project with no agent yet keeps the card's height. */}
-        {showSetup ? (
-          <Text style={styles.summary} numberOfLines={1}>
-            {summary || "\u00a0"}
-          </Text>
-        ) : null}
+        <Text style={styles.summary} numberOfLines={1}>
+          {summary || "\u00a0"}
+        </Text>
       </ContextMenuTrigger>
       <ContextMenuContent align="start" width={200} testID={`${testID}-menu`}>
         <PinProjectMenuItem projectViewKey={project.viewKey} testID={`${testID}-pin`} />

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "../support/fixtures";
-import { seedModelProvider } from "../support/helpers/agent-profiles";
+import { seedAgentProfiles, seedModelProvider } from "../support/helpers/agent-profiles";
 import { gotoWorkspace } from "../support/helpers/launcher";
 import { seedMockAgentWorkspace } from "../support/helpers/mock-agent";
 import { expectRememberedModel } from "../support/helpers/model-memory";
@@ -10,24 +10,15 @@ import { waitForSidebarHydration } from "../support/helpers/workspace-ui";
 const COMPOSER_PROVIDER = "project-card-composer";
 const COMPOSER_MODEL = { id: "composer-model", label: "Composer model", description: "Picked" };
 
-async function storeComposerChoice(page: Page, projectCardsApplyLastSetup: boolean) {
+async function storeComposerChoice(page: Page) {
   await page.addInitScript(
-    ({ provider, model, applyLastSetup }) => {
+    ({ provider, model }) => {
       localStorage.setItem(
         "@paseo:create-agent-preferences",
         JSON.stringify({ provider, providerPreferences: { [provider]: { model } } }),
       );
-      const settings = JSON.parse(localStorage.getItem("@paseo:app-settings") ?? "{}");
-      localStorage.setItem(
-        "@paseo:app-settings",
-        JSON.stringify({ ...settings, projectCardsApplyLastSetup: applyLastSetup }),
-      );
     },
-    {
-      provider: COMPOSER_PROVIDER,
-      model: COMPOSER_MODEL.id,
-      applyLastSetup: projectCardsApplyLastSetup,
-    },
+    { provider: COMPOSER_PROVIDER, model: COMPOSER_MODEL.id },
   );
 }
 
@@ -93,12 +84,10 @@ async function expectComposerModeAndThinking(page: Page, mode: string, thinking:
 test.describe("New workspace project cards", () => {
   test.describe.configure({ timeout: 120_000 });
 
-  test("with the setting on, a card applies the provider, model, mode and thinking it shows", async ({
-    page,
-  }) => {
+  test("a card applies the provider, model, mode and thinking it shows", async ({ page }) => {
     const projects = await seedProjects();
     try {
-      await storeComposerChoice(page, true);
+      await storeComposerChoice(page);
       await openCards(page, projects.workspaceId);
 
       const current = projectCard(page, "card-current-");
@@ -120,21 +109,44 @@ test.describe("New workspace project cards", () => {
     }
   });
 
-  test("with the setting off, a card picks its project and leaves the composer alone", async ({
+  test("a card follows the agent profile its last agent ran with, until the profile is deleted", async ({
     page,
   }) => {
-    const projects = await seedProjects();
+    const profile = {
+      id: "card-profile",
+      name: "Card profile",
+      provider: "mock",
+      model: "ten-second-stream",
+      modeId: "approval-test",
+      thinkingOptionId: "medium",
+    };
+    const seeded = await seedAgentProfiles([profile]);
+    let projects: Awaited<ReturnType<typeof seedProjects>> | null = null;
     try {
-      await storeComposerChoice(page, false);
+      projects = await seedProjects();
+      await storeComposerChoice(page);
       await openCards(page, projects.workspaceId);
 
-      const current = projectCard(page, "card-current-");
-      await expect(current).not.toContainText("Ten second stream");
-      await current.click();
-      await expect(current).toBeChecked();
-      await expectRememberedModel(page, COMPOSER_MODEL.label);
+      const card = projectCard(page, "card-current-");
+      await expect(card).toContainText("Card profile");
+      await expect(card).not.toContainText("Ten second stream");
+
+      // Editing the profile is enough: the project's agent never ran on this model.
+      const edit = await seedAgentProfiles([{ ...profile, model: "five-minute-stream" }]);
+      await card.click();
+      await expect(card).toBeChecked();
+      await expectRememberedModel(page, "Five minute stream");
+      await expectComposerModeAndThinking(page, "Approval test", "Medium");
+      await edit.restore();
+
+      const removal = await seedAgentProfiles([]);
+      await expect(card).toContainText("Ten second stream · Approval test · Medium");
+      await card.click();
+      await expectRememberedModel(page, "Ten second stream");
+      await removal.restore();
     } finally {
-      await projects.restore();
+      await projects?.restore();
+      await seeded.restore();
     }
   });
 });

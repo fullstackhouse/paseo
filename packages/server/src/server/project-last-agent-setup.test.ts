@@ -5,8 +5,10 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
 import { PARENT_AGENT_ID_LABEL } from "@getpaseo/protocol/agent-labels";
 import { createTestLogger } from "../test-utils/test-logger.js";
+import type { AgentProfile } from "@getpaseo/protocol/messages";
 import type { AgentSubscriber, ManagedAgent } from "./agent/agent-manager.js";
 import {
+  matchAgentProfile,
   setupProjectLastAgentSetupRecorder,
   type ProjectLastAgentSetupRecorder,
 } from "./project-last-agent-setup.js";
@@ -51,6 +53,7 @@ describe("setupProjectLastAgentSetupRecorder", () => {
   let updates: ProjectUpdate[];
   let projectId: string;
   let projectMutations: number;
+  let profiles: AgentProfile[];
 
   beforeEach(async () => {
     dir = await createTempDir("project-last-agent-setup-", { cleanup: "manual" });
@@ -93,6 +96,7 @@ describe("setupProjectLastAgentSetupRecorder", () => {
       }),
     );
     updates = [];
+    profiles = [];
     projectMutations = 0;
     projectRegistry.subscribeToMutations(() => {
       projectMutations += 1;
@@ -106,6 +110,7 @@ describe("setupProjectLastAgentSetupRecorder", () => {
       },
       workspaceRegistry,
       projectRegistry,
+      getAgentProfiles: () => profiles,
       logger,
       onProjectUpdate: (update) => updates.push(update),
     });
@@ -134,6 +139,7 @@ describe("setupProjectLastAgentSetupRecorder", () => {
       thinkingOptionId: "high",
       featureValues: { fast: true },
       promptedAt: "2026-11-19T09:00:00.000Z",
+      agentId: "a",
     });
     expect(updates).toHaveLength(1);
     const reloaded = new FileBackedProjectRegistry(
@@ -180,6 +186,61 @@ describe("setupProjectLastAgentSetupRecorder", () => {
 
     expect(await lastSetup()).toMatchObject({ model: "m2" });
     expect(updates).toHaveLength(2);
+  });
+
+  describe("agent profiles", () => {
+    const opus: AgentProfile = {
+      id: "opus",
+      name: "opus",
+      provider: "claude",
+      model: "opus-1",
+      modeId: "auto",
+      thinkingOptionId: "high",
+    };
+    const prompt = (id: string, model: string, hour: string) =>
+      emit({
+        type: "agent_state",
+        agent: makeAgent({ id, model, promptedAt: `2026-11-19T${hour}:00:00Z` }),
+      });
+
+    test("saves the profile an agent runs with, and none once its model differs", async () => {
+      profiles = [opus];
+      prompt("a", "opus-1", "09");
+      expect(await lastSetup()).toMatchObject({ profileId: "opus" });
+
+      prompt("a", "haiku", "10");
+      expect(await lastSetup()).not.toHaveProperty("profileId");
+    });
+
+    test("keeps the profile when its unchanged agent is prompted after the profile is edited", async () => {
+      profiles = [opus];
+      prompt("a", "opus-1", "09");
+      await recorder.flush();
+      profiles = [{ ...opus, model: "opus-2" }];
+
+      prompt("a", "opus-1", "10");
+      expect(await lastSetup()).toMatchObject({ model: "opus-1", profileId: "opus" });
+
+      // A new agent on the old model was a choice against the profile.
+      prompt("b", "opus-1", "11");
+      expect(await lastSetup()).not.toHaveProperty("profileId");
+    });
+
+    test("matches every value a profile names and prefers the profile naming the most", () => {
+      const agent = makeAgent({ id: "a", model: "opus-1", promptedAt: null });
+      const match = (...candidates: AgentProfile[]) =>
+        matchAgentProfile(agent, candidates)?.id ?? null;
+      const loose = { ...opus, id: "loose", modeId: "", thinkingOptionId: undefined };
+
+      expect(match(loose, opus)).toBe("opus");
+      expect(match(loose)).toBe("loose");
+      expect(match({ ...opus, thinkingOptionId: "low" })).toBeNull();
+      expect(match({ ...opus, provider: "codex" })).toBeNull();
+      expect(match({ ...opus, options: { fast: true } })).toBe("opus");
+      expect(match({ ...opus, options: { fast: false } })).toBeNull();
+      expect(match({ ...opus, systemPrompt: "Review only" })).toBeNull();
+      expect(match({ ...loose, model: undefined })).toBeNull();
+    });
   });
 
   test("ignores subagents, internal and unprompted agents, unknown and background workspaces", async () => {

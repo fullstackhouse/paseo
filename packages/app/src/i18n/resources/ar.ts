@@ -3521,13 +3521,6 @@ export const ar: TranslationResources = {
     general: {
       title: "عام",
       sending: "الإرسال",
-      newWorkspace: {
-        applyLastSetup: {
-          label: "بطاقات المشاريع تستعيد آخر إعداد",
-          description:
-            "عند اختيار مشروع حديث أو مثبت، يُطبَّق أيضًا النموذج والوضع ومستوى التفكير التي استخدمها آخر وكيل فيه",
-        },
-      },
       setup: {
         label: "الإعداد",
         description: "أعد تشغيل دليل الترحيب",

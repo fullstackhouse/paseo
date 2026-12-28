@@ -57,7 +57,7 @@ import {
   useSessionStore,
   type WorkspaceDescriptor,
 } from "@/stores/session-store";
-import { useWorkspace, type RecentAgentSetup } from "@/stores/session-store-hooks";
+import { useWorkspace } from "@/stores/session-store-hooks";
 import { buildNewWorkspaceDraftKey, generateDraftId } from "@/stores/draft-keys";
 import {
   recordNewWorkspaceDraft,
@@ -71,7 +71,6 @@ import {
 } from "@/stores/workspace-draft-submission-store";
 import { useActionHandler, useActionScope } from "@/actions";
 import { useFormPreferences } from "@/hooks/use-form-preferences";
-import { useAppSettings } from "@/hooks/use-settings";
 import type { CreateAgentInitialValues } from "@/hooks/use-agent-form-state";
 import { toErrorMessage } from "@/utils/error-messages";
 import {
@@ -161,6 +160,7 @@ import { useNewWorkspaceForm } from "./new-workspace/form";
 import { ImportSessionButton } from "./new-workspace/import-session-button";
 import { StartAnotherButton } from "./new-workspace/start-another-button";
 import { ArchiveForkSourceSwitch } from "./new-workspace/archive-fork-source-switch";
+import type { MaterializedAgentProfile } from "@/agent-profiles";
 import { RecentProjectCards } from "./new-workspace/recent-project-cards";
 import type { RecentProjectChoice } from "./new-workspace/project-picker";
 import { useImportSession } from "@/hooks/use-import-session";
@@ -1844,22 +1844,12 @@ export function NewWorkspaceScreen({
   });
 
   const chatComposerState = chatDraft.composerState;
-  // A card picks its project. With the setting on, it also hands over the setup it shows; otherwise
-  // the composer keeps its own.
-  const { projectCardsApplyLastSetup } = useAppSettings().settings;
+  // A card picks its project and hands over the setup it shows; one without a setup leaves the
+  // composer alone.
   const handleSelectRecentProject = useCallback(
-    (recent: RecentProjectChoice, agentSetup: RecentAgentSetup | null) => {
+    (recent: RecentProjectChoice, agentSetup: MaterializedAgentProfile | null) => {
       handleSelectProjectOption(recent.optionId);
-      if (agentSetup) {
-        chatComposerState?.applyAgentSetup({
-          provider: agentSetup.provider,
-          modelId: agentSetup.modelId,
-          modeId: agentSetup.modeId,
-          thinkingOptionId: agentSetup.thinkingOptionId,
-          options: agentSetup.featureValues,
-          systemPrompt: "",
-        });
-      }
+      if (agentSetup) chatComposerState?.applyAgentSetup(agentSetup);
     },
     [chatComposerState, handleSelectProjectOption],
   );
@@ -1868,7 +1858,6 @@ export function NewWorkspaceScreen({
       <RecentProjectCards
         layout={isCompact ? "scroll" : "grid"}
         serverId={selectedServerId}
-        showSetup={projectCardsApplyLastSetup}
         choices={recentProjectChoices}
         iconDataByProjectViewKey={projectIconDataByProjectViewKey}
         selectedOptionId={selectedProjectOptionId}
@@ -1881,7 +1870,6 @@ export function NewWorkspaceScreen({
       handleSelectRecentProject,
       isCompact,
       isPending,
-      projectCardsApplyLastSetup,
       projectIconDataByProjectViewKey,
       recentProjectChoices,
       selectedProjectOptionId,
@@ -1894,7 +1882,6 @@ export function NewWorkspaceScreen({
         kind="pinned"
         layout={isCompact ? "scroll" : "grid"}
         serverId={selectedServerId}
-        showSetup={projectCardsApplyLastSetup}
         choices={pinnedProjectChoices}
         iconDataByProjectViewKey={projectIconDataByProjectViewKey}
         selectedOptionId={selectedProjectOptionId}
@@ -1908,7 +1895,6 @@ export function NewWorkspaceScreen({
       isCompact,
       isPending,
       pinnedProjectChoices,
-      projectCardsApplyLastSetup,
       projectIconDataByProjectViewKey,
       selectedProjectOptionId,
       selectedServerId,

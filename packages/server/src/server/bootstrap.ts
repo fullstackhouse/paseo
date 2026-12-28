@@ -1539,6 +1539,7 @@ async function assemblePaseoDaemon({
     agentManager,
     workspaceRegistry,
     projectRegistry,
+    getAgentProfiles: () => daemonConfigStore.get().agentProfiles ?? [],
     logger,
     onProjectUpdate: (update) => wsServer?.publishProjectUpdate(update),
   });
