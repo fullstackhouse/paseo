@@ -1775,6 +1775,7 @@ async function assemblePaseoDaemon({
     agentManager,
     agentStorage,
     createAgent,
+    getAgentProfiles: () => daemonConfigStore.get().agentProfiles ?? [],
     createDirectoryWorkspace: createScheduleLocalWorkspaceExternal,
     createPaseoWorktreeWorkspace: createSchedulePaseoWorktreeExternal,
     archiveWorkspace: archiveScheduleWorkspaceExternal,

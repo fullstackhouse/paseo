@@ -193,6 +193,7 @@ temporary by design: every patch is meant to go upstream and then drop out of `f
 
 - FSH-only (upstreamable): agents and scripts can pin a workspace. The MCP `update_workspace` tool takes `pinned`, `paseo workspace pin` and `paseo workspace unpin` do the same, and `pinnedAt` shows in `list_workspaces`, `inspect_workspace` and `paseo workspace ls`
 - FSH-only (upstreamable): plugins see workspaces that belong to no project, and their agents. The plugin connection didn't advertise `projectless_workspaces`, so hooks fired for such an agent but looking it up said it didn't exist: Asks never reminded it of an unrecorded ask, and nothing said so in the app
+- FSH-only (upstreamable): a schedule can follow an agent profile. Pick it in the schedule form, pass `--profile` to `paseo schedule create`/`update` (`--no-profile` detaches), or `profile` to the `create_schedule`/`update_schedule` tools. Each run reads the profile then, so a new model is changed in one place; a deleted profile fails the run with its name, never falling back to another model. Gated by `features.scheduleProfiles`
 
 Keep this list in sync with what's merged into `fsh`.
 

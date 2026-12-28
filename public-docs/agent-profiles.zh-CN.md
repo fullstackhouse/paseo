@@ -28,7 +28,7 @@ Agent 配置保存在该主机的 `daemon.agentProfiles` 中。可用的设置�
 
 **系统提示词**仅适用于新的 Agent 会话。将 Agent 配置应用到已在运行的会话时，Paseo 会忽略系统提示词。
 
-应用 Agent 配置只会写入对应设置值，不会将会话与该配置绑定。修改已保存的 Agent 配置仅影响之后的选择，不会改动正在运行的 Agent 会话。
+应用 Agent 配置只会写入对应设置值，不会将会话与该配置绑定。修改已保存的 Agent 配置仅影响之后的选择，不会改动正在运行的 Agent 会话。[跟随配置的定时任务](/docs/schedules#follow-an-agent-profile)是例外：每次运行都会使用该配置的当前设置。
 
 ## 用说明指导委派 {#guide-delegation-with-notes}
 

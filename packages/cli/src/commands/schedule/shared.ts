@@ -16,6 +16,7 @@ import type {
 import { parseDuration } from "../../utils/duration.js";
 import { resolveCallerPath } from "../../utils/paths.js";
 import { parseModelOption, resolveProviderAndModel } from "../../utils/provider-model.js";
+import { findAgentProfile, type AgentProfile } from "@getpaseo/protocol/agent-profile";
 import { everyMsToFiveFieldCron } from "@getpaseo/protocol/schedule/cadence";
 
 export interface ScheduleCommandOptions extends CommandOptions {
@@ -56,6 +57,54 @@ export function requireScheduleDescriptionSupport(
     code: "UNSUPPORTED_BY_HOST",
     message: "This daemon does not support schedule descriptions.",
     details: "Update the host to a newer Paseo version.",
+  } satisfies CommandError;
+}
+
+/**
+ * The host's agent profile named by `--profile`. An older host would drop it and pin the model.
+ * COMPAT(scheduleProfiles): FSH-only, added after v0.22.4, remove gate after 2027-06-28.
+ */
+export async function fetchScheduleProfile(
+  client: ScheduleDaemonClient,
+  reference: string,
+): Promise<AgentProfile> {
+  if (client.getLastServerInfoMessage()?.features?.scheduleProfiles !== true) {
+    throw {
+      code: "UNSUPPORTED_BY_HOST",
+      message: "This daemon does not support schedules that follow an agent profile.",
+      details: "Update the host to a newer Paseo version.",
+    } satisfies CommandError;
+  }
+  const { config } = await client.getDaemonConfig();
+  try {
+    return findAgentProfile(config.agentProfiles ?? [], reference);
+  } catch (error) {
+    throw {
+      code: "INVALID_PROFILE",
+      message: error instanceof Error ? error.message : String(error),
+    } satisfies CommandError;
+  }
+}
+
+/** A profile sets the provider, model, mode and thinking, so those flags can't join it. */
+export function assertProfileStandsAlone(options: {
+  profile?: string | false;
+  provider?: string;
+  model?: string;
+  mode?: string;
+  thinking?: string;
+}): void {
+  if (typeof options.profile !== "string") return;
+  if (!options.profile.trim()) {
+    throw { code: "INVALID_PROFILE", message: "--profile cannot be empty" } satisfies CommandError;
+  }
+  const flags = (["provider", "model", "mode", "thinking"] as const).filter(
+    (flag) => options[flag] !== undefined,
+  );
+  if (flags.length === 0) return;
+  throw {
+    code: "CONFLICTING_PROFILE",
+    message: `--profile already sets ${flags.map((flag) => `--${flag}`).join(", ")}; use one or the other`,
   } satisfies CommandError;
 }
 
@@ -137,7 +186,7 @@ function resolveScheduleTarget(args: {
     throw {
       code: "INVALID_TARGET",
       message:
-        "--provider/--mode/--thinking/--isolation/--archive-on-finish can only be used with a new-agent target",
+        "--profile/--provider/--mode/--thinking/--isolation/--archive-on-finish can only be used with a new-agent target",
       details: "Use --target new-agent or omit --target to create a new agent schedule",
     } satisfies CommandError;
   }
@@ -166,6 +215,7 @@ export function parseScheduleCreateInput(options: {
   name?: string;
   description?: string;
   target?: string;
+  profile?: AgentProfile;
   provider?: string;
   mode?: string;
   thinking?: string;
@@ -216,15 +266,23 @@ export function parseScheduleCreateInput(options: {
   }
   const runWorkspaceConfig = parseRunWorkspaceConfig(options);
   const hasExplicitNewAgentOption =
+    options.profile !== undefined ||
     options.provider !== undefined ||
     options.mode !== undefined ||
     options.thinking !== undefined ||
     Object.keys(runWorkspaceConfig).length > 0;
   const createNewAgentTarget = (): ScheduleTarget => {
+    const cwd = cwdInput && resolveCallerPath(cwdInput, options.daemonTarget);
+    if (options.profile) {
+      const { id: profileId, provider } = options.profile;
+      return {
+        type: "new-agent",
+        config: { provider, profileId, cwd: cwd ?? process.cwd(), ...runWorkspaceConfig },
+      };
+    }
     const resolvedProviderModel = resolveProviderAndModel({
       provider: options.provider,
     });
-    const cwd = cwdInput && resolveCallerPath(cwdInput, options.daemonTarget);
     return {
       type: "new-agent",
       config: {
@@ -287,6 +345,8 @@ export interface ScheduleUpdateOptionsInput {
   name?: string;
   description?: string;
   prompt?: string;
+  /** A resolved profile id, or null to stop following one. */
+  profileId?: string | null;
   provider?: string;
   model?: string;
   mode?: string;
@@ -461,6 +521,9 @@ function buildNewAgentConfigPatch(
   options: ScheduleUpdateOptionsInput,
 ): UpdateScheduleNewAgentConfig | undefined {
   const patch: UpdateScheduleNewAgentConfig = parseRunWorkspaceConfig(options);
+  if (options.profileId !== undefined) {
+    patch.profileId = options.profileId;
+  }
   if (options.provider !== undefined) {
     const resolved = resolveProviderAndModel({
       provider: options.provider,

@@ -370,26 +370,28 @@ Manages recurring cron schedules that start a fresh agent on every run. Run work
 
 **`schedule create` and `schedule update` flags**:
 
-| Flag                      | Availability       | Description                                                                           |
-| ------------------------- | ------------------ | ------------------------------------------------------------------------------------- |
-| `--every <duration>`      | `create`, `update` | Cron-compatible cadence preset (for example `5m`, `1h`). Compiled to five-field cron. |
-| `--cron <expr>`           | `create`, `update` | Five-field cron expression.                                                           |
-| `--timezone <iana>`       | `create`, `update` | IANA time zone for cron cadence (default `UTC`). Requires `--cron` on `update`.       |
-| `--name <name>`           | `create`, `update` | Schedule name. On `update`, an empty string clears the name.                          |
-| `--prompt <text>`         | `update`           | Replace the schedule prompt.                                                          |
-| `--provider <provider>`   | `create`, `update` | Provider, or `provider/model` (for example `codex/gpt-5.4`).                          |
-| `--model <model>`         | `update`           | Model ID for new-agent target.                                                        |
-| `--mode <mode>`           | `create`, `update` | Provider-specific operational mode.                                                   |
-| `--thinking <id>`         | `create`           | Thinking option ID for new-agent runs.                                                |
-| `--cwd <path>`            | `create`, `update` | Working directory (default: current directory; required with `--host`).               |
-| `--run-now`               | `create`           | Start one immediate run on creation.                                                  |
-| `--archive-on-finish`     | `create`, `update` | Archive each run's workspace when the run ends (default).                             |
-| `--no-archive-on-finish`  | `create`, `update` | Keep each run's workspace and agent active (**Archive on finish** off).               |
-| `--isolation <mode>`      | `create`, `update` | `local` (default) or `worktree`: run each one in its own worktree.                    |
-| `--max-runs <n>`          | `create`, `update` | Maximum number of runs.                                                               |
-| `--no-max-runs`           | `update`           | Clear the max-runs limit.                                                             |
-| `--expires-in <duration>` | `create`, `update` | Relative time to live (for example `10h`).                                            |
-| `--no-expires-in`         | `update`           | Clear the expiration time.                                                            |
+| Flag                      | Availability       | Description                                                                                                                                    |
+| ------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--every <duration>`      | `create`, `update` | Cron-compatible cadence preset (for example `5m`, `1h`). Compiled to five-field cron.                                                          |
+| `--cron <expr>`           | `create`, `update` | Five-field cron expression.                                                                                                                    |
+| `--timezone <iana>`       | `create`, `update` | IANA time zone for cron cadence (default `UTC`). Requires `--cron` on `update`.                                                                |
+| `--name <name>`           | `create`, `update` | Schedule name. On `update`, an empty string clears the name.                                                                                   |
+| `--prompt <text>`         | `update`           | Replace the schedule prompt.                                                                                                                   |
+| `--provider <provider>`   | `create`, `update` | Provider, or `provider/model` (for example `codex/gpt-5.4`).                                                                                   |
+| `--model <model>`         | `update`           | Model ID for new-agent target.                                                                                                                 |
+| `--mode <mode>`           | `create`, `update` | Provider-specific operational mode.                                                                                                            |
+| `--thinking <id>`         | `create`           | Thinking option ID for new-agent runs.                                                                                                         |
+| `--profile <name>`        | `create`, `update` | [Agent profile](/docs/schedules#follow-an-agent-profile) name or ID to follow, instead of `--provider`, `--model`, `--mode`, and `--thinking`. |
+| `--no-profile`            | `update`           | Stop following the agent profile and keep its current settings.                                                                                |
+| `--cwd <path>`            | `create`, `update` | Working directory (default: current directory; required with `--host`).                                                                        |
+| `--run-now`               | `create`           | Start one immediate run on creation.                                                                                                           |
+| `--archive-on-finish`     | `create`, `update` | Archive each run's workspace when the run ends (default).                                                                                      |
+| `--no-archive-on-finish`  | `create`, `update` | Keep each run's workspace and agent active (**Archive on finish** off).                                                                        |
+| `--isolation <mode>`      | `create`, `update` | `local` (default) or `worktree`: run each one in its own worktree.                                                                             |
+| `--max-runs <n>`          | `create`, `update` | Maximum number of runs.                                                                                                                        |
+| `--no-max-runs`           | `update`           | Clear the max-runs limit.                                                                                                                      |
+| `--expires-in <duration>` | `create`, `update` | Relative time to live (for example `10h`).                                                                                                     |
+| `--no-expires-in`         | `update`           | Clear the expiration time.                                                                                                                     |
 
 ```bash
 paseo schedule create --every 30m --name overnight-refactor --provider codex/gpt-5.4 --cwd ~/dev/my-app --max-runs 16 --expires-in 10h "Continue the refactor."

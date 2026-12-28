@@ -1,7 +1,8 @@
 import { resolve } from "node:path";
 import { Command } from "commander";
-import { describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
+import type { AgentProfile } from "@getpaseo/protocol/agent-profile";
 import { selectDaemonTarget } from "../../utils/daemon-target.js";
 import { runCreateCommand } from "./create.js";
 import { runUpdateCommand } from "./update.js";
@@ -17,6 +18,7 @@ const scheduleCreate = vi.fn();
 const scheduleUpdate = vi.fn();
 const scheduleInspect = vi.fn();
 let hostFeatures: Record<string, boolean> = {};
+let hostProfiles: AgentProfile[] = [];
 
 vi.mock("../../utils/client.js", () => ({
   connectToDaemon: vi.fn(async () => ({
@@ -24,6 +26,7 @@ vi.mock("../../utils/client.js", () => ({
     scheduleUpdate,
     scheduleInspect,
     getLastServerInfoMessage: () => ({ features: hostFeatures }),
+    getDaemonConfig: async () => ({ config: { agentProfiles: hostProfiles } }),
     close: async () => {},
   })),
   getDaemonHost: vi.fn(() => "ws://127.0.0.1:6767"),
@@ -222,6 +225,71 @@ describe("--description on a host without schedule descriptions", () => {
     await expect(
       runCreateCommand("p", { daemonTarget, every: "5m", provider: "claude" }, new Command()),
     ).resolves.toMatchObject({ type: "single", data: { id: "s1" } });
+  });
+});
+
+describe("--profile", () => {
+  const daemonTarget = selectDaemonTarget({ home: process.cwd() }, {});
+  const stored = {
+    id: "s1",
+    name: null,
+    prompt: "p",
+    cadence: { type: "cron", expression: "*/5 * * * *" },
+    target: { type: "new-agent", config: { provider: "claude", cwd: "/w" } },
+    status: "active",
+    runs: [],
+  };
+
+  beforeEach(() => {
+    hostFeatures = { scheduleProfiles: true };
+    hostProfiles = [
+      { id: "p1", name: "Reviewer", provider: "claude", model: "m1" },
+      { id: "p2", name: "twin", provider: "claude" },
+      { id: "p3", name: "twin", provider: "codex" },
+    ];
+    for (const mock of [scheduleCreate, scheduleUpdate, scheduleInspect]) {
+      mock.mockReset().mockResolvedValue({ requestId: "r", schedule: stored, error: null });
+    }
+  });
+
+  test("create finds the profile by name and sends its id", async () => {
+    await runCreateCommand("p", { daemonTarget, every: "5m", profile: "reviewer" }, new Command());
+    expect(scheduleCreate.mock.lastCall?.[0].target.config).toEqual({
+      provider: "claude",
+      profileId: "p1",
+      cwd: process.cwd(),
+    });
+  });
+
+  test("update switches the profile, and --no-profile stops following it", async () => {
+    await runUpdateCommand("s1", { daemonTarget, profile: "p3" }, new Command());
+    expect(scheduleUpdate.mock.lastCall?.[0].newAgentConfig).toEqual({ profileId: "p3" });
+    await runUpdateCommand("s1", { daemonTarget, profile: false }, new Command());
+    expect(scheduleUpdate.mock.lastCall?.[0].newAgentConfig).toEqual({ profileId: null });
+  });
+
+  test.each([
+    ["an unknown name", { profile: "nope" }, "INVALID_PROFILE"],
+    ["a name two profiles share", { profile: "twin" }, "INVALID_PROFILE"],
+    ["--provider beside it", { profile: "p1", provider: "codex" }, "CONFLICTING_PROFILE"],
+  ])("rejects %s, sending nothing", async (_case, flags, code) => {
+    const rejection = expect.objectContaining({ code });
+    await expect(
+      runCreateCommand("p", { daemonTarget, every: "5m", ...flags }, new Command()),
+    ).rejects.toEqual(rejection);
+    await expect(runUpdateCommand("s1", { daemonTarget, ...flags }, new Command())).rejects.toEqual(
+      rejection,
+    );
+    expect(scheduleCreate).not.toHaveBeenCalled();
+    expect(scheduleUpdate).not.toHaveBeenCalled();
+  });
+
+  test("asks to update a host that doesn't know profiles on schedules", async () => {
+    hostFeatures = {};
+    await expect(
+      runCreateCommand("p", { daemonTarget, every: "5m", profile: "p1" }, new Command()),
+    ).rejects.toEqual(expect.objectContaining({ code: "UNSUPPORTED_BY_HOST" }));
+    expect(scheduleCreate).not.toHaveBeenCalled();
   });
 });
 

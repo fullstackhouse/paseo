@@ -370,26 +370,28 @@ paseo terminal kill term_1
 
 **`schedule create` 与 `schedule update` 参数**：
 
-| 参数                      | 适用子命令         | 说明                                                                     |
-| ------------------------- | ------------------ | ------------------------------------------------------------------------ |
-| `--every <duration>`      | `create`、`update` | 兼容 cron 的周期预设（例如 `5m`、`1h`），会编译为五字段 cron。           |
-| `--cron <expr>`           | `create`、`update` | 五字段 cron 表达式。                                                     |
-| `--timezone <iana>`       | `create`、`update` | cron 周期使用的 IANA 时区（默认 `UTC`）。在 `update` 中需搭配 `--cron`。 |
-| `--name <name>`           | `create`、`update` | 定时任务名称；在 `update` 中传入空字符串可清除名称。                     |
-| `--prompt <text>`         | `update`           | 替换定时任务提示词。                                                     |
-| `--provider <provider>`   | `create`、`update` | Provider，或 `provider/model`（例如 `codex/gpt-5.4`）。                  |
-| `--model <model>`         | `update`           | 新 Agent 目标的模型 ID。                                                 |
-| `--mode <mode>`           | `create`、`update` | Provider 专属运行模式。                                                  |
-| `--thinking <id>`         | `create`           | 新 Agent 运行的思考选项 ID。                                             |
-| `--cwd <path>`            | `create`、`update` | 工作目录（默认当前目录；配合 `--host` 时必填）。                         |
-| `--run-now`               | `create`           | 创建时立即启动一次运行。                                                 |
-| `--archive-on-finish`     | `create`、`update` | 每次运行结束后归档其工作区（默认）。                                     |
-| `--no-archive-on-finish`  | `create`、`update` | 保持每次运行的工作区与 Agent 活跃（关闭 **Archive on finish**）。        |
-| `--isolation <mode>`      | `create`、`update` | `local`（默认）或 `worktree`：让每次运行在各自的 worktree 中进行。       |
-| `--max-runs <n>`          | `create`、`update` | 最大运行次数。                                                           |
-| `--no-max-runs`           | `update`           | 清除最大运行次数限制。                                                   |
-| `--expires-in <duration>` | `create`、`update` | 相对过期时长（例如 `10h`）。                                             |
-| `--no-expires-in`         | `update`           | 清除过期时间。                                                           |
+| 参数                      | 适用子命令         | 说明                                                                                                                              |
+| ------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `--every <duration>`      | `create`、`update` | 兼容 cron 的周期预设（例如 `5m`、`1h`），会编译为五字段 cron。                                                                    |
+| `--cron <expr>`           | `create`、`update` | 五字段 cron 表达式。                                                                                                              |
+| `--timezone <iana>`       | `create`、`update` | cron 周期使用的 IANA 时区（默认 `UTC`）。在 `update` 中需搭配 `--cron`。                                                          |
+| `--name <name>`           | `create`、`update` | 定时任务名称；在 `update` 中传入空字符串可清除名称。                                                                              |
+| `--prompt <text>`         | `update`           | 替换定时任务提示词。                                                                                                              |
+| `--provider <provider>`   | `create`、`update` | Provider，或 `provider/model`（例如 `codex/gpt-5.4`）。                                                                           |
+| `--model <model>`         | `update`           | 新 Agent 目标的模型 ID。                                                                                                          |
+| `--mode <mode>`           | `create`、`update` | Provider 专属运行模式。                                                                                                           |
+| `--thinking <id>`         | `create`           | 新 Agent 运行的思考选项 ID。                                                                                                      |
+| `--profile <name>`        | `create`、`update` | 要跟随的 [Agent 配置](/docs/schedules#follow-an-agent-profile)名称或 ID，代替 `--provider`、`--model`、`--mode` 和 `--thinking`。 |
+| `--no-profile`            | `update`           | 停止跟随 Agent 配置，保留其当前设置。                                                                                             |
+| `--cwd <path>`            | `create`、`update` | 工作目录（默认当前目录；配合 `--host` 时必填）。                                                                                  |
+| `--run-now`               | `create`           | 创建时立即启动一次运行。                                                                                                          |
+| `--archive-on-finish`     | `create`、`update` | 每次运行结束后归档其工作区（默认）。                                                                                              |
+| `--no-archive-on-finish`  | `create`、`update` | 保持每次运行的工作区与 Agent 活跃（关闭 **Archive on finish**）。                                                                 |
+| `--isolation <mode>`      | `create`、`update` | `local`（默认）或 `worktree`：让每次运行在各自的 worktree 中进行。                                                                |
+| `--max-runs <n>`          | `create`、`update` | 最大运行次数。                                                                                                                    |
+| `--no-max-runs`           | `update`           | 清除最大运行次数限制。                                                                                                            |
+| `--expires-in <duration>` | `create`、`update` | 相对过期时长（例如 `10h`）。                                                                                                      |
+| `--no-expires-in`         | `update`           | 清除过期时间。                                                                                                                    |
 
 ```bash
 paseo schedule create --every 30m --name overnight-refactor --provider codex/gpt-5.4 --cwd ~/dev/my-app --max-runs 16 --expires-in 10h "Continue the refactor."

@@ -73,6 +73,7 @@ export function createScheduleInspectRows(schedule: ScheduleRecord): InspectRow[
     { key: "Target", value: formatTarget(schedule.target) },
     ...(schedule.target.type === "new-agent"
       ? [
+          { key: "Profile", value: schedule.target.config.profileId ?? "null" },
           {
             key: "ArchiveOnFinish",
             value: `${schedule.target.config.archiveOnFinish ?? true}`,

@@ -2,7 +2,9 @@ import type { Command } from "commander";
 import type { InspectRow, ListResult } from "../../output/index.js";
 import { createScheduleInspectRows, createScheduleInspectSchema } from "./schema.js";
 import {
+  assertProfileStandsAlone,
   connectScheduleClient,
+  fetchScheduleProfile,
   parseScheduleUpdateInput,
   requireNewAgentSchedule,
   requireScheduleDescriptionSupport,
@@ -17,6 +19,8 @@ export interface ScheduleUpdateOptions extends ScheduleCommandOptions {
   name?: string;
   description?: string;
   prompt?: string;
+  /** false for --no-profile. */
+  profile?: string | false;
   provider?: string;
   model?: string;
   mode?: string;
@@ -32,6 +36,8 @@ export async function runUpdateCommand(
   options: ScheduleUpdateOptions,
   _command: Command,
 ): Promise<ListResult<InspectRow>> {
+  assertProfileStandsAlone(options);
+  const { profile } = options;
   const input = parseScheduleUpdateInput({
     daemonTarget: options.daemonTarget,
     id,
@@ -41,6 +47,8 @@ export async function runUpdateCommand(
     name: options.name,
     description: options.description,
     prompt: options.prompt,
+    // The name becomes an id once the host is connected.
+    profileId: profile === false ? null : profile,
     provider: options.provider,
     model: options.model,
     mode: options.mode,
@@ -55,6 +63,10 @@ export async function runUpdateCommand(
   const { client } = await connectScheduleClient(options.daemonTarget);
   try {
     requireScheduleDescriptionSupport(client, input);
+    if (typeof profile === "string") {
+      const { id: profileId } = await fetchScheduleProfile(client, profile);
+      input.newAgentConfig = { ...input.newAgentConfig, profileId };
+    }
     await requireNewAgentSchedule(client, id);
     const payload = await client.scheduleUpdate(input);
     if (payload.error || !payload.schedule) {

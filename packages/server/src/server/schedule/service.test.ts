@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { deriveAgentStateBucket } from "@getpaseo/protocol/agent-state-bucket";
+import type { AgentProfile } from "@getpaseo/protocol/agent-profile";
 import { AgentManager } from "../agent/agent-manager.js";
 import { AgentStorage } from "../agent/agent-storage.js";
 import { createAgentCommand } from "../agent/create-agent/create.js";
@@ -134,6 +135,8 @@ type TestScheduleServiceOptions = Omit<
   willResume?: ScheduleServiceOptions["willResume"];
 };
 
+const EVERY_MINUTE = { type: "every" as const, everyMs: 60_000 };
+
 function createScheduleService(options: TestScheduleServiceOptions): ScheduleService {
   let workspaceCounter = 0;
   const workspaces = new Map<string, PersistedWorkspaceRecord>();
@@ -209,6 +212,7 @@ function createScheduleService(options: TestScheduleServiceOptions): ScheduleSer
   };
   return new ScheduleService({
     ...options,
+    getAgentProfiles: options.getAgentProfiles ?? (() => []),
     createAgent:
       options.createAgent ??
       ((input) =>
@@ -1209,6 +1213,155 @@ describe("ScheduleService", () => {
     expect(inspected.runs[0]?.agentId).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
     );
+  });
+
+  describe("following an agent profile", () => {
+    const REVIEWER: AgentProfile = {
+      id: "p1",
+      name: "reviewer",
+      provider: "claude",
+      model: "model-1",
+      modeId: "auto",
+      thinkingOptionId: "medium",
+      systemPrompt: "Be brief.",
+    };
+
+    function setup(initial: AgentProfile[]) {
+      let profiles = initial;
+      const createAgent = vi.fn<ScheduleServiceOptions["createAgent"]>(async () => {
+        throw new Error("stop after the agent config is known");
+      });
+      const createDirectoryWorkspace = vi.fn<ScheduleServiceOptions["createDirectoryWorkspace"]>(
+        async (input) => ({ workspaceId: "ws", cwd: input.cwd }) as PersistedWorkspaceRecord,
+      );
+      const service = createScheduleService({
+        paseoHome: tempDir,
+        logger: createTestLogger(),
+        agentManager: new AgentManager({ logger: createTestLogger() }),
+        agentStorage,
+        providerSnapshotManager: NO_UNATTENDED_SCHEDULE_POLICY,
+        now: () => now,
+        getAgentProfiles: () => profiles,
+        createAgent,
+        createDirectoryWorkspace,
+        archiveWorkspace: async () => {},
+      });
+      const target = {
+        type: "new-agent" as const,
+        config: { provider: "claude", profileId: "p1", cwd: tempDir },
+      };
+      return {
+        service,
+        createAgent,
+        createDirectoryWorkspace,
+        target,
+        runNext: async () => {
+          now = new Date(now.getTime() + 60_000);
+          await service.tick();
+        },
+        setProfiles: (next: AgentProfile[]) => {
+          profiles = next;
+        },
+        create: () => service.create({ prompt: "Review", cadence: EVERY_MINUTE, target }),
+        lastConfig: () => {
+          const input = createAgent.mock.lastCall?.[0];
+          return input?.kind === "mcp" ? input.config : undefined;
+        },
+      };
+    }
+
+    const configOf = (schedule: StoredSchedule) =>
+      schedule.target.type === "new-agent" ? schedule.target.config : null;
+
+    test("each run uses what the profile holds then", async () => {
+      const { service, create, lastConfig, runNext, setProfiles } = setup([REVIEWER]);
+      const { id } = await create();
+      await runNext();
+      expect(lastConfig()).toMatchObject({
+        provider: "claude",
+        model: "model-1",
+        modeId: "auto",
+        thinkingOptionId: "medium",
+        systemPrompt: "Be brief.",
+      });
+
+      setProfiles([{ id: "p1", name: "reviewer", provider: "codex", model: "model-2" }]);
+      expect(configOf(await service.inspect(id))).toMatchObject({
+        provider: "codex",
+        model: "model-2",
+      });
+      await runNext();
+      expect(lastConfig()).toMatchObject({ provider: "codex", model: "model-2" });
+      // Values the profile no longer sets don't linger from the schedule's copy.
+      expect(lastConfig()?.modeId).toBeUndefined();
+      expect(lastConfig()?.thinkingOptionId).toBeUndefined();
+      expect(lastConfig()?.systemPrompt).toBeUndefined();
+    });
+
+    test("a deleted profile fails the run before anything is created and keeps the schedule", async () => {
+      const { service, create, createAgent, createDirectoryWorkspace, runNext, setProfiles } =
+        setup([REVIEWER]);
+      const { id } = await create();
+      setProfiles([]);
+      await runNext();
+
+      const schedule = await service.inspect(id);
+      expect(schedule.status).toBe("active");
+      expect(schedule.runs.at(-1)).toMatchObject({
+        status: "failed",
+        error: expect.stringContaining("Agent profile p1 no longer exists"),
+        attention: { reason: "failed" },
+      });
+      expect(createAgent).not.toHaveBeenCalled();
+      expect(createDirectoryWorkspace).not.toHaveBeenCalled();
+      expect(configOf(schedule)?.model).toBe("model-1");
+    });
+
+    test("create and update refuse an unknown profile", async () => {
+      const { service, create, setProfiles } = setup([REVIEWER]);
+      const { id } = await create();
+      await expect(service.update({ id, newAgentConfig: { profileId: "nope" } })).rejects.toThrow(
+        "Agent profile nope no longer exists",
+      );
+      setProfiles([]);
+      await expect(create()).rejects.toThrow("Agent profile p1 no longer exists");
+    });
+
+    test("sending back the shown values keeps following; a different one stops", async () => {
+      const { service, create, setProfiles } = setup([REVIEWER]);
+      const { id } = await create();
+      setProfiles([{ ...REVIEWER, model: "model-2" }]);
+      const kept = await service.update({
+        id,
+        newAgentConfig: { provider: "claude", model: "model-2", modeId: "auto", cwd: tempDir },
+      });
+      expect(configOf(kept)?.profileId).toBe("p1");
+
+      const left = await service.update({ id, newAgentConfig: { model: "model-9" } });
+      expect(configOf(left)).toMatchObject({ model: "model-9", modeId: "auto" });
+      expect(configOf(left)?.profileId).toBeUndefined();
+    });
+
+    test("null stops following and keeps the profile's current values", async () => {
+      const { service, create, setProfiles } = setup([REVIEWER]);
+      const { id } = await create();
+      setProfiles([{ ...REVIEWER, model: "model-2" }]);
+      await service.update({ id, newAgentConfig: { profileId: null } });
+      setProfiles([{ ...REVIEWER, model: "model-3" }]);
+      const config = configOf(await service.inspect(id));
+      expect(config?.profileId).toBeUndefined();
+      expect(config?.model).toBe("model-2");
+    });
+
+    test("re-registering after the profile changed refreshes the same schedule", async () => {
+      const { service, target, setProfiles } = setup([REVIEWER]);
+      const input = { name: "babysit", prompt: "Review", cadence: EVERY_MINUTE, target };
+      const first = await service.createOrReplace(input);
+      setProfiles([{ ...REVIEWER, model: "model-2" }]);
+      const second = await service.createOrReplace(input);
+      expect(second.id).toBe(first.id);
+      expect(await service.list()).toHaveLength(1);
+    });
   });
 
   test("delivers agent-target schedules through the steer-or-interrupt path", async () => {

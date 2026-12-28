@@ -27,6 +27,7 @@ test("bridge preserves tool failure messages and classifies invalid requests as 
     throw new Error("Unexpected workspace or agent creation");
   };
   const scheduleService = new ScheduleService({
+    getAgentProfiles: () => [],
     paseoHome,
     logger,
     agentManager,

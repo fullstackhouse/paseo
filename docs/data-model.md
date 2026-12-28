@@ -493,7 +493,9 @@ One file per schedule. ID is 8 hex characters. `ScheduleStore` loads this direct
 ### Nested: ScheduleTarget (discriminated union on `type`)
 
 - `{ type: "agent", agentId: string }` — send to existing agent
-- `{ type: "new-agent", config: { provider, cwd, modeId?, model?, thinkingOptionId?, title?, providerOptions?, featureValues?, systemPrompt?, mcpServers? } }` — create a new agent
+- `{ type: "new-agent", config: { provider, cwd, profileId?, modeId?, model?, thinkingOptionId?, title?, providerOptions?, featureValues?, systemPrompt?, mcpServers? } }` — create a new agent
+
+With `profileId`, the schedule follows that agent profile: each run, and every read of the schedule, takes provider, model, mode, thinking, options and system prompt from the profile as it is then. The stored copies are what clients without `scheduleProfiles` send and show, and what a daemon downgrade runs. A run whose profile was deleted fails; the schedule stays active. Resolution lives in `packages/server/src/server/schedule/profile-config.ts`.
 
 ### Nested: ScheduleRun
 

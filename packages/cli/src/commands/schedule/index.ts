@@ -29,6 +29,10 @@ export function createScheduleCommand(): Command {
       )
       .addOption(new Option("--target <target>", "Legacy schedule target").hideHelp())
       .option(
+        "--profile <name>",
+        "Agent profile (name or ID) each run follows, instead of --provider/--mode/--thinking",
+      )
+      .option(
         "--provider <provider>",
         "Agent provider, or provider/model (e.g. codex or codex/gpt-5.4)",
       )
@@ -100,6 +104,8 @@ export function createScheduleCommand(): Command {
         "Replace the description (empty string clears the description)",
       )
       .option("--prompt <text>", "Replace the schedule prompt")
+      .option("--profile <name>", "Agent profile (name or ID) each run follows")
+      .option("--no-profile", "Stop following the agent profile and keep its current values")
       .option(
         "--provider <provider>",
         "New agent provider, or provider/model (only for new-agent target)",

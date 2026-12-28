@@ -18,8 +18,16 @@ import { InvalidScheduleIdError, ScheduleStore } from "./store.js";
 
 export { InvalidScheduleIdError };
 import { computeNextRunAt, validateScheduleCadence } from "./cron.js";
+import {
+  patchLeavesProfile,
+  resolveProfileConfig,
+  resolveProfileTarget,
+  showProfileConfig,
+  withCurrentProfile,
+} from "./profile-config.js";
 import { foldFeatureValues } from "../agent/option-controls.js";
 import type { AgentPermissionRequest } from "@getpaseo/protocol/agent-types";
+import type { AgentProfile } from "@getpaseo/protocol/agent-profile";
 import type {
   CreateScheduleInput,
   ScheduleExecutionResult,
@@ -154,6 +162,11 @@ function applyNewAgentConfig(
   patch: UpdateScheduleNewAgentConfig,
 ): Extract<ScheduleTarget, { type: "new-agent" }> {
   const config = { ...target.config };
+  if (patch.profileId) {
+    config.profileId = patch.profileId;
+  } else if (patch.profileId === null || patchLeavesProfile(config, patch)) {
+    delete config.profileId;
+  }
   if (patch.provider !== undefined) {
     const trimmed = patch.provider.trim();
     if (!trimmed) {
@@ -408,6 +421,8 @@ export interface ScheduleServiceOptions {
   agentManager: ScheduleAgentManager;
   agentStorage: AgentStorage;
   createAgent: BoundCreateAgentCommand;
+  /** This host's agent profiles as they are now; each run reads them again. */
+  getAgentProfiles: () => readonly AgentProfile[];
   createDirectoryWorkspace: (
     input: ScheduleWorkspaceCreateInput,
   ) => Promise<PersistedWorkspaceRecord>;
@@ -451,6 +466,7 @@ export class ScheduleService {
   private readonly agentManager: ScheduleAgentManager;
   private readonly agentStorage: AgentStorage;
   private readonly createAgent: BoundCreateAgentCommand;
+  private readonly getAgentProfiles: () => readonly AgentProfile[];
   private readonly createDirectoryWorkspace: (
     input: ScheduleWorkspaceCreateInput,
   ) => Promise<PersistedWorkspaceRecord>;
@@ -501,6 +517,7 @@ export class ScheduleService {
     );
     this.agentStorage = options.agentStorage;
     this.createAgent = options.createAgent;
+    this.getAgentProfiles = options.getAgentProfiles;
     this.createDirectoryWorkspace = options.createDirectoryWorkspace;
     this.createPaseoWorktreeWorkspace = options.createPaseoWorktreeWorkspace;
     this.archiveWorkspace = options.archiveWorkspace;
@@ -586,7 +603,7 @@ export class ScheduleService {
     return this.createScheduleRecord(input, {
       name: trimOptionalText(input.name),
       prompt,
-      target: input.target,
+      target: resolveProfileTarget(input.target, this.getAgentProfiles()),
     });
   }
 
@@ -629,11 +646,11 @@ export class ScheduleService {
     const name = trimOptionalText(input.name);
     const prompt = normalizePrompt(input.prompt);
     validateScheduleCadence(input.cadence);
+    const inputTarget = resolveProfileTarget(input.target, this.getAgentProfiles());
     if (name === null) {
-      return this.createScheduleRecord(input, { name, prompt, target: input.target });
+      return this.createScheduleRecord(input, { name, prompt, target: inputTarget });
     }
 
-    const inputTarget = input.target;
     return this.store.upsertByNameAndTarget(name, inputTarget, {
       create: async () => {
         return this.buildScheduleRecord(input, { name, prompt, target: inputTarget });
@@ -665,12 +682,18 @@ export class ScheduleService {
   }
 
   async list(): Promise<StoredSchedule[]> {
-    return this.store.list();
+    const profiles = this.getAgentProfiles();
+    return (await this.store.list()).map((schedule) => withCurrentProfile(schedule, profiles));
   }
 
   async inspect(id: string): Promise<StoredSchedule> {
     const schedule = await this.store.get(id);
-    return requireSchedule(schedule, id);
+    return this.present(schedule, id);
+  }
+
+  /** A stored schedule for a reader, showing what its profile holds now. */
+  private present(schedule: StoredSchedule | null, id: string): StoredSchedule {
+    return withCurrentProfile(requireSchedule(schedule, id), this.getAgentProfiles());
   }
 
   async logs(id: string): Promise<ScheduleRun[]> {
@@ -695,7 +718,7 @@ export class ScheduleService {
         updatedAt: now.toISOString(),
       };
     });
-    return requireSchedule(paused, id);
+    return this.present(paused, id);
   }
 
   async resume(id: string): Promise<StoredSchedule> {
@@ -715,7 +738,7 @@ export class ScheduleService {
         updatedAt: now.toISOString(),
       };
     });
-    return requireSchedule(resumed, id);
+    return this.present(resumed, id);
   }
 
   async update(input: UpdateScheduleInput): Promise<StoredSchedule> {
@@ -747,7 +770,16 @@ export class ScheduleService {
         if (updated.target.type !== "new-agent") {
           throw new Error("new-agent config updates are only valid for new-agent target schedules");
         }
-        const patchedTarget = applyNewAgentConfig(updated.target, input.newAgentConfig);
+        // Patches apply to what the caller was shown: the profile's current values.
+        const profiles = this.getAgentProfiles();
+        const shownConfig = showProfileConfig(updated.target.config, profiles);
+        const patchedTarget = applyNewAgentConfig(
+          { ...updated.target, config: shownConfig },
+          input.newAgentConfig,
+        );
+        if (input.newAgentConfig.profileId) {
+          patchedTarget.config = resolveProfileConfig(patchedTarget.config, profiles);
+        }
         updated = {
           ...updated,
           target: patchedTarget,
@@ -778,7 +810,7 @@ export class ScheduleService {
 
       return { ...updated, updatedAt: now.toISOString() };
     });
-    return requireSchedule(next, input.id);
+    return this.present(next, input.id);
   }
 
   async delete(id: string): Promise<void> {
@@ -1880,7 +1912,9 @@ export class ScheduleService {
     background: boolean;
     run: RunResources;
   }): Promise<string> {
-    const { schedule, runId, config, run } = params;
+    const { schedule, runId, run } = params;
+    // Before the workspace exists, so a run without its profile leaves nothing behind.
+    const config = resolveProfileConfig(params.config, this.getAgentProfiles());
     await this.assertNewAgentCwdDirectory(config.cwd);
     const workspace = await this.createScheduleRunWorkspace(
       config,

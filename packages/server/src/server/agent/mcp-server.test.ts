@@ -7585,6 +7585,59 @@ describe("create_schedule MCP tool", () => {
     });
   });
 
+  it("creates and updates schedules that follow a profile named by the caller", async () => {
+    const { agentManager, agentStorage } = createTestDeps();
+    const stored: CreateScheduleInput = {
+      prompt: "review",
+      cadence: { type: "cron", expression: "*/5 * * * *" },
+      target: { type: "new-agent", config: { provider: "codex", cwd: process.cwd() } },
+    };
+    const createOrReplace = vi.fn(async (input: CreateScheduleInput) =>
+      createStoredSchedule(input),
+    );
+    const update = vi.fn(async (_input: UpdateScheduleInput) => createStoredSchedule(stored));
+    const server = await createAgentMcpServer({
+      agentManager,
+      agentStorage,
+      providerSnapshotManager: createOpenCodeManager().manager,
+      scheduleService: {
+        createOrReplace,
+        update,
+        inspect: async () => createStoredSchedule(stored),
+      } as unknown as ScheduleService,
+      daemonConfigStore: {
+        get: () => ({ agentProfiles: [{ id: "p1", name: "Reviewer", provider: "codex" }] }),
+      } as unknown as DaemonConfigStore,
+      logger,
+    });
+    const create = registeredTool(server, "create_schedule");
+    const updateTool = registeredTool(server, "update_schedule");
+    const base = { prompt: "review", cron: "*/5 * * * *" };
+
+    await create.handler({ ...base, profile: "reviewer" });
+    expect(createOrReplace.mock.lastCall?.[0].target).toEqual({
+      type: "new-agent",
+      config: { provider: "codex", profileId: "p1", cwd: process.cwd() },
+    });
+    await updateTool.handler({ id: "schedule-1", profile: "p1" });
+    expect(update).toHaveBeenLastCalledWith({
+      id: "schedule-1",
+      newAgentConfig: { profileId: "p1" },
+    });
+    await updateTool.handler({ id: "schedule-1", profile: null });
+    expect(update).toHaveBeenLastCalledWith({
+      id: "schedule-1",
+      newAgentConfig: { profileId: null },
+    });
+
+    await expect(create.handler({ ...base, profile: "nope" })).rejects.toThrow(
+      'No agent profile "nope" on this host. Available: Reviewer',
+    );
+    await expect(create.handler({ ...base, profile: "p1", provider: "claude" })).rejects.toThrow(
+      "profile sets the provider",
+    );
+  });
+
   it("passes archiveOnFinish through create_schedule input", async () => {
     const { agentManager, agentStorage } = createTestDeps();
     const createOrReplace = vi.fn(async (input: CreateScheduleInput) =>

@@ -81,6 +81,8 @@ export const ScheduleRunOnceRequestSchema = z.object({
 });
 
 const ScheduleUpdateNewAgentConfigSchema = z.object({
+  // COMPAT(scheduleProfiles): FSH-only, added after v0.22.4, remove gate after 2027-06-28.
+  profileId: z.string().trim().min(1).nullable().optional(),
   provider: z.string().trim().min(1).optional(),
   model: z.string().trim().min(1).nullable().optional(),
   modeId: z.string().trim().min(1).nullable().optional(),

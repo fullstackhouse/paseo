@@ -27,6 +27,10 @@ export const ScheduleTargetSchema = z.discriminatedUnion("type", [
     config: z.object({
       provider: AgentProviderSchema,
       cwd: z.string().trim().min(1),
+      // COMPAT(scheduleProfiles): FSH-only, added after v0.22.4, remove gate after 2027-06-28.
+      // Gated on features.scheduleProfiles. The agent profile each run takes its provider, model,
+      // mode, thinking, options and system prompt from; those fields then hold a copy.
+      profileId: z.string().trim().min(1).optional(),
       modeId: z.string().trim().min(1).optional(),
       model: z.string().trim().min(1).optional(),
       thinkingOptionId: z.string().trim().min(1).optional(),
@@ -121,6 +125,8 @@ export interface CreateScheduleInput {
 }
 
 export interface UpdateScheduleNewAgentConfig {
+  /** null stops following the profile and keeps its current values. */
+  profileId?: string | null;
   provider?: string;
   model?: string | null;
   modeId?: string | null;

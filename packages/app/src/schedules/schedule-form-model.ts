@@ -4,6 +4,7 @@ import type {
   AgentProvider,
   ProviderSnapshotEntry,
 } from "@getpaseo/protocol/agent-types";
+import type { AgentProfile } from "@getpaseo/protocol/agent-profile";
 import type { ScheduleCadence, ScheduleSummary } from "@getpaseo/protocol/schedule/types";
 import type { FormPreferences } from "@/create-agent-preferences/preferences";
 import { formatThinkingOptionLabel } from "@/agent-controls/labels";
@@ -41,6 +42,8 @@ export interface ScheduleFormHost {
   supportsWorkspaceMultiplicity?: boolean;
   /** The host stores a schedule's description (`features.scheduleDescription`). */
   supportsScheduleDescription?: boolean;
+  /** Schedules on the host can follow an agent profile (`features.scheduleProfiles`). */
+  supportsScheduleProfiles?: boolean;
 }
 
 export interface ScheduleFormSnapshot {
@@ -62,6 +65,7 @@ export interface ScheduleFormProviderSnapshot {
 export interface ScheduleDisclosureState {
   showDescriptionField: boolean;
   showProjectField: boolean;
+  showProfileField: boolean;
   showModelField: boolean;
   showThinkingField: boolean;
   showModeField: boolean;
@@ -81,6 +85,14 @@ export interface ScheduleFormProjectOption {
   testID: string;
 }
 
+export interface ScheduleLaunchValues {
+  provider: AgentProvider;
+  profileId?: undefined;
+  model?: string;
+  modeId?: string;
+  thinkingOptionId?: string;
+}
+
 export type ScheduleFormTargetKind = "agent" | "new-agent";
 type CronCadence = Extract<ScheduleCadence, { type: "cron" }>;
 type ProviderResolutionStatus = "idle" | "pending" | "complete";
@@ -97,6 +109,10 @@ export interface ScheduleFormState {
   hosts: ScheduleFormHost[];
   projectOptions: ScheduleFormProjectOption[];
   selectedServerId: string | null;
+  /** The selected host's agent profiles; null until its config arrives. */
+  profiles: readonly AgentProfile[] | null;
+  /** The profile each run follows, instead of the model, thinking and mode below; "" for none. */
+  selectedProfileId: string;
   selectedProvider: AgentProvider | null;
   selectedModel: string;
   selectedMode: string;
@@ -131,8 +147,10 @@ export interface ScheduleFormModel {
   applyProjectTargets: (targets: readonly ScheduleProjectTarget[]) => void;
   applyPreferences: (preferences: FormPreferences | undefined) => void;
   applyProviderSnapshot: (serverId: string, snapshot: ScheduleFormProviderSnapshot) => void;
+  applyProfiles: (serverId: string, profiles: readonly AgentProfile[] | null) => void;
   setHost: (serverId: string | null) => void;
   setProject: (optionId: string, display: ScheduleFormDisplay) => void;
+  setProfile: (profileId: string) => void;
   setModel: (provider: AgentProvider, modelId: string) => void;
   setThinking: (thinkingOptionId: string) => void;
   setSessionMode: (modeId: string) => void;
@@ -527,6 +545,7 @@ function resolveDisclosure(state: ScheduleFormState): ScheduleDisclosureState {
     return {
       showDescriptionField: false,
       showProjectField: false,
+      showProfileField: false,
       showModelField: false,
       showThinkingField: false,
       showModeField: false,
@@ -539,12 +558,16 @@ function resolveDisclosure(state: ScheduleFormState): ScheduleDisclosureState {
   const hasSelectedProvider = Boolean(state.selectedProvider);
   const hasSelectedModel = Boolean(state.selectedProvider && state.selectedModel.trim());
   const showProjectField = state.mode === "edit" || Boolean(state.selectedServerId);
-  const showModelField = hasProject;
+  const host = state.hosts.find((entry) => entry.serverId === state.selectedServerId);
+  const followsProfile = state.selectedProfileId.length > 0;
+  const showModelField = hasProject && !followsProfile;
   return {
-    showDescriptionField:
-      state.hosts.find((entry) => entry.serverId === state.selectedServerId)
-        ?.supportsScheduleDescription === true,
+    showDescriptionField: host?.supportsScheduleDescription === true,
     showProjectField,
+    showProfileField:
+      hasProject &&
+      host?.supportsScheduleProfiles === true &&
+      (followsProfile || (state.profiles?.length ?? 0) > 0),
     showModelField,
     showThinkingField:
       showModelField && hasSelectedModel && state.availableThinkingOptions.length > 0,
@@ -576,6 +599,40 @@ export function resolveScheduleDescriptionSubmit(
   return description ? { description } : {};
 }
 
+function findSelectedProfile(
+  state: Pick<ScheduleFormState, "profiles" | "selectedProfileId">,
+): AgentProfile | null {
+  return state.profiles?.find((profile) => profile.id === state.selectedProfileId) ?? null;
+}
+
+/**
+ * What the form sends for how a run's agent starts: the profile alone when one is chosen, else the
+ * model, mode and thinking. Null until enough is chosen.
+ */
+export function resolveScheduleLaunchSubmit(
+  state: Pick<
+    ScheduleFormState,
+    | "profiles"
+    | "selectedProfileId"
+    | "selectedProvider"
+    | "selectedModel"
+    | "selectedMode"
+    | "selectedThinkingOptionId"
+  >,
+): { provider: AgentProvider; profileId: string } | ScheduleLaunchValues | null {
+  if (state.selectedProfileId) {
+    const profile = findSelectedProfile(state);
+    return profile ? { provider: profile.provider, profileId: profile.id } : null;
+  }
+  if (!state.selectedProvider) return null;
+  return {
+    provider: state.selectedProvider,
+    model: state.selectedModel || undefined,
+    modeId: state.selectedMode || undefined,
+    thinkingOptionId: state.selectedThinkingOptionId || undefined,
+  };
+}
+
 function resolveCanSubmit(state: ScheduleFormState): boolean {
   if (state.targetKind === "agent") {
     return state.submitCadence !== undefined;
@@ -590,6 +647,9 @@ function resolveCanSubmit(state: ScheduleFormState): boolean {
   }
   if (!hasWorkingDir) {
     return false;
+  }
+  if (state.selectedProfileId) {
+    return findSelectedProfile(state) !== null;
   }
   return isSelectedModelValidForProviders({
     providers: state.modelSelectorProviders,
@@ -667,6 +727,10 @@ function formatInitialDescription(schedule: ScheduleFormSnapshot["schedule"]): s
   return schedule?.description ?? "";
 }
 
+function resolveInitialProfileId(config: ReturnType<typeof newAgentConfig>): string {
+  return config?.profileId ?? "";
+}
+
 function buildInitialState(snapshot: ScheduleFormSnapshot): ScheduleFormState {
   const selectedServerId = resolveInitialServerId(snapshot);
   const config = newAgentConfig(snapshot.schedule);
@@ -701,6 +765,8 @@ function buildInitialState(snapshot: ScheduleFormSnapshot): ScheduleFormState {
     hosts: [...snapshot.hosts],
     projectOptions: buildProjectOptions(snapshot.defaults.projectTargets, selectedServerId),
     selectedServerId,
+    profiles: null,
+    selectedProfileId: resolveInitialProfileId(config),
     selectedProvider: config?.provider ?? null,
     selectedModel: initialModel,
     selectedMode: initialMode,
@@ -729,6 +795,7 @@ function buildInitialState(snapshot: ScheduleFormSnapshot): ScheduleFormState {
     disclosure: {
       showDescriptionField: false,
       showProjectField: false,
+      showProfileField: false,
       showModelField: false,
       showThinkingField: false,
       showModeField: false,
@@ -1056,6 +1123,8 @@ export function openScheduleForm(snapshot: ScheduleFormSnapshot): ScheduleFormMo
         clearProviderSelection({
           ...state,
           selectedServerId: serverId,
+          profiles: null,
+          selectedProfileId: "",
           workingDir: "",
           projectDisplay: null,
           selectedProjectOptionId: "",
@@ -1088,6 +1157,15 @@ export function openScheduleForm(snapshot: ScheduleFormSnapshot): ScheduleFormMo
         return;
       }
       requestProviderSnapshot(target.serverId, target.cwd);
+    },
+    applyProfiles(serverId, profiles) {
+      if (closed || state.selectedServerId !== serverId || state.profiles === profiles) {
+        return;
+      }
+      publish({ ...state, profiles });
+    },
+    setProfile(profileId) {
+      publish({ ...state, selectedProfileId: profileId });
     },
     setModel(provider, modelId) {
       if (closed) {
