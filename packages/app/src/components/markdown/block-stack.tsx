@@ -25,7 +25,11 @@ export function MarkdownBlockStack({
   );
 }
 
+// Web text inherits this, so a long path or URL wraps instead of leaving its card. `anywhere` would
+// also shrink table columns to one letter; `break-word` keeps a wide table scrolling.
+const wrapLongWords = isWeb ? { overflowWrap: "break-word" as const } : null;
+
 const styles = StyleSheet.create({
-  stackCompact: { gap: MARKDOWN_BLOCK_GAP.compact },
-  stackWide: { gap: MARKDOWN_BLOCK_GAP.wide },
+  stackCompact: { gap: MARKDOWN_BLOCK_GAP.compact, ...wrapLongWords },
+  stackWide: { gap: MARKDOWN_BLOCK_GAP.wide, ...wrapLongWords },
 });
