@@ -482,7 +482,10 @@ describe("createPullRequestService", () => {
     await settle();
     await h.advance(PULL_REQUEST_SUBSCRIBE_WAIT_MS);
     const { initial } = await subscribing;
-    expect(initial.results).toEqual([expect.objectContaining({ url: PR_A, ok: false })]);
+    // Neither carries a reason: nothing failed.
+    expect(initial.results).toEqual([
+      { url: PR_A, ok: false, error: `${PR_A} has not been read yet.` },
+    ]);
     expect(initial.branches).toEqual([{ repo: REPO, headRef: "feat/login", ok: false, urls: [] }]);
 
     // The running reads answer; nothing is asked twice meanwhile.

@@ -50,7 +50,7 @@ await sub.unsubscribe();
 
 The daemon names the caller from the connection, not from the request: `plugin:<id>` for a plugin server, `app` for app and CLI sessions. Subscriptions end with the connection; a reconnecting client resubscribes and gets a fresh `initial`.
 
-`subscribe` waits at most 10 s for the forge (`PULL_REQUEST_SUBSCRIBE_WAIT_MS`). What it hasn't answered by then is `ok: false` in `initial` and arrives as an update. Without that bound, a slow queue outlasts the client's 60 s request timeout, and a client that gives up and subscribes again adds its lookups to the same queue.
+`subscribe` waits at most 10 s for the forge (`PULL_REQUEST_SUBSCRIBE_WAIT_MS`). What it hasn't answered by then is `ok: false` without a `reason` in `initial` and arrives as an update; show it as loading or keep the last known state, not as a failure. Without that bound, a slow queue outlasts the client's 60 s request timeout, and a client that gives up and subscribes again adds its lookups to the same queue.
 
 Gate on `server_info.features.changeRequestSubscriptions` (`COMPAT(changeRequestSubscriptions)`). Without it, keep the plugin's old path or tell the user to update Paseo; no other fallback.
 

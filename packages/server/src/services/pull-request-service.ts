@@ -551,7 +551,8 @@ export function createPullRequestService({
   function readOf(entry: Entry, url: string): ChangeRequestRead {
     if (entry.failure) return failureRead(url, entry.failure);
     if (entry.result) return toChangeRequestRead(url, entry.result);
-    return failureRead(url, new Error(`${url} has not been read yet.`));
+    // No reason: nothing failed, the read is still to come.
+    return { url, ok: false, error: `${url} has not been read yet.` };
   }
 
   /** Applies a read outcome to an entry and queues pushes when what subscribers see changed. */
