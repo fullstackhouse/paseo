@@ -3,11 +3,13 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { z } from "zod";
 import { createValidatedPersistStorage } from "@/storage/validated-persist-storage";
-import { togglePinnedProject } from "./model";
+import { reorderPinnedProjects, togglePinnedProject } from "./model";
 
 interface PinnedProjectsStore {
   pinnedViewKeys: string[];
   togglePin: (viewKey: string) => void;
+  /** Applies the order of the pins on screen; pins that aren't shown stay where they are. */
+  reorderPins: (shownViewKeys: readonly string[]) => void;
 }
 
 const PinnedProjectsPersistedStateSchema = z.strictObject({
@@ -21,6 +23,10 @@ export const usePinnedProjectsStore = create<PinnedProjectsStore>()(
       pinnedViewKeys: [],
       togglePin: (viewKey) =>
         set((state) => ({ pinnedViewKeys: togglePinnedProject(state.pinnedViewKeys, viewKey) })),
+      reorderPins: (shownViewKeys) =>
+        set((state) => ({
+          pinnedViewKeys: reorderPinnedProjects(state.pinnedViewKeys, shownViewKeys),
+        })),
     }),
     {
       name: "pinned-projects",

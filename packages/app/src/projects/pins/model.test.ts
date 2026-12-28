@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { selectPinnedProjects, togglePinnedProject } from "./model";
+import { reorderPinnedProjects, selectPinnedProjects, togglePinnedProject } from "./model";
 
 describe("togglePinnedProject", () => {
   it("pins a project at the end", () => {
@@ -8,6 +8,29 @@ describe("togglePinnedProject", () => {
 
   it("unpins a pinned project", () => {
     expect(togglePinnedProject(["alpha", "beta"], "alpha")).toEqual(["beta"]);
+  });
+});
+
+describe("reorderPinnedProjects", () => {
+  it("takes the new order when every pin is shown", () => {
+    expect(reorderPinnedProjects(["alpha", "beta", "gamma"], ["gamma", "alpha", "beta"])).toEqual([
+      "gamma",
+      "alpha",
+      "beta",
+    ]);
+  });
+
+  it("keeps pins that are not shown in their slots", () => {
+    expect(
+      reorderPinnedProjects(["alpha", "hidden", "beta", "gamma"], ["gamma", "alpha", "beta"]),
+    ).toEqual(["gamma", "hidden", "alpha", "beta"]);
+  });
+
+  it("ignores a shown project that was unpinned meanwhile", () => {
+    expect(reorderPinnedProjects(["alpha", "beta"], ["beta", "gone", "alpha"])).toEqual([
+      "beta",
+      "alpha",
+    ]);
   });
 });
 
