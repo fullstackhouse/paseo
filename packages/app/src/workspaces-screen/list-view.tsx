@@ -14,7 +14,6 @@ export function WorkspacesList({
   rows,
   groupBy,
   stacked,
-  visibleSteps,
   showHost,
   selectedKey,
   onOpen,
@@ -22,7 +21,6 @@ export function WorkspacesList({
   rows: readonly WorkspaceRow[];
   groupBy: GroupBy;
   stacked: boolean;
-  visibleSteps: number;
   showHost: boolean;
   selectedKey: string | null;
   onOpen: (key: string) => void;
@@ -38,14 +36,13 @@ export function WorkspacesList({
         </Text>
       ) : null}
       {sections.map((section) => (
-        <View key={section.key} testID={`workspaces-section-${section.key}`}>
+        <View key={section.key} style={styles.section} testID={`workspaces-section-${section.key}`}>
           <SectionHeading section={section} />
           {section.rows.map((row) => (
             <WorkspaceRowView
               key={row.key}
               row={row}
               stacked={stacked}
-              visibleSteps={visibleSteps}
               showGroup={groupBy === "project"}
               showHost={showHost}
               selected={row.key === selectedKey}
@@ -68,23 +65,23 @@ function SectionHeading({ section }: { section: WorkspaceSection }): ReactElemen
       accessibilityRole="header"
       style={[styles.heading, section.group === "needs_you" ? styles.needsYou : null]}
     >
-      {`${title} · ${section.rows.length}`}
+      {title}
+      <Text style={styles.count}>{`  ${section.rows.length}`}</Text>
     </Text>
   );
 }
 
 const styles = StyleSheet.create((theme) => ({
   sections: { gap: theme.spacing[6] },
+  section: { gap: theme.spacing[2] },
   heading: {
-    paddingHorizontal: theme.spacing[4],
-    paddingBottom: theme.spacing[1],
-    fontSize: theme.fontSize.sm,
+    fontSize: theme.fontSize.base,
     fontWeight: theme.fontWeight.medium,
-    color: theme.colors.foregroundMuted,
+    color: theme.colors.foreground,
   },
   needsYou: { color: theme.colors.statusWarning },
+  count: { fontWeight: theme.fontWeight.normal, color: theme.colors.foregroundMuted },
   quiet: {
-    paddingHorizontal: theme.spacing[4],
     fontSize: theme.fontSize.sm,
     color: theme.colors.foregroundMuted,
   },

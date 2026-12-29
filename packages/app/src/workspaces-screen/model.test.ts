@@ -22,6 +22,7 @@ function row(name: string, patch: Partial<WorkspaceRow> = {}): WorkspaceRow {
     hasAgent: true,
     outdated: false,
     moves: [],
+    movesAreAsks: false,
     waitsFor: [],
     due: null,
     since: null,

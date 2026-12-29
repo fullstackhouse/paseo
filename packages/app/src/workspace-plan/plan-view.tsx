@@ -15,45 +15,74 @@ export function PlanView({
   testID?: string;
 }): ReactElement {
   const { t } = useTranslation();
-  const { done, now, left } = plan;
   return (
     <View style={styles.plan} testID={testID}>
-      <PlanCount plan={plan} />
-      {countOnly ? null : (
-        <>
-          {done.titles.length > 0 ? (
-            <PlanLine label={t("workspacePlan.done")}>
-              {done.titles.join(" · ")}
-              <PlanRest
-                text={t("workspacePlan.earlier", { count: done.earlier })}
-                n={done.earlier}
-              />
-            </PlanLine>
-          ) : null}
-          {now ? (
-            <PlanLine label={t("workspacePlan.now")}>
-              <Text style={styles.now}>
-                {now.kind === "finished" ? t("workspacePlan.finished") : now.text}
-              </Text>
-              {now.kind === "text" && now.due ? <DueText due={now.due} /> : null}
-            </PlanLine>
-          ) : null}
-          {left.titles.length > 0 ? (
-            <PlanLine label={t("workspacePlan.left")}>
-              {left.titles.join(" · ")}
-              <PlanRest text={t("workspacePlan.more", { count: left.more })} n={left.more} />
-            </PlanLine>
-          ) : null}
-        </>
+      {plan.count ? (
+        <PlanCount count={plan.count} segments={plan.segments} />
+      ) : (
+        <Text style={styles.text}>{t("workspacePlan.none")}</Text>
       )}
+      {countOnly ? null : <PlanSteps plan={plan} />}
     </View>
   );
 }
 
-function PlanCount({ plan }: { plan: WorkspacePlan }): ReactElement {
+/** What was done, happens now and is left. `brief`: a line each, cut where it ends. */
+export function PlanSteps({
+  plan,
+  brief = false,
+  quietNow = false,
+}: {
+  plan: WorkspacePlan;
+  brief?: boolean;
+  /** Another line is the one to read first. */
+  quietNow?: boolean;
+}): ReactElement {
   const { t } = useTranslation();
-  const { count, segments } = plan;
-  if (!count) return <Text style={styles.text}>{t("workspacePlan.none")}</Text>;
+  const { done, now, left } = plan;
+  return (
+    <>
+      {done.titles.length > 0 ? (
+        <PlanLine
+          label={t("workspacePlan.done")}
+          rest={done.earlier > 0 ? t("workspacePlan.earlier", { count: done.earlier }) : null}
+          brief={brief}
+        >
+          {done.titles.join(" · ")}
+        </PlanLine>
+      ) : null}
+      {now ? (
+        <PlanLine
+          label={t("workspacePlan.now")}
+          tone={quietNow ? "muted" : "strong"}
+          due={now.kind === "text" ? now.due : null}
+          brief={brief}
+        >
+          {now.kind === "finished" ? t("workspacePlan.finished") : now.text}
+        </PlanLine>
+      ) : null}
+      {left.titles.length > 0 ? (
+        <PlanLine
+          label={t("workspacePlan.left")}
+          rest={left.more > 0 ? t("workspacePlan.more", { count: left.more }) : null}
+          brief={brief}
+        >
+          {left.titles.join(" · ")}
+        </PlanLine>
+      ) : null}
+    </>
+  );
+}
+
+/** How far it is, as a number and a bar. */
+export function PlanCount({
+  count,
+  segments,
+}: {
+  count: NonNullable<WorkspacePlan["count"]>;
+  segments: readonly PlanSegment[];
+}): ReactElement {
+  const { t } = useTranslation();
   const { done, total, was } = count;
   let note: string | null = null;
   if (total === null) note = t("workspacePlan.ongoing");
@@ -96,27 +125,43 @@ function segmentStyle(state: PlanSegment["state"]) {
   return state === "current" ? styles.segmentCurrent : styles.segmentLeft;
 }
 
-/** One labelled line under the count. `warning`: the human has to act on it. */
+/** One labelled line. `strong`: the one to read first; `yours`: that, and the human has to act. */
 export function PlanLine({
   label,
   tone = "muted",
+  due = null,
+  rest = null,
+  brief = false,
   children,
 }: {
   label: string;
-  tone?: "muted" | "warning";
+  tone?: "muted" | "strong" | "yours";
+  due?: string | null;
+  /** What the line leaves out, like "+2 more". */
+  rest?: string | null;
+  /** Cut the text at one line. The date and `rest` stay whole beside it. */
+  brief?: boolean;
   children: ReactNode;
 }): ReactElement {
-  const warning = tone === "warning" ? styles.warning : null;
+  const after = (
+    <>
+      {due ? <DueText due={due} /> : null}
+      {rest ? <Text style={styles.rest}>{`  ${rest}`}</Text> : null}
+    </>
+  );
   return (
     <View style={styles.line}>
-      <Text style={[styles.label, warning]}>{label}</Text>
-      <Text style={[styles.text, warning]}>{children}</Text>
+      <Text style={[styles.label, tone === "yours" ? styles.yours : null]}>{label}</Text>
+      <Text
+        style={[brief ? styles.briefText : styles.text, tone === "muted" ? null : styles.strong]}
+        numberOfLines={brief ? 1 : undefined}
+      >
+        {children}
+        {brief ? null : after}
+      </Text>
+      {brief && (due || rest) ? <Text style={styles.after}>{after}</Text> : null}
     </View>
   );
-}
-
-function PlanRest({ text, n }: { text: string; n: number }): ReactElement | null {
-  return n > 0 ? <Text style={styles.rest}>{`  ${text}`}</Text> : null;
 }
 
 /** A date, in red once it has passed. Inline, so it wraps with the words before it. */
@@ -157,16 +202,27 @@ const styles = StyleSheet.create((theme) => {
     segmentLeft: { ...segment, backgroundColor: theme.colors.surface3 },
     note: small,
     line: { flexDirection: "row", gap: theme.spacing[2] },
-    label: { ...small, width: LABEL_WIDTH },
+    label: { ...small, width: LABEL_WIDTH, flexShrink: 0 },
     text: {
       flex: 1,
       minWidth: 0,
       fontSize: theme.fontSize.sm,
       color: theme.colors.foregroundMuted,
     },
-    warning: { color: theme.colors.statusWarning },
-    now: { fontWeight: theme.fontWeight.medium, color: theme.colors.foreground },
-    rest: { fontSize: theme.fontSize.sm, color: theme.colors.foregroundMuted },
-    overdue: { fontSize: theme.fontSize.sm, color: theme.colors.statusDanger },
+    // As wide as its words, so what follows stays next to them.
+    briefText: { ...small, flexShrink: 1, minWidth: 0 },
+    after: { ...small, flexShrink: 0, marginLeft: -theme.spacing[2] },
+    yours: { fontWeight: theme.fontWeight.medium, color: theme.colors.statusWarning },
+    strong: { fontWeight: theme.fontWeight.medium, color: theme.colors.foreground },
+    rest: {
+      fontSize: theme.fontSize.sm,
+      fontWeight: theme.fontWeight.normal,
+      color: theme.colors.foregroundMuted,
+    },
+    overdue: {
+      fontSize: theme.fontSize.sm,
+      fontWeight: theme.fontWeight.normal,
+      color: theme.colors.statusDanger,
+    },
   };
 });

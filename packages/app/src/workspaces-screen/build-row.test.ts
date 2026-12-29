@@ -100,15 +100,20 @@ describe("buildRow", () => {
     });
     expect(row.group).toBe("needs_you");
     expect(row.moves).toEqual(["Run the printer", "Which cover?", "Which paper?"]);
+    expect(row.movesAreAsks).toBe(false);
   });
 
   it("falls back to the card's words, and to looking at the result", () => {
     const needsInput = entry({ statusBucket: "needs_input" });
     const waiting = statusItem({ state: "waiting_on_you", summary: "Pick a cover" });
-    expect(build({ entry: needsInput, items: [waiting] }).moves).toEqual(["Pick a cover"]);
-    expect(build({ entry: entry({ statusBucket: "attention" }) }).moves).toEqual([
-      "See what it finished",
-    ]);
+    expect(build({ entry: needsInput, items: [waiting] })).toMatchObject({
+      moves: ["Pick a cover"],
+      movesAreAsks: true,
+    });
+    expect(build({ entry: entry({ statusBucket: "attention" }) })).toMatchObject({
+      moves: ["See what it finished"],
+      movesAreAsks: false,
+    });
     expect(
       build({ entry: entry({ statusBucket: "failed" }), agents: [agent({ status: "error" })] })
         .moves,

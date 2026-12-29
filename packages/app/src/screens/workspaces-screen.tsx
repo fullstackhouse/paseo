@@ -169,7 +169,6 @@ function WorkspacesBody({
         rows={shown}
         groupBy={groupBy}
         stacked={stacked}
-        visibleSteps={stacked ? 1 : 2}
         showHost={showHost && serverId === null}
         selectedKey={openKey}
         onOpen={onOpen}
@@ -222,7 +221,7 @@ function WorkspacesBody({
         keyboardShouldPersistTaps="handled"
         testID="workspaces-list"
       >
-        <View style={[styles.scrollBody, isCompact ? null : styles.scrollBodyWide]}>
+        <View style={[styles.scrollBody, isCompact ? styles.gutterCompact : styles.gutterWide]}>
           <HostNotices notices={shownNotices} />
           {content}
         </View>
@@ -321,15 +320,13 @@ const styles = StyleSheet.create((theme) => ({
   gutterWide: { paddingHorizontal: theme.spacing[6] },
   searchCompact: { width: "100%" },
   groupBy: { flexDirection: "row", alignItems: "center", gap: theme.spacing[2] },
-  // Rows carry their own padding, so their text lines up with the filters.
   scrollBody: {
     flexGrow: 1,
     gap: theme.spacing[4],
     paddingTop: theme.spacing[4],
     paddingBottom: theme.spacing[6],
   },
-  scrollBodyWide: { paddingHorizontal: theme.spacing[2] },
-  notices: { gap: theme.spacing[1], paddingHorizontal: theme.spacing[4] },
+  notices: { gap: theme.spacing[1] },
   centered: {
     flexGrow: 1,
     alignItems: "center",

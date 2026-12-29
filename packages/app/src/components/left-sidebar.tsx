@@ -992,10 +992,15 @@ function SidebarNavScroll({ children }: { children: ReactNode }) {
   );
 }
 
+/** How far a focused row's ring reaches past the row. */
+const NAV_FOCUS_RING = 4;
+
 const styles = StyleSheet.create((theme) => ({
-  // The rows start flush: the chrome row or top band above them gives the inset.
+  // The rows start flush: the chrome row or top band above them gives the inset. The scroll box
+  // reaches that much further up, or it would cut off the first row's focus ring.
   sidebarHeaderGroup: {
     gap: 2,
+    paddingTop: NAV_FOCUS_RING,
     paddingBottom: theme.spacing[1.5],
   },
   // The nav block caps at half the sidebar; a long item list scrolls inside the
@@ -1004,6 +1009,7 @@ const styles = StyleSheet.create((theme) => ({
     flexGrow: 0,
     flexShrink: 1,
     maxHeight: "50%",
+    marginTop: -NAV_FOCUS_RING,
   },
   sidebarSurface: (hasRightBorder: boolean) => ({
     flex: 1,

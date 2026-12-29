@@ -1,22 +1,21 @@
-import { memo, useCallback, useMemo, type ReactElement, type ReactNode } from "react";
+import { memo, useCallback, useMemo, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { Button } from "@/components/ui/button";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { useTimeAgo } from "@/hooks/use-time-ago";
-import { derivePlan } from "@/workspace-plan/plan";
-import { DueText, PlanLine, PlanView } from "@/workspace-plan/plan-view";
+import type { WorkspacePlan } from "@/workspace-plan/plan";
+import { PlanCount, PlanLine, PlanSteps } from "@/workspace-plan/plan-view";
 import { useStatusRequest } from "@/workspace-plan/use-status-request";
 import type { WorkspaceRow } from "./model";
 import { noStatusText } from "./no-status-text";
+import { rowPlan } from "./row-plan";
 
 export interface WorkspaceRowViewProps {
   row: WorkspaceRow;
   /** The plan goes under the name instead of beside it. */
   stacked: boolean;
-  /** How many finished and remaining milestones to name. */
-  visibleSteps: number;
   /** Name the row's status in place of its project, which the section already names. */
   showGroup: boolean;
   showHost: boolean;
@@ -24,11 +23,10 @@ export interface WorkspaceRowViewProps {
   onOpen: (key: string) => void;
 }
 
-/** One workspace: what it is, its plan in time order, then whose move it is. Always in that order. */
+/** One workspace: what it is and how far; then whose move it is and its plan in time order. */
 export const WorkspaceRowView = memo(function WorkspaceRowView({
   row,
   stacked,
-  visibleSteps,
   showGroup,
   showHost,
   selected,
@@ -38,6 +36,7 @@ export const WorkspaceRowView = memo(function WorkspaceRowView({
   const open = useCallback(() => onOpen(row.key), [onOpen, row.key]);
   const accessibilityState = useMemo(() => ({ selected }), [selected]);
   const goal = row.status?.goal;
+  const plan = useMemo(() => rowPlan(row), [row]);
   // A label replaces what the row holds, so it has to say the parts you decide by.
   const [move] = row.moves;
   const [waitsFor] = row.waitsFor;
@@ -62,7 +61,7 @@ export const WorkspaceRowView = memo(function WorkspaceRowView({
         highlightStyle={styles.pressed}
         testID={`workspaces-row-${row.key}`}
       >
-        <View style={stacked ? null : styles.identity}>
+        <View style={stacked ? styles.identityStacked : styles.identity}>
           <Text style={styles.name} numberOfLines={2}>
             {row.name}
           </Text>
@@ -72,9 +71,14 @@ export const WorkspaceRowView = memo(function WorkspaceRowView({
             </Text>
           ) : null}
           <RowFacts row={row} showGroup={showGroup} showHost={showHost} />
+          {plan?.count ? (
+            <View style={styles.progress}>
+              <PlanCount count={plan.count} segments={plan.segments} />
+            </View>
+          ) : null}
         </View>
         <View style={stacked ? null : styles.plan}>
-          <RowPlan row={row} visibleSteps={visibleSteps} />
+          <RowPlan row={row} plan={plan} />
         </View>
       </PressHighlight>
       {row.status === null && row.hasAgent && !row.offline ? (
@@ -125,20 +129,17 @@ function StatusAge({ updatedAt }: { updatedAt: number }): ReactElement {
   return <Text>{useTimeAgo(date)}</Text>;
 }
 
-function RowPlan({ row, visibleSteps }: { row: WorkspaceRow; visibleSteps: number }): ReactElement {
+function RowPlan({ row, plan }: { row: WorkspaceRow; plan: WorkspacePlan | null }): ReactElement {
   const { t } = useTranslation();
   const hasMove = row.moves.length > 0 || row.waitsFor.length > 0;
-  const plan = useMemo(() => {
-    if (!row.status) return null;
-    const derived = derivePlan(row.status, visibleSteps);
-    // The date belongs to whoever has to move, so it shows once, on the last line.
-    if (hasMove && derived.now?.kind === "text") derived.now = { ...derived.now, due: null };
-    return derived;
-  }, [hasMove, row.status, visibleSteps]);
   return (
     <View style={styles.planLines}>
-      {plan ? <PlanView plan={plan} /> : <Text style={styles.facts}>{noStatusText(row, t)}</Text>}
       <MoveLine row={row} />
+      {plan ? (
+        <PlanSteps plan={plan} brief quietNow={hasMove} />
+      ) : (
+        <Text style={styles.facts}>{noStatusText(row, t)}</Text>
+      )}
     </View>
   );
 }
@@ -152,20 +153,12 @@ function MoveLine({ row }: { row: WorkspaceRow }): ReactElement | null {
   return (
     <PlanLine
       label={t(yours ? "workspacesScreen.you" : "workspacesScreen.waitsFor")}
-      tone={yours ? "warning" : "muted"}
+      tone={yours ? "yours" : "strong"}
+      rest={rest.length > 0 ? t("workspacePlan.more", { count: rest.length }) : null}
     >
       {first}
-      {row.due ? <DueText due={row.due} /> : null}
-      <More count={rest.length} />
     </PlanLine>
   );
-}
-
-function More({ count }: { count: number }): ReactNode {
-  const { t } = useTranslation();
-  return count > 0 ? (
-    <Text style={styles.facts}>{`  ${t("workspacePlan.more", { count })}`}</Text>
-  ) : null;
 }
 
 function AskForStatus({ row }: { row: WorkspaceRow }): ReactElement | null {
@@ -190,7 +183,7 @@ function AskForStatus({ row }: { row: WorkspaceRow }): ReactElement | null {
 }
 
 const styles = StyleSheet.create((theme) => ({
-  row: { borderRadius: theme.borderRadius.md },
+  row: { borderRadius: theme.borderRadius.lg, backgroundColor: theme.colors.surface1 },
   selected: { backgroundColor: theme.colors.surface2 },
   pressed: { backgroundColor: theme.colors.surface2 },
   dimmed: { opacity: 0.55 },
@@ -198,10 +191,12 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[3],
     paddingHorizontal: theme.spacing[4],
     paddingVertical: theme.spacing[3],
-    borderRadius: theme.borderRadius.md,
+    borderRadius: theme.borderRadius.lg,
   },
   beside: { flexDirection: "row", gap: theme.spacing[6] },
-  identity: { flex: 2, minWidth: 0 },
+  identity: { flex: 2, minWidth: 0, gap: theme.spacing[1] },
+  identityStacked: { gap: theme.spacing[1] },
+  progress: { paddingTop: theme.spacing[1] },
   plan: { flex: 3, minWidth: 0 },
   planLines: { gap: theme.spacing[1] },
   name: {
@@ -209,7 +204,7 @@ const styles = StyleSheet.create((theme) => ({
     fontWeight: theme.fontWeight.medium,
     color: theme.colors.foreground,
   },
-  goal: { fontSize: theme.fontSize.sm, color: theme.colors.foreground },
+  goal: { fontSize: theme.fontSize.sm, color: theme.colors.foregroundMuted },
   facts: { fontSize: theme.fontSize.sm, color: theme.colors.foregroundMuted },
   warning: { color: theme.colors.statusWarning },
   ask: {
