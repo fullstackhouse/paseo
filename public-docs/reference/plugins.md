@@ -2408,6 +2408,11 @@ the same screen with the same params focuses the existing tab; other params open
 a tab the screen gets the same props, and Paseo owns the tab's title, close button, and error
 boundary. Hosts older than this field ignore it and open the screen over the app.
 
+`workspaceId` names a workspace on the plugin's host, or on the rendering host for
+`openPluginScreen`. For a workspace on another host, pass that host as `workspaceServerId`. The tab
+then sits in that workspace while the screen keeps running on the plugin's host: its `host`, RPCs,
+and `navigation` stay the plugin's. Older apps ignore `workspaceServerId`.
+
 Add `location: "explorer"` to open that tab in the workspace's Explorer sidebar, beside the
 conversation, and show the sidebar. An existing tab moves there. The default, `"workspace"`, opens
 it in the main pane. Older hosts ignore `location` and open the tab in the main pane; check that
@@ -4569,23 +4574,32 @@ client.addLinkHandler({
   id: "pull-request",
   title: "Open in Inbox",
   match: (url) => /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+/.test(url),
-  open({ url, workspaceId, openScreen }) {
-    openScreen({ screenId: "review", params: { pr: url }, workspaceId: workspaceId ?? undefined });
+  open({ url, sourceWorkspace, openScreen }) {
+    openScreen({
+      screenId: "review",
+      params: { pr: url },
+      workspaceId: sourceWorkspace?.workspaceId,
+      workspaceServerId: sourceWorkspace?.serverId,
+    });
   },
 });
 ```
 
-| Field   | Required | Meaning                                                                   |
-| ------- | -------- | ------------------------------------------------------------------------- |
-| `id`    | Yes      | Plugin-local handler ID.                                                  |
-| `title` | Yes      | The menu item that opens the link with this handler.                      |
-| `icon`  | No       | Lucide name, `{ svg }`, or component. See [Icons](#icons).                |
-| `match` | Yes      | `(url) => boolean`. Synchronous and side-effect free; it runs on render.  |
-| `open`  | Yes      | Called with the Command Center capabilities plus `url` and `workspaceId`. |
+| Field   | Required | Meaning                                                                  |
+| ------- | -------- | ------------------------------------------------------------------------ |
+| `id`    | Yes      | Plugin-local handler ID.                                                 |
+| `title` | Yes      | The menu item that opens the link with this handler.                     |
+| `icon`  | No       | Lucide name, `{ svg }`, or component. See [Icons](#icons).               |
+| `match` | Yes      | `(url) => boolean`. Synchronous and side-effect free; it runs on render. |
+| `open`  | Yes      | Called with the Command Center capabilities plus the fields below.       |
 
 `url` is always absolute http(s). Forge shorthand such as `#123` arrives resolved, and GitHub resolves it to
-`/issues/123` even for a pull request, so match both paths when you handle pull requests. `workspaceId` is
-the active workspace on the plugin's host, or `null`; pass it to `openScreen` to open a tab beside the chat.
+`/issues/123` even for a pull request, so match both paths when you handle pull requests.
+
+`sourceWorkspace` is the workspace the link was opened from, `{ serverId, workspaceId }`, or `null` outside one.
+Pass both ids to `openScreen` to open a tab beside the chat. Its host can differ from the plugin's: a link in a
+chat on a host without your plugin opens with the plugin on another host. Older apps leave it `undefined` and
+send only `workspaceId`, the active workspace when it is on the plugin's host, or `null`.
 
 The first matching handler wins, with handlers on the host that shows the link checked first. If `open`
 throws, Paseo opens the link in the browser. Terminal links and links your own UI opens with

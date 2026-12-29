@@ -54,6 +54,10 @@ export function usePluginLinkResolver(serverId?: string | null): PluginLinkResol
                 ...createPluginCapabilities(plugin, navigation),
                 url,
                 workspaceId,
+                sourceWorkspace:
+                  selectedServerId && selectedWorkspaceId
+                    ? { serverId: selectedServerId, workspaceId: selectedWorkspaceId }
+                    : null,
               });
             } catch (error) {
               // The link still has to go somewhere.

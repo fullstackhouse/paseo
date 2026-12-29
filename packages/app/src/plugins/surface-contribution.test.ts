@@ -192,10 +192,17 @@ describe("parsePluginOpenScreenInput", () => {
       screenId: "bot",
       params: {},
       workspaceId: null,
+      workspaceServerId: null,
       location: "workspace",
     });
     expect(parsePluginOpenScreenInput(plugin, { screenId: "bot", params: { botId: "2" } })).toEqual(
-      { screenId: "bot", params: { botId: "2" }, workspaceId: null, location: "workspace" },
+      {
+        screenId: "bot",
+        params: { botId: "2" },
+        workspaceId: null,
+        workspaceServerId: null,
+        location: "workspace",
+      },
     );
     expect(
       parsePluginOpenScreenInput(plugin, { screenId: "bot", params: { serverId: "x" } }),
@@ -203,6 +210,7 @@ describe("parsePluginOpenScreenInput", () => {
       screenId: "bot",
       params: { serverId: "x" },
       workspaceId: null,
+      workspaceServerId: null,
       location: "workspace",
     });
   });
@@ -212,6 +220,7 @@ describe("parsePluginOpenScreenInput", () => {
       screenId: "bot",
       params: {},
       workspaceId: "ws-1",
+      workspaceServerId: null,
       location: "workspace",
     });
     expect(parsePluginOpenScreenInput(plugin, { screenId: "bot", workspaceId: " " })).toMatchObject(
@@ -221,6 +230,16 @@ describe("parsePluginOpenScreenInput", () => {
     );
     expect(() => parsePluginOpenScreenInput(plugin, { screenId: "bot", workspaceId: 1 })).toThrow(
       "workspaceId must be a string",
+    );
+  });
+
+  it("takes the host of the workspace", () => {
+    const input = { screenId: "bot", workspaceId: "ws-1" };
+    expect(
+      parsePluginOpenScreenInput(plugin, { ...input, workspaceServerId: " remote " }),
+    ).toMatchObject({ workspaceId: "ws-1", workspaceServerId: "remote" });
+    expect(() => parsePluginOpenScreenInput(plugin, { ...input, workspaceServerId: 1 })).toThrow(
+      "workspaceServerId must be a string",
     );
   });
 
@@ -243,7 +262,7 @@ describe("parsePluginOpenScreenInput", () => {
 
   it("throws on a bare id, an unknown screen, or params that are not strings", () => {
     expect(() => parsePluginOpenScreenInput(plugin, "bot")).toThrow(
-      "{ screenId, params?, workspaceId?, location? }",
+      "{ screenId, params?, workspaceId?, workspaceServerId?, location? }",
     );
     expect(() => parsePluginOpenScreenInput(plugin, { screenId: "missing" })).toThrow(
       "unavailable: missing",

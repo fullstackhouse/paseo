@@ -30,16 +30,17 @@ import { nextPluginScreenTabState, readPluginScreenTabTitle } from "./runtime-ti
 
 const pluginThemeMapping = (theme: Theme) => ({ theme: toPluginTheme(theme) });
 
-function usePluginScreen(serverId: string, target: PluginScreenWorkspaceTabTarget) {
+/** `workspaceServerId` is the tab's workspace host, which renders the screen unless the target names another. */
+function usePluginScreen(workspaceServerId: string, target: PluginScreenWorkspaceTabTarget) {
+  const serverId = target.serverId ?? workspaceServerId;
   const plugin = useInstalledPlugin(serverId, target.pluginId);
   const screen = plugin?.surfaces.find((surface) => surface.id === target.screenId) ?? null;
-  return { plugin, screen };
+  return { serverId, plugin, screen };
 }
 
 /** A plugin screen in a workspace tab: the same component and params as its full-screen route. */
 function PluginScreenTabBody({ theme }: { theme: PluginTheme }) {
   const { workspace, target, state, setCurrentTabState } = usePaneContext();
-  const { serverId } = workspace;
   invariant(target.kind === "plugin_screen", "PluginScreenTab requires a plugin screen target");
   // Stable for the plugin's effects; reads the latest state so repeated titles write nothing.
   const stateRef = useRef(state);
@@ -53,7 +54,7 @@ function PluginScreenTabBody({ theme }: { theme: PluginTheme }) {
     },
     [setCurrentTabState],
   );
-  const { plugin, screen } = usePluginScreen(serverId, target);
+  const { serverId, plugin, screen } = usePluginScreen(workspace.serverId, target);
   const client = useHostRuntimeClient(serverId);
   const compact = useIsCompactFormFactor();
   const hosts = useHosts();

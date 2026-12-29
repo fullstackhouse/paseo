@@ -101,7 +101,7 @@ export interface AgentTimelinePosition {
 
 /**
  * A screen of any plugin on a host; `serverId` defaults to the rendering host. Without `serverId`, a screen the
- * rendering host lacks opens from another online host that has it, ignoring `workspaceId`.
+ * rendering host lacks opens from another online host that has it; `workspaceId` still names the rendering host's.
  */
 export interface PluginScreenTarget {
   readonly pluginId: string;
@@ -110,6 +110,8 @@ export interface PluginScreenTarget {
   readonly serverId?: string;
   /** Opens the screen as a tab in this workspace instead of over the app. Older hosts ignore it. */
   readonly workspaceId?: string;
+  /** The host of `workspaceId`; defaults to `serverId`, else the rendering host. Older hosts ignore it. */
+  readonly workspaceServerId?: string;
   /**
    * Where the `workspaceId` tab opens: `"workspace"` (default) or `"explorer"`, the sidebar beside
    * the conversation. Ignored without `workspaceId`. Older hosts ignore it and use the workspace.
@@ -126,6 +128,8 @@ export interface PluginOpenScreenInput {
   params?: PluginScreenParams;
   /** Opens the screen as a tab in this workspace instead of over the app. Older hosts ignore it. */
   workspaceId?: string;
+  /** The host of `workspaceId`; defaults to the plugin's host. Older hosts ignore it. */
+  workspaceServerId?: string;
   /**
    * Where the `workspaceId` tab opens: `"workspace"` (default) or `"explorer"`, the sidebar beside
    * the conversation. Ignored without `workspaceId`. Older hosts ignore it and use the workspace.
@@ -1059,8 +1063,13 @@ export type PluginCommandCenterItemContribution<Text extends PluginText = string
 export interface PluginLinkHandlerContext extends PluginCommandCapabilities {
   /** The absolute http(s) URL the user opened. `#123` forge shorthand arrives resolved. */
   url: string;
-  /** The workspace the link was opened from, or null outside one. Pass it to `openScreen` for a tab beside the chat. */
+  /** The active workspace when it is on the plugin's host, else null. `sourceWorkspace` covers other hosts. */
   workspaceId: string | null;
+  /**
+   * The workspace the link was opened from, on any host, or null outside one. Pass its ids to `openScreen` as
+   * `workspaceId` and `workspaceServerId` for a tab beside the chat. Undefined on older hosts.
+   */
+  sourceWorkspace?: { serverId: string; workspaceId: string } | null;
 }
 
 /**

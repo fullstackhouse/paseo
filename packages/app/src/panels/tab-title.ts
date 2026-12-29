@@ -118,9 +118,10 @@ function readPluginScreenTitle(
   serverId: string,
   target: Extract<WorkspaceTabTarget, { kind: "plugin_screen" }>,
 ): string {
+  const pluginServerId = target.serverId ?? serverId;
   const plugin = pluginRegistry
     .getSnapshot()
-    .find((candidate) => candidate.serverId === serverId && candidate.id === target.pluginId);
+    .find((candidate) => candidate.serverId === pluginServerId && candidate.id === target.pluginId);
   const screen = plugin?.surfaces.find((surface) => surface.id === target.screenId);
   if (!plugin || !screen) return "Plugin unavailable";
   return (

@@ -308,6 +308,14 @@ describe("plugin screen tab identity", () => {
     }
   });
 
+  it("keeps the plugin's host through a restore and drops a blank one", () => {
+    expect(normalizeWorkspaceTabTarget({ ...target, serverId: " remote " })).toEqual({
+      ...target,
+      serverId: "remote",
+    });
+    expect(normalizeWorkspaceTabTarget({ ...target, serverId: " " })).toEqual(target);
+  });
+
   it("reuses the tab for the same params in any order and splits on other params", () => {
     const reordered = { ...target, params: { pr: "acme/shop#2", runId: "r1" } };
     expect(workspaceTabTargetsEqual(target, reordered)).toBe(true);
@@ -319,6 +327,7 @@ describe("plugin screen tab identity", () => {
       { ...target, params: { runId: "r1" } },
       { ...target, screenId: "inbox" },
       { ...target, pluginId: "asks" },
+      { ...target, serverId: "remote" },
     ];
     for (const other of others) {
       expect(workspaceTabTargetsEqual(target, other)).toBe(false);
