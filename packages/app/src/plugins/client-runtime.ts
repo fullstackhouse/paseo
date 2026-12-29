@@ -11,7 +11,7 @@ import { createPluginClientStateSource } from "./client-state/source";
 import type { PluginClientRuntime } from "./evaluate";
 import { createPluginNavigation } from "./navigation";
 import { pluginButtonStore } from "./buttons";
-import { statusRequestStore } from "./workspace-summary/status-requests";
+import { statusHistoryStore, statusRequestStore } from "./workspace-summary/status-handlers";
 import { workspaceSummaryStore } from "./workspace-summary/store";
 import type { InstalledPlugin } from "./types";
 import { pluginWorkspaceLayoutSource } from "./workspace-layout";
@@ -52,6 +52,7 @@ export function createPluginClientRuntime(
       );
     },
     addStatusRequestHandler: (handler) => statusRequestStore.add(installation.serverId, handler),
+    addStatusHistoryHandler: (handler) => statusHistoryStore.add(installation.serverId, handler),
     openPanel(panelId, options) {
       openClientPanel({ installation, state, panelId, options });
     },

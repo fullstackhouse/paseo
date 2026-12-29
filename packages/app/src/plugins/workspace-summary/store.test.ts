@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { StatusRequestStore } from "./status-requests";
+import { HostHandlerStore } from "./status-handlers";
 import { WorkspaceSummaryStore } from "./store";
 
 const owner = {
@@ -88,6 +88,47 @@ describe("WorkspaceSummaryStore", () => {
     expect(store.forWorkspace("s", "w")[0]?.status).toBeNull();
     item.update({ status: { state: "done", summary: "", updatedAt: 1 } });
     expect(store.forWorkspace("s", "w")[0]?.status).toBeNull();
+  });
+
+  it("keeps well-formed milestones and steps, and no progress without a milestone", () => {
+    const store = new WorkspaceSummaryStore();
+    const status = { state: "working", summary: "x", updatedAt: 1 } as const;
+    const pay = { id: "pay", title: " Buyers can pay ", state: "done", due: "", ref: " PR 7 " };
+    const item = store.add(owner, {
+      id: "status",
+      workspaceId: "w",
+      title: "Status",
+      status: {
+        ...status,
+        done: ["Form built", " ", 4],
+        next: "soon",
+        progress: {
+          done: 1,
+          total: 2,
+          was: Number.NaN,
+          milestones: [
+            pay,
+            { ...pay, title: "Repeated id" },
+            { id: "x", title: "Unknown state", state: "maybe" },
+            { id: "mail", title: "Receipts are mailed", state: "left", due: "2027-01-02" },
+          ],
+        },
+      } as never,
+    });
+    expect(store.forWorkspace("s", "w")[0]?.status).toEqual({
+      ...status,
+      done: ["Form built"],
+      progress: {
+        done: 1,
+        total: 2,
+        milestones: [
+          { id: "pay", title: "Buyers can pay", state: "done", ref: "PR 7" },
+          { id: "mail", title: "Receipts are mailed", state: "left", due: "2027-01-02" },
+        ],
+      },
+    });
+    item.update({ status: { ...status, progress: { done: 3, total: 3, milestones: [] } } });
+    expect(store.forWorkspace("s", "w")[0]?.status).toEqual(status);
   });
 
   it("keeps well-formed blockers on a blocked status only", () => {
@@ -375,9 +416,9 @@ describe("WorkspaceSummaryStore", () => {
   });
 });
 
-describe("StatusRequestStore", () => {
+describe("HostHandlerStore", () => {
   it("uses a host's newest handler and falls back to the one before when it stops", () => {
-    const store = new StatusRequestStore();
+    const store = new HostHandlerStore<() => Promise<{ asked: number }>>();
     const older = async () => ({ asked: 1 });
     const newer = async () => ({ asked: 2 });
     let changes = 0;

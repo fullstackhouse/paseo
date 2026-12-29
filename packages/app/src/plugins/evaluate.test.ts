@@ -155,26 +155,27 @@ describe("evaluatePluginClientBundle", () => {
     expect(active.size).toBe(0);
   });
 
-  it("removes the status request handler when the plugin stops, and refuses a non-function", async () => {
-    const handlers = new Set<unknown>();
-    const run = (body: string) =>
-      runPluginClientBundle({ serverId: "test-host", pluginId: "status" }, bundle(body), {
-        ...runtime,
-        addStatusRequestHandler(handler) {
-          handlers.add(handler);
-          return () => {
-            handlers.delete(handler);
-          };
-        },
-      });
-    const plugin = run(`plugin.addStatusRequestHandler(async () => ({ asked: 1 }));`);
-    expect(handlers.size).toBe(1);
-    await plugin.cleanup();
-    expect(handlers.size).toBe(0);
-    expect(() => run(`plugin.addStatusRequestHandler("ask");`)).toThrow(
-      "addStatusRequestHandler takes a callback function",
-    );
-  });
+  it.each(["addStatusRequestHandler", "addStatusHistoryHandler"] as const)(
+    "%s is undone when the plugin stops, and refuses a non-function",
+    async (method) => {
+      const handlers = new Set<unknown>();
+      const run = (body: string) =>
+        runPluginClientBundle({ serverId: "test-host", pluginId: "status" }, bundle(body), {
+          ...runtime,
+          [method](handler: unknown) {
+            handlers.add(handler);
+            return () => {
+              handlers.delete(handler);
+            };
+          },
+        });
+      const plugin = run(`plugin.${method}(async () => ({}));`);
+      expect(handlers.size).toBe(1);
+      await plugin.cleanup();
+      expect(handlers.size).toBe(0);
+      expect(() => run(`plugin.${method}("ask");`)).toThrow(`${method} takes a callback function`);
+    },
+  );
 
   it("accepts memoized settings screens", () => {
     const plugin = evaluatePluginClientBundle(

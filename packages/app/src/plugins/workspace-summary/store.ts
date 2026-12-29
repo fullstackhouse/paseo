@@ -6,6 +6,8 @@ import type {
   PluginWorkspaceSummaryItemState,
   PluginWorkspaceStatus,
   PluginWorkspaceBlocker,
+  PluginWorkspaceMilestone,
+  PluginWorkspaceProgress,
   PluginWorkspaceSummaryEntry,
   PluginWorkspaceInProgressEntry,
   PluginWorkspacePullRequest,
@@ -72,7 +74,7 @@ function cleanState(patch: PluginWorkspaceSummaryItemState): PluginWorkspaceSumm
 
 const WORK_STATES = new Set<PluginWorkspaceWorkState>(["waiting", "blocked", "working", "done"]);
 
-const STATUS_STATES = new Set<PluginWorkspaceStatus["state"]>([
+export const STATUS_STATES: ReadonlySet<unknown> = new Set<PluginWorkspaceStatus["state"]>([
   "working",
   "waiting_on_you",
   "blocked",
@@ -97,6 +99,60 @@ function cleanStatus(status: PluginWorkspaceStatus | null): PluginWorkspaceStatu
   // Blockers only mean something on a blocked status.
   const blockedBy = status.state === "blocked" ? cleanBlockers(status.blockedBy) : [];
   if (blockedBy.length > 0) clean.blockedBy = blockedBy;
+  const progress = cleanProgress(status.progress);
+  if (progress) clean.progress = progress;
+  // Newest last, so the newest ones are the ones to keep.
+  const done = cleanSteps(status.done).slice(-MAX_STEPS);
+  if (done.length > 0) clean.done = done;
+  const next = cleanSteps(status.next).slice(0, MAX_STEPS);
+  if (next.length > 0) clean.next = next;
+  return clean;
+}
+
+/** More steps or milestones than this is a plugin bug; the lists aren't virtualized. */
+const MAX_STEPS = 50;
+
+function cleanSteps(steps: unknown): string[] {
+  if (!Array.isArray(steps)) return [];
+  return steps.flatMap((step: unknown) => optionalText(step) ?? []);
+}
+
+const MILESTONE_STATES = new Set<PluginWorkspaceMilestone["state"]>(["done", "current", "left"]);
+
+/** Drops malformed milestones one by one. Without a single good one there is no progress to show. */
+function cleanProgress(progress: unknown): PluginWorkspaceProgress | null {
+  const source = (progress ?? {}) as Partial<PluginWorkspaceProgress>;
+  const milestones = cleanMilestones(source.milestones);
+  const done = finiteTime(source.done);
+  if (milestones.length === 0 || done === undefined) return null;
+  const clean: PluginWorkspaceProgress = { done, milestones };
+  const total = finiteTime(source.total);
+  if (total !== undefined) clean.total = total;
+  const was = finiteTime(source.was);
+  if (was !== undefined) clean.was = was;
+  const lastProgressAt = finiteTime(source.lastProgressAt);
+  if (lastProgressAt !== undefined) clean.lastProgressAt = lastProgressAt;
+  return clean;
+}
+
+export function cleanMilestones(milestones: unknown): PluginWorkspaceMilestone[] {
+  if (!Array.isArray(milestones)) return [];
+  const clean: PluginWorkspaceMilestone[] = [];
+  const seen = new Set<string>();
+  for (const milestone of milestones as Partial<PluginWorkspaceMilestone>[]) {
+    if (clean.length >= MAX_STEPS) break;
+    const id = optionalText(milestone?.id);
+    const title = optionalText(milestone?.title);
+    if (!id || !title || seen.has(id)) continue;
+    if (!milestone.state || !MILESTONE_STATES.has(milestone.state)) continue;
+    seen.add(id);
+    const item: PluginWorkspaceMilestone = { id, title, state: milestone.state };
+    const due = optionalText(milestone.due);
+    if (due) item.due = due;
+    const ref = optionalText(milestone.ref);
+    if (ref) item.ref = ref;
+    clean.push(item);
+  }
   return clean;
 }
 

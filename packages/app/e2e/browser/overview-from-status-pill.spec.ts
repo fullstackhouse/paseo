@@ -51,13 +51,39 @@ export default function contribute(client) {
     status: list[0].status,
     cards: list,
   });
-  const card = (agentId, summary, updatedAt) => ({
+  const card = (agentId, summary, updatedAt, progress) => ({
     agentId,
     state: "done",
     updatedAt,
-    status: { state: "done", summary, updatedAt },
+    status: { state: "done", summary, updatedAt, progress },
   });
-  const drawing = card(${JSON.stringify(drawing)}, "All nine pages are drawn", Date.now() - 60_000);
+  const cover = { id: "cover", title: "The cover is printed", state: "left" };
+  const drawn = { id: "drawn", title: "All pages are drawn", state: "done" };
+  const progress = {
+    done: 1,
+    total: 2,
+    was: 1,
+    milestones: [drawn, cover],
+  };
+  let historyFails = true;
+  client.addStatusHistoryHandler(async ({ agentId, before }) => {
+    if (historyFails) {
+      historyFails = false;
+      throw new Error("Not now");
+    }
+    const update = (at, summary) => ({ at, state: "working", summary });
+    return {
+      agentId,
+      timeline: [
+        { kind: "start", at: Date.UTC(2026, 0, 5, 12), goal: "Print a nine-page booklet" },
+        { kind: "added", at: Date.UTC(2026, 0, 6, 12), milestones: [cover] },
+        { kind: "finished", at: Date.UTC(2026, 0, 7, 12), milestone: drawn },
+      ],
+      updates: before ? [update(1, "Sketching page one")] : [update(3, "Inking"), update(2, "Sketching")],
+      before: before ? null : 1,
+    };
+  });
+  const drawing = card(${JSON.stringify(drawing)}, "All nine pages are drawn", Date.now() - 60_000, progress);
   const status = client.addWorkspaceSummaryItem({
     id: "status",
     workspaceId,
@@ -179,6 +205,34 @@ test("on a phone the status pill opens Overview over the chat", async ({ page })
         "All nine pages are drawn",
       );
       await expect(overview.getByTestId("overview-status-chat")).toContainText("Draw the pages");
+    });
+
+    await test.step("the plan counts the milestones and unfolds into how the job went", async () => {
+      const plan = overview.getByTestId("overview-plan");
+      await expect(plan).toContainText("1 of 2");
+      await expect(plan).toContainText("All pages are drawn");
+      await expect(plan).toContainText("The cover is printed");
+
+      await overview.getByTestId("overview-history-toggle").click();
+      await overview.getByTestId("status-history-error").getByRole("button").click();
+      const history = overview.getByTestId("status-history");
+      await expect(history.getByTestId("status-history-start")).toContainText(
+        "Print a nine-page booklet",
+      );
+      await expect(history.getByTestId("status-history-done")).toContainText("All pages are drawn");
+      await expect(history.getByTestId("status-history-left")).toContainText(
+        "The cover is printed",
+      );
+      await expect(plan).not.toContainText("The cover is printed");
+
+      await history.getByTestId("status-history-all").click();
+      const updates = overview.getByTestId("status-history-updates");
+      await expect(updates).toContainText("Inking");
+      await updates.getByTestId("status-history-older").click();
+      await expect(updates).toContainText("Sketching page one");
+      await updates.getByTestId("status-history-back").click();
+      await overview.getByTestId("overview-history-toggle").click();
+      await expect(plan).toContainText("The cover is printed");
     });
 
     await test.step("a question is answered in the sheet", async () => {
