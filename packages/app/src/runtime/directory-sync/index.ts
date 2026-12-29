@@ -232,6 +232,7 @@ export class DirectorySync {
       markAgentLoading: () => void;
       markAgentReady: () => void;
       markAgentError: (error: string) => void;
+      markWorkspacesFailed: (failed: boolean) => void;
     },
     private readonly checkpoints?: DirectoryCheckpointStorage,
     onAgentsObservedChange?: (agentIds: readonly string[]) => void,
@@ -753,9 +754,13 @@ export class DirectorySync {
           transaction.snapshot.syncModes?.workspaces;
       }
       this.completeWorkspaceRefresh(client, source, transaction);
+      this.callbacks.markWorkspacesFailed(false);
     } catch (error) {
       const deltas = this.workspaceTransactions.fail(transaction);
       if (deltas && deltas.length > 0) this.applyWorkspaceDeltaBatch(deltas);
+      if (!(error instanceof DirectoryRefreshSupersededError)) {
+        this.callbacks.markWorkspacesFailed(true);
+      }
       throw error;
     }
   }

@@ -14,6 +14,7 @@ import { derivePlan } from "@/workspace-plan/plan";
 import { PlanView } from "@/workspace-plan/plan-view";
 import { useStatusRequest } from "@/workspace-plan/use-status-request";
 import type { WorkspaceRow } from "./model";
+import { noStatusText } from "./no-status-text";
 
 const ThemedX = withUnistyles(X);
 const mutedColorMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
@@ -87,9 +88,7 @@ export function WorkspaceDetailsView({
         {status ? (
           <DetailsPlan row={row} status={status} />
         ) : (
-          <Text style={styles.muted}>
-            {t(row.hasAgent ? "panels.overview.noStatus" : "workspacesScreen.noAgent")}
-          </Text>
+          <Text style={styles.muted}>{noStatusText(row, t)}</Text>
         )}
       </View>
     </ScrollView>

@@ -185,11 +185,13 @@ test("lists every host's workspaces, with details beside the list", async ({ pag
       });
 
       await test.step("Open workspace goes there, and a plugin can lead back", async () => {
+        await page.getByTestId("workspaces-search").fill("booklet");
         await row.click();
         await details.getByTestId("workspaces-details-open").click();
         await expect(page).toHaveURL(/\/workspace\//);
         await page.getByRole("button", { name: "Status everywhere" }).click();
         await expect(page).toHaveURL(/\/workspaces$/);
+        await expect(page.getByTestId("workspaces-search")).toHaveValue("booklet");
       });
     });
   } finally {

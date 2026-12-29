@@ -10,13 +10,14 @@ import { router } from "expo-router";
 import { useIsFocused } from "expo-router/react-navigation";
 import Plus from "lucide-react-native/icons/plus";
 import { useTranslation } from "react-i18next";
-import { BackHandler, Text, View, type LayoutChangeEvent } from "react-native";
+import { Text, View, type LayoutChangeEvent } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { CompactHeader } from "@/components/headers/compact-header";
 import { MenuHeader } from "@/components/headers/menu-header";
 import { HostFilter } from "@/components/hosts/host-filter";
 import { ALL_HOSTS_OPTION_ID } from "@/components/hosts/host-picker";
 import { Button } from "@/components/ui/button";
+import { systemBackPress } from "@/components/ui/isolated-bottom-sheet-modal/back-press";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { ScrollView } from "@/components/ui/scroll-view";
 import { SearchField } from "@/components/ui/search-field";
@@ -72,6 +73,8 @@ function WorkspacesScreenContent({
 
   const details = openRow ? (
     <WorkspaceDetailsView
+      // Another row starts at its top.
+      key={openRow.key}
       row={openRow}
       showHost={showHost}
       onClose={covering && isCompact ? null : close}
@@ -106,11 +109,10 @@ function WorkspacesScreenContent({
 function useHardwareBack(onBack: (() => void) | null): void {
   useEffect(() => {
     if (!onBack) return;
-    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+    return systemBackPress.subscribe(() => {
       onBack();
       return true;
     });
-    return () => subscription.remove();
   }, [onBack]);
 }
 
@@ -134,9 +136,11 @@ function WorkspacesBody({
   const { t } = useTranslation();
   const isCompact = useIsCompactFormFactor();
   const hosts = useHosts();
-  const [selectedHost, setSelectedHost] = useState(ALL_HOSTS_OPTION_ID);
-  const [query, setQuery] = useState("");
-  const clearQuery = useCallback(() => setQuery(""), []);
+  const selectedHost = useWorkspacesViewStore((state) => state.host);
+  const setSelectedHost = useWorkspacesViewStore((state) => state.setHost);
+  const query = useWorkspacesViewStore((state) => state.query);
+  const setQuery = useWorkspacesViewStore((state) => state.setQuery);
+  const clearQuery = useCallback(() => setQuery(""), [setQuery]);
   const groupBy = useWorkspacesViewStore((state) => state.groupBy);
   // A removed host's filter shows every host again.
   const host = hosts.some(({ serverId }) => serverId === selectedHost)
@@ -146,6 +150,10 @@ function WorkspacesBody({
   const shown = useMemo(
     () => filterWorkspaceRows(rows, { serverId, query }),
     [query, rows, serverId],
+  );
+
+  const shownNotices = notices.filter(
+    (notice) => serverId === null || notice.serverId === serverId,
   );
 
   let content: ReactNode;
@@ -176,6 +184,9 @@ function WorkspacesBody({
         </Button>
       </View>
     );
+  } else if (shownNotices.length > 0) {
+    // The notice says why nothing is here.
+    content = null;
   } else {
     content = <EmptyState />;
   }
@@ -212,9 +223,7 @@ function WorkspacesBody({
         testID="workspaces-list"
       >
         <View style={[styles.scrollBody, isCompact ? null : styles.scrollBodyWide]}>
-          <HostNotices
-            notices={notices.filter((notice) => serverId === null || notice.serverId === serverId)}
-          />
+          <HostNotices notices={shownNotices} />
           {content}
         </View>
       </ScrollView>

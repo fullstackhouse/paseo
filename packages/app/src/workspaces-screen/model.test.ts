@@ -58,6 +58,7 @@ describe("workspaceGroup", () => {
     expect(group({ cardState: "working" })).toBe("waiting");
     expect(group({ cardState: "done" })).toBe("ready");
     expect(group({ cardState: "working", markedDone: true })).toBe("ready");
+    expect(group({ statusUnknown: true })).toBe("waiting");
   });
 
   it("doesn't ask for you while it is snoozed", () => {

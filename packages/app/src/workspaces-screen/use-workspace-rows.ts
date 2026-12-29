@@ -29,7 +29,7 @@ import type { WorkspaceRow } from "./model";
 export interface WorkspaceHostNotice {
   serverId: string;
   label: string;
-  /** Offline: its rows show their last known state. Failed: it is online but sent no workspaces. */
+  /** Offline: its rows show their last known state. Failed: it is online, but its workspaces didn't load. */
   kind: "offline" | "failed";
   count: number;
 }
@@ -142,15 +142,12 @@ function useDirectoryDemand(serverIds: readonly string[]): void {
   }, [serverIds]);
 }
 
-/** Hosts that answered with an error before they ever sent their workspaces. */
+/** Hosts whose workspaces failed to load. */
 function useFailedDirectories(serverIds: readonly string[]): ReadonlySet<string> {
   const runtime = getHostRuntimeStore();
   const read = () =>
     serverIds
-      .filter(
-        (serverId) =>
-          runtime.getSnapshot(serverId)?.agentDirectoryStatus === "error_before_first_success",
-      )
+      .filter((serverId) => runtime.getSnapshot(serverId)?.workspaceDirectoryFailed)
       .join("\n");
   const failed = useSyncExternalStore((onChange) => runtime.subscribeAll(onChange), read, read);
   return useMemo(() => new Set(failed ? failed.split("\n") : []), [failed]);

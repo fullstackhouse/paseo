@@ -134,7 +134,7 @@ project, a group's rows follow the status order first.
 - **Edge cases.**
   - The agent never sent milestones → "No milestones yet" in place of the segments; Done, Now and Left
     come from the card's own `done`, `now` and `next`, so the row is useful before agents change.
-  - No status card at all → the name, "No status yet", "This agent hasn't said what it is doing." and Ask for status.
+  - No status card at all → the name, "This agent hasn't said what it is doing." and Ask for status.
   - You replied after the card was written and the turn ended without a new one → "may be out of date"
     beside its age. Overview uses the same rule.
   - It needs you but nothing says what for → "See what it finished".

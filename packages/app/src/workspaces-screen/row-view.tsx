@@ -9,6 +9,7 @@ import { derivePlan } from "@/workspace-plan/plan";
 import { DueText, PlanLine, PlanView } from "@/workspace-plan/plan-view";
 import { useStatusRequest } from "@/workspace-plan/use-status-request";
 import type { WorkspaceRow } from "./model";
+import { noStatusText } from "./no-status-text";
 
 export interface WorkspaceRowViewProps {
   row: WorkspaceRow;
@@ -33,14 +34,28 @@ export const WorkspaceRowView = memo(function WorkspaceRowView({
   selected,
   onOpen,
 }: WorkspaceRowViewProps): ReactElement {
+  const { t } = useTranslation();
   const open = useCallback(() => onOpen(row.key), [onOpen, row.key]);
   const accessibilityState = useMemo(() => ({ selected }), [selected]);
   const goal = row.status?.goal;
+  // A label replaces what the row holds, so it has to say the parts you decide by.
+  const [move] = row.moves;
+  const [waitsFor] = row.waitsFor;
+  const label = [
+    row.name,
+    t(`workspacesScreen.group.${row.group}`),
+    goal,
+    move ? `${t("workspacesScreen.you")}: ${move}` : null,
+    !move && waitsFor ? `${t("workspacesScreen.waitsFor")}: ${waitsFor}` : null,
+    row.outdated ? t("workspacesScreen.outdated") : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
   return (
     <View style={[styles.row, selected ? styles.selected : null]}>
       <PressHighlight
         accessibilityRole="button"
-        accessibilityLabel={row.name}
+        accessibilityLabel={label}
         accessibilityState={accessibilityState}
         onPress={open}
         style={[styles.face, stacked ? null : styles.beside, row.offline ? styles.dimmed : null]}
@@ -122,13 +137,7 @@ function RowPlan({ row, visibleSteps }: { row: WorkspaceRow; visibleSteps: numbe
   }, [hasMove, row.status, visibleSteps]);
   return (
     <View style={styles.planLines}>
-      {plan ? (
-        <PlanView plan={plan} />
-      ) : (
-        <Text style={styles.facts}>
-          {t(row.hasAgent ? "panels.overview.noStatus" : "workspacesScreen.noAgent")}
-        </Text>
-      )}
+      {plan ? <PlanView plan={plan} /> : <Text style={styles.facts}>{noStatusText(row, t)}</Text>}
       <MoveLine row={row} />
     </View>
   );

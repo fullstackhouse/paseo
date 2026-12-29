@@ -123,7 +123,30 @@ describe("buildRow", () => {
     expect(build({ items: [statusItem()] }).outdated).toBe(false);
   });
 
-  it("puts a snoozed workspace in Waiting", () => {
-    expect(build({ entry: entry({ snoozedAt: "2026-01-07T12:00:00Z" }) }).group).toBe("waiting");
+  it("tells each waiting chat's own words when a workspace has several", () => {
+    const item = statusItem({ state: "waiting_on_you", summary: "Pick a cover" });
+    const older = { state: "waiting_on_you", summary: "Pick a paper", updatedAt: NOW - 1 } as const;
+    item.cards = [
+      ...(item.cards ?? []),
+      { agentId: "a2", state: older.state, updatedAt: older.updatedAt, status: older },
+    ];
+    const row = build({
+      entry: entry({ statusBucket: "needs_input" }),
+      agents: [agent(), agent({ id: "a2" })],
+      items: [item],
+    });
+    expect([...row.moves].sort()).toEqual(["Pick a cover", "Pick a paper"]);
+  });
+
+  it("puts a snoozed workspace in Waiting and asks nothing of you", () => {
+    const snoozed = entry({ statusBucket: "failed", snoozedAt: "2026-01-07T12:00:00Z" });
+    const row = build({ entry: snoozed, agents: [agent({ status: "error" })] });
+    expect(row).toMatchObject({ group: "waiting", moves: [] });
+  });
+
+  it("doesn't call work finished when its host is offline and its status is missing", () => {
+    const idle = entry({ statusBucket: "done" });
+    expect(build({ entry: idle }).group).toBe("ready");
+    expect(build({ entry: idle, offline: true }).group).toBe("waiting");
   });
 });

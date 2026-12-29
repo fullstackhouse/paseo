@@ -34,15 +34,20 @@ export function buildRow(input: {
   const agents = input.agents.filter((agent) => !agent.archivedAt);
   const item = partitionSummaryItems(items).status;
   const status = deriveStatusCard(item, items, input.agentTitle);
+  const snoozed = Boolean(entry.snoozedAt);
   const group = workspaceGroup({
     bucket: entry.statusBucket,
-    snoozed: Boolean(entry.snoozedAt),
+    snoozed,
+    // Statuses aren't kept over a restart, so an offline host's may be missing rather than unsent.
+    statusUnknown: input.offline && status === null,
     markedDone: input.markedDone,
     cardState: status?.state ?? null,
   });
-  const moves = deriveAttentionItems({ agents, summaryItems: items, pullRequest: null }).flatMap(
-    (attention) => moveTitles(attention, agents, labels),
-  );
+  // A snoozed workspace asks nothing of you until it wakes.
+  const attention = snoozed
+    ? []
+    : deriveAttentionItems({ agents, summaryItems: items, pullRequest: null });
+  const moves = attention.flatMap((wait) => moveTitles(wait, agents, labels));
   if (group === "needs_you" && moves.length === 0) moves.push(labels.finished);
   return {
     key: entry.workspaceKey,
@@ -92,9 +97,10 @@ function moveTitles(
       return entries.length > 0 ? entries.map((entry) => entry.title) : [attention.item.title];
     }
     case "unrecorded": {
-      // The card says what it waits for, even though no ask does.
-      const status = attention.item.status;
-      return [status?.state === "waiting_on_you" ? status.summary : labels.unrecorded];
+      // Its card says what it waits for, even though no ask does. The item's own status may be
+      // another chat's.
+      const card = attention.item.cards?.find(({ agentId }) => agentId === attention.agentId);
+      return [card?.status?.summary ?? labels.unrecorded];
     }
     case "failed":
       return [labels.failed];

@@ -48,6 +48,8 @@ export function workspaceGroup(input: {
   /** The human moved it to Done. */
   markedDone: boolean;
   cardState: PluginWorkspaceStatus["state"] | null;
+  /** No card is here, but there may be one: don't call the work finished. */
+  statusUnknown?: boolean;
 }): WorkspaceGroup {
   if (input.snoozed) return "waiting";
   switch (input.bucket) {
@@ -62,8 +64,9 @@ export function workspaceGroup(input: {
     case "blocked":
       return "waiting";
     case "done": {
-      const closed = input.markedDone || input.cardState === null || input.cardState === "done";
-      return closed ? "ready" : "waiting";
+      if (input.markedDone) return "ready";
+      if (input.statusUnknown) return "waiting";
+      return input.cardState === null || input.cardState === "done" ? "ready" : "waiting";
     }
   }
 }
