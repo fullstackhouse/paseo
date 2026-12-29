@@ -312,7 +312,8 @@ users of his App Store Connect team.
 Every push to `fsh` builds a signed IPA on GitHub's macOS runners (`fsh-ios.yml`) and uploads it to
 App Store Connect (Actions variable `TESTFLIGHT_UPLOAD_ENABLED=true`). Apple takes 5–30 minutes to
 process a build; the workflow's `public-testflight` job then adds it to the public-link group and
-submits it for beta review, because Apple never adds builds to external groups by itself. Signing
+submits it for beta review, because Apple never adds builds to external groups by itself. A manual
+run on another branch keeps the signed IPA as an artifact instead. Signing happens only at export and
 is cloud-managed through an App Store Connect API key (Admin role): key ID and issuer ID are the
 Actions variables `ASC_API_KEY_ID` and `ASC_API_ISSUER_ID`, the `.p8` is the secret
 `ASC_API_KEY_P8`, backed up in GCP Secret Manager as `paseo-asc-api-key-p8`. Push goes through the

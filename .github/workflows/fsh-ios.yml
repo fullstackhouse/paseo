@@ -2,16 +2,18 @@
 # build service (same reasoning as fsh-android.yml).
 #
 # - Pull requests that touch the iOS build: an unsigned build, as a gate.
-# - Pushes to `fsh` and manual runs: a signed App Store build. With the Actions variable
-#   TESTFLIGHT_UPLOAD_ENABLED=true it is uploaded to App Store Connect, where TestFlight picks it
-#   up; otherwise the IPA is kept as a workflow artifact.
+# - Pushes to `fsh` and manual runs: a signed App Store build. On `fsh`, with the Actions variable
+#   TESTFLIGHT_UPLOAD_ENABLED=true, it is uploaded to App Store Connect, where TestFlight picks it
+#   up; otherwise (a manual run on another branch) the IPA is kept as a workflow artifact.
 #
 # Variant `fsh` (packages/app/app.config.js): bundle ID `house.fullstack.paseo`, so it installs
 # next to the store app. The build number is this workflow's run number (FSH_IOS_BUILD_NUMBER):
 # App Store Connect rejects a build number it has already seen for the same version.
 #
-# Signing is cloud-managed: xcodebuild creates and fetches the distribution certificate and
-# profile itself, authenticated with an App Store Connect API key (Admin role) on Jacek's
+# Signing happens once, at export, and is cloud-managed: xcodebuild fetches the distribution
+# certificate and profile itself. The archive is only signed ad hoc: archiving with automatic signing
+# makes a new development certificate on every fresh runner, and builds stop once the account reaches
+# Apple's limit. The export is authenticated with an App Store Connect API key (Admin role) on Jacek's
 # individual team. Key ID and issuer ID are Actions variables ASC_API_KEY_ID and ASC_API_ISSUER_ID;
 # the .p8 is the secret ASC_API_KEY_P8, backed up in GCP Secret Manager as paseo-asc-api-key-p8.
 #
@@ -114,8 +116,7 @@ jobs:
             echo "ASC_API_ISSUER_ID=$ASC_API_ISSUER_ID"
           } >> "$GITHUB_ENV"
 
-      - name: Build unsigned
-        if: env.IOS_SIGNED == 'false'
+      - name: Archive without signing
         run: |
           set -euo pipefail
           xcodebuild archive \
@@ -123,18 +124,15 @@ jobs:
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Paseo.xcarchive" \
             CODE_SIGNING_ALLOWED=NO | tail -200
 
-      - name: Archive
-        if: env.IOS_SIGNED == 'true'
+      # The export copies the app's entitlements (push notifications) from the archive's signature,
+      # so an unsigned archive would lose them. An ad hoc signature needs no certificate.
+      - name: Attach entitlements
         run: |
           set -euo pipefail
-          xcodebuild archive \
-            -workspace "$IOS_WORKSPACE" -scheme "$IOS_SCHEME" -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Paseo.xcarchive" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$ASC_KEY_PATH" \
-            -authenticationKeyID "$ASC_API_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_API_ISSUER_ID" \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic | tail -200
+          app="$(ls -d "$RUNNER_TEMP"/Paseo.xcarchive/Products/Applications/*.app)"
+          codesign --force --sign - \
+            --entitlements "$(dirname "$IOS_WORKSPACE")/$IOS_SCHEME/$IOS_SCHEME.entitlements" "$app"
+          codesign --display --entitlements - --xml "$app" | grep aps-environment
 
       # destination=upload sends the build straight to App Store Connect; it needs the app record
       # for house.fullstack.paseo to exist there, hence the variable.
@@ -142,7 +140,7 @@ jobs:
         id: export
         if: env.IOS_SIGNED == 'true'
         env:
-          UPLOAD: ${{ github.event_name != 'pull_request' && vars.TESTFLIGHT_UPLOAD_ENABLED == 'true' }}
+          UPLOAD: ${{ github.ref == 'refs/heads/fsh' && vars.TESTFLIGHT_UPLOAD_ENABLED == 'true' }}
         run: |
           set -euo pipefail
           destination=export
