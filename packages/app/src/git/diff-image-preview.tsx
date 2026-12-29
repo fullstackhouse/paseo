@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { CheckoutDiffImageSide } from "@getpaseo/protocol/messages";
 import { useFetchQuery } from "@/data/query";
 import { useHostRuntimeClient, useHostRuntimeIsConnected } from "@/runtime/host-runtime";
+import { getImageSize } from "@/utils/image-size";
 import type { Theme } from "@/styles/theme";
 import { inlineUnistylesStyle } from "@/styles/unistyles-inline-style";
 import { formatFileSize } from "@/utils/format-file-size";
@@ -125,7 +126,7 @@ function SizedImage({ source, label }: { source: { uri: string }; label: string 
   useEffect(() => {
     let active = true;
     setMeasured({ status: "measuring" });
-    Image.getSize(
+    getImageSize(
       source.uri,
       (width, height) => {
         if (active) setMeasured({ status: "ready", width, height });
