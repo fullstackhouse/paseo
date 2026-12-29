@@ -30,6 +30,27 @@ export function resolvePluginSurfacePlaceholder({
   return "unavailable";
 }
 
+/** `hostLabel` names the plugin's host when it isn't the one the user is looking at. */
+export function describePluginSurfacePlaceholder(
+  status: Exclude<PluginSurfacePlaceholderStatus, "loading">,
+  hostLabel: string | null,
+): string {
+  switch (status) {
+    case "offline":
+      return hostLabel
+        ? `This plugin runs on ${hostLabel}, which is offline.`
+        : "Plugin host is offline.";
+    case "error":
+      return hostLabel
+        ? `Could not load plugins from ${hostLabel}. Reconnect to try again.`
+        : "Could not load plugins. Reconnect to try again.";
+    case "unavailable":
+      return hostLabel
+        ? `This plugin surface is unavailable on ${hostLabel}.`
+        : "This plugin surface is unavailable.";
+  }
+}
+
 export type PluginSurfaceContributionIdentity =
   | { kind: "sidebar"; id: string }
   | { kind: "surface"; id: string };

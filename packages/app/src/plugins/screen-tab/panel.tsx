@@ -4,7 +4,7 @@ import { PluginClientStateProvider } from "@getpaseo/plugin/client/host";
 import AppWindow from "lucide-react-native/icons/app-window";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import { useCallback, useMemo, useRef } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import invariant from "tiny-invariant";
 import { useIsCompactFormFactor } from "@/constants/layout";
@@ -24,6 +24,10 @@ import { PluginInstallationProvider } from "../installation-provider";
 import { resolvePluginPlatform } from "../platform";
 import { useInstalledPlugin } from "../registry";
 import { SurfaceErrorBoundary } from "../surface-error-boundary";
+import {
+  PluginSurfacePlaceholder,
+  usePluginSurfacePlaceholderStatus,
+} from "../surface-placeholder";
 import { resolvePluginScreenTitle } from "../surface-contribution";
 import { toPluginTheme } from "../theme";
 import { nextPluginScreenTabState, readPluginScreenTabTitle } from "./runtime-title";
@@ -65,8 +69,17 @@ function PluginScreenTabBody({ theme }: { theme: PluginTheme }) {
   const navigation = usePluginHostNavigation(serverId);
   const openScreen = usePluginOpenScreen(plugin ?? null);
 
-  if (!plugin || !screen) return <Unavailable message="This plugin screen is unavailable." />;
-  if (!client) return <Unavailable message="Plugin host is offline." />;
+  if (!plugin || !screen || !client) {
+    return (
+      <View style={styles.root}>
+        <PluginSurfacePlaceholder
+          serverId={serverId}
+          pluginId={target.pluginId}
+          hostLabel={serverId === workspace.serverId ? null : hostLabel}
+        />
+      </View>
+    );
+  }
   const Screen = screen.Component;
   return (
     <View style={styles.root} testID="plugin-screen-tab">
@@ -99,19 +112,12 @@ function PluginScreenTab() {
   return <ThemedPluginScreenTabBody uniProps={pluginThemeMapping} />;
 }
 
-function Unavailable({ message }: { message: string }) {
-  return (
-    <View style={styles.unavailable}>
-      <Text style={styles.unavailableText}>{message}</Text>
-    </View>
-  );
-}
-
 function usePluginScreenTabDescriptor(
   target: PluginScreenWorkspaceTabTarget,
   context: PanelDescriptorContext,
 ): PanelDescriptor {
-  const { plugin, screen } = usePluginScreen(context.serverId, target);
+  const { serverId, plugin, screen } = usePluginScreen(context.serverId, target);
+  const placeholderStatus = usePluginSurfacePlaceholderStatus(serverId);
   const runtimeTitle = readPluginScreenTabTitle(context.state);
   const title = useMemo(
     () =>
@@ -127,7 +133,7 @@ function usePluginScreenTabDescriptor(
       label: "Plugin unavailable",
       subtitle: target.pluginId,
       tooltip: "This plugin screen is unavailable",
-      titleState: "ready",
+      titleState: placeholderStatus === "loading" ? "loading" : "ready",
       icon: CircleAlert,
       statusBucket: null,
     };
@@ -149,12 +155,4 @@ export const pluginScreenTabRegistration = definePanel("plugin_screen", {
 
 const styles = StyleSheet.create((theme) => ({
   root: { flex: 1, minHeight: 0, backgroundColor: theme.colors.surface0 },
-  unavailable: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: theme.spacing[4],
-    backgroundColor: theme.colors.surface0,
-  },
-  unavailableText: { color: theme.colors.foregroundMuted },
 }));

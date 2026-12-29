@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "../support/fixtures";
 import { gotoAppShell } from "../support/helpers/app";
+import { installDaemonWebSocketGate } from "../support/helpers/daemon-websocket-gate";
 import { addConnectedHostAndReload } from "../support/helpers/hosts";
 import { startIsolatedHostDaemon } from "../support/helpers/isolated-host-daemon";
 import { buildAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-agent";
@@ -11,6 +12,8 @@ import { approveClientPluginsInUi } from "../support/helpers/plugin-execution-ap
 import { pluginRequirements } from "../support/helpers/plugin-fixture";
 import { installHostClientsScenario, readHost } from "../support/helpers/plugin-hosts";
 import { getServerId } from "../support/helpers/server-id";
+import { sheet, sheetHeader } from "../support/helpers/sheet";
+import { closeMobileAgentSidebar, openMobileAgentSidebar } from "../support/helpers/sidebar";
 
 const LINK_PLUGIN_ID = "review-links-e2e";
 const PR_URL = "https://git.example/acme/shop/pull/7";
@@ -97,6 +100,7 @@ test("a link in another host's chat opens the plugin's screen as a tab beside th
     await chat.client.sendAgentMessage(chat.agentId, "Open a PR.");
     await chat.client.waitForFinish(chat.agentId, 30_000);
 
+    const primaryGate = await installDaemonWebSocketGate(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await gotoAppShell(page);
     await approveClientPluginsInUi(page, [LINK_PLUGIN_ID]);
@@ -133,6 +137,44 @@ test("a link in another host's chat opens the plugin's screen as a tab beside th
     await addConnectedHostAndReload(page, secondaryHost);
     await expect(review).toBeVisible({ timeout: 30_000 });
     await expect(page).toHaveURL(chatWorkspace);
+
+    await test.step("The tab names the plugin's host while that host is unreachable", async () => {
+      await primaryGate.drop();
+      await addConnectedHostAndReload(page, secondaryHost);
+      await expect(
+        page.getByText("Waiting for Primary…", { exact: true }).filter({ visible: true }),
+      ).toBeVisible({ timeout: 30_000 });
+      await page.screenshot({ path: test.info().outputPath("review-tab-host-unreachable.png") });
+      primaryGate.restore();
+      await expect(review).toBeVisible({ timeout: 30_000 });
+    });
+
+    await test.step("A compact window opens the screen in a sheet over the chat", async () => {
+      // With the tab still open, the click would switch to it instead.
+      await reviewTab.hover();
+      await page
+        .getByTestId(/^workspace-plugin-close-/)
+        .filter({ visible: true })
+        .click({ timeout: 10_000 });
+      await expect(reviewTab).toHaveCount(0);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await addConnectedHostAndReload(page, {
+        ...secondaryHost,
+        destination: buildAgentRoute(chat.workspaceId, chat.agentId, secondary.serverId),
+      });
+      await expect(link).toBeVisible({ timeout: 30_000 });
+      // Until the primary host's plugin has loaded, the link goes to the browser.
+      await openMobileAgentSidebar(page);
+      await expect(page.getByRole("button", { name: "Reviews", exact: true })).toBeInViewport();
+      await closeMobileAgentSidebar(page);
+      await link.click();
+      await expect(sheet(page, "Review")).toContainText(`Review of ${PR_URL} on ${getServerId()}`);
+      await expect(page).toHaveURL(chatWorkspace);
+      await page.screenshot({ path: test.info().outputPath("review-sheet-compact.png") });
+      await sheetHeader(page, "Review").getByRole("button", { name: "Open as tab" }).click();
+      await expect(sheet(page, "Review")).toHaveCount(0);
+      await expect(review).toBeVisible();
+    });
   } finally {
     await secondary.close();
     await primary.removePlugin(LINK_PLUGIN_ID).catch(() => undefined);

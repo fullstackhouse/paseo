@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { InstalledPlugin } from "./types";
 import {
   currentPluginScreen,
+  describePluginSurfacePlaceholder,
   getPluginSurfaceContributionServerIds,
   parsePluginOpenScreenInput,
   resolvePluginScreenTitle,
@@ -27,6 +28,13 @@ it.each([
   ["error", "loading", "offline"],
 ] as const)("shows %s host with %s catalog as %s", (connectionStatus, catalogStatus, expected) => {
   expect(resolvePluginSurfacePlaceholder({ connectionStatus, catalogStatus })).toBe(expected);
+});
+
+it("names the plugin's host only when it is another one", () => {
+  expect(describePluginSurfacePlaceholder("offline", "Laptop")).toBe(
+    "This plugin runs on Laptop, which is offline.",
+  );
+  expect(describePluginSurfacePlaceholder("offline", null)).toBe("Plugin host is offline.");
 });
 
 function installation(
