@@ -127,16 +127,16 @@ test.describe("Sidebar items in Appearance settings", () => {
     ).toBeVisible();
     await expect(page.locator('[data-testid="sidebar-schedules"]:visible')).toBeVisible();
     await expect(page.locator('[data-testid="sidebar-nav-drag-strip"]:visible')).toHaveCount(0);
-    await expect(page.locator('[data-testid="sidebar-nav-separator"]:visible')).toHaveCount(0);
+    // Workspaces is always there, so the header group is too.
+    await expect(page.locator('[data-testid="sidebar-workspaces"]:visible')).toBeVisible();
+    await expect(page.locator('[data-testid="sidebar-nav-separator"]:visible')).toHaveCount(1);
 
     await openSidebarNavSettings(page);
     await expect(page.getByTestId("sidebar-nav-section-header")).toHaveCount(0);
     await expect(page.getByTestId("sidebar-nav-section-footer")).toBeVisible();
   });
 
-  test("ignores retired built-in header keys without rendering empty header chrome", async ({
-    page,
-  }) => {
+  test("ignores retired built-in header keys and keeps Workspaces", async ({ page }) => {
     await seedSidebarNavPreferences(page, [
       { key: "new-workspace", visible: false },
       { key: "history", visible: true },
@@ -154,7 +154,9 @@ test.describe("Sidebar items in Appearance settings", () => {
     ).toBeVisible();
     await expect(page.locator('[data-testid="sidebar-schedules"]:visible')).toBeVisible();
     await expect(page.locator('[data-testid="sidebar-nav-drag-strip"]:visible')).toHaveCount(0);
-    await expect(page.locator('[data-testid="sidebar-nav-separator"]:visible')).toHaveCount(0);
+    // Workspaces is always there, so the header group is too.
+    await expect(page.locator('[data-testid="sidebar-workspaces"]:visible')).toBeVisible();
+    await expect(page.locator('[data-testid="sidebar-nav-separator"]:visible')).toHaveCount(1);
   });
 });
 

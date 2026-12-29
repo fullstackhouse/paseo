@@ -864,3 +864,9 @@ export function findBlocking(input: {
   }
   return [...found.values()];
 }
+
+/** Whose card the item's status is. */
+export function newestCardAgentId(item: WorkspaceSummaryItem | null): string | null {
+  const at = item?.status?.updatedAt;
+  return item?.cards?.find((card) => card.updatedAt === at)?.agentId ?? null;
+}

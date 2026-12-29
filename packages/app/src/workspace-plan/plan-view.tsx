@@ -96,11 +96,21 @@ function segmentStyle(state: PlanSegment["state"]) {
   return state === "current" ? styles.segmentCurrent : styles.segmentLeft;
 }
 
-function PlanLine({ label, children }: { label: string; children: ReactNode }): ReactElement {
+/** One labelled line under the count. `warning`: the human has to act on it. */
+export function PlanLine({
+  label,
+  tone = "muted",
+  children,
+}: {
+  label: string;
+  tone?: "muted" | "warning";
+  children: ReactNode;
+}): ReactElement {
+  const warning = tone === "warning" ? styles.warning : null;
   return (
     <View style={styles.line}>
-      <Text style={styles.label}>{label}</Text>
-      <Text style={styles.text}>{children}</Text>
+      <Text style={[styles.label, warning]}>{label}</Text>
+      <Text style={[styles.text, warning]}>{children}</Text>
     </View>
   );
 }
@@ -154,6 +164,7 @@ const styles = StyleSheet.create((theme) => {
       fontSize: theme.fontSize.sm,
       color: theme.colors.foregroundMuted,
     },
+    warning: { color: theme.colors.statusWarning },
     now: { fontWeight: theme.fontWeight.medium, color: theme.colors.foreground },
     rest: { fontSize: theme.fontSize.sm, color: theme.colors.foregroundMuted },
     overdue: { fontSize: theme.fontSize.sm, color: theme.colors.statusDanger },

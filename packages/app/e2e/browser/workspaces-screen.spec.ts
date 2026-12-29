@@ -1,0 +1,222 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { expect, test, type Page } from "../support/fixtures";
+import { gotoAppShell } from "../support/helpers/app";
+import { addConnectedHostAndReload } from "../support/helpers/hosts";
+import { startIsolatedHostDaemon } from "../support/helpers/isolated-host-daemon";
+import { seedMockAgentWorkspace } from "../support/helpers/mock-agent";
+import { connectNewWorkspaceDaemonClient } from "../support/helpers/new-workspace";
+import { chooseFromPhoneMore } from "../support/helpers/phone-sidebar";
+import { approveClientPluginsInUi } from "../support/helpers/plugin-execution-approval";
+import { pluginRequirements } from "../support/helpers/plugin-fixture";
+import { getServerId } from "../support/helpers/server-id";
+import { expectNoSheetOpen } from "../support/helpers/sheet";
+import { openMobileAgentSidebar } from "../support/helpers/sidebar";
+
+const PLUGIN_ID = "workspaces-screen-test";
+const GOAL = "Print a nine-page booklet";
+
+/** A status plugin with one card, one question and a history. */
+function clientSource(workspaceId: string, agentId: string): string {
+  return `import React from "react";
+import { Pressable, Text } from "react-native";
+
+const workspaceId = ${JSON.stringify(workspaceId)};
+export default function contribute(client) {
+  const milestones = [
+    { id: "drawn", title: "All pages are drawn", state: "done" },
+    { id: "cover", title: "The cover is chosen", state: "current" },
+    { id: "printed", title: "The booklet is printed", state: "left" },
+  ];
+  const status = {
+    state: "waiting_on_you",
+    summary: "The cover is yours to pick",
+    goal: ${JSON.stringify(GOAL)},
+    updatedAt: Date.now() - 60_000,
+    progress: { done: 1, total: 3, was: 2, milestones },
+  };
+  client.addWorkspaceSummaryItem({
+    id: "status",
+    workspaceId,
+    title: "Status",
+    status,
+    cards: [{ agentId: ${JSON.stringify(agentId)}, state: status.state, updatedAt: status.updatedAt, status }],
+  });
+  client.addWorkspaceSummaryItem({
+    id: "questions",
+    workspaceId,
+    title: "Questions",
+    needsYou: true,
+    entries: [
+      { id: "Q1", title: "Which cover?", agentId: ${JSON.stringify(agentId)} },
+      { id: "Q2", title: "Which paper?", agentId: ${JSON.stringify(agentId)} },
+    ],
+  });
+  client.addStatusRequestHandler(async () => ({ asked: 1 }));
+  client.addStatusHistoryHandler(async () => ({
+    agentId: ${JSON.stringify(agentId)},
+    timeline: [{ kind: "start", at: Date.UTC(2026, 0, 5, 12), goal: ${JSON.stringify(GOAL)} }],
+    updates: [{ at: Date.UTC(2026, 0, 5, 12), state: "working", summary: "Sketching" }],
+    before: null,
+  }));
+  client.addSidebarHeaderItem({
+    id: "all",
+    title: "Status everywhere",
+    Component: () => (
+      <Pressable accessibilityRole="button" onPress={() => client.openWorkspaces()}>
+        <Text>Status everywhere</Text>
+      </Pressable>
+    ),
+  });
+  return () => {};
+}
+`;
+}
+
+async function withBooklet(run: (workspaceId: string) => Promise<void>): Promise<void> {
+  const directory = await mkdtemp(path.join(tmpdir(), "paseo-workspaces-screen-"));
+  const workspace = await seedMockAgentWorkspace({
+    repoPrefix: "workspaces-screen-",
+    title: "Draw the pages",
+  });
+  const client = await connectNewWorkspaceDaemonClient({ ownProjects: false });
+  const previous = await client.getDaemonConfig();
+  try {
+    await writeFile(
+      path.join(directory, "paseo-plugin.json"),
+      JSON.stringify({ id: PLUGIN_ID, requirements: pluginRequirements }),
+    );
+    await writeFile(
+      path.join(directory, "index.client.tsx"),
+      clientSource(workspace.workspaceId, workspace.agentId),
+    );
+    await client.patchDaemonConfig({ pluginsEnabled: true });
+    await client.installDirectoryPlugin(directory);
+    await run(workspace.workspaceId);
+  } finally {
+    await client.removePlugin(PLUGIN_ID).catch(() => undefined);
+    await client.patchDaemonConfig({ pluginsEnabled: previous.config.pluginsEnabled ?? false });
+    await client.close();
+    await workspace.cleanup();
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+const rowOf = (page: Page, workspaceId: string, serverId = getServerId()) =>
+  page.getByTestId(`workspaces-row-${serverId}:${workspaceId}`);
+
+test("lists every host's workspaces, with details beside the list", async ({ page }) => {
+  test.setTimeout(180_000);
+  const secondary = await startIsolatedHostDaemon("workspaces-screen-secondary");
+  try {
+    const remote = await seedMockAgentWorkspace({
+      repoPrefix: "workspaces-screen-remote-",
+      title: "Water the plants",
+      port: secondary.port,
+    });
+    await withBooklet(async (workspaceId) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await gotoAppShell(page);
+      await approveClientPluginsInUi(page, [PLUGIN_ID]);
+      await addConnectedHostAndReload(page, {
+        serverId: secondary.serverId,
+        label: "garden-box",
+        port: secondary.port,
+        primaryLabel: "studio-mac",
+      });
+      const row = rowOf(page, workspaceId);
+      const remoteRow = rowOf(page, remote.workspaceId, secondary.serverId);
+      const details = page.getByTestId("workspaces-details");
+
+      await test.step("a row tells the goal, the plan and whose move it is", async () => {
+        await page.getByTestId("sidebar-workspaces").click();
+        await expect(page).toHaveURL(/\/workspaces$/);
+        await expect(
+          page.getByTestId("workspaces-section-needs_you").getByTestId(/^workspaces-row-/),
+        ).toHaveCount(1);
+        for (const text of [
+          GOAL,
+          "studio-mac",
+          "All pages are drawn",
+          "The cover is chosen",
+          "The booklet is printed",
+          "Which cover?",
+          "+1 more",
+        ]) {
+          await expect(row).toContainText(text, { timeout: 30_000 });
+        }
+        await expect(remoteRow).toContainText("garden-box", { timeout: 30_000 });
+        await page.screenshot({ path: test.info().outputPath("workspaces-wide.png") });
+      });
+
+      await test.step("search and grouping narrow and rearrange it, and grouping is kept", async () => {
+        await page.getByTestId("workspaces-search").fill("nine-page");
+        await expect(remoteRow).toHaveCount(0);
+        await expect(row).toBeVisible();
+        await page.getByTestId("workspaces-search").fill("nothing like it");
+        await expect(page.getByTestId("workspaces-no-match")).toBeVisible();
+        await page.getByRole("button", { name: "Clear search" }).last().click();
+        await page.getByTestId("workspaces-group-project").click();
+        await expect(page.getByTestId("workspaces-section-needs_you")).toHaveCount(0);
+        await expect(row).toContainText("Needs you");
+        await page.getByTestId("workspaces-group-status").click();
+        await expect(page.getByTestId("workspaces-section-needs_you")).toBeVisible();
+      });
+
+      await test.step("details open beside the list, with the way from the start", async () => {
+        await row.click();
+        await expect(details).toContainText("Which paper?");
+        await expect(details.getByTestId("status-history-start")).toContainText(GOAL);
+        await expect(remoteRow).toBeVisible();
+        await page.screenshot({ path: test.info().outputPath("workspaces-details.png") });
+        await details.getByTestId("workspaces-details-close").click();
+        await expect(details).toHaveCount(0);
+      });
+
+      await test.step("a host that goes offline keeps its rows, which can't open", async () => {
+        await secondary.close();
+        await expect(page.getByTestId("workspaces-host-notices")).toContainText(
+          "garden-box is offline",
+          { timeout: 60_000 },
+        );
+        await remoteRow.click();
+        await expect(details.getByTestId("workspaces-details-open")).toBeDisabled();
+      });
+
+      await test.step("Open workspace goes there, and a plugin can lead back", async () => {
+        await page.getByTestId("workspaces-search").fill("booklet");
+        await row.click();
+        await details.getByTestId("workspaces-details-open").click();
+        await expect(page).toHaveURL(/\/workspace\//);
+        await page.getByRole("button", { name: "Status everywhere" }).click();
+        await expect(page).toHaveURL(/\/workspaces$/);
+        await expect(page.getByTestId("workspaces-search")).toHaveValue("booklet");
+      });
+    });
+  } finally {
+    await secondary.close();
+  }
+});
+
+test("on a phone the details cover the list, and Back returns to it", async ({ page }) => {
+  test.setTimeout(180_000);
+  await withBooklet(async (workspaceId) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await gotoAppShell(page);
+    await approveClientPluginsInUi(page, [PLUGIN_ID]);
+    await openMobileAgentSidebar(page);
+    await chooseFromPhoneMore(page, "Workspaces");
+    const row = rowOf(page, workspaceId);
+    await expect(row).toContainText("Which cover?", { timeout: 30_000 });
+    await expectNoSheetOpen(page);
+    await page.screenshot({ path: test.info().outputPath("workspaces-phone.png") });
+
+    await row.click();
+    await expect(page.getByTestId("workspaces-details")).toContainText("Which paper?");
+    await expect(row).toBeHidden();
+    await page.screenshot({ path: test.info().outputPath("workspaces-phone-details.png") });
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(row).toBeVisible();
+  });
+});

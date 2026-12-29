@@ -1,0 +1,341 @@
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from "react";
+import { router } from "expo-router";
+import { useIsFocused } from "expo-router/react-navigation";
+import Plus from "lucide-react-native/icons/plus";
+import { useTranslation } from "react-i18next";
+import { Text, View, type LayoutChangeEvent } from "react-native";
+import { StyleSheet, withUnistyles } from "react-native-unistyles";
+import { CompactHeader } from "@/components/headers/compact-header";
+import { MenuHeader } from "@/components/headers/menu-header";
+import { HostFilter } from "@/components/hosts/host-filter";
+import { ALL_HOSTS_OPTION_ID } from "@/components/hosts/host-picker";
+import { Button } from "@/components/ui/button";
+import { systemBackPress } from "@/components/ui/isolated-bottom-sheet-modal/back-press";
+import { LoadingSpinner } from "@/components/ui/loading-spinner";
+import { ScrollView } from "@/components/ui/scroll-view";
+import { SearchField } from "@/components/ui/search-field";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { useIsCompactFormFactor } from "@/constants/layout";
+import { useHosts } from "@/runtime/host-runtime";
+import { useWorkspacesViewStore } from "@/stores/workspaces-view-store";
+import type { Theme } from "@/styles/theme";
+import { buildNewWorkspaceRoute } from "@/utils/host-routes";
+import { WorkspaceDetailsView } from "@/workspaces-screen/details-view";
+import { WorkspacesList } from "@/workspaces-screen/list-view";
+import { filterWorkspaceRows, type GroupBy, type WorkspaceRow } from "@/workspaces-screen/model";
+import { useWorkspaceRows, type WorkspaceHostNotice } from "@/workspaces-screen/use-workspace-rows";
+
+/** Below this the details cover the list, and a row's plan goes under its name. */
+const SIDE_BY_SIDE_WIDTH = 860;
+
+const FILL = { flexGrow: 1 };
+
+const ThemedSpinner = withUnistyles(LoadingSpinner);
+const mutedColorMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
+
+export function WorkspacesScreen(): ReactElement {
+  const isFocused = useIsFocused();
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  // The route stays mounted behind others; unfocused it must not follow every workspace.
+  if (!isFocused) return <View style={styles.container} />;
+  return <WorkspacesScreenContent openKey={openKey} onOpenKeyChange={setOpenKey} />;
+}
+
+function WorkspacesScreenContent({
+  openKey,
+  onOpenKeyChange,
+}: {
+  openKey: string | null;
+  onOpenKeyChange: (key: string | null) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const isCompact = useIsCompactFormFactor();
+  const { rows, notices, loading } = useWorkspaceRows();
+  const [width, setWidth] = useState(0);
+  const measure = useCallback(
+    (event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width),
+    [],
+  );
+  const showHost = useHosts().length > 1;
+  // A workspace archived while its details are open closes them.
+  const openRow = rows.find((row) => row.key === openKey) ?? null;
+  const close = useCallback(() => onOpenKeyChange(null), [onOpenKeyChange]);
+  const roomy = !isCompact && width >= SIDE_BY_SIDE_WIDTH;
+  const covering = openRow !== null && !roomy;
+  useHardwareBack(covering ? close : null);
+
+  const details = openRow ? (
+    <WorkspaceDetailsView
+      // Another row starts at its top.
+      key={openRow.key}
+      row={openRow}
+      showHost={showHost}
+      onClose={covering && isCompact ? null : close}
+    />
+  ) : null;
+  return (
+    <View style={styles.container} testID="workspaces-screen">
+      {covering && isCompact ? (
+        <CompactHeader navigation="back" onBack={close} title={t("workspacesScreen.title")} />
+      ) : (
+        <MenuHeader title={t("workspacesScreen.title")} />
+      )}
+      <View style={styles.body} onLayout={measure}>
+        {/* Kept mounted under the details, so closing them returns to the same place in the list. */}
+        <View style={covering ? styles.hidden : styles.list}>
+          <WorkspacesBody
+            rows={rows}
+            notices={notices}
+            loading={loading}
+            stacked={!roomy || openRow !== null}
+            showHost={showHost}
+            openKey={openRow?.key ?? null}
+            onOpen={onOpenKeyChange}
+          />
+        </View>
+        {details ? <View style={covering ? styles.list : styles.panel}>{details}</View> : null}
+      </View>
+    </View>
+  );
+}
+
+function useHardwareBack(onBack: (() => void) | null): void {
+  useEffect(() => {
+    if (!onBack) return;
+    return systemBackPress.subscribe(() => {
+      onBack();
+      return true;
+    });
+  }, [onBack]);
+}
+
+function WorkspacesBody({
+  rows,
+  notices,
+  loading,
+  stacked,
+  showHost,
+  openKey,
+  onOpen,
+}: {
+  rows: readonly WorkspaceRow[];
+  notices: readonly WorkspaceHostNotice[];
+  loading: boolean;
+  stacked: boolean;
+  showHost: boolean;
+  openKey: string | null;
+  onOpen: (key: string) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const isCompact = useIsCompactFormFactor();
+  const hosts = useHosts();
+  const selectedHost = useWorkspacesViewStore((state) => state.host);
+  const setSelectedHost = useWorkspacesViewStore((state) => state.setHost);
+  const query = useWorkspacesViewStore((state) => state.query);
+  const setQuery = useWorkspacesViewStore((state) => state.setQuery);
+  const clearQuery = useCallback(() => setQuery(""), [setQuery]);
+  const groupBy = useWorkspacesViewStore((state) => state.groupBy);
+  // A removed host's filter shows every host again.
+  const host = hosts.some(({ serverId }) => serverId === selectedHost)
+    ? selectedHost
+    : ALL_HOSTS_OPTION_ID;
+  const serverId = host === ALL_HOSTS_OPTION_ID ? null : host;
+  const shown = useMemo(
+    () => filterWorkspaceRows(rows, { serverId, query }),
+    [query, rows, serverId],
+  );
+
+  const shownNotices = notices.filter(
+    (notice) => serverId === null || notice.serverId === serverId,
+  );
+
+  let content: ReactNode;
+  if (loading) {
+    content = (
+      <View style={styles.centered} testID="workspaces-loading">
+        <ThemedSpinner size="large" uniProps={mutedColorMapping} />
+      </View>
+    );
+  } else if (shown.length > 0) {
+    content = (
+      <WorkspacesList
+        rows={shown}
+        groupBy={groupBy}
+        stacked={stacked}
+        visibleSteps={stacked ? 1 : 2}
+        showHost={showHost && serverId === null}
+        selectedKey={openKey}
+        onOpen={onOpen}
+      />
+    );
+  } else if (query.trim()) {
+    content = (
+      <View style={styles.centered} testID="workspaces-no-match">
+        <Text style={styles.message}>{t("workspacesScreen.noMatch", { query: query.trim() })}</Text>
+        <Button variant="outline" onPress={clearQuery}>
+          {t("workspacesScreen.clearSearch")}
+        </Button>
+      </View>
+    );
+  } else if (shownNotices.length > 0) {
+    // The notice says why nothing is here.
+    content = null;
+  } else {
+    content = <EmptyState />;
+  }
+
+  return (
+    <>
+      {rows.length > 0 ? (
+        <View style={[styles.filters, isCompact ? styles.gutterCompact : styles.gutterWide]}>
+          {hosts.length > 1 ? (
+            <HostFilter
+              hosts={hosts}
+              selectedHost={host}
+              onSelectHost={setSelectedHost}
+              triggerTestID="workspaces-host-filter"
+            />
+          ) : null}
+          <GroupByControl />
+          <View style={isCompact ? styles.searchCompact : null}>
+            <SearchField
+              value={query}
+              onChangeText={setQuery}
+              placeholder={t("workspacesScreen.search")}
+              clearAccessibilityLabel={t("workspacesScreen.clearSearch")}
+              clearOnEscape
+              fullWidth={isCompact}
+              testID="workspaces-search"
+            />
+          </View>
+        </View>
+      ) : null}
+      <ScrollView
+        contentContainerStyle={FILL}
+        keyboardShouldPersistTaps="handled"
+        testID="workspaces-list"
+      >
+        <View style={[styles.scrollBody, isCompact ? null : styles.scrollBodyWide]}>
+          <HostNotices notices={shownNotices} />
+          {content}
+        </View>
+      </ScrollView>
+    </>
+  );
+}
+
+function GroupByControl(): ReactElement {
+  const { t } = useTranslation();
+  const groupBy = useWorkspacesViewStore((state) => state.groupBy);
+  const setGroupBy = useWorkspacesViewStore((state) => state.setGroupBy);
+  const options = useMemo(
+    (): { value: GroupBy; label: string; testID: string }[] => [
+      {
+        value: "status",
+        label: t("sidebar.display.grouping.status"),
+        testID: "workspaces-group-status",
+      },
+      {
+        value: "project",
+        label: t("sidebar.display.grouping.project"),
+        testID: "workspaces-group-project",
+      },
+    ],
+    [t],
+  );
+  return (
+    <View style={styles.groupBy}>
+      <Text style={styles.message}>{t("workspacesScreen.groupBy")}</Text>
+      <SegmentedControl
+        value={groupBy}
+        onValueChange={setGroupBy}
+        options={options}
+        testID="workspaces-group-by"
+      />
+    </View>
+  );
+}
+
+function HostNotices({
+  notices,
+}: {
+  notices: readonly WorkspaceHostNotice[];
+}): ReactElement | null {
+  const { t } = useTranslation();
+  if (notices.length === 0) return null;
+  return (
+    <View style={styles.notices} testID="workspaces-host-notices">
+      {notices.map(({ serverId, label, kind, count }) => (
+        <Text key={serverId} style={styles.message}>
+          {kind === "failed" ? t("workspacesScreen.hostFailed", { host: label }) : null}
+          {kind === "offline" && count > 0
+            ? t("workspacesScreen.hostOfflineRows", { host: label })
+            : null}
+          {kind === "offline" && count === 0
+            ? t("workspacesScreen.hostOffline", { host: label })
+            : null}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
+function EmptyState(): ReactElement {
+  const { t } = useTranslation();
+  const create = useCallback(() => router.navigate(buildNewWorkspaceRoute()), []);
+  return (
+    <View style={styles.centered} testID="workspaces-empty">
+      <Text style={styles.message}>{t("workspacesScreen.empty")}</Text>
+      <Button variant="outline" leftIcon={Plus} onPress={create} testID="workspaces-empty-new">
+        {t("sidebar.actions.newWorkspace")}
+      </Button>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create((theme) => ({
+  container: { flex: 1, backgroundColor: theme.colors.surface0 },
+  body: { flex: 1, minHeight: 0, flexDirection: "row" },
+  list: { flex: 1, minWidth: 0 },
+  hidden: { display: "none" },
+  panel: {
+    width: 400,
+    borderLeftWidth: 1,
+    borderLeftColor: theme.colors.border,
+  },
+  filters: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: theme.spacing[3],
+    paddingTop: theme.spacing[4],
+  },
+  gutterCompact: { paddingHorizontal: theme.spacing[3] },
+  gutterWide: { paddingHorizontal: theme.spacing[6] },
+  searchCompact: { width: "100%" },
+  groupBy: { flexDirection: "row", alignItems: "center", gap: theme.spacing[2] },
+  // Rows carry their own padding, so their text lines up with the filters.
+  scrollBody: {
+    flexGrow: 1,
+    gap: theme.spacing[4],
+    paddingTop: theme.spacing[4],
+    paddingBottom: theme.spacing[6],
+  },
+  scrollBodyWide: { paddingHorizontal: theme.spacing[2] },
+  notices: { gap: theme.spacing[1], paddingHorizontal: theme.spacing[4] },
+  centered: {
+    flexGrow: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: theme.spacing[4],
+    padding: theme.spacing[6],
+  },
+  message: { fontSize: theme.fontSize.sm, color: theme.colors.foregroundMuted },
+}));

@@ -2702,6 +2702,9 @@ the current one and the next. Without `progress` it shows the status's own `done
 `addStatusRequestHandler`, whose request also has `about: "milestones"` when the human pressed **Ask
 for milestones**.
 
+`client.openWorkspaces()` opens the app's Workspaces screen, which lists every workspace on every host
+with these statuses. FSH hosts only, so check for it before calling.
+
 Use `"blocked"` when the work waits on something other than the human: another workspace or agent, a
 reviewer, CI. Blocked sits at the bottom of the sidebar with no needs-you mark. Hosts without the
 Blocked group drop the value and group the workspace by its turn.

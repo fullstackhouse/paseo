@@ -890,6 +890,7 @@ function AppShell() {
     storeReady &&
     (pathname === "/new" ||
       pathname === "/schedules" ||
+      pathname === "/workspaces" ||
       isCompactSettingsRoute ||
       routeHasKnownHost);
   return (

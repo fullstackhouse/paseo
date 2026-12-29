@@ -10,6 +10,7 @@ import Folder from "lucide-react-native/icons/folder";
 import FolderPlus from "lucide-react-native/icons/folder-plus";
 import Home from "lucide-react-native/icons/house";
 import Import from "lucide-react-native/icons/import";
+import LayoutList from "lucide-react-native/icons/layout-list";
 import Keyboard from "lucide-react-native/icons/keyboard";
 import Palette from "lucide-react-native/icons/palette";
 import PanelLeft from "lucide-react-native/icons/panel-left";
@@ -21,6 +22,7 @@ import { useThemeOptions } from "@/appearance/theme-options";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useToast } from "@/contexts/toast-context";
 import { getDesktopHost } from "@/desktop/host";
+import { openWorkspacesScreen } from "@/components/sidebar/sidebar-nav-rows";
 import { useOpenAddProject } from "@/hooks/use-open-add-project";
 import { useImportSession } from "@/hooks/use-import-session";
 import { useHardwareKeyboardPresent } from "@/keyboard";
@@ -53,6 +55,9 @@ const ThemedFolderPlus = withUnistyles(FolderPlus, (theme) => ({
   color: theme.colors.foregroundMuted,
 }));
 const ThemedCalendarClock = withUnistyles(CalendarClock, (theme) => ({
+  color: theme.colors.foregroundMuted,
+}));
+const ThemedLayoutList = withUnistyles(LayoutList, (theme) => ({
   color: theme.colors.foregroundMuted,
 }));
 const ThemedKeyboard = withUnistyles(Keyboard, (theme) => ({
@@ -91,6 +96,10 @@ function SettingsIcon({ size }: CommandCenterIconProps) {
 
 function SchedulesIcon({ size }: CommandCenterIconProps) {
   return <ThemedCalendarClock size={size} strokeWidth={2.2} />;
+}
+
+function WorkspacesIcon({ size }: CommandCenterIconProps) {
+  return <ThemedLayoutList size={size} strokeWidth={2.2} />;
 }
 
 function KeyboardIcon({ size }: CommandCenterIconProps) {
@@ -254,6 +263,24 @@ export function CommandCenterRootActions() {
           title: t("shell.commandCenter.home"),
           sectionTitle: t("shell.commandCenter.actions"),
           icon: HomeIcon,
+        },
+      },
+      {
+        id: "workspaces",
+        group: "actions",
+        groupRank: 0,
+        rank: 4,
+        keywords: ["workspaces", "overview", "status", "progress", "all"],
+        visibility: "always",
+        run: () => {
+          clearCommandCenterFocusRestoreElement();
+          openWorkspacesScreen();
+        },
+        presentation: {
+          kind: "action",
+          title: t("workspacesScreen.openAll"),
+          sectionTitle: t("shell.commandCenter.actions"),
+          icon: WorkspacesIcon,
         },
       },
       {

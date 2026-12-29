@@ -188,6 +188,8 @@ export interface HostRuntimeSnapshot {
   agentDirectoryStatus: HostRuntimeAgentDirectoryStatus;
   agentDirectoryError: string | null;
   hasEverLoadedAgentDirectory: boolean;
+  /** The last attempt to load its workspaces failed. */
+  workspaceDirectoryFailed?: boolean;
   /** The first connection attempt ended, online or not; later reconnect attempts are retries. */
   hasEverSettledConnection: boolean;
   probeByConnectionId: Map<string, ConnectionProbeState>;
@@ -1062,6 +1064,10 @@ export class HostRuntimeController {
       agentDirectoryError: error,
       hasEverLoadedAgentDirectory,
     });
+  }
+
+  markWorkspacesFailed(workspaceDirectoryFailed: boolean): void {
+    this.updateSnapshot({ workspaceDirectoryFailed });
   }
 
   markAgentDirectorySyncIdle(): void {
@@ -2423,6 +2429,7 @@ export class HostRuntimeStore {
         markAgentLoading: () => controller.markAgentDirectorySyncLoading(),
         markAgentReady: () => controller.markAgentDirectorySyncReady(),
         markAgentError: (error) => controller.markAgentDirectorySyncError(error),
+        markWorkspacesFailed: (failed) => controller.markWorkspacesFailed(failed),
       },
       this.replicaCache,
       (agentIds) => this.agentArchiveReconciler.onObservedAgentsChanged(serverId, agentIds),

@@ -5,7 +5,7 @@ import {
   type ReplicaSqliteConnection,
   type SqliteValue,
 } from "@/runtime/replica-cache/row-store-sqlite";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   DaemonClient,
   WorkspaceLabelListPayload,
@@ -232,7 +232,7 @@ const serverIds = new Set<string>();
 
 function createDirectory(
   serverId: string,
-  options?: { workspaceLabels?: boolean },
+  options?: { workspaceLabels?: boolean; onWorkspacesFailed?: (failed: boolean) => void },
 ): {
   client: FakeDirectoryClient;
   directory: DirectorySync;
@@ -244,6 +244,7 @@ function createDirectory(
     markAgentLoading: () => undefined,
     markAgentReady: () => undefined,
     markAgentError: () => undefined,
+    markWorkspacesFailed: options?.onWorkspacesFailed ?? (() => undefined),
   });
   directory.connectionChanged({
     client: client as unknown as DaemonClient,
@@ -323,6 +324,7 @@ describe("DirectorySync session readiness", () => {
         markAgentLoading: () => undefined,
         markAgentReady: () => undefined,
         markAgentError: () => undefined,
+        markWorkspacesFailed: () => undefined,
       },
       readDirectory
         ? {
@@ -466,6 +468,7 @@ describe("DirectorySync session readiness", () => {
         markAgentLoading: () => undefined,
         markAgentReady: () => undefined,
         markAgentError: () => undefined,
+        markWorkspacesFailed: () => undefined,
       },
       {
         readAgent: async () => undefined,
@@ -521,6 +524,7 @@ describe("DirectorySync session readiness", () => {
         markAgentLoading: () => undefined,
         markAgentReady: () => undefined,
         markAgentError: () => undefined,
+        markWorkspacesFailed: () => undefined,
       },
       {
         readAgent: async () => cachedAgent,
@@ -558,6 +562,7 @@ describe("DirectorySync session readiness", () => {
         markAgentLoading: () => undefined,
         markAgentReady: () => undefined,
         markAgentError: () => undefined,
+        markWorkspacesFailed: () => undefined,
       },
       {
         readAgent: async () => undefined,
@@ -854,6 +859,7 @@ describe("DirectorySync session readiness", () => {
         markAgentLoading: () => undefined,
         markAgentReady: () => undefined,
         markAgentError: () => undefined,
+        markWorkspacesFailed: () => undefined,
       },
       {
         readAgent: async () => undefined,
@@ -935,6 +941,7 @@ describe("DirectorySync session readiness", () => {
         markAgentLoading: () => undefined,
         markAgentReady: () => undefined,
         markAgentError: () => undefined,
+        markWorkspacesFailed: () => undefined,
       },
       {
         readAgent: async () => undefined,
@@ -994,6 +1001,7 @@ describe("DirectorySync session readiness", () => {
         markAgentLoading: () => undefined,
         markAgentReady: () => undefined,
         markAgentError: () => undefined,
+        markWorkspacesFailed: () => undefined,
       },
       {
         readAgent: async () => undefined,
@@ -1056,6 +1064,7 @@ describe("DirectorySync session readiness", () => {
         markAgentLoading: () => undefined,
         markAgentReady: () => undefined,
         markAgentError: () => undefined,
+        markWorkspacesFailed: () => undefined,
       },
       {
         readAgent: async () => undefined,
@@ -1142,6 +1151,7 @@ describe("DirectorySync session readiness", () => {
         markAgentLoading: () => undefined,
         markAgentReady: () => undefined,
         markAgentError: () => undefined,
+        markWorkspacesFailed: () => undefined,
       },
       {
         readAgent: () => agentRead,
@@ -1186,6 +1196,7 @@ describe("DirectorySync session readiness", () => {
         markAgentLoading: () => undefined,
         markAgentReady: () => undefined,
         markAgentError: () => undefined,
+        markWorkspacesFailed: () => undefined,
       },
       {
         readAgent: () => agentRead,
@@ -1237,6 +1248,7 @@ describe("DirectorySync session readiness", () => {
         markAgentLoading: () => undefined,
         markAgentReady: () => undefined,
         markAgentError: () => undefined,
+        markWorkspacesFailed: () => undefined,
       },
       {
         readAgent: async () => undefined,
@@ -1327,6 +1339,52 @@ describe("DirectorySync session readiness", () => {
     directory.dispose();
   });
 
+  it("tells when a host's workspaces failed to load, until they do", async () => {
+    const serverId = "workspaces-failed";
+    const reported: boolean[] = [];
+    const { client, directory } = createDirectory(serverId, {
+      onWorkspacesFailed: (failed) => reported.push(failed),
+    });
+    const store = useSessionStore.getState();
+    store.initializeSession(serverId, client as unknown as DaemonClient, 1);
+    store.updateSessionServerInfo(serverId, {
+      serverId,
+      hostname: null,
+      version: "test",
+      features: { workspaceMultiplicity: true },
+    });
+    const fetchWorkspaces = vi
+      .spyOn(client, "fetchWorkspaces")
+      .mockRejectedValueOnce(new Error("Request timed out"));
+
+    await expect(directory.refreshWorkspaces()).rejects.toThrow("Request timed out");
+    expect(reported).toEqual([true]);
+    await directory.refreshWorkspaces();
+    expect(reported).toEqual([true, false]);
+
+    // A newer connection replaced this one: nothing failed.
+    fetchWorkspaces.mockRestore();
+    const release = client.holdWorkspaceFetch();
+    const superseded = expect(directory.refreshWorkspaces()).rejects.toBeInstanceOf(
+      DirectoryRefreshSupersededError,
+    );
+    await Promise.resolve();
+    directory.connectionChanged({
+      client: client as unknown as DaemonClient,
+      status: "online",
+      source: { clientGeneration: 1, connectionEpoch: 2 },
+    });
+    release({
+      requestId: "late",
+      entries: [],
+      emptyProjects: [],
+      pageInfo: { hasMore: false, nextCursor: null, prevCursor: null },
+    });
+    await superseded;
+    expect(reported).toEqual([true, false]);
+    directory.dispose();
+  });
+
   it("merges project changes from the existing list RPC and advances its cursor", async () => {
     const serverId = "project-list-sequence";
     serverIds.add(serverId);
@@ -1361,6 +1419,7 @@ describe("DirectorySync session readiness", () => {
         markAgentLoading: () => undefined,
         markAgentReady: () => undefined,
         markAgentError: () => undefined,
+        markWorkspacesFailed: () => undefined,
       },
       {
         readAgent: async () => undefined,
@@ -1744,6 +1803,7 @@ it("fills every cached workspace beneath live updates received during the SQLite
       markAgentLoading: () => {},
       markAgentReady: () => {},
       markAgentError: () => {},
+      markWorkspacesFailed: () => undefined,
     },
     cache,
   );
@@ -1889,6 +1949,7 @@ async function createDamagedLegacyProjectDirectory(serverId: string, renameSeq: 
       markAgentLoading: () => {},
       markAgentReady: () => {},
       markAgentError: () => {},
+      markWorkspacesFailed: () => undefined,
     },
     reopened,
   );
@@ -2209,6 +2270,7 @@ it.each(["before", "during", "before-metadata", "damaged"] as const)(
       markAgentLoading: () => {},
       markAgentReady: () => {},
       markAgentError: () => {},
+      markWorkspacesFailed: () => undefined,
     };
     const directory = new DirectorySync(serverId, callbacks, cache);
     const publishServerInfo = () => {
@@ -2319,6 +2381,7 @@ it("batches a burst of 200 workspace_update frames into one mergeWorkspaces comm
       markAgentLoading: () => {},
       markAgentReady: () => {},
       markAgentError: () => {},
+      markWorkspacesFailed: () => undefined,
     },
     {
       readAgent: async () => undefined,
@@ -2410,6 +2473,7 @@ it("coalesces duplicate upserts and removals within a single workspace_update ba
       markAgentLoading: () => {},
       markAgentReady: () => {},
       markAgentError: () => {},
+      markWorkspacesFailed: () => undefined,
     },
     {
       readAgent: async () => undefined,
