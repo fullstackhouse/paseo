@@ -12,7 +12,7 @@ import { approveClientPluginsInUi } from "../support/helpers/plugin-execution-ap
 import { pluginRequirements } from "../support/helpers/plugin-fixture";
 import { installHostClientsScenario, readHost } from "../support/helpers/plugin-hosts";
 import { getServerId } from "../support/helpers/server-id";
-import { sheet, sheetHeader } from "../support/helpers/sheet";
+import { expectSheetAtSnap, sheet, sheetHeader } from "../support/helpers/sheet";
 import { closeMobileAgentSidebar, openMobileAgentSidebar } from "../support/helpers/sidebar";
 
 const LINK_PLUGIN_ID = "review-links-e2e";
@@ -170,6 +170,7 @@ test("a link in another host's chat opens the plugin's screen as a tab beside th
       await link.click();
       await expect(sheet(page, "Review")).toContainText(`Review of ${PR_URL} on ${getServerId()}`);
       await expect(page).toHaveURL(chatWorkspace);
+      await expectSheetAtSnap(page, "Review");
       await page.screenshot({ path: test.info().outputPath("review-sheet-compact.png") });
       await sheetHeader(page, "Review").getByRole("button", { name: "Open as tab" }).click();
       await expect(sheet(page, "Review")).toHaveCount(0);
