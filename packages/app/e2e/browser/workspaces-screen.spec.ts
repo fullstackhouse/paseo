@@ -17,8 +17,11 @@ import { openMobileAgentSidebar } from "../support/helpers/sidebar";
 const PLUGIN_ID = "workspaces-screen-test";
 const GOAL = "Print a nine-page booklet";
 
-/** A status plugin with one card, one question and a history. */
-function clientSource(workspaceId: string, agentId: string): string {
+/** `milestones`: the agent listed them. `card`: it only filled in its card. */
+type Plan = "milestones" | "card";
+
+/** A status plugin with one card, two questions and a history. */
+function clientSource(workspaceId: string, agentId: string, plan: Plan): string {
   return `import React from "react";
 import { Pressable, Text } from "react-native";
 
@@ -34,7 +37,13 @@ export default function contribute(client) {
     summary: "The cover is yours to pick",
     goal: ${JSON.stringify(GOAL)},
     updatedAt: Date.now() - 60_000,
-    progress: { done: 1, total: 3, was: 2, milestones },
+    ...(${JSON.stringify(plan)} === "milestones"
+      ? { progress: { done: 1, total: 3, was: 2, milestones } }
+      : {
+          done: ["All pages are drawn"],
+          now: "Waiting for you to pick the cover",
+          next: ["You: pick the cover", "Print the booklet"],
+        }),
   };
   client.addWorkspaceSummaryItem({
     id: "status",
@@ -74,7 +83,7 @@ export default function contribute(client) {
 `;
 }
 
-async function withBooklet(run: (workspaceId: string) => Promise<void>): Promise<void> {
+async function withBooklet(plan: Plan, run: (workspaceId: string) => Promise<void>): Promise<void> {
   const directory = await mkdtemp(path.join(tmpdir(), "paseo-workspaces-screen-"));
   const workspace = await seedMockAgentWorkspace({
     repoPrefix: "workspaces-screen-",
@@ -89,7 +98,7 @@ async function withBooklet(run: (workspaceId: string) => Promise<void>): Promise
     );
     await writeFile(
       path.join(directory, "index.client.tsx"),
-      clientSource(workspace.workspaceId, workspace.agentId),
+      clientSource(workspace.workspaceId, workspace.agentId, plan),
     );
     await client.patchDaemonConfig({ pluginsEnabled: true });
     await client.installDirectoryPlugin(directory);
@@ -115,7 +124,7 @@ test("lists every host's workspaces, with details beside the list", async ({ pag
       title: "Water the plants",
       port: secondary.port,
     });
-    await withBooklet(async (workspaceId) => {
+    await withBooklet("milestones", async (workspaceId) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await gotoAppShell(page);
       await approveClientPluginsInUi(page, [PLUGIN_ID]);
@@ -146,6 +155,9 @@ test("lists every host's workspaces, with details beside the list", async ({ pag
         ]) {
           await expect(row).toContainText(text, { timeout: 30_000 });
         }
+        const move = await row.getByText("Which cover?").boundingBox();
+        const done = await row.getByText("All pages are drawn").boundingBox();
+        expect(move!.y).toBeLessThan(done!.y);
         await expect(remoteRow).toContainText("garden-box", { timeout: 30_000 });
         await page.screenshot({ path: test.info().outputPath("workspaces-wide.png") });
       });
@@ -201,7 +213,7 @@ test("lists every host's workspaces, with details beside the list", async ({ pag
 
 test("on a phone the details cover the list, and Back returns to it", async ({ page }) => {
   test.setTimeout(180_000);
-  await withBooklet(async (workspaceId) => {
+  await withBooklet("card", async (workspaceId) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await gotoAppShell(page);
     await approveClientPluginsInUi(page, [PLUGIN_ID]);
@@ -209,11 +221,17 @@ test("on a phone the details cover the list, and Back returns to it", async ({ p
     await chooseFromPhoneMore(page, "Workspaces");
     const row = rowOf(page, workspaceId);
     await expect(row).toContainText("Which cover?", { timeout: 30_000 });
+    await expect(row).toContainText("Print the booklet");
+    await expect(row).not.toContainText("pick the cover");
     await expectNoSheetOpen(page);
     await page.screenshot({ path: test.info().outputPath("workspaces-phone.png") });
 
     await row.click();
     await expect(page.getByTestId("workspaces-details")).toContainText("Which paper?");
+    // What the row leaves out, the details still say.
+    await expect(page.getByTestId("workspaces-details")).toContainText(
+      "Waiting for you to pick the cover",
+    );
     await expect(row).toBeHidden();
     await page.screenshot({ path: test.info().outputPath("workspaces-phone-details.png") });
     await page.getByRole("button", { name: "Back", exact: true }).click();

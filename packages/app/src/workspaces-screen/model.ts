@@ -30,6 +30,8 @@ export interface WorkspaceRow {
   outdated: boolean;
   /** What waits on the human, first one first. */
   moves: readonly string[];
+  /** Every move is something an agent asked, not a permission, a failure or an unread result. */
+  movesAreAsks: boolean;
   /** What else it waits on. */
   waitsFor: readonly string[];
   /** The earliest date among the current milestones, `YYYY-MM-DD`. */

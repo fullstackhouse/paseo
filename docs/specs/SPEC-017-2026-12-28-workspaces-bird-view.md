@@ -98,11 +98,13 @@ flowchart LR
     Grouped by project, each row names its status and the project with the most urgent row comes
     first, so what needs the owner stays near the top. The choice is remembered per device,
     separately from the sidebar's.
-11. **A row tells the story without opening it, always in one order** (owner, 2026-12-28). First what it
-    is: name, goal, where it runs. Then the plan in time order: the milestone count, Done (the last
-    two), Now, Left (the next two), each with a count of the rest. Last, whose move it is: "You" in
-    orange, or "Waits for". Beside an open panel and on the phone, Done and Left show one each; the
-    order never changes.
+11. **A row tells the story without opening it, always in one order** (owner, 2026-12-28; restyled
+    2026-12-29). Each row is a card. First what it is: name, goal, where it runs, and the milestone
+    count once there is one. Then whose move it is, the line to read first: "You" in orange, or "Waits
+    for". Then the plan in time order, a line each: Done (the last one), Now, Left (the next one), each
+    with a count of the rest. Nothing is said twice: when an agent waits only for
+    what it asked you, the row leaves out its Now, and as many steps marked "You:" as it asked. The
+    details show the whole card, or the timeline once there are milestones.
 12. **Rows use plain words, never PR or ask numbers.** A milestone names a result ("Products and
     their prices"); its number goes in `ref`, shown in the details only.
 
@@ -132,8 +134,8 @@ project, a group's rows follow the status order first.
 
 - **Change.** New.
 - **Edge cases.**
-  - The agent never sent milestones → "No milestones yet" in place of the segments; Done, Now and Left
-    come from the card's own `done`, `now` and `next`, so the row is useful before agents change.
+  - The agent never sent milestones → no count and no segments; Done, Now and Left come from the
+    card's own `done`, `now` and `next`, so the row is useful before agents change.
   - No status card at all → the name, "This agent hasn't said what it is doing." and Ask for status.
   - You replied after the card was written and the turn ended without a new one → "may be out of date"
     beside its age. Overview uses the same rule.
@@ -143,10 +145,10 @@ project, a group's rows follow the status order first.
   - Nothing needs you → the screen starts with "Nothing needs you right now."
   - A host is offline → a banner, "build-box is offline. Its workspaces show their last known state."
     Its rows stay, dimmed.
-  - A host with an older paseo-status → its rows show "No milestones yet".
+  - A host with an older paseo-status → its rows show no count.
   - Nothing is left after the current milestone → no Left line.
   - Everything is done → Now reads "Everything is finished".
-  - It waits on someone else or a date → the last line reads "Waits for", "Sam's review".
+  - It waits on someone else or a date → the first line of the plan reads "Waits for", "Sam's review".
   - The goal is long → two lines, then "…".
   - Grouped by project → each row names its status in place of the project: "Moving · build-box · 4m ago".
   - No workspaces → "No open workspaces" and New workspace, no switch.
@@ -174,8 +176,8 @@ project, a group's rows follow the status order first.
 
 ## B — One workspace
 
-Overview and the pill answer, inside one workspace, what a row answers from outside, in the same order:
-what it is, the plan, your move.
+Overview and the pill answer, inside one workspace, what a row answers from outside: what it is,
+the plan, then your move with the buttons to answer.
 
 ### B1 Overview
 
@@ -285,3 +287,4 @@ See Decisions above.
 | ---------- | ---------------------------------------------------------------------------------------- |
 | 2026-12-28 | Initial draft                                                                            |
 | 2026-12-29 | Built: the out-of-date rule is Overview's, snoozed rows wait, background ones don't show |
+| 2026-12-29 | Rows are cards: whose move it is comes before the plan, and nothing is said twice        |

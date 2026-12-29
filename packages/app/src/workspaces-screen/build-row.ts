@@ -48,6 +48,8 @@ export function buildRow(input: {
     ? []
     : deriveAttentionItems({ agents, summaryItems: items, pullRequest: null });
   const moves = attention.flatMap((wait) => moveTitles(wait, agents, labels));
+  const movesAreAsks =
+    moves.length > 0 && attention.every(({ kind }) => kind === "plugin" || kind === "unrecorded");
   if (group === "needs_you" && moves.length === 0) moves.push(labels.finished);
   return {
     key: entry.workspaceKey,
@@ -70,6 +72,7 @@ export function buildRow(input: {
         lastPromptAt: newestReplyAt(agents),
       }),
     moves,
+    movesAreAsks,
     waitsFor: (status?.blockedBy ?? []).map((blocker) => blocker.label),
     due: currentDue(status),
     since:

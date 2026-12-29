@@ -110,7 +110,8 @@ function DetailsPlan({
   return (
     <>
       <Text style={styles.summary}>{status.summary}</Text>
-      <PlanView plan={plan} countOnly={hasHistory} />
+      {/* The timeline tells milestones, not a card's own lists. */}
+      <PlanView plan={plan} countOnly={hasHistory && Boolean(status.progress)} />
       {hasHistory ? (
         <View style={styles.section}>
           <Text style={styles.heading}>{t("workspacePlan.fromStart")}</Text>
