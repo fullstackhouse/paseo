@@ -38,12 +38,14 @@ export type PluginWorkspaceTabTarget =
       identityKey?: string;
     };
 
-/** A plugin screen opened as a tab: one tab per plugin, screen and params. */
+/** A plugin screen opened as a tab: one tab per plugin, its host, screen and params. */
 export interface PluginScreenWorkspaceTabTarget {
   kind: "plugin_screen";
   pluginId: string;
   screenId: string;
   params: Record<string, string>;
+  /** The host whose plugin renders the screen, when it isn't the workspace's own. */
+  serverId?: string;
 }
 
 export type WorkspaceTabTarget =

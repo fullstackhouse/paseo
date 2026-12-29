@@ -28,6 +28,8 @@ export interface PluginNavigation {
     screenId: string;
     params: PluginScreenParams;
     workspaceId: string;
+    /** The host of `workspaceId`; null means the plugin's own. */
+    workspaceServerId: string | null;
     location: PluginPanelLocation;
   }): void;
   openWorkspacePanel(
@@ -87,9 +89,17 @@ export function createPluginCapabilities(
   navigation: PluginNavigation,
 ): PluginCommandCapabilities {
   function openScreen(input: unknown) {
-    const { screenId, params, workspaceId, location } = parsePluginOpenScreenInput(plugin, input);
+    const { screenId, params, workspaceId, workspaceServerId, location } =
+      parsePluginOpenScreenInput(plugin, input);
     if (workspaceId) {
-      navigation.openScreenTab({ pluginId: plugin.id, screenId, params, workspaceId, location });
+      navigation.openScreenTab({
+        pluginId: plugin.id,
+        screenId,
+        params,
+        workspaceId,
+        workspaceServerId,
+        location,
+      });
       return;
     }
     navigation.openSurface(plugin.id, screenId, params);

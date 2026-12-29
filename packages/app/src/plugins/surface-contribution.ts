@@ -30,6 +30,27 @@ export function resolvePluginSurfacePlaceholder({
   return "unavailable";
 }
 
+/** `hostLabel` names the plugin's host when it isn't the one the user is looking at. */
+export function describePluginSurfacePlaceholder(
+  status: Exclude<PluginSurfacePlaceholderStatus, "loading">,
+  hostLabel: string | null,
+): string {
+  switch (status) {
+    case "offline":
+      return hostLabel
+        ? `This plugin runs on ${hostLabel}, which is offline.`
+        : "Plugin host is offline.";
+    case "error":
+      return hostLabel
+        ? `Could not load plugins from ${hostLabel}. Reconnect to try again.`
+        : "Could not load plugins. Reconnect to try again.";
+    case "unavailable":
+      return hostLabel
+        ? `This plugin surface is unavailable on ${hostLabel}.`
+        : "This plugin surface is unavailable.";
+  }
+}
+
 export type PluginSurfaceContributionIdentity =
   | { kind: "sidebar"; id: string }
   | { kind: "surface"; id: string };
@@ -97,8 +118,17 @@ export function currentPluginScreen(
 /** An `openScreen` input past validation; `workspaceId` is set when the screen opens as a tab. */
 export interface PluginOpenScreenRequest extends PluginScreenLocation {
   workspaceId: string | null;
+  /** The host of `workspaceId`; null means the one the caller implies, normally the plugin's. */
+  workspaceServerId: string | null;
   /** Which part of the workspace the tab opens in; meaningless without `workspaceId`. */
   location: PluginPanelLocation;
+}
+
+function parseOptionalId(input: object, field: "workspaceId" | "workspaceServerId"): string | null {
+  const value: unknown = Reflect.get(input, field);
+  if (value === undefined) return null;
+  if (typeof value !== "string") throw new Error(`Plugin screen ${field} must be a string`);
+  return value.trim() || null;
 }
 
 /** Checks an `openScreen` input against the installation's screens. Throws when it is invalid. */
@@ -107,17 +137,15 @@ export function parsePluginOpenScreenInput(
   input: unknown,
 ): PluginOpenScreenRequest {
   if (typeof input !== "object" || input === null || !("screenId" in input)) {
-    throw new Error("openScreen takes { screenId, params?, workspaceId?, location? }");
+    throw new Error(
+      "openScreen takes { screenId, params?, workspaceId?, workspaceServerId?, location? }",
+    );
   }
   const { screenId } = input;
   if (typeof screenId !== "string" || !plugin.surfaces.some((surface) => surface.id === screenId)) {
     throw new Error(`Plugin screen is unavailable: ${String(screenId)}`);
   }
   const params = "params" in input ? input.params : undefined;
-  const workspaceId = "workspaceId" in input ? input.workspaceId : undefined;
-  if (workspaceId !== undefined && typeof workspaceId !== "string") {
-    throw new Error("Plugin screen workspaceId must be a string");
-  }
   const location = "location" in input ? input.location : undefined;
   if (location !== undefined && location !== "workspace" && location !== "explorer") {
     throw new Error('Plugin screen location must be "workspace" or "explorer"');
@@ -125,7 +153,8 @@ export function parsePluginOpenScreenInput(
   return {
     screenId,
     params: parsePluginScreenParams(params),
-    workspaceId: workspaceId?.trim() || null,
+    workspaceId: parseOptionalId(input, "workspaceId"),
+    workspaceServerId: parseOptionalId(input, "workspaceServerId"),
     location: location ?? "workspace",
   };
 }

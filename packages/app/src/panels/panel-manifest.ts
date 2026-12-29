@@ -317,7 +317,7 @@ const manifests = {
     compactSheet: { openAsTab: true },
     oneTabPerInstance: true,
     resourceKey: (target) =>
-      `${target.pluginId}:${target.screenId}:${JSON.stringify(Object.entries(target.params).sort())}`,
+      `${target.serverId ?? ""}:${target.pluginId}:${target.screenId}:${JSON.stringify(Object.entries(target.params).sort())}`,
     public: null,
   },
   plugin: {

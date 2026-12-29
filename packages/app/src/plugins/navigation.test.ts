@@ -114,7 +114,7 @@ describe("openPluginScreen", () => {
       "Plugin screen param count must be a string",
     );
     expect(() => call("main")).toThrow(
-      "openScreen takes { screenId, params?, workspaceId?, location? }",
+      "openScreen takes { screenId, params?, workspaceId?, workspaceServerId?, location? }",
     );
     expect(sideEffects).toEqual([]);
   });

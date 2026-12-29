@@ -70,6 +70,7 @@ const WorkspaceTabTargetStorageSchema = z.discriminatedUnion("kind", [
     pluginId: z.string(),
     screenId: z.string(),
     params: z.record(z.string(), z.string()),
+    serverId: z.string().optional(),
   }),
   z.discriminatedUnion("context", [
     z.strictObject({

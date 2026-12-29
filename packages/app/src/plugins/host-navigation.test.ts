@@ -150,13 +150,51 @@ describe("plugin host navigation", () => {
     const { navigation, destinations, screens } = setup();
     const target = { pluginId: "notes", screenId: "page" };
     expect(navigation.hasPluginScreen!(target)).toBe(true);
-    // The workspace belongs to the rendering host, so the screen opens on its own instead of as a tab there.
-    navigation.openPluginScreen!({ ...target, params: { id: "n1" }, workspaceId: "one" });
+    navigation.openPluginScreen!({ ...target, params: { id: "n1" } });
     expect(destinations).toEqual([]);
     expect(screens).toEqual([
       { serverId: "remote", pluginId: "notes", screenId: "page", params: { id: "n1" } },
     ]);
     expect(navigation.hasPluginScreen!({ ...target, serverId: "selected" })).toBe(false);
+  });
+
+  it("opens another host's screen as a tab in the rendering host's workspace", () => {
+    const { navigation, destinations, screens } = setup();
+    navigation.openPluginScreen!({
+      pluginId: "notes",
+      screenId: "page",
+      workspaceId: "one",
+      location: "explorer",
+    });
+    expect(screens).toEqual([]);
+    expect(destinations).toEqual([
+      {
+        serverId: "selected",
+        workspaceId: "one",
+        target: {
+          kind: "plugin_screen",
+          pluginId: "notes",
+          screenId: "page",
+          params: {},
+          serverId: "remote",
+        },
+        placement: { mode: "pane", paneId: "explorer:selected:one" },
+      },
+    ]);
+  });
+
+  it("opens a named host's screen in a workspace on the host the caller names", () => {
+    const { navigation, destinations } = setup();
+    navigation.openPluginScreen!({
+      pluginId: "inbox",
+      screenId: "review",
+      serverId: "remote",
+      workspaceId: "one",
+      workspaceServerId: "selected",
+    });
+    expect(destinations).toMatchObject([
+      { serverId: "selected", workspaceId: "one", target: { serverId: "remote" } },
+    ]);
   });
 
   it("focuses the destination host and clears filters that could hide its workspace", () => {

@@ -234,6 +234,17 @@ function recordsShallowEqual(
   return true;
 }
 
+function buildPluginScreenTabId(
+  target: Extract<WorkspaceTabTarget, { kind: "plugin_screen" }>,
+): string {
+  const params = Object.keys(target.params)
+    .sort()
+    .map((key) => lengthPrefixed(key) + lengthPrefixed(target.params[key]))
+    .join("");
+  const host = target.serverId ? lengthPrefixed(target.serverId) : "";
+  return `plugin_screen_${lengthPrefixed(target.pluginId)}${lengthPrefixed(target.screenId)}${params}${host}`;
+}
+
 export function buildDeterministicWorkspaceTabId(target: WorkspaceTabTarget): string {
   if (target.kind === "new_tab") {
     throw new Error("New tabs do not have deterministic target identities");
@@ -281,11 +292,7 @@ export function buildDeterministicWorkspaceTabId(target: WorkspaceTabTarget): st
       : `plugin_agent_${identity}_${target.agentId.length}_${target.agentId}`;
   }
   if (target.kind === "plugin_screen") {
-    const params = Object.keys(target.params)
-      .sort()
-      .map((key) => lengthPrefixed(key) + lengthPrefixed(target.params[key]))
-      .join("");
-    return `plugin_screen_${lengthPrefixed(target.pluginId)}${lengthPrefixed(target.screenId)}${params}`;
+    return buildPluginScreenTabId(target);
   }
   if (target.kind === "plugin_button") {
     return `plugin_button_${target.pluginId.length}_${target.pluginId}_${target.buttonId.length}_${target.buttonId}_${target.agentId.length}_${target.agentId}`;
@@ -356,7 +363,8 @@ function normalizePluginScreenTabTarget(
   for (const [key, entry] of Object.entries(value.params ?? {})) {
     if (typeof entry === "string") params[key] = entry;
   }
-  return { kind: "plugin_screen", pluginId, screenId, params };
+  const serverId = trimNonEmpty(value.serverId);
+  return { kind: "plugin_screen", pluginId, screenId, params, ...(serverId ? { serverId } : {}) };
 }
 
 function trimNonEmpty(value: string | null | undefined): string | null {

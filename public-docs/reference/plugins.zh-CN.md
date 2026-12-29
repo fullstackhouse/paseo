@@ -3744,21 +3744,28 @@ client.addLinkHandler({
   id: "pull-request",
   title: "Open in Inbox",
   match: (url) => /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+/.test(url),
-  open({ url, workspaceId, openScreen }) {
-    openScreen({ screenId: "review", params: { pr: url }, workspaceId: workspaceId ?? undefined });
+  open({ url, sourceWorkspace, openScreen }) {
+    openScreen({
+      screenId: "review",
+      params: { pr: url },
+      workspaceId: sourceWorkspace?.workspaceId,
+      workspaceServerId: sourceWorkspace?.serverId,
+    });
   },
 });
 ```
 
-| 字段    | 必填 | 含义                                                            |
-| ------- | ---- | --------------------------------------------------------------- |
-| `id`    | 是   | 插件内的处理器 ID。                                             |
-| `title` | 是   | 用此处理器打开链接的菜单项。                                    |
-| `icon`  | 否   | Lucide 名称、`{ svg }` 或组件。参见[图标](#icons)。             |
-| `match` | 是   | `(url) => boolean`。必须同步且无副作用；渲染时会调用它。        |
-| `open`  | 是   | 调用时传入 Command Center 的能力，以及 `url` 和 `workspaceId`。 |
+| 字段    | 必填 | 含义                                                     |
+| ------- | ---- | -------------------------------------------------------- |
+| `id`    | 是   | 插件内的处理器 ID。                                      |
+| `title` | 是   | 用此处理器打开链接的菜单项。                             |
+| `icon`  | 否   | Lucide 名称、`{ svg }` 或组件。参见[图标](#icons)。      |
+| `match` | 是   | `(url) => boolean`。必须同步且无副作用；渲染时会调用它。 |
+| `open`  | 是   | 调用时传入 Command Center 的能力，以及下述字段。         |
 
-`url` 始终是绝对的 http(s) 地址。`#123` 这类 forge 简写会先解析成地址；即使是拉取请求，GitHub 也会解析为 `/issues/123`，所以处理拉取请求时要同时匹配这两种路径。`workspaceId` 是插件所在主机上的当前工作区，没有则为 `null`；把它传给 `openScreen`，即可在聊天旁打开一个标签页。
+`url` 始终是绝对的 http(s) 地址。`#123` 这类 forge 简写会先解析成地址；即使是拉取请求，GitHub 也会解析为 `/issues/123`，所以处理拉取请求时要同时匹配这两种路径。
+
+`sourceWorkspace` 是打开链接时所在的工作区 `{ serverId, workspaceId }`，不在工作区中则为 `null`。把这两个 ID 传给 `openScreen`，即可在聊天旁打开一个标签页。它的主机可能与插件所在主机不同：如果聊天所在的主机没有安装你的插件，链接会由另一台主机上的插件打开。旧版应用中它为 `undefined`，只提供 `workspaceId`：当前工作区位于插件所在主机时为其 ID，否则为 `null`。
 
 第一个匹配的处理器生效，显示该链接的主机上的处理器优先。如果 `open` 抛出错误，Paseo 会在浏览器中打开链接。终端链接，以及你自己的界面通过 `openExternalUrl` 打开的链接，不会经过处理器。
 

@@ -206,6 +206,17 @@ type ReadMarkdownLink =
   | { kind: "source"; source: AssistantFileLinkSource }
   | { kind: "inert" };
 
+/** The URL a link leads to: forge shorthand arrives as `web`, a written-out URL as `source`. */
+function readWebUrl(
+  link: ReadMarkdownLink,
+  actions: ReturnType<typeof useAssistantFileLinkActions>,
+): string | null {
+  if (link.kind === "web") return link.url;
+  if (link.kind !== "source") return null;
+  const inspection = actions.inspect(link.source);
+  return inspection?.kind === "url" ? inspection.url : null;
+}
+
 /** The text view, with the long press its menu needs on native. */
 function MarkdownText(props: ComponentProps<typeof ThemedMarkdown> & { markdown: string }) {
   const longPress = useLinkMenuLongPress(props.markdown);
@@ -314,7 +325,8 @@ const MarkdownPart = memo(function MarkdownPart({
   const pressLink = useStableEvent((event: LinkPressEvent) => {
     const link = readLink(event);
     // FSH: a link a plugin opens goes to that plugin.
-    const pluginLink = link.kind === "web" && !httpsOnly ? pluginLinks.resolve(link.url) : null;
+    const webUrl = readWebUrl(link, actions);
+    const pluginLink = webUrl && !httpsOnly ? pluginLinks.resolve(webUrl) : null;
     if (pluginLink) {
       pluginLink.open();
     } else if (link.kind === "web") {

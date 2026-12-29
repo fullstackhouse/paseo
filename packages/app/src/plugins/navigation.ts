@@ -13,6 +13,7 @@ import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { pluginScreensHostKey, rememberPluginContributionHost } from "./contribution-host";
 import { showWorkspaceExplorer } from "./explorer-placement";
 import { buildPluginSurfaceRoute } from "./routes";
+import { buildPluginScreenTabTarget } from "./screen-tab/target";
 import { parsePluginOpenScreenInput } from "./surface-contribution";
 import type { InstalledPlugin } from "./types";
 import type { PluginNavigation } from "./actions";
@@ -141,13 +142,29 @@ export function createPluginNavigation(
         rememberHost,
       });
     },
-    openScreenTab({ pluginId, screenId, params, workspaceId: targetWorkspaceId, location }) {
+    openScreenTab({
+      pluginId,
+      screenId,
+      params,
+      workspaceId: targetWorkspaceId,
+      workspaceServerId: targetWorkspaceServerId,
+      location,
+    }) {
+      const workspaceServerId = targetWorkspaceServerId ?? serverId;
       navigateToWorkspace({
-        serverId,
+        serverId: workspaceServerId,
         workspaceId: targetWorkspaceId,
-        target: { kind: "plugin_screen", pluginId, screenId, params },
+        target: buildPluginScreenTabTarget({
+          pluginServerId: serverId,
+          workspaceServerId,
+          pluginId,
+          screenId,
+          params,
+        }),
         placement:
-          location === "explorer" ? showWorkspaceExplorer(serverId, targetWorkspaceId) : undefined,
+          location === "explorer"
+            ? showWorkspaceExplorer(workspaceServerId, targetWorkspaceId)
+            : undefined,
       });
     },
     openWorkspacePanel(pluginId, panelId, location, resolved) {

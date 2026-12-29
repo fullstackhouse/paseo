@@ -3,6 +3,7 @@ import type { NavigateToWorkspaceInput } from "@/stores/navigation-active-worksp
 import { parseServerIdFromPathname } from "@/utils/host-routes";
 import type { WorkspaceTabPlacement } from "@/stores/workspace-layout-actions";
 import { isHttpUrl } from "@/utils/http-url";
+import { buildPluginScreenTabTarget } from "./screen-tab/target";
 import { parsePluginOpenScreenInput } from "./surface-contribution";
 import type { InstalledPlugin } from "./types";
 
@@ -67,17 +68,30 @@ export function createPluginHostNavigation(
       const plugin = findScreen(input);
       if (!plugin)
         throw new Error(`Plugin screen is unavailable: ${input.pluginId}/${input.screenId}`);
-      const { screenId, params, workspaceId, location } = parsePluginOpenScreenInput(plugin, input);
-      // A workspace id names a workspace on the rendering host, so a screen from another host opens on its own.
-      if (workspaceId && plugin.serverId === (input.serverId ?? serverId)) {
+      const {
+        screenId,
+        params,
+        workspaceId,
+        workspaceServerId: namedWorkspaceServerId,
+        location,
+      } = parsePluginOpenScreenInput(plugin, input);
+      if (workspaceId) {
+        // The plugin may come from another host than the caller asked for; the workspace never does.
+        const workspaceServerId = namedWorkspaceServerId ?? input.serverId ?? serverId;
         const placement =
           location === "explorer"
-            ? owner.showExplorer({ serverId: plugin.serverId, workspaceId })
+            ? owner.showExplorer({ serverId: workspaceServerId, workspaceId })
             : undefined;
         owner.openWorkspace({
-          serverId: plugin.serverId,
+          serverId: workspaceServerId,
           workspaceId,
-          target: { kind: "plugin_screen", pluginId: plugin.id, screenId, params },
+          target: buildPluginScreenTabTarget({
+            pluginServerId: plugin.serverId,
+            workspaceServerId,
+            pluginId: plugin.id,
+            screenId,
+            params,
+          }),
           ...(placement ? { placement } : {}),
         });
         return;

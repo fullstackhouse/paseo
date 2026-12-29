@@ -418,8 +418,10 @@ params. With a `workspaceId`, the screen opens as a `plugin_screen` workspace ta
 `pane` placement as Explorer panels (`plugins/explorer-placement.ts`). On compact layouts the
 screen opens in the workspace sheet over the chat instead, with Open as tab, and `location` is
 ignored, since Explorer would cover the chat. The tab target persists the params, so they survive a reload
-the same way the route's query does. Its identity is plugin, screen, and params, so reopening a
-review focuses its tab. A screen's `setTitle` writes `{ title }` into the tab's persisted state,
+the same way the route's query does. Its identity is plugin, screen, params, and the plugin's host when
+that isn't the workspace's (`serverId` on the target), so reopening a review focuses its tab. Such a tab
+appears when a chat's host lacks the plugin: the screen runs on the plugin's host, inside the chat's
+workspace. A screen's `setTitle` writes `{ title }` into the tab's persisted state,
 so the tab strip shows it for tabs that aren't mounted; the full-screen route keeps it in memory.
 
 RPC and subscription contracts validate inputs, outputs, and events in both the app and plugin
