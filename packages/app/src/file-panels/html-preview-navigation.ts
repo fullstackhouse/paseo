@@ -11,6 +11,28 @@ export function htmlPreviewNavigationKind(url: string): HtmlPreviewNavigationKin
   return "blocked";
 }
 
+// Marks a document that already moved to its link's anchor. It lives on the document, so a
+// reloaded page starts without it.
+const ANCHOR_SHOWN = "document.__paseoAnchorShown";
+
+/**
+ * Moves the page to `anchor`. The navigation guard lets same-document fragments through, and
+ * `replace` also scrolls when the fragment is unchanged. The trailing `true` is the result
+ * react-native-webview requires.
+ */
+export function scrollToAnchorScript(anchor: string): string {
+  return `${ANCHOR_SHOWN}=true;location.replace(${JSON.stringify(`#${anchor}`)});true;`;
+}
+
+/**
+ * Moves the page to `anchor` once per document. Android runs `injectedJavaScript` after every
+ * same-document navigation too, so without the check each section link the reader taps jumps
+ * straight back to `anchor`.
+ */
+export function openAtAnchorScript(anchor: string): string {
+  return `if(!${ANCHOR_SHOWN}){${scrollToAnchorScript(anchor)}}true;`;
+}
+
 /**
  * Decides each navigation the native WebView asks about: the document loads once, a fragment
  * moves within it, and anything else is refused.

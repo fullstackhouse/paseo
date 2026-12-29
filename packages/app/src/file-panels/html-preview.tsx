@@ -2,7 +2,11 @@ import { useEffect, useMemo, useRef } from "react";
 import { StyleSheet } from "react-native-unistyles";
 import { WebView } from "react-native-webview";
 import { withPreviewCsp } from "./html-preview-csp";
-import { useHtmlPreviewNavigationGuard } from "./html-preview-navigation";
+import {
+  openAtAnchorScript,
+  scrollToAnchorScript,
+  useHtmlPreviewNavigationGuard,
+} from "./html-preview-navigation";
 
 // A preview is a viewer, not a browser. Only the document Paseo hands the WebView
 // loads; navigations the page attempts afterwards are refused, so a link, a
@@ -31,12 +35,6 @@ const ORIGIN_WHITELIST = ["*"];
 // allowed here: a page could navigate itself to a data document of its own, which
 // would arrive with no injected policy and a clean slate to egress from.
 const BASE_URL = "about:blank";
-
-// The navigation guard lets same-document fragments through. `replace` also scrolls when the
-// fragment is unchanged. The trailing `true` is the result react-native-webview requires.
-function scrollToAnchorScript(anchor: string): string {
-  return `location.replace(${JSON.stringify(`#${anchor}`)});true;`;
-}
 
 export function FileHtmlPreview({
   html,
@@ -69,7 +67,7 @@ export function FileHtmlPreview({
       testID={testID}
       style={styles.webview}
       source={source}
-      injectedJavaScript={anchor ? scrollToAnchorScript(anchor) : undefined}
+      injectedJavaScript={anchor ? openAtAnchorScript(anchor) : undefined}
       originWhitelist={ORIGIN_WHITELIST}
       onShouldStartLoadWithRequest={allowOnlyInitialDocument}
       setSupportMultipleWindows={false}
