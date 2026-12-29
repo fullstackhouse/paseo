@@ -104,7 +104,7 @@ flowchart LR
     for". Then the plan in time order, a line each: Done (the last one), Now, Left (the next one), each
     with a count of the rest. Nothing is said twice: when an agent waits only for
     what it asked you, the row leaves out its Now, and as many steps marked "You:" as it asked. The
-    details show the whole card.
+    details show the whole card, or the timeline once there are milestones.
 12. **Rows use plain words, never PR or ask numbers.** A milestone names a result ("Products and
     their prices"); its number goes in `ref`, shown in the details only.
 
