@@ -23,10 +23,12 @@ import { ScrollView } from "@/components/ui/scroll-view";
 import { SearchField } from "@/components/ui/search-field";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useIsCompactFormFactor } from "@/constants/layout";
+import { ALL_PROJECT_CATEGORIES } from "@/projects/categories/model";
 import { useHosts } from "@/runtime/host-runtime";
 import { useWorkspacesViewStore } from "@/stores/workspaces-view-store";
 import type { Theme } from "@/styles/theme";
 import { buildNewWorkspaceRoute } from "@/utils/host-routes";
+import { CategoryFilter, useScreenCategory } from "@/workspaces-screen/category-filter";
 import { WorkspaceDetailsView } from "@/workspaces-screen/details-view";
 import { WorkspacesList } from "@/workspaces-screen/list-view";
 import { filterWorkspaceRows, type GroupBy, type WorkspaceRow } from "@/workspaces-screen/model";
@@ -147,9 +149,22 @@ function WorkspacesBody({
     ? selectedHost
     : ALL_HOSTS_OPTION_ID;
   const serverId = host === ALL_HOSTS_OPTION_ID ? null : host;
+  const category = useScreenCategory();
+  const { matches: matchesCategory, select: selectCategory } = category;
+  const showAllProjects = useCallback(
+    () => selectCategory(ALL_PROJECT_CATEGORIES),
+    [selectCategory],
+  );
   const shown = useMemo(
-    () => filterWorkspaceRows(rows, { serverId, query }),
-    [query, rows, serverId],
+    () => filterWorkspaceRows(rows, { serverId, query, matchesCategory }),
+    [matchesCategory, query, rows, serverId],
+  );
+  const hiddenByCategory = useMemo(
+    () =>
+      shown.length === 0 &&
+      matchesCategory !== null &&
+      filterWorkspaceRows(rows, { serverId, query, matchesCategory: null }).length > 0,
+    [matchesCategory, query, rows, serverId, shown],
   );
 
   const shownNotices = notices.filter(
@@ -171,16 +186,28 @@ function WorkspacesBody({
         stacked={stacked}
         showHost={showHost && serverId === null}
         selectedKey={openKey}
+        nothingNeedsYou={!rows.some((row) => row.group === "needs_you")}
         onOpen={onOpen}
       />
     );
-  } else if (query.trim()) {
+  } else if (query.trim() || hiddenByCategory) {
     content = (
       <View style={styles.centered} testID="workspaces-no-match">
-        <Text style={styles.message}>{t("workspacesScreen.noMatch", { query: query.trim() })}</Text>
-        <Button variant="outline" onPress={clearQuery}>
-          {t("workspacesScreen.clearSearch")}
-        </Button>
+        <Text style={styles.message}>
+          {query.trim()
+            ? t("workspacesScreen.noMatch", { query: query.trim() })
+            : t("sidebar.filterEmpty.title")}
+        </Text>
+        {hiddenByCategory ? (
+          <Button variant="outline" onPress={showAllProjects} testID="workspaces-show-all-projects">
+            {t("sidebar.categories.all")}
+          </Button>
+        ) : null}
+        {query.trim() ? (
+          <Button variant="outline" onPress={clearQuery}>
+            {t("workspacesScreen.clearSearch")}
+          </Button>
+        ) : null}
       </View>
     );
   } else if (shownNotices.length > 0) {
@@ -202,6 +229,7 @@ function WorkspacesBody({
               triggerTestID="workspaces-host-filter"
             />
           ) : null}
+          <CategoryFilter selection={category.selection} onSelect={selectCategory} />
           <GroupByControl />
           <View style={isCompact ? styles.searchCompact : null}>
             <SearchField

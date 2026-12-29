@@ -3,6 +3,8 @@ import { z } from "zod";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { ALL_HOSTS_OPTION_ID } from "@/components/hosts/host-picker";
+import type { ProjectCategorySelection } from "@/projects/categories/model";
+import { useProjectCategoriesStore } from "@/projects/categories/store";
 import { createValidatedPersistStorage } from "@/storage/validated-persist-storage";
 import type { GroupBy } from "@/workspaces-screen/model";
 
@@ -12,6 +14,9 @@ interface WorkspacesViewState {
   /** The host and search it is narrowed to, until the app restarts. */
   host: string;
   setHost: (host: string) => void;
+  /** The project category picked on this screen; `undefined` shows the sidebar's. */
+  category: ProjectCategorySelection | undefined;
+  setCategory: (category: ProjectCategorySelection) => void;
   query: string;
   setQuery: (query: string) => void;
 }
@@ -26,6 +31,8 @@ export const useWorkspacesViewStore = create<WorkspacesViewState>()(
       setGroupBy: (groupBy) => set({ groupBy }),
       host: ALL_HOSTS_OPTION_ID,
       setHost: (host) => set({ host }),
+      category: undefined,
+      setCategory: (category) => set({ category }),
       query: "",
       setQuery: (query) => set({ query }),
     }),
@@ -37,3 +44,12 @@ export const useWorkspacesViewStore = create<WorkspacesViewState>()(
     },
   ),
 );
+
+// Switching the sidebar's category moves this screen along, whatever was picked here before.
+useProjectCategoriesStore.subscribe((state, previous) => {
+  if (state.selection === previous.selection) return;
+  // Without a pick there is nothing to drop, and writing before this store has loaded would
+  // overwrite the saved grouping.
+  if (useWorkspacesViewStore.getState().category === undefined) return;
+  useWorkspacesViewStore.setState({ category: undefined });
+});

@@ -15,7 +15,10 @@ export interface WorkspaceRow {
   serverId: string;
   workspaceId: string;
   name: string;
-  /** Null, with `projectName`, when the workspace belongs to no project. */
+  /**
+   * The project's sidebar view key, one for the same project on every host. Null, with
+   * `projectName`, when the workspace belongs to no project.
+   */
   projectKey: string | null;
   projectName: string | null;
   hostLabel: string;
@@ -132,11 +135,22 @@ export function groupWorkspaceRows(
 /** Every word has to be somewhere in what the row says it is. */
 export function filterWorkspaceRows(
   rows: readonly WorkspaceRow[],
-  filter: { serverId: string | null; query: string },
+  filter: {
+    serverId: string | null;
+    query: string;
+    /** Null for every project. A workspace in no project is in no category, as in the sidebar. */
+    matchesCategory: ((projectKey: string) => boolean) | null;
+  },
 ): WorkspaceRow[] {
   const words = filter.query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
   return rows.filter((row) => {
     if (filter.serverId !== null && row.serverId !== filter.serverId) return false;
+    if (
+      filter.matchesCategory &&
+      (row.projectKey === null || !filter.matchesCategory(row.projectKey))
+    ) {
+      return false;
+    }
     if (words.length === 0) return true;
     const text = [row.name, row.status?.goal, row.projectName, row.hostLabel]
       .filter(Boolean)

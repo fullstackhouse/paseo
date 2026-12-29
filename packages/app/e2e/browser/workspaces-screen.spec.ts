@@ -176,6 +176,51 @@ test("lists every host's workspaces, with details beside the list", async ({ pag
         await expect(page.getByTestId("workspaces-section-needs_you")).toBeVisible();
       });
 
+      await test.step("it starts with the sidebar's category, and can switch on its own", async () => {
+        const filter = page.getByTestId("workspaces-category-filter");
+        await expect(filter).toHaveCount(0);
+        const project = page
+          .getByTestId(/^sidebar-project-row-/)
+          .filter({ hasText: "workspaces-screen-remote-" });
+        await project.click({ button: "right" });
+        await page.getByTestId(/^sidebar-project-menu-category-/).click();
+        await page.getByTestId("project-category-assign-create").click();
+        await page.getByTestId("project-category-create-name").fill("Garden");
+        await page.getByTestId("project-category-create-submit").click();
+        await page.keyboard.press("Escape");
+        await page.keyboard.press("Escape");
+        await expect(filter).toContainText("All projects");
+        await expect(row).toBeVisible();
+
+        const sidebarSwitcher = page.getByTestId("sidebar-project-category-switcher");
+        await sidebarSwitcher.click();
+        await page.getByTestId("sidebar-project-category-Garden").click();
+        await expect(filter).toContainText("Garden");
+        await expect(remoteRow).toBeVisible();
+        await expect(row).toHaveCount(0);
+        await expect(page.getByTestId("workspaces-nothing-needs-you")).toHaveCount(0);
+        await page.screenshot({ path: test.info().outputPath("workspaces-category.png") });
+
+        await filter.click();
+        await page.getByTestId("workspaces-category-uncategorized").click();
+        await expect(row).toBeVisible();
+        await expect(remoteRow).toHaveCount(0);
+        await expect(sidebarSwitcher).toContainText("Garden");
+
+        await page.getByTestId("workspaces-search").fill("garden-box");
+        await page.getByTestId("workspaces-show-all-projects").click();
+        await expect(remoteRow).toBeVisible();
+        await page.getByTestId("workspaces-search").fill("");
+
+        await sidebarSwitcher.click();
+        await page.getByTestId("sidebar-project-category-uncategorized").click();
+        await expect(filter).toContainText("Uncategorized");
+        await sidebarSwitcher.click();
+        await page.getByTestId("sidebar-project-category-all").click();
+        await expect(row).toBeVisible();
+        await expect(remoteRow).toBeVisible();
+      });
+
       await test.step("details open beside the list, with the way from the start", async () => {
         await row.click();
         await expect(details).toContainText("Which paper?");

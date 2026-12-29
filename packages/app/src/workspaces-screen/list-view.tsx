@@ -16,6 +16,7 @@ export function WorkspacesList({
   stacked,
   showHost,
   selectedKey,
+  nothingNeedsYou,
   onOpen,
 }: {
   rows: readonly WorkspaceRow[];
@@ -23,14 +24,15 @@ export function WorkspacesList({
   stacked: boolean;
   showHost: boolean;
   selectedKey: string | null;
+  /** Of every workspace, not only the rows shown. */
+  nothingNeedsYou: boolean;
   onOpen: (key: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const sections = useMemo(() => groupWorkspaceRows(rows, groupBy), [groupBy, rows]);
-  const nothingForYou = !rows.some((row) => row.group === "needs_you");
   return (
     <View style={styles.sections}>
-      {nothingForYou ? (
+      {nothingNeedsYou ? (
         <Text style={styles.quiet} testID="workspaces-nothing-needs-you">
           {t("workspacesScreen.nothingNeedsYou")}
         </Text>
