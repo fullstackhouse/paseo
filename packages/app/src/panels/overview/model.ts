@@ -322,6 +322,38 @@ export function partitionSummaryItems(items: readonly WorkspaceSummaryItem[]): {
   return { status, pullRequests, more };
 }
 
+/** The Status card Overview draws, and whose it is. */
+export interface OverviewStatusChoice {
+  /** The item with the card to show; null when there is none. */
+  item: WorkspaceSummaryItem | null;
+  /** The chat the card belongs to, when Overview was opened for it; null for the workspace's newest. */
+  agentId: string | null;
+}
+
+/**
+ * Overview opened from a chat's status pill shows that chat's card, or that it has none. The goal
+ * falls back to the workspace's, since a second chat's card often has none. A chat that is gone, a
+ * subagent without a card (its parent reports for it), and a plugin that doesn't send every card's
+ * text leave the workspace's newest card.
+ */
+export function chooseStatus(
+  item: WorkspaceSummaryItem | null,
+  requested: { agentId: string | null; isOpen: boolean; isChat: boolean },
+): OverviewStatusChoice {
+  const { agentId } = requested;
+  if (!agentId || !requested.isOpen) return { item, agentId: null };
+  if (item && !item.cards) return { item, agentId: null };
+  const card = item?.cards?.find((candidate) => candidate.agentId === agentId);
+  if (!card && !requested.isChat) return { item, agentId: null };
+  if (!item || !card) return { item: null, agentId };
+  if (!card.status) return { item, agentId: null };
+  const goal = card.status.goal ?? item.status?.goal;
+  return {
+    item: { ...item, status: goal ? { ...card.status, goal } : card.status, cards: [card] },
+    agentId,
+  };
+}
+
 /**
  * When someone last replied to one of these agents (epoch ms): a person or another agent. Plugin
  * nudges and Paseo's own prompts (an Asks check, a reminder, a schedule) don't count, so they can't

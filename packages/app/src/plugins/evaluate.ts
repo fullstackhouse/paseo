@@ -159,6 +159,7 @@ export type PluginClientRuntime = Pick<
   | "addComposerPill"
   | "addHeaderButton"
   | "addWorkspaceSummaryItem"
+  | "addStatusRequestHandler"
 > & {
   hosts: ReturnType<typeof createPluginHosts>;
   sidebarViewStore?: SidebarViewSelectionStore;
@@ -1029,6 +1030,18 @@ export function runPluginClientBundle(
     addWorkspaceSummaryItem(contribution) {
       if (stopped) throw new Error("Plugin has stopped");
       return trackButton(runtime.addWorkspaceSummaryItem(contribution));
+    },
+    addStatusRequestHandler(handler) {
+      if (stopped) throw new Error("Plugin has stopped");
+      if (typeof handler !== "function") {
+        throw new Error("addStatusRequestHandler takes a callback function");
+      }
+      const release = runtime.addStatusRequestHandler?.(handler) ?? (() => {});
+      const remove = () => {
+        if (removals.delete(remove)) release();
+      };
+      removals.add(remove);
+      return remove;
     },
   };
   const uiRuntime = { ...pluginUiRuntime, Shortcut: shortcutRuntime.Shortcut };

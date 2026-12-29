@@ -254,9 +254,15 @@ const manifests = {
     showCloseButton: false,
     singleton: true,
     oneTabPerInstance: true,
-    compactSheet: null,
+    // Opened from a chat's status pill it covers the chat; the Explorer drawer keeps its own tab.
+    compactSheet: { openAsTab: false },
     resourceKey: () => "overview",
-    public: null,
+    public: publicPanel<"overview", { agentId?: string }>({
+      publicId: "paseo/overview",
+      params: z.strictObject({ agentId: z.string().optional() }),
+      toRequest: (params) => ({ target: { kind: "overview", ...params } }),
+      toParams: ({ agentId }) => (agentId ? { agentId } : {}),
+    }),
   },
   file: {
     kind: "file",

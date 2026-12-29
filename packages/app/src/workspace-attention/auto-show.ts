@@ -20,12 +20,13 @@ import {
   type AttentionItem,
 } from "./model";
 
-/** Shows Explorer on the tab that belongs to an attention item. */
+/** Shows Explorer, a drawer on phones, on the tab that belongs to an attention item. */
 export function showExplorerForAttention(workspaceKey: string, item: AttentionItem): void {
+  const isCompact = useWorkspaceLayoutStore.getState().layoutMode === "compact";
   switch (item.kind) {
     case "plugin":
     case "unrecorded": {
-      const paneId = showExplorerSidebar({ isCompact: false, workspaceKey });
+      const paneId = showExplorerSidebar({ isCompact, workspaceKey });
       const panelId = item.item.panelId;
       if (!panelId || !paneId) return;
       useWorkspaceLayoutStore.getState().openTab({
@@ -39,13 +40,13 @@ export function showExplorerForAttention(workspaceKey: string, item: AttentionIt
     case "pr-checks-failed":
     case "pr-ready":
     case "pr-merged":
-      openExplorerSidebarView({ isCompact: false, workspaceKey, view: "pr" });
+      openExplorerSidebarView({ isCompact, workspaceKey, view: "pr" });
       return;
     case "permission":
     case "failed":
       // The agent tab lives in the main pane, and entering a workspace already focuses the agent
       // that needs attention, so Explorer keeps the tab it last showed.
-      showExplorerSidebar({ isCompact: false, workspaceKey });
+      showExplorerSidebar({ isCompact, workspaceKey });
       return;
   }
 }

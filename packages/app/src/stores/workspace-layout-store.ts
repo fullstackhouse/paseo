@@ -70,7 +70,11 @@ import {
   normalizeWorkspaceTabTarget,
 } from "@/workspace-tabs/identity";
 import { isSheetTabModified, resolveCompactSheetPolicy } from "@/workspace-tabs/compact-sheet";
-import { panelResourceKey, type CompactSheetPolicy } from "@/panels/panel-manifest";
+import {
+  panelResourceKey,
+  panelSupportsHost,
+  type CompactSheetPolicy,
+} from "@/panels/panel-manifest";
 import { createValidatedPersistStorage } from "@/storage/validated-persist-storage";
 import { panelTargetSupportsHostForWorkspaceKey } from "@/plugins/workspace-panels/locations";
 import {
@@ -976,7 +980,12 @@ function resolveSheetPolicy(
   intent: WorkspaceTabOpenIntent,
 ): CompactSheetPolicy | null {
   if (state.layoutMode !== "compact" || intent === "background") return null;
-  if (intent === "reveal" && isTargetOpenAsTab(state.layoutByWorkspace[workspaceKey], target)) {
+  // A panel only the Explorer hosts keeps its tab there: behind the drawer, it isn't on screen.
+  if (
+    intent === "reveal" &&
+    panelSupportsHost(target.kind, "main") &&
+    isTargetOpenAsTab(state.layoutByWorkspace[workspaceKey], target)
+  ) {
     return null;
   }
   return resolveCompactSheetPolicy(workspaceKey, target);
@@ -1033,7 +1042,8 @@ function placeTargetInSheet(input: {
 
 /**
  * Moves one sheet's tab into the workspace's focused pane, keeping its tab id and state. The
- * other sheets stay; callers that bring the tab to the front dismiss them.
+ * other sheets stay; callers that bring the tab to the front dismiss them. Null for a panel no main
+ * pane hosts: its sheet is a look-up with nowhere to go.
  */
 function promoteSheetToTab(
   state: WorkspaceLayoutStore,
@@ -1041,6 +1051,7 @@ function promoteSheetToTab(
   sheet: SheetTab,
 ): { tabId: string; patch: Partial<WorkspaceLayoutStore> } | null {
   const { tab } = sheet;
+  if (!panelSupportsHost(tab.target.kind, "main")) return null;
   const placement = getOpenTabPlacement(state, workspaceKey, tab.target, FOCUSED_PANE_PLACEMENT);
   placement.reservedTabIds.delete(tab.tabId);
   const input = {

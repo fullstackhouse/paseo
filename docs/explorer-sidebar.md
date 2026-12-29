@@ -41,6 +41,11 @@ ordinary `WorkspaceTab` (`SheetTab` in the store) and is an `IsolatedBottomSheet
 other sheet in the app, so it sits on the one app-wide stack: a sheet opened from any sheet lands on
 top of it, and closing the top sheet (drag, Close, backdrop, or Android Back) uncovers the one below.
 
+Overview is the one panel with a sheet that no main pane hosts. A plugin's `open({ panelId:
+"paseo/overview" })` shows it in a sheet on compact layouts even while the Explorer has its own Overview
+tab, since that tab sits in a closed drawer; asking for the Explorer opens the drawer. With no pane to
+become a tab in, the sheet closes when the layout widens.
+
 Because that stack is app-wide and hidden workspace screens stay mounted, a sheet is not presented
 until its workspace has been on screen. A target opened in a workspace before the user gets there
 waits in the store and appears on arrival.

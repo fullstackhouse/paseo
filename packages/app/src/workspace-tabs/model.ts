@@ -57,7 +57,8 @@ export type WorkspaceTabTarget =
   | { kind: "files" }
   | { kind: "pull_request" }
   | { kind: "lineage" }
-  | { kind: "overview" }
+  /** `agentId`: show this agent's status card instead of the workspace's newest. */
+  | { kind: "overview"; agentId?: string }
   | WorkspaceFileTabTarget
   | WorkspaceWorkingDiffTabTarget
   | PluginWorkspaceTabTarget

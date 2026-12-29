@@ -338,6 +338,11 @@ export interface PluginWorkspaceAgentCard {
   live?: boolean;
   /** When live work was last seen for this agent, in epoch milliseconds. */
   lastLiveAt?: number;
+  /**
+   * What the card says. Overview shows it in place of the workspace's newest `status` when it was
+   * opened for this agent (`paseo/overview` with `agentId`).
+   */
+  status?: PluginWorkspaceStatus;
   /** Descendant agents live in other workspaces, for an idle agent with a waiting card. `<serverId>:<agentId>` names one on a connected host. */
   liveChildren?: string[];
 }
@@ -462,6 +467,22 @@ export interface PluginWorkspaceSummaryEntryProps extends PluginNavigableHostPro
    */
   nothingMoving?: boolean;
 }
+
+/** What Overview's Ask for status and Refresh ask for. */
+export interface PluginStatusRequest {
+  workspaceId: string;
+  /** The agent to ask. Without one, every agent of the workspace whose status is missing or behind. */
+  agentId?: string;
+}
+
+export interface PluginStatusRequestResult {
+  /** How many agents were asked, now or once their turn ends. 0 says every status is up to date. */
+  asked: number;
+}
+
+export type PluginStatusRequestHandler = (
+  request: PluginStatusRequest,
+) => Promise<PluginStatusRequestResult>;
 
 export interface PluginWorkspaceSummaryItemRegistration {
   update(patch: PluginWorkspaceSummaryItemState): void;
@@ -645,6 +666,12 @@ export interface PluginClientContext extends PluginCommandCapabilities, PluginCl
   addWorkspaceSummaryItem(
     contribution: PluginWorkspaceSummaryItemContribution<PluginText>,
   ): PluginWorkspaceSummaryItemRegistration;
+  /**
+   * Asks agents for a status when the human presses Ask for status or Refresh in Overview; one
+   * handler per host, the newest wins. FSH-only: undefined on other apps, which also can't open
+   * `paseo/overview`.
+   */
+  addStatusRequestHandler?(handler: PluginStatusRequestHandler): PluginCleanup;
   /**
    * Registers a workspace-scoped panel.
    *

@@ -25,6 +25,7 @@ describe("panel manifest", () => {
     expect(panelSupportsHost("file", "sheet")).toBe(true);
     expect(panelSupportsHost("agent", "sheet")).toBe(true);
     expect(panelSupportsHost("provider_subagent", "sheet")).toBe(true);
+    expect(panelSupportsHost("overview", "sheet")).toBe(true);
     expect(panelSupportsHost("terminal", "sheet")).toBe(false);
     expect(panelSupportsHost("plugin", "sheet")).toBe(false);
   });

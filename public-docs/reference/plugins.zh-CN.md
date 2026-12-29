@@ -3310,6 +3310,7 @@ Paseo 自带的面板使用 `paseo` 命名空间：
 | `paseo/pull-request` | 工作区的 PR          | 无                               | workspace、explorer |
 | `paseo/changes`      | Changes 树           | 无                               | explorer            |
 | `paseo/files`        | 文件树               | `{ reveal? }`                    | explorer            |
+| `paseo/overview`     | 工作区的 Overview    | `{ agentId? }`                   | explorer            |
 
 - `path` 相对于工作区目录，或者是绝对路径。`lineEnd` 需要同时提供 `lineStart`，且不能小于它。
 - `reveal` 是工作区内要展开并选中的路径。它是相对路径，且不含 `..`。读取时不会返回它。

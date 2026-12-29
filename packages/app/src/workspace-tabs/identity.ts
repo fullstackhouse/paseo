@@ -69,8 +69,11 @@ function normalizeSimpleWorkspaceTabTarget(value: WorkspaceTabTarget): Workspace
     case "files":
     case "pull_request":
     case "lineage":
-    case "overview":
       return { kind: value.kind };
+    case "overview": {
+      const agentId = trimNonEmpty(value.agentId);
+      return agentId ? { kind: "overview", agentId } : { kind: "overview" };
+    }
     case "setup": {
       const workspaceId = trimNonEmpty(value.workspaceId);
       return workspaceId ? { kind: "setup", workspaceId } : null;
@@ -161,7 +164,6 @@ const SINGLETON_TARGET_KINDS: ReadonlySet<WorkspaceTabTarget["kind"]> = new Set(
   "changes_tree",
   "pull_request",
   "lineage",
-  "overview",
 ]);
 
 function secondaryWorkspaceTabTargetsEqual(
@@ -182,6 +184,9 @@ function secondaryWorkspaceTabTargetsEqual(
   }
   if (left.kind === "working_diff" && right.kind === "working_diff") {
     return left.focusPath === right.focusPath && left.focusRequestId === right.focusRequestId;
+  }
+  if (left.kind === "overview" && right.kind === "overview") {
+    return left.agentId === right.agentId;
   }
   if (left.kind === right.kind && SINGLETON_TARGET_KINDS.has(left.kind)) {
     return true;

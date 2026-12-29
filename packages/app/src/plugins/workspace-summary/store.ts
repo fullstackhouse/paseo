@@ -194,6 +194,8 @@ function cleanCards(cards: unknown): PluginWorkspaceAgentCard[] {
       ? card.liveChildren.flatMap((id: unknown) => optionalText(id) ?? [])
       : [];
     if (children.length > 0) item.liveChildren = children;
+    const status = cleanStatus(card.status ?? null);
+    if (status) item.status = status;
     clean.push(item);
   }
   return clean;
