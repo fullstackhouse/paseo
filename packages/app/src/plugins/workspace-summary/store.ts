@@ -74,7 +74,7 @@ function cleanState(patch: PluginWorkspaceSummaryItemState): PluginWorkspaceSumm
 
 const WORK_STATES = new Set<PluginWorkspaceWorkState>(["waiting", "blocked", "working", "done"]);
 
-const STATUS_STATES = new Set<PluginWorkspaceStatus["state"]>([
+export const STATUS_STATES: ReadonlySet<unknown> = new Set<PluginWorkspaceStatus["state"]>([
   "working",
   "waiting_on_you",
   "blocked",
@@ -101,9 +101,10 @@ function cleanStatus(status: PluginWorkspaceStatus | null): PluginWorkspaceStatu
   if (blockedBy.length > 0) clean.blockedBy = blockedBy;
   const progress = cleanProgress(status.progress);
   if (progress) clean.progress = progress;
-  const done = cleanSteps(status.done);
+  // Newest last, so the newest ones are the ones to keep.
+  const done = cleanSteps(status.done).slice(-MAX_STEPS);
   if (done.length > 0) clean.done = done;
-  const next = cleanSteps(status.next);
+  const next = cleanSteps(status.next).slice(0, MAX_STEPS);
   if (next.length > 0) clean.next = next;
   return clean;
 }
@@ -113,7 +114,7 @@ const MAX_STEPS = 50;
 
 function cleanSteps(steps: unknown): string[] {
   if (!Array.isArray(steps)) return [];
-  return steps.flatMap((step: unknown) => optionalText(step) ?? []).slice(0, MAX_STEPS);
+  return steps.flatMap((step: unknown) => optionalText(step) ?? []);
 }
 
 const MILESTONE_STATES = new Set<PluginWorkspaceMilestone["state"]>(["done", "current", "left"]);
@@ -134,7 +135,7 @@ function cleanProgress(progress: unknown): PluginWorkspaceProgress | null {
   return clean;
 }
 
-function cleanMilestones(milestones: unknown): PluginWorkspaceMilestone[] {
+export function cleanMilestones(milestones: unknown): PluginWorkspaceMilestone[] {
   if (!Array.isArray(milestones)) return [];
   const clean: PluginWorkspaceMilestone[] = [];
   const seen = new Set<string>();

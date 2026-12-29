@@ -1,7 +1,8 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { PluginStatusHistory, PluginStatusUpdate } from "@getpaseo/plugin/client";
 import { useFetchInfiniteQuery } from "@/data/query";
 import { useStatusHistoryHandler } from "@/plugins/workspace-summary/status-handlers";
+import { cleanHistory } from "./clean-history";
 
 export interface StatusHistoryState {
   /** Undefined while it loads or when it couldn't be loaded. */
@@ -15,6 +16,8 @@ export interface StatusHistoryState {
   /** Loads the next page of older updates; null at the first one. */
   loadOlder: (() => void) | null;
   loadingOlder: boolean;
+  /** The last page asked for didn't come. */
+  olderFailed: boolean;
 }
 
 /** How a workspace's job got where it is. `updatedAt` is the card's, so a new update reloads it. */
@@ -27,26 +30,42 @@ export function useStatusHistory(input: {
   const { serverId, workspaceId, agentId, updatedAt } = input;
   const handler = useStatusHistoryHandler(serverId);
   const query = useFetchInfiniteQuery({
-    queryKey: ["status-history", serverId, workspaceId, agentId, updatedAt] as const,
+    queryKey: ["status-history", serverId, workspaceId, agentId] as const,
     enabled: handler !== null,
     initialPageParam: null as number | null,
-    queryFn: ({ pageParam }) => {
+    queryFn: async ({ pageParam }) => {
       if (!handler) throw new Error("No plugin keeps a status history on this host");
-      return handler({
-        workspaceId,
-        ...(agentId ? { agentId } : {}),
-        ...(pageParam === null ? {} : { before: pageParam }),
-      });
+      return cleanHistory(
+        await handler({
+          workspaceId,
+          ...(agentId ? { agentId } : {}),
+          ...(pageParam === null ? {} : { before: pageParam }),
+        }),
+      );
     },
     getNextPageParam: (page) => page.before,
     staleTimeMs: 30_000,
     // The human has Try again.
     retry: false,
-    // An update of the same job may stand in; another job's history may not.
-    keepPreviousWhen: ([, server, workspace, agent]) =>
-      server === serverId && workspace === workspaceId && agent === agentId,
+    // Another job's history may not stand in.
+    keepPreviousWhen: () => false,
   });
-  const { data, isError, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = query;
+  const {
+    data,
+    isError,
+    isFetchNextPageError,
+    refetch,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = query;
+  // Not in the key: a refetch reloads every page the human opened, a new key only the first.
+  const loadedFor = useRef(updatedAt);
+  useEffect(() => {
+    if (loadedFor.current === updatedAt) return;
+    loadedFor.current = updatedAt;
+    void refetch();
+  }, [refetch, updatedAt]);
   return useMemo(() => {
     const first = data?.pages[0];
     return {
@@ -57,6 +76,15 @@ export function useStatusHistory(input: {
       retry: () => void refetch(),
       loadOlder: hasNextPage ? () => void fetchNextPage() : null,
       loadingOlder: isFetchingNextPage,
+      olderFailed: isFetchNextPageError,
     };
-  }, [data, fetchNextPage, hasNextPage, isError, isFetchingNextPage, refetch]);
+  }, [
+    data,
+    fetchNextPage,
+    hasNextPage,
+    isError,
+    isFetchNextPageError,
+    isFetchingNextPage,
+    refetch,
+  ]);
 }

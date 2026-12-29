@@ -299,6 +299,11 @@ function UpdateLog({
       {state.updates.map((update) => (
         <UpdateRow key={update.at} update={update} />
       ))}
+      {state.olderFailed ? (
+        <Text style={styles.muted} testID="status-history-older-failed">
+          {t("workspacePlan.loadFailed")}
+        </Text>
+      ) : null}
       {state.loadOlder ? (
         <Button
           variant="secondary"
