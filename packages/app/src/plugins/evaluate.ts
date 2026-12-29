@@ -160,6 +160,7 @@ export type PluginClientRuntime = Pick<
   | "addHeaderButton"
   | "addWorkspaceSummaryItem"
   | "addStatusRequestHandler"
+  | "addStatusHistoryHandler"
 > & {
   hosts: ReturnType<typeof createPluginHosts>;
   sidebarViewStore?: SidebarViewSelectionStore;
@@ -287,6 +288,16 @@ export function runPluginClientBundle(
       },
       remove,
     };
+  }
+  /** Registers a handler the host calls later, until plugin teardown. Older runtimes have no `add`. */
+  function trackHandler<Handler>(
+    method: string,
+    handler: Handler,
+    add: ((handler: Handler) => PluginCleanup) | undefined,
+  ): PluginCleanup {
+    if (stopped) throw new Error("Plugin has stopped");
+    if (typeof handler !== "function") throw new Error(`${method} takes a callback function`);
+    return trackCleanup(add?.(handler) ?? (() => {}));
   }
   /** An action this plugin has added, by bare id; skipped actions propagate skipping, unknown ids throw. */
   function resolveRegisteredAction(
@@ -1032,16 +1043,10 @@ export function runPluginClientBundle(
       return trackButton(runtime.addWorkspaceSummaryItem(contribution));
     },
     addStatusRequestHandler(handler) {
-      if (stopped) throw new Error("Plugin has stopped");
-      if (typeof handler !== "function") {
-        throw new Error("addStatusRequestHandler takes a callback function");
-      }
-      const release = runtime.addStatusRequestHandler?.(handler) ?? (() => {});
-      const remove = () => {
-        if (removals.delete(remove)) release();
-      };
-      removals.add(remove);
-      return remove;
+      return trackHandler("addStatusRequestHandler", handler, runtime.addStatusRequestHandler);
+    },
+    addStatusHistoryHandler(handler) {
+      return trackHandler("addStatusHistoryHandler", handler, runtime.addStatusHistoryHandler);
     },
   };
   const uiRuntime = { ...pluginUiRuntime, Shortcut: shortcutRuntime.Shortcut };

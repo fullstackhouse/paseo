@@ -10,6 +10,7 @@ import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import Archive from "lucide-react-native/icons/archive";
 import Bot from "lucide-react-native/icons/bot";
+import ChevronDown from "lucide-react-native/icons/chevron-down";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import CircleDashed from "lucide-react-native/icons/circle-dashed";
@@ -45,7 +46,10 @@ import {
   workspaceSummaryStore,
   type WorkspaceSummaryItem,
 } from "@/plugins/workspace-summary/store";
-import { useStatusRequestHandler } from "@/plugins/workspace-summary/status-requests";
+import {
+  useStatusHistoryHandler,
+  useStatusRequestHandler,
+} from "@/plugins/workspace-summary/status-handlers";
 import { WorkspaceSummaryEntryView } from "@/plugins/workspace-summary/entry-view";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { useSessionStore, type Agent, type WorkspaceDescriptor } from "@/stores/session-store";
@@ -60,6 +64,9 @@ import { isWorkspaceRootAgent } from "@/subagents/workspace-root-policy";
 import { useLineageFocus } from "@/subagents/lineage-focus";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { openExternalUrl } from "@/utils/open-external-url";
+import { HistoryView } from "@/workspace-plan/history-view";
+import { derivePlan } from "@/workspace-plan/plan";
+import { PlanView } from "@/workspace-plan/plan-view";
 import { formatTimeAgo } from "@/utils/time";
 import { useToast } from "@/contexts/toast-context";
 import { useCompactTimeAgo, useTimeAgo } from "@/hooks/use-time-ago";
@@ -122,6 +129,7 @@ import {
 
 const ThemedLayoutDashboard = withUnistyles(LayoutDashboard);
 const ThemedChevronRight = withUnistyles(ChevronRight);
+const ThemedChevronDown = withUnistyles(ChevronDown);
 const ThemedArchive = withUnistyles(Archive);
 const ThemedRefresh = withUnistyles(RefreshCw);
 const ThemedAsk = withUnistyles(MessageCircleQuestion);
@@ -496,7 +504,6 @@ function StatusBlock({
   facts: WorkspaceFacts | null;
   workspaceKey: string;
 }): ReactElement | null {
-  const { t } = useTranslation();
   const status = item?.status;
   const lastPromptAt = useSessionStore((state) =>
     selectLastPromptAt(state.sessions[serverId]?.agents, workspaceId, chat.agentId),
@@ -513,6 +520,9 @@ function StatusBlock({
     workspaceId,
     agentId: chat.agentId ?? newestAgentId,
   });
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const hasHistory = useStatusHistoryHandler(serverId) !== null;
+  const showHistory = hasHistory && historyOpen;
   const open = useCallback(() => {
     if (item && workspaceKey) {
       showExplorerForAttention(workspaceKey, { kind: "plugin", key: item.key ?? "", item });
@@ -528,7 +538,6 @@ function StatusBlock({
   // Running covers an agent turn, a subagent and background work.
   const nothingRunning = state === "working" && facts !== null && !facts.isRunning;
   // A card so the agent's own account reads as one object: the state as a pill, then its summary.
-  // "Now" stays in the Status tab; next to the summary it described the same progress twice.
   const content = (
     <>
       <View style={styles.stateLine}>
@@ -543,9 +552,60 @@ function StatusBlock({
       <Text style={outdated ? styles.summaryStale : styles.summary} numberOfLines={5}>
         {status.summary}
       </Text>
-      {outdated && lastPromptAt !== null ? (
+      <StatusWarnings repliedAt={outdated ? lastPromptAt : null} nothingRunning={nothingRunning} />
+      <StatusPlan status={status} countOnly={showHistory} />
+    </>
+  );
+  const card = item?.panelId ? (
+    <PressHighlight
+      accessibilityRole="button"
+      accessibilityLabel={status.summary}
+      onPress={open}
+      style={styles.storyFace}
+      highlightStyle={styles.pressed}
+      testID="overview-status"
+    >
+      {content}
+    </PressHighlight>
+  ) : (
+    <View style={styles.storyFace} testID="overview-status">
+      {content}
+    </View>
+  );
+  // Beside the card's face, not in it: a button can't hold another button.
+  return (
+    <View style={styles.storyCard}>
+      {card}
+      {hasHistory ? (
+        <StatusHistory
+          status={status}
+          serverId={serverId}
+          workspaceId={workspaceId}
+          agentId={chat.agentId}
+          request={request}
+          open={historyOpen}
+          onOpenChange={setHistoryOpen}
+        />
+      ) : null}
+      {request ? <RefreshStatus request={request} /> : null}
+    </View>
+  );
+}
+
+/** Why the card may be wrong: you replied since (`repliedAt`), or it says Working over nothing. */
+function StatusWarnings({
+  repliedAt,
+  nothingRunning,
+}: {
+  repliedAt: number | null;
+  nothingRunning: boolean;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <>
+      {repliedAt !== null ? (
         <Text style={styles.outdated} testID="overview-status-outdated">
-          {t("panels.overview.outdated", { time: formatTimeAgo(new Date(lastPromptAt)) })}
+          {t("panels.overview.outdated", { time: formatTimeAgo(new Date(repliedAt)) })}
         </Text>
       ) : null}
       {nothingRunning ? (
@@ -556,28 +616,71 @@ function StatusBlock({
       ) : null}
     </>
   );
-  const card = item?.panelId ? (
-    <PressHighlight
-      accessibilityRole="button"
-      accessibilityLabel={status.summary}
-      onPress={open}
-      style={styles.story}
-      highlightStyle={styles.pressed}
-      testID="overview-status"
-    >
-      {content}
-    </PressHighlight>
-  ) : (
-    <View style={styles.story} testID="overview-status">
-      {content}
+}
+
+function StatusPlan({
+  status,
+  countOnly,
+}: {
+  status: PluginWorkspaceStatus;
+  countOnly: boolean;
+}): ReactElement {
+  const plan = useMemo(() => derivePlan(status, 1), [status]);
+  return (
+    <View style={styles.plan}>
+      <PlanView plan={plan} countOnly={countOnly} testID="overview-plan" />
     </View>
   );
-  // Beside the card, not in it: a button can't hold another button.
+}
+
+/** From start to finish: how the job got here, unfolded in place of the plan's Done, Now and Left. */
+function StatusHistory({
+  status,
+  serverId,
+  workspaceId,
+  agentId,
+  request,
+  open,
+  onOpenChange,
+}: {
+  status: PluginWorkspaceStatus;
+  serverId: string;
+  workspaceId: string;
+  agentId: string | null;
+  request: StatusRequest | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const toggle = useCallback(() => onOpenChange(!open), [onOpenChange, open]);
+  const accessibilityState = useMemo(() => ({ expanded: open }), [open]);
+  const Chevron = open ? ThemedChevronDown : ThemedChevronRight;
   return (
-    <View>
-      {card}
-      {request ? <RefreshStatus request={request} /> : null}
-    </View>
+    <>
+      <PressHighlight
+        accessibilityRole="button"
+        accessibilityState={accessibilityState}
+        onPress={toggle}
+        style={styles.historyToggle}
+        highlightStyle={styles.pressed}
+        testID="overview-history-toggle"
+      >
+        <Text style={styles.historyLabel}>{t("workspacePlan.fromStart")}</Text>
+        <Chevron size={SMALL_ICON_SIZE} uniProps={extraMutedColorMapping} />
+      </PressHighlight>
+      {open ? (
+        <View style={styles.historyBody}>
+          <HistoryView
+            serverId={serverId}
+            workspaceId={workspaceId}
+            agentId={agentId}
+            updatedAt={status.updatedAt}
+            progress={status.progress ?? null}
+            askForMilestones={request && !request.pending ? request.askForMilestones : null}
+          />
+        </View>
+      ) : null}
+    </>
   );
 }
 
@@ -589,6 +692,7 @@ function newestCardAgentId(item: WorkspaceSummaryItem | null): string | null {
 interface StatusRequest {
   pending: boolean;
   send: () => void;
+  askForMilestones: () => void;
 }
 
 /** Asks the agent, or without one the whole workspace, for a status. Null when no plugin can. */
@@ -602,20 +706,30 @@ function useStatusRequest(input: {
   const toast = useToast();
   const handler = useStatusRequestHandler(serverId);
   const [pending, setPending] = useState(false);
-  const send = useCallback(async () => {
-    if (!handler) return;
-    setPending(true);
-    try {
-      const { asked } = await handler({ workspaceId, ...(agentId ? { agentId } : {}) });
-      toast.show(t(asked > 0 ? "panels.overview.statusAsked" : "panels.overview.statusUpToDate"));
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error));
-    } finally {
-      setPending(false);
-    }
-  }, [agentId, handler, t, toast, workspaceId]);
+  const send = useCallback(
+    async (about?: "milestones") => {
+      if (!handler) return;
+      setPending(true);
+      try {
+        const { asked } = await handler({
+          workspaceId,
+          ...(agentId ? { agentId } : {}),
+          ...(about ? { about } : {}),
+        });
+        toast.show(t(asked > 0 ? "panels.overview.statusAsked" : "panels.overview.statusUpToDate"));
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : String(error));
+      } finally {
+        setPending(false);
+      }
+    },
+    [agentId, handler, t, toast, workspaceId],
+  );
   return useMemo(
-    () => (handler ? { pending, send: () => void send() } : null),
+    () =>
+      handler
+        ? { pending, send: () => void send(), askForMilestones: () => void send("milestones") }
+        : null,
     [handler, pending, send],
   );
 }
@@ -2273,6 +2387,29 @@ const styles = StyleSheet.create((theme) => {
       borderRadius: theme.borderRadius.lg,
       backgroundColor: theme.colors.surface1,
     },
+    storyCard: {
+      borderRadius: theme.borderRadius.lg,
+      backgroundColor: theme.colors.surface1,
+      overflow: "hidden",
+    },
+    storyFace: {
+      gap: theme.spacing[2],
+      padding: theme.spacing[3],
+    },
+    plan: { paddingTop: theme.spacing[1] },
+    historyToggle: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing[2],
+      paddingHorizontal: theme.spacing[3],
+      paddingVertical: theme.spacing[2],
+    },
+    historyLabel: {
+      flex: 1,
+      fontSize: theme.fontSize.sm,
+      color: theme.colors.foregroundMuted,
+    },
+    historyBody: { padding: theme.spacing[3], paddingTop: theme.spacing[1] },
     stateLine: {
       flexDirection: "row",
       alignItems: "center",

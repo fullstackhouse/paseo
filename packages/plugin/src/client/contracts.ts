@@ -385,7 +385,79 @@ export interface PluginWorkspaceStatus {
    * Send it only while `state` is `blocked`.
    */
   blockedBy?: PluginWorkspaceBlocker[];
+  /** The job's results, counted. FSH-only; older hosts drop it. */
+  progress?: PluginWorkspaceProgress;
+  /** Finished steps in the agent's own words, newest last; shown until it lists milestones. FSH-only. */
+  done?: string[];
+  /** What is left in the agent's own words, next first; shown until it lists milestones. FSH-only. */
+  next?: string[];
 }
+
+/** One result of the job the human would recognise. */
+export interface PluginWorkspaceMilestone {
+  /** Stable across updates, so a milestone can be renamed or ticked. */
+  id: string;
+  /** Plain words, without PR or ask numbers. */
+  title: string;
+  state: "done" | "current" | "left";
+  /** A calendar date, `YYYY-MM-DD`. */
+  due?: string;
+  /** Where the number goes that the title leaves out: a PR, an ask, a ticket. Shown in the history only. */
+  ref?: string;
+}
+
+export interface PluginWorkspaceProgress {
+  done: number;
+  /** Absent for work without an end. */
+  total?: number;
+  /** The first list's total, when it differs. */
+  was?: number;
+  /** In order. Finished ones may be left out of a long list; `done` and `total` still count them. */
+  milestones: PluginWorkspaceMilestone[];
+  /** When a milestone was last finished, in epoch milliseconds. */
+  lastProgressAt?: number;
+}
+
+/** One thing that happened to the job. `at` is in epoch milliseconds. */
+export type PluginStatusTimelineEvent =
+  /** The first update on record, with the goal as first written. */
+  | { kind: "start"; at: number; goal?: string }
+  | { kind: "goal"; at: number; goal: string }
+  /** `earlier`: already done when first listed, so `at` isn't when it was finished. */
+  | { kind: "finished"; at: number; milestone: PluginWorkspaceMilestone; earlier?: boolean }
+  | { kind: "reopened"; at: number; milestone: PluginWorkspaceMilestone }
+  | { kind: "added" | "dropped"; at: number; milestones: PluginWorkspaceMilestone[] };
+
+export interface PluginStatusHistoryRequest {
+  workspaceId: string;
+  /** Whose history. Without one, the agent the workspace's milestones come from. */
+  agentId?: string;
+  /** `before` of the previous page, for older updates. */
+  before?: number;
+}
+
+export interface PluginStatusUpdate {
+  at: number;
+  state: PluginWorkspaceStatus["state"];
+  summary: string;
+}
+
+export interface PluginStatusHistory {
+  /** Whose history it is; null when there is none. */
+  agentId: string | null;
+  /** The whole job, oldest first, on every page. */
+  timeline: PluginStatusTimelineEvent[];
+  /** The job started before the first update on record. */
+  earlierMissing?: boolean;
+  /** One page, newest first. */
+  updates: PluginStatusUpdate[];
+  /** How many older updates there are; pass it back as `before`. Null at the first one. */
+  before: number | null;
+}
+
+export type PluginStatusHistoryHandler = (
+  request: PluginStatusHistoryRequest,
+) => Promise<PluginStatusHistory>;
 
 /** One thing a blocked workspace waits on. Pressing it opens `agentId`, else `workspaceId`, else `url`. */
 export interface PluginWorkspaceBlocker {
@@ -473,6 +545,8 @@ export interface PluginStatusRequest {
   workspaceId: string;
   /** The agent to ask. Without one, every agent of the workspace whose status is missing or behind. */
   agentId?: string;
+  /** The human wants the list of milestones in particular. */
+  about?: "milestones";
 }
 
 export interface PluginStatusRequestResult {
@@ -672,6 +746,11 @@ export interface PluginClientContext extends PluginCommandCapabilities, PluginCl
    * `paseo/overview`.
    */
   addStatusRequestHandler?(handler: PluginStatusRequestHandler): PluginCleanup;
+  /**
+   * Tells how a job got where it is, for Overview's **From start to finish**; one handler per host,
+   * the newest wins. FSH-only: undefined on other apps.
+   */
+  addStatusHistoryHandler?(handler: PluginStatusHistoryHandler): PluginCleanup;
   /**
    * Registers a workspace-scoped panel.
    *

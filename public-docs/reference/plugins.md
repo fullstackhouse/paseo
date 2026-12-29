@@ -2690,6 +2690,18 @@ resolves to `{ asked }`, how many it asked. With a handler, Overview shows **Ref
 card and **Ask for status** when there is none. The newest handler on a host wins; stopping the plugin
 removes it. Other hosts don't have the method, so check for it before calling.
 
+A status can carry the job's results in `progress`: `done`, `total` (leave it out for work without an
+end), `was` (the first total, when it changed) and `milestones` (`id`, `title`, `state`: `done`,
+`current` or `left`, and optional `due` and `ref`). Overview shows the count, the last finished one,
+the current one and the next. Without `progress` it shows the status's own `done`, `now` and `next`.
+
+`addStatusHistoryHandler(handler)` adds **From start to finish** to that card. The handler gets
+`{ workspaceId, agentId?, before? }` and resolves to a `PluginStatusHistory`: the `timeline` of the job
+(its start, goal changes, and milestones finished, added, dropped or reopened) and one page of
+`updates`, newest first, with `before` for the next page. It follows the same rules as
+`addStatusRequestHandler`, whose request also has `about: "milestones"` when the human pressed **Ask
+for milestones**.
+
 Use `"blocked"` when the work waits on something other than the human: another workspace or agent, a
 reviewer, CI. Blocked sits at the bottom of the sidebar with no needs-you mark. Hosts without the
 Blocked group drop the value and group the workspace by its turn.
