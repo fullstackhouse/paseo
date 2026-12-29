@@ -751,6 +751,8 @@ export interface PluginClientContext extends PluginCommandCapabilities, PluginCl
    * the newest wins. FSH-only: undefined on other apps.
    */
   addStatusHistoryHandler?(handler: PluginStatusHistoryHandler): PluginCleanup;
+  /** Opens the Workspaces screen: every workspace on every host. FSH-only: undefined on other apps. */
+  openWorkspaces?(): void;
   /**
    * Registers a workspace-scoped panel.
    *

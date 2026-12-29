@@ -120,10 +120,11 @@ None.
 
 ## A — Workspaces (`/workspaces`)
 
-Desktop and phone. Every connected host contributes its open workspaces; archived ones don't show.
+Desktop and phone. Every connected host contributes its open workspaces; archived ones and the ones
+scheduled runs create in the background don't show, as in the sidebar.
 Several agents in one workspace give one row, with the newest milestones any of them sent, as
 Overview does with the goal. Grouped by status, the groups are, in order: **Needs you**, **Moving**, **Waiting** (on someone
-else, a date, or nothing running) and **Ready to close**; an empty group doesn't show. Within a
+else, a date, snoozed, or nothing running) and **Ready to close**; an empty group doesn't show. Within a
 group, rows with a date come first by date, then the one that has waited longest. Grouped by
 project, a group's rows follow the status order first.
 
@@ -134,11 +135,13 @@ project, a group's rows follow the status order first.
   - The agent never sent milestones → "No milestones yet" in place of the segments; Done, Now and Left
     come from the card's own `done`, `now` and `next`, so the row is useful before agents change.
   - No status card at all → the name, "No status yet", "This agent hasn't said what it is doing." and Ask for status.
-  - Two or more turns ended since the card was written → "may be out of date" beside its age.
+  - You replied after the card was written and the turn ended without a new one → "may be out of date"
+    beside its age. Overview uses the same rule.
+  - It needs you but nothing says what for → "See what it finished".
   - Several asks are open → the first one's title and "+2 more".
   - A date has passed → it reads "29 Dec · overdue" in red.
   - Nothing needs you → the screen starts with "Nothing needs you right now."
-  - A host is offline → a banner, "build-box is offline. Its 4 workspaces show their last known state."
+  - A host is offline → a banner, "build-box is offline. Its workspaces show their last known state."
     Its rows stay, dimmed.
   - A host with an older paseo-status → its rows show "No milestones yet".
   - Nothing is left after the current milestone → no Left line.
@@ -236,7 +239,10 @@ number; milestones: …; lastProgressAt?: number }`. An app without it ignores t
 - **Overview can be opened by a plugin**: a public id, `paseo/overview`, with an optional `agentId`, and a
   `compactSheet` rule in its manifest, as files and plugin screens have. The pill's behavior becomes an
   `action` that opens it through `workspaceLayout`; without that id it stays a `popover`.
-- **`status.history`** (plugin RPC): the derived timeline, and the raw updates page by page.
+- **`status.history`** (plugin RPC): the derived timeline, and the raw updates page by page. The plugin
+  answers for its host through `client.addStatusHistoryHandler`, so the app never names the plugin.
+- **`client.openWorkspaces()`** opens this screen. A plugin with its own list of workspaces checks for
+  it and drops that list.
 - Agents created before the change keep the old tool and show no milestones until they are asked;
   they can send them in the `paseo-status` reply block.
 
@@ -275,6 +281,7 @@ See Decisions above.
 
 ## Changelog
 
-| Date       | Change        |
-| ---------- | ------------- |
-| 2026-12-28 | Initial draft |
+| Date       | Change                                                                                   |
+| ---------- | ---------------------------------------------------------------------------------------- |
+| 2026-12-28 | Initial draft                                                                            |
+| 2026-12-29 | Built: the out-of-date rule is Overview's, snoozed rows wait, background ones don't show |

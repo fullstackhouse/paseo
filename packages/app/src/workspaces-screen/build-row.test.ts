@@ -1,0 +1,129 @@
+import type { PluginWorkspaceStatus } from "@getpaseo/plugin/client";
+import { describe, expect, it } from "vitest";
+import type { SidebarWorkspaceEntry } from "@/hooks/sidebar-workspaces-view-model";
+import type { WorkspaceSummaryItem } from "@/plugins/workspace-summary/store";
+import type { Agent } from "@/stores/session-store";
+import { buildRow } from "./build-row";
+
+const NOW = Date.UTC(2026, 0, 7, 12);
+const labels = {
+  permission: "Permission required",
+  failed: "Stopped",
+  unrecorded: "Unrecorded",
+  finished: "See what it finished",
+};
+
+// Only the fields a row reads.
+const entry = (patch: Partial<SidebarWorkspaceEntry> = {}) =>
+  ({
+    workspaceKey: "mac:booklet",
+    serverId: "mac",
+    workspaceId: "booklet",
+    name: "Print the booklet",
+    projectViewKey: "press",
+    projectName: "Press",
+    statusBucket: "running",
+    statusEnteredAt: new Date(NOW),
+    ...patch,
+  }) as SidebarWorkspaceEntry;
+
+const agent = (patch: Partial<Agent> = {}) =>
+  ({
+    id: "a1",
+    status: "idle",
+    pendingPermissions: [],
+    lastUserMessageAt: null,
+    archivedAt: null,
+    ...patch,
+  }) as Agent;
+
+function statusItem(patch: Partial<PluginWorkspaceStatus> = {}): WorkspaceSummaryItem {
+  const status = { state: "working", summary: "Inking", updatedAt: NOW, ...patch } as const;
+  return {
+    entryKey: 1,
+    serverId: "mac",
+    pluginId: "status",
+    itemId: "status",
+    workspaceId: "booklet",
+    title: "Status",
+    status,
+    cards: [{ agentId: "a1", state: status.state, updatedAt: status.updatedAt, status }],
+  };
+}
+
+const build = (patch: Partial<Parameters<typeof buildRow>[0]> = {}) =>
+  buildRow({
+    entry: entry(),
+    hostLabel: "studio-mac",
+    offline: false,
+    items: [],
+    agents: [agent()],
+    markedDone: false,
+    agentTitle: () => null,
+    labels,
+    ...patch,
+  });
+
+describe("buildRow", () => {
+  it("has no status, and says since when, for an agent that never published one", () => {
+    expect(build()).toMatchObject({
+      status: null,
+      agentId: null,
+      hasAgent: true,
+      group: "moving",
+      moves: [],
+      since: NOW,
+    });
+    expect(build({ agents: [agent({ archivedAt: new Date(NOW) })] }).hasAgent).toBe(false);
+  });
+
+  it("names every permission and ask you have to answer", () => {
+    const permission = { id: "p1", name: "Bash", title: "Run the printer" };
+    const row = build({
+      entry: entry({ statusBucket: "needs_input" }),
+      agents: [agent({ pendingPermissions: [permission] as Agent["pendingPermissions"] })],
+      items: [
+        {
+          ...statusItem(),
+          entryKey: 2,
+          itemId: "asks",
+          title: "Questions",
+          status: undefined,
+          cards: undefined,
+          needsYou: true,
+          entries: [
+            { id: "Q1", title: "Which cover?" },
+            { id: "Q2", title: "Which paper?" },
+          ],
+        },
+      ],
+    });
+    expect(row.group).toBe("needs_you");
+    expect(row.moves).toEqual(["Run the printer", "Which cover?", "Which paper?"]);
+  });
+
+  it("falls back to the card's words, and to looking at the result", () => {
+    const needsInput = entry({ statusBucket: "needs_input" });
+    const waiting = statusItem({ state: "waiting_on_you", summary: "Pick a cover" });
+    expect(build({ entry: needsInput, items: [waiting] }).moves).toEqual(["Pick a cover"]);
+    expect(build({ entry: entry({ statusBucket: "attention" }) }).moves).toEqual([
+      "See what it finished",
+    ]);
+    expect(
+      build({ entry: entry({ statusBucket: "failed" }), agents: [agent({ status: "error" })] })
+        .moves,
+    ).toEqual(["Stopped"]);
+  });
+
+  it("is outdated once you replied after the card and the turn ended", () => {
+    const replied = { lastUserMessageAt: new Date(NOW + 1) };
+    expect(build({ items: [statusItem()], agents: [agent(replied)] }).outdated).toBe(true);
+    const running = agent({ ...replied, status: "running" });
+    expect(build({ items: [statusItem()], agents: [running] }).outdated).toBe(false);
+    expect(build({ items: [statusItem()] }).outdated).toBe(false);
+  });
+
+  it("puts a snoozed workspace in Waiting", () => {
+    expect(build({ entry: entry({ snoozedAt: "2026-01-07T12:00:00Z" }) }).group).toBe("waiting");
+  });
+});

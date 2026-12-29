@@ -46,13 +46,11 @@ import {
   workspaceSummaryStore,
   type WorkspaceSummaryItem,
 } from "@/plugins/workspace-summary/store";
-import {
-  useStatusHistoryHandler,
-  useStatusRequestHandler,
-} from "@/plugins/workspace-summary/status-handlers";
+import { useStatusHistoryHandler } from "@/plugins/workspace-summary/status-handlers";
 import { WorkspaceSummaryEntryView } from "@/plugins/workspace-summary/entry-view";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { useSessionStore, type Agent, type WorkspaceDescriptor } from "@/stores/session-store";
+import { agentsInWorkspace } from "@/stores/agents-in-workspace";
 import { useWorkspaceFields } from "@/stores/session-store-hooks";
 import type { Theme } from "@/styles/theme";
 import {
@@ -67,8 +65,8 @@ import { openExternalUrl } from "@/utils/open-external-url";
 import { HistoryView } from "@/workspace-plan/history-view";
 import { derivePlan } from "@/workspace-plan/plan";
 import { PlanView } from "@/workspace-plan/plan-view";
+import { useStatusRequest, type StatusRequest } from "@/workspace-plan/use-status-request";
 import { formatTimeAgo } from "@/utils/time";
-import { useToast } from "@/contexts/toast-context";
 import { useCompactTimeAgo, useTimeAgo } from "@/hooks/use-time-ago";
 import { requestSubagentsTrackOpen } from "@/subagents/track-open-request";
 import { normalizeWorkspaceOpaqueId } from "@/utils/workspace-identity";
@@ -120,6 +118,7 @@ import {
   type PullRequestRow,
   type WorkspaceStateWord,
   type YourMoveRow,
+  newestCardAgentId,
 } from "./overview/model";
 import {
   useMinuteClock,
@@ -681,56 +680,6 @@ function StatusHistory({
         </View>
       ) : null}
     </>
-  );
-}
-
-function newestCardAgentId(item: WorkspaceSummaryItem | null): string | null {
-  const at = item?.status?.updatedAt;
-  return item?.cards?.find((card) => card.updatedAt === at)?.agentId ?? null;
-}
-
-interface StatusRequest {
-  pending: boolean;
-  send: () => void;
-  askForMilestones: () => void;
-}
-
-/** Asks the agent, or without one the whole workspace, for a status. Null when no plugin can. */
-function useStatusRequest(input: {
-  serverId: string;
-  workspaceId: string;
-  agentId: string | null;
-}): StatusRequest | null {
-  const { serverId, workspaceId, agentId } = input;
-  const { t } = useTranslation();
-  const toast = useToast();
-  const handler = useStatusRequestHandler(serverId);
-  const [pending, setPending] = useState(false);
-  const send = useCallback(
-    async (about?: "milestones") => {
-      if (!handler) return;
-      setPending(true);
-      try {
-        const { asked } = await handler({
-          workspaceId,
-          ...(agentId ? { agentId } : {}),
-          ...(about ? { about } : {}),
-        });
-        toast.show(t(asked > 0 ? "panels.overview.statusAsked" : "panels.overview.statusUpToDate"));
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : String(error));
-      } finally {
-        setPending(false);
-      }
-    },
-    [agentId, handler, t, toast, workspaceId],
-  );
-  return useMemo(
-    () =>
-      handler
-        ? { pending, send: () => void send(), askForMilestones: () => void send("milestones") }
-        : null,
-    [handler, pending, send],
   );
 }
 
@@ -1664,32 +1613,6 @@ function backgroundKind(kind: string): "shell" | "monitor" | "other" {
 }
 
 // ── 4. Context ───────────────────────────────────────────────────────────
-
-const NO_AGENTS: readonly Agent[] = [];
-const agentsByWorkspace = new WeakMap<ReadonlyMap<string, Agent>, Map<string, Agent[]>>();
-
-/**
- * A host's agents in one workspace. Session selectors run on every store write (stream chunks
- * included), so the per-workspace index is built once per agents map, not per call.
- */
-function agentsInWorkspace(
-  agents: ReadonlyMap<string, Agent> | undefined,
-  workspaceId: string,
-): readonly Agent[] {
-  if (!agents) return NO_AGENTS;
-  let index = agentsByWorkspace.get(agents);
-  if (!index) {
-    index = new Map();
-    for (const agent of agents.values()) {
-      const key = normalizeWorkspaceOpaqueId(agent.workspaceId) ?? "";
-      const list = index.get(key);
-      if (list) list.push(agent);
-      else index.set(key, [agent]);
-    }
-    agentsByWorkspace.set(agents, index);
-  }
-  return index.get(normalizeWorkspaceOpaqueId(workspaceId) ?? "") ?? NO_AGENTS;
-}
 
 function countWorkspaceRootAgents(
   agents: ReadonlyMap<string, Agent> | undefined,

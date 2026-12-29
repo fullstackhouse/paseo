@@ -1,14 +1,18 @@
-import { router } from "expo-router";
+import { router, usePathname } from "expo-router";
+import LayoutList from "lucide-react-native/icons/layout-list";
 import { useCallback, useMemo, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { View, type StyleProp, type ViewStyle } from "react-native";
+import { SidebarHeaderRow } from "@/components/sidebar/sidebar-header-row";
 import { PluginSidebarItem } from "@/plugins/sidebar-items";
 import { canCreateWorktreeForProjectKind } from "@/projects/host-projects";
 import { selectHostFeature } from "@/runtime/host-features";
 import { shownSidebarItems, useSidebarArrangement } from "@/sidebar-nav";
 import { useActiveWorkspaceSelection } from "@/stores/navigation-active-workspace-store";
+import { usePanelStore } from "@/stores/panel-store";
 import { useSessionStore } from "@/stores/session-store";
 import { selectWorkspace } from "@/stores/session-store-hooks/selectors";
-import { buildNewWorkspaceRoute } from "@/utils/host-routes";
+import { buildNewWorkspaceRoute, buildWorkspacesRoute } from "@/utils/host-routes";
 
 interface SidebarNavRowProps {
   onBeforeNavigate?: () => void;
@@ -19,25 +23,18 @@ interface SidebarNavRowsProps extends SidebarNavRowProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** The top-level plugin items the user keeps visible, in display order. */
-export function useVisibleSidebarNavItems() {
-  const { arrangement } = useSidebarArrangement("wide");
-  return useMemo(() => shownSidebarItems(arrangement.header), [arrangement]);
-}
-
 /**
- * Top-level sidebar plugin navigation, ordered and filtered by the user's
- * `sidebarNavItems` preference. Renders nothing — not even the group wrapper —
- * when no plugin items are visible.
+ * Top-level sidebar navigation: Workspaces, then the plugin items the user's `sidebarNavItems`
+ * preference shows, in its order.
  */
 export function SidebarNavRows({ style, onBeforeNavigate }: SidebarNavRowsProps) {
-  const visibleItems = useVisibleSidebarNavItems();
+  const { arrangement } = useSidebarArrangement("wide");
+  const visibleItems = useMemo(() => shownSidebarItems(arrangement.header), [arrangement]);
   const groupRef = useRef<View | null>(null);
-
-  if (visibleItems.length === 0) return null;
 
   return (
     <View ref={groupRef} collapsable={false} style={style}>
+      <WorkspacesNavRow onBeforeNavigate={onBeforeNavigate} />
       {visibleItems.map((item) => (
         <PluginSidebarItem
           key={item.key}
@@ -49,6 +46,31 @@ export function SidebarNavRows({ style, onBeforeNavigate }: SidebarNavRowsProps)
       ))}
     </View>
   );
+}
+
+function WorkspacesNavRow({ onBeforeNavigate }: SidebarNavRowProps) {
+  const { t } = useTranslation();
+  const isActive = usePathname() === buildWorkspacesRoute();
+  const open = useCallback(() => {
+    onBeforeNavigate?.();
+    openWorkspacesScreen();
+  }, [onBeforeNavigate]);
+  return (
+    <SidebarHeaderRow
+      icon={LayoutList}
+      label={t("workspacesScreen.title")}
+      onPress={open}
+      isActive={isActive}
+      testID="sidebar-workspaces"
+      variant="compact"
+    />
+  );
+}
+
+/** Opens the list of every workspace on every host, over whatever a phone shows. */
+export function openWorkspacesScreen(): void {
+  usePanelStore.getState().showMobileAgent();
+  router.navigate(buildWorkspacesRoute());
 }
 
 export function resolveOpenNewWorkspaceRoute(

@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import Archive from "lucide-react-native/icons/archive";
 import CircleHelp from "lucide-react-native/icons/circle-question-mark";
 import Ellipsis from "lucide-react-native/icons/ellipsis";
+import LayoutList from "lucide-react-native/icons/layout-list";
 import FolderPlus from "lucide-react-native/icons/folder-plus";
 import { useCallback, useMemo, useRef, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
@@ -23,6 +24,7 @@ import {
   DropdownMenuTrigger,
   type MenuPageDefinition,
 } from "@/components/ui/dropdown-menu";
+import { openWorkspacesScreen } from "@/components/sidebar/sidebar-nav-rows";
 import { PluginSidebarItem } from "@/plugins/sidebar-items";
 import {
   builtinSidebarNavIcon,
@@ -47,6 +49,7 @@ export interface PhoneMoreActions {
 }
 
 const ThemedEllipsis = withUnistyles(Ellipsis);
+const workspacesLeading = <DensityIcon icon={LayoutList} size="sm" color="foregroundMuted" />;
 const archivedLeading = <DensityIcon icon={Archive} size="sm" color="foregroundMuted" />;
 const schedulesLeading = (
   <DensityIcon icon={builtinSidebarNavIcon("schedules")} size="sm" color="foregroundMuted" />
@@ -60,7 +63,7 @@ const helpLeading = <DensityIcon icon={CircleHelp} size="sm" color="foregroundMu
 const HELP_PAGE_ID = "help";
 
 /**
- * The More button and the sheet it opens: plain Usage row at the top when Usage is not shown in
+ * The More button and the sheet it opens: Workspaces, a plain Usage row when Usage is not shown in
  * the sidebar, followed by Archived and Schedules, the footer plugin items its place shows, then
  * Add project and Help.
  */
@@ -86,6 +89,10 @@ export function PhoneMoreSheet({
   const { closeSidebar, onAddProject } = actions;
   const helpLabel = t("sidebar.help.trigger");
 
+  const openWorkspaces = useCallback(() => {
+    closeSidebar();
+    openWorkspacesScreen();
+  }, [closeSidebar]);
   const openArchived = useCallback(() => {
     setCommandCenterOpen(true, { tab: "archived" });
   }, [setCommandCenterOpen]);
@@ -125,6 +132,13 @@ export function PhoneMoreSheet({
         scrollable
         testID="sidebar-more-sheet"
       >
+        <DropdownMenuItem
+          testID="sidebar-more-workspaces"
+          leading={workspacesLeading}
+          onSelect={openWorkspaces}
+        >
+          {t("workspacesScreen.title")}
+        </DropdownMenuItem>
         {usageInSidebar ? null : (
           <>
             <DropdownMenuItem

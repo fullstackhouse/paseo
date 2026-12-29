@@ -1,3 +1,4 @@
+import { openWorkspacesScreen } from "@/components/sidebar/sidebar-nav-rows";
 import { createPlayAudio, type AudioEngine } from "@/audio";
 import { getPluginClientApi } from "./client-state/api";
 import type { PluginClientOpenPanelOptions } from "@getpaseo/plugin/client";
@@ -53,6 +54,7 @@ export function createPluginClientRuntime(
     },
     addStatusRequestHandler: (handler) => statusRequestStore.add(installation.serverId, handler),
     addStatusHistoryHandler: (handler) => statusHistoryStore.add(installation.serverId, handler),
+    openWorkspaces: openWorkspacesScreen,
     openPanel(panelId, options) {
       openClientPanel({ installation, state, panelId, options });
     },

@@ -161,6 +161,7 @@ export type PluginClientRuntime = Pick<
   | "addWorkspaceSummaryItem"
   | "addStatusRequestHandler"
   | "addStatusHistoryHandler"
+  | "openWorkspaces"
 > & {
   hosts: ReturnType<typeof createPluginHosts>;
   sidebarViewStore?: SidebarViewSelectionStore;
