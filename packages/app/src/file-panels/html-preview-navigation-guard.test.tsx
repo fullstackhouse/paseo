@@ -2,9 +2,13 @@
 
 import { renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { RetainedPanelActivity } from "@/components/retained-panel";
-import { useHtmlPreviewNavigationGuard } from "./html-preview-navigation";
+import {
+  openAtAnchorScript,
+  scrollToAnchorScript,
+  useHtmlPreviewNavigationGuard,
+} from "./html-preview-navigation";
 
 const DOCUMENT = "<html><body>report</body></html>";
 
@@ -44,5 +48,36 @@ describe("useHtmlPreviewNavigationGuard", () => {
 
     expect(guard.navigate("about:blank")).toBe(true);
     expect(guard.navigate("about:blank")).toBe(false);
+  });
+});
+
+describe("opening a page at an anchor", () => {
+  const run = (script: string) => window.eval(`(function(){${script}})()`);
+
+  beforeEach(() => {
+    Reflect.deleteProperty(document, "__paseoAnchorShown");
+    window.location.hash = "";
+  });
+
+  it("leaves the reader on the section they tapped when Android runs the script again", () => {
+    run(openAtAnchorScript("P1"));
+    expect(window.location.hash).toBe("#P1");
+
+    window.location.hash = "#K1";
+    run(openAtAnchorScript("P1"));
+
+    expect(window.location.hash).toBe("#K1");
+  });
+
+  it("moves an open page when another link names an anchor, and stays movable after", () => {
+    run(scrollToAnchorScript("P1"));
+    expect(window.location.hash).toBe("#P1");
+
+    window.location.hash = "#K1";
+    run(openAtAnchorScript("P1"));
+    expect(window.location.hash).toBe("#K1");
+
+    run(scrollToAnchorScript("P1"));
+    expect(window.location.hash).toBe("#P1");
   });
 });
