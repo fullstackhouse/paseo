@@ -1,4 +1,3 @@
-import { Image } from "react-native";
 import { isWeb } from "@/constants/platform";
 import { useMemo, useEffect, useId, useRef } from "react";
 import { useFetchQueries } from "@/data/query";
@@ -11,6 +10,7 @@ import {
 import { createAssistantImageAcquisitionCache } from "@/assistant-image/acquisition-cache";
 import { retainAttachmentForGarbageCollection } from "@/attachments/gc-retention";
 import { resolveAssistantImageSource } from "@/utils/assistant-image-source";
+import { getImageSize } from "@/utils/image-size";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import type { AttachmentMetadata } from "@/attachments/types";
 import { resolveMarkdownPreviewImageSource } from "./image-source";
@@ -215,7 +215,7 @@ export function useMarkdownSource(
       gcTime: 0,
       queryFn: () => {
         if (!uri) throw new Error("No image URL to decode");
-        return decodeMarkdownImage(uri, Image.getSize);
+        return decodeMarkdownImage(uri, getImageSize);
       },
     })),
   );
