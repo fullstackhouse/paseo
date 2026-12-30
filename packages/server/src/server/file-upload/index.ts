@@ -7,6 +7,7 @@ import { FileTransferOpcode, type FileTransferFrame } from "@getpaseo/protocol/b
 import { getErrorMessage } from "@getpaseo/protocol/error-utils";
 import type { UploadedFileAttachment, UploadedImage } from "@getpaseo/protocol/messages";
 import type { FileUploadRequest, FileUploadResponse } from "../messages.js";
+import { SCREEN_RECORDING_ID_PREFIX } from "./screen-recording-retention.js";
 
 export const MAX_UPLOADED_IMAGE_BYTES = 50 * 1024 * 1024;
 const READ_UPLOAD_OPEN_FLAGS =
@@ -144,7 +145,9 @@ export class FileUploadStore {
     const existingUpload = this.pending.get(source)?.get(request.requestId);
     if (existingUpload) void this.cancel(existingUpload).catch(() => {});
     const fileName = sanitizeFileName(request.fileName);
-    const id = `upload_${randomUUID()}`;
+    const idPrefix =
+      request.purpose === "screen_recording" ? SCREEN_RECORDING_ID_PREFIX : "upload_";
+    const id = `${idPrefix}${randomUUID()}`;
     const uploadDir = join(this.paseoHome, "uploads", id);
     const upload: PendingUpload = {
       requestId: request.requestId,

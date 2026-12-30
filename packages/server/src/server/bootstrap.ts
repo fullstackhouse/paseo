@@ -155,6 +155,7 @@ import {
 import { workspaceRegistryFiles } from "./workspace-registry-storage.js";
 import { CheckoutDiffManager } from "./checkout-diff-manager.js";
 import { ScheduleService } from "./schedule/service.js";
+import { startScreenRecordingRetention } from "./file-upload/screen-recording-retention.js";
 import { DaemonConfigStore, type MutableDaemonConfig } from "./daemon-config-store.js";
 import {
   resolveDaemonToolsFromConfigOptions,
@@ -2302,8 +2303,13 @@ async function assemblePaseoDaemon({
 
   logger.info({ elapsed: elapsed() }, "Bootstrap complete, ready to start listening");
 
+  let stopScreenRecordingRetention = () => {};
   const start = async () => {
     let mainStarted = false;
+    stopScreenRecordingRetention = startScreenRecordingRetention({
+      paseoHome: config.paseoHome,
+      logger,
+    });
     try {
       let machineKindTimeout: ReturnType<typeof setTimeout> | null = null;
       await Promise.race([
@@ -2658,6 +2664,7 @@ async function assemblePaseoDaemon({
       workspaceReconciliation.dispose();
       scriptHealthMonitor.stop();
       getHostLoadHistory().stop();
+      stopScreenRecordingRetention();
       unsubscribeIdleRuntimeCleanup();
       await idleRuntimeCleanup.close();
       workspaceSnoozeWaker.close();
