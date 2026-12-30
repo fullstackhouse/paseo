@@ -115,6 +115,10 @@ flowchart LR
     in a sheet over the chat, one press instead of drawer, then tab. On the desktop the same press opens
     the tab beside the chat, and closes it again. The popover repeated the card without the asks.
 15. **The pill counts** (owner, A4): "waiting on you · 6 of 7". The age moves into Overview.
+16. **A project category narrows the list, starting with the sidebar's** (owner, 2026-12-29).
+    Categories belong to the device and follow a project across hosts, so one filter covers every host and
+    combines with the host filter. A pick on this screen stays here, until the sidebar's category changes
+    or the app restarts.
 
 ## Open questions
 
@@ -153,6 +157,9 @@ project, a group's rows follow the status order first.
   - Grouped by project → each row names its status in place of the project: "Moving · build-box · 4m ago".
   - No workspaces → "No open workspaces" and New workspace, no switch.
   - One host only → no host on the rows and no host filter.
+  - No project categories → no category filter.
+  - The category hides every match → "No workspaces match" and All projects, which shows them.
+  - Something outside the category needs you → the "Nothing needs you" line stays away.
 - **Permission.** `workspace.read` per host; a host that refuses it shows "build-box: Could not load
   workspaces".
 - **Get here.** Sidebar → Workspaces; phone: More → Workspaces; ⌘K → "Open all workspaces".
@@ -288,3 +295,4 @@ See Decisions above.
 | 2026-12-28 | Initial draft                                                                            |
 | 2026-12-29 | Built: the out-of-date rule is Overview's, snoozed rows wait, background ones don't show |
 | 2026-12-29 | Rows are cards: whose move it is comes before the plan, and nothing is said twice        |
+| 2026-12-29 | The list can be narrowed to a project category, starting with the sidebar's              |

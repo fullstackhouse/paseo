@@ -285,7 +285,7 @@ export function ProjectCategorySwitcher(): ReactElement | null {
         testID="sidebar-project-category-switcher"
       >
         <Text style={styles.triggerText} numberOfLines={1}>
-          {selectionLabel({ selection, selectedCategory, t })}
+          {projectCategorySelectionLabel({ selection, categories, t })}
         </Text>
         <ThemedChevronDown size={12} uniProps={mutedMapping} />
       </MenuTrigger>
@@ -296,29 +296,10 @@ export function ProjectCategorySwitcher(): ReactElement | null {
         sheetTitle={t("sidebar.categories.label")}
         testID="sidebar-project-category-switcher-content"
       >
-        <CategoryOption
-          value={ALL_PROJECT_CATEGORIES}
-          label={t("sidebar.categories.all")}
-          selected={selection === ALL_PROJECT_CATEGORIES}
+        <ProjectCategoryOptions
+          selection={selection}
           onSelect={select}
-          testID="sidebar-project-category-all"
-        />
-        {categories.map((category) => (
-          <CategoryOption
-            key={category.id}
-            value={category.id}
-            label={category.name}
-            selected={selection === category.id}
-            onSelect={select}
-            testID={`sidebar-project-category-${category.name}`}
-          />
-        ))}
-        <CategoryOption
-          value={UNCATEGORIZED_PROJECTS}
-          label={t("sidebar.categories.uncategorized")}
-          selected={selection === UNCATEGORIZED_PROJECTS}
-          onSelect={select}
-          testID="sidebar-project-category-uncategorized"
+          testIDPrefix="sidebar-project-category"
         />
         <MenuSeparator />
         <MenuSubTrigger
@@ -343,15 +324,57 @@ export function ProjectCategorySwitcher(): ReactElement | null {
   );
 }
 
-function selectionLabel(input: {
+/** The rows that narrow a list of projects: all of them, one category, or the uncategorized. */
+export function ProjectCategoryOptions({
+  selection,
+  onSelect,
+  testIDPrefix,
+}: {
   selection: ProjectCategorySelection;
-  selectedCategory: ProjectCategory | null;
+  onSelect: (selection: ProjectCategorySelection) => void;
+  testIDPrefix: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const categories = useProjectCategoriesStore((state) => state.categories);
+  return (
+    <>
+      <CategoryOption
+        value={ALL_PROJECT_CATEGORIES}
+        label={t("sidebar.categories.all")}
+        selected={selection === ALL_PROJECT_CATEGORIES}
+        onSelect={onSelect}
+        testID={`${testIDPrefix}-all`}
+      />
+      {categories.map((category) => (
+        <CategoryOption
+          key={category.id}
+          value={category.id}
+          label={category.name}
+          selected={selection === category.id}
+          onSelect={onSelect}
+          testID={`${testIDPrefix}-${category.name}`}
+        />
+      ))}
+      <CategoryOption
+        value={UNCATEGORIZED_PROJECTS}
+        label={t("sidebar.categories.uncategorized")}
+        selected={selection === UNCATEGORIZED_PROJECTS}
+        onSelect={onSelect}
+        testID={`${testIDPrefix}-uncategorized`}
+      />
+    </>
+  );
+}
+
+export function projectCategorySelectionLabel(input: {
+  selection: ProjectCategorySelection;
+  categories: readonly ProjectCategory[];
   t: (key: string) => string;
 }): string {
-  if (input.selectedCategory) return input.selectedCategory.name;
   if (input.selection === UNCATEGORIZED_PROJECTS)
     return input.t("sidebar.categories.uncategorized");
-  return input.t("sidebar.categories.all");
+  const selected = input.categories.find((category) => category.id === input.selection);
+  return selected?.name ?? input.t("sidebar.categories.all");
 }
 
 function SwitcherCreatePage(): ReactElement {

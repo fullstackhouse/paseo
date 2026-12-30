@@ -104,6 +104,7 @@ describe("groupWorkspaceRows", () => {
 });
 
 describe("filterWorkspaceRows", () => {
+  const all = { serverId: null, query: "", matchesCategory: null };
   const rows = [
     row("Leaking roof", {
       projectName: "home",
@@ -115,12 +116,26 @@ describe("filterWorkspaceRows", () => {
     filterWorkspaceRows(rows, filter).map((r) => r.name);
 
   it("matches every word against the name, goal, project and host", () => {
-    expect(names({ serverId: null, query: " REPAIR home " })).toEqual(["Leaking roof"]);
-    expect(names({ serverId: null, query: "build" })).toEqual(["CI bill"]);
-    expect(names({ serverId: null, query: "repair build" })).toEqual([]);
+    expect(names({ ...all, query: " REPAIR home " })).toEqual(["Leaking roof"]);
+    expect(names({ ...all, query: "build" })).toEqual(["CI bill"]);
+    expect(names({ ...all, query: "repair build" })).toEqual([]);
+  });
+
+  it("keeps a category's rows from every host, without those in no project", () => {
+    const placed = [
+      row("a", { projectKey: "home" }),
+      row("b", { projectKey: "home", serverId: "box" }),
+      row("c", { projectKey: "orbit" }),
+      row("d"),
+    ];
+    const matchesCategory = (key: string) => key === "home";
+    expect(filterWorkspaceRows(placed, { ...all, matchesCategory }).map((r) => r.name)).toEqual([
+      "a",
+      "b",
+    ]);
   });
 
   it("keeps one host's rows", () => {
-    expect(names({ serverId: "box", query: "" })).toEqual(["CI bill"]);
+    expect(names({ ...all, serverId: "box" })).toEqual(["CI bill"]);
   });
 });
