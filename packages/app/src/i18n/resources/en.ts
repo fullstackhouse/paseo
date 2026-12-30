@@ -2851,7 +2851,6 @@ export const en = {
     open: "Open workspace",
     closeDetails: "Close details",
     hostOffline: "{{host}} is offline.",
-    hostOfflineRows: "{{host}} is offline. Its workspaces show their last known state.",
     hostFailed: "Couldn't load workspaces from {{host}}.",
   },
   workspacePlan: {

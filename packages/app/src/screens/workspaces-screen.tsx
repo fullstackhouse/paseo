@@ -31,8 +31,13 @@ import { buildNewWorkspaceRoute } from "@/utils/host-routes";
 import { CategoryFilter, useScreenCategory } from "@/workspaces-screen/category-filter";
 import { WorkspaceDetailsView } from "@/workspaces-screen/details-view";
 import { WorkspacesList } from "@/workspaces-screen/list-view";
-import { filterWorkspaceRows, type GroupBy, type WorkspaceRow } from "@/workspaces-screen/model";
-import { useWorkspaceRows, type WorkspaceHostNotice } from "@/workspaces-screen/use-workspace-rows";
+import {
+  filterWorkspaceRows,
+  type GroupBy,
+  type WorkspaceHostNotice,
+  type WorkspaceRow,
+} from "@/workspaces-screen/model";
+import { useWorkspaceRows } from "@/workspaces-screen/use-workspace-rows";
 
 /** Below this the details cover the list, and a row's plan goes under its name. */
 const SIDE_BY_SIDE_WIDTH = 860;
@@ -299,15 +304,11 @@ function HostNotices({
   if (notices.length === 0) return null;
   return (
     <View style={styles.notices} testID="workspaces-host-notices">
-      {notices.map(({ serverId, label, kind, count }) => (
+      {notices.map(({ serverId, label, kind }) => (
         <Text key={serverId} style={styles.message}>
-          {kind === "failed" ? t("workspacesScreen.hostFailed", { host: label }) : null}
-          {kind === "offline" && count > 0
-            ? t("workspacesScreen.hostOfflineRows", { host: label })
-            : null}
-          {kind === "offline" && count === 0
-            ? t("workspacesScreen.hostOffline", { host: label })
-            : null}
+          {kind === "failed"
+            ? t("workspacesScreen.hostFailed", { host: label })
+            : t("workspacesScreen.hostOffline", { host: label })}
         </Text>
       ))}
     </View>

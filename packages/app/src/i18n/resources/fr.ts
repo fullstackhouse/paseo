@@ -2879,8 +2879,6 @@ export const fr: TranslationResources = {
     open: "Ouvrir l’espace de travail",
     closeDetails: "Fermer les détails",
     hostOffline: "{{host}} est hors ligne.",
-    hostOfflineRows:
-      "{{host}} est hors ligne. Ses espaces de travail affichent leur dernier état connu.",
     hostFailed: "Impossible de charger les espaces de travail de {{host}}.",
   },
   workspacePlan: {

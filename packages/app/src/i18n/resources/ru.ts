@@ -2888,8 +2888,6 @@ export const ru: TranslationResources = {
     open: "Открыть рабочее пространство",
     closeDetails: "Закрыть подробности",
     hostOffline: "{{host}} не в сети.",
-    hostOfflineRows:
-      "{{host}} не в сети. Показано последнее известное состояние его рабочих пространств.",
     hostFailed: "Не удалось загрузить рабочие пространства с {{host}}.",
   },
   workspacePlan: {

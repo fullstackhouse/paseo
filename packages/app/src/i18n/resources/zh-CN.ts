@@ -2797,7 +2797,6 @@ export const zhCN: TranslationResources = {
     open: "打开工作区",
     closeDetails: "关闭详情",
     hostOffline: "{{host}} 已离线。",
-    hostOfflineRows: "{{host}} 已离线。其工作区显示最后已知的状态。",
     hostFailed: "无法从 {{host}} 加载工作区。",
   },
   workspacePlan: {

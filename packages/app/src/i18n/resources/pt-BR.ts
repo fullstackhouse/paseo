@@ -2848,8 +2848,6 @@ export const ptBR: TranslationResources = {
     open: "Abrir espaço de trabalho",
     closeDetails: "Fechar detalhes",
     hostOffline: "{{host}} está offline.",
-    hostOfflineRows:
-      "{{host}} está offline. Seus espaços de trabalho mostram o último estado conhecido.",
     hostFailed: "Não foi possível carregar os espaços de trabalho de {{host}}.",
   },
   workspacePlan: {
