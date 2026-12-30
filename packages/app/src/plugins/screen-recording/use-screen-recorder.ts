@@ -52,14 +52,17 @@ function recordingHost(serverId: string): RecordingHost {
       }
     },
     transcribe: async (audioUri) => {
-      const pcm = Buffer.from(await new File(audioUri).bytes());
+      const pcm = await new File(audioUri).bytes();
       const sender = new DictationStreamSender({
         client: client(),
         format: PCM_DICTATION_FORMAT,
       });
       try {
         for (let offset = 0; offset < pcm.length; offset += PCM_CHUNK_BYTES) {
-          sender.enqueueSegment(pcm.subarray(offset, offset + PCM_CHUNK_BYTES).toString("base64"));
+          // Cut before wrapping: on Hermes a Buffer's subarray is a plain array, whose toString("base64")
+          // lists the bytes in decimal.
+          const chunk = Buffer.from(pcm.subarray(offset, offset + PCM_CHUNK_BYTES));
+          sender.enqueueSegment(chunk.toString("base64"));
         }
         return (await sender.finish(sender.getFinalSeq())).text;
       } finally {

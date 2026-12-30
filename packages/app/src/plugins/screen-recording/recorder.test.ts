@@ -189,12 +189,20 @@ describe("sendRecording", () => {
     expect(unheard.remarks.map((remark) => remark.text)).toEqual([null, "heard"]);
   });
 
-  it("fails when nothing could be transcribed", async () => {
+  it("sends the video without any words, and fails when neither got through", async () => {
     const host = fakeHost({
       transcribe: async () => {
         throw new Error("Dictation is off");
       },
     });
-    await expect(sendRecording(RECORDING, host)).rejects.toThrow("Dictation is off");
+    const sent = await sendRecording(RECORDING, host);
+    expect(sent.remarks.map((remark) => remark.text)).toEqual([null, null]);
+    expect(sent.videos).toHaveLength(1);
+
+    const upload: RecordingHost["upload"] = async (file) => {
+      if (file.mimeType === "video/mp4") throw new Error("Connection changed");
+      return host.upload(file);
+    };
+    await expect(sendRecording(RECORDING, { ...host, upload })).rejects.toThrow("Dictation is off");
   });
 });

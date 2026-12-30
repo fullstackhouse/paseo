@@ -26,7 +26,7 @@ async function withRetries<T>(host: RecordingHost, step: () => Promise<T>): Prom
 /**
  * Turns a recording into remarks on the host: words, pictures, then the video. A remark that couldn't be
  * transcribed keeps its place with `text: null`, and a video that didn't upload is reported in
- * `videoError`, because the rest is still worth reading. Losing every remark is a failure.
+ * `videoError`, because the rest is still worth having. No words and no video is a failure.
  */
 export async function sendRecording(
   recording: ReadRecording,
@@ -57,7 +57,6 @@ export async function sendRecording(
       stills,
     });
   }
-  if (transcribeError && remarks.every((remark) => remark.text === null)) throw transcribeError;
 
   const videos: PluginScreenRecording["videos"][number][] = [];
   let videoError: string | undefined;
@@ -71,6 +70,8 @@ export async function sendRecording(
   } catch (error) {
     videoError = toError(error).message;
   }
+  const heard = remarks.some((remark) => remark.text !== null);
+  if (transcribeError && !heard && videos.length === 0) throw transcribeError;
   return {
     durationMs: recording.videos.reduce((total, video) => total + video.durationMs, 0),
     remarks,
