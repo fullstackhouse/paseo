@@ -44,10 +44,19 @@ const sendRpc = defineRpc({
   input: z.unknown(),
   output: z.unknown(),
 });
+const withdrawRpc = defineRpc({
+  name: "withdraw",
+  input: z.object({ notificationId: z.string() }),
+  output: z.null(),
+});
 
 export default function contribute(server: PluginServerContext) {
   server.handle(sendRpc, async (input) => {
     return await server.notifications.send(input as PluginNotificationSendInput);
+  });
+  server.handle(withdrawRpc, ({ notificationId }) => {
+    server.notifications.withdraw(notificationId);
+    return null;
   });
   return () => undefined;
 }
@@ -401,6 +410,82 @@ describe("plugin notifications E2E", () => {
     }
   }, 60_000);
 
+  test("withdrawing a pushed notification removes it from phones, and one no phone got sends nothing", async () => {
+    const home = await mkdtemp(path.join(tmpdir(), "paseo-plugin-withdraw-home-"));
+    roots.push(home);
+    const deliveries: PushPayload[] = [];
+    const daemon = await createTestPaseoDaemon({
+      pushNotifications: createPushNotifications({
+        logger: pino({ level: "silent" }),
+        filePath: path.join(home, "push-tokens.json"),
+        deliver: async (_tokens, payload) => {
+          deliveries.push(payload);
+        },
+      }),
+    });
+    const client = new DaemonClient({
+      url: `ws://127.0.0.1:${daemon.port}/ws`,
+      appVersion: "0.18.0",
+    });
+    const send = async () =>
+      (
+        (await client.invokePluginRpc("asker", "notify", { title: "Merge?", body: "" })) as {
+          notificationId: string;
+        }
+      ).notificationId;
+    const withdraw = (notificationId: string) =>
+      client.invokePluginRpc("asker", "withdraw", { notificationId });
+
+    try {
+      await client.connect();
+      await client.patchDaemonConfig({ pluginsEnabled: true });
+      await client.installDirectoryPlugin(await writeNotificationPlugin("asker"));
+      client.registerPushToken("ExponentPushToken[phone]", DEFAULT_NOTIFICATION_PREFERENCES, {
+        acceptsSilentPush: true,
+      });
+      const feed = client.observeEvents(["plugin.notification"], { notifications: true });
+      await feed.ready;
+
+      // Someone is at a desktop: it raises the notification, so no phone has one to remove.
+      client.sendHeartbeat({
+        deviceType: "web",
+        focusedAgentId: null,
+        lastActivityAt: new Date().toISOString(),
+        appVisible: true,
+      });
+      await withdraw(await send());
+
+      client.sendHeartbeat({
+        deviceType: "web",
+        focusedAgentId: null,
+        lastActivityAt: new Date(Date.now() - PRESENCE_THRESHOLD_MS - 5_000).toISOString(),
+        appVisible: true,
+      });
+      const notificationId = await send();
+      await withdraw(notificationId);
+      await expect(withdraw("x".repeat(129))).rejects.toThrow(/notificationId/);
+      // An id from before a daemon restart is unknown to this one and still goes out.
+      await withdraw("before-restart");
+
+      await expect.poll(() => deliveries.length).toBe(3);
+      const { serverId } = client.getLastServerInfoMessage()!;
+      const removal = { kind: "agent_attention_cleared", serverId, pluginId: "asker" };
+      expect(deliveries).toEqual([
+        expect.objectContaining({
+          title: "Merge?",
+          tag: `paseo-plugin:${serverId}:asker:${notificationId}`,
+        }),
+        { silent: true, data: { ...removal, notificationId } },
+        { silent: true, data: { ...removal, notificationId: "before-restart" } },
+      ]);
+
+      await feed.release();
+    } finally {
+      await client.close().catch(() => undefined);
+      await daemon.close();
+    }
+  }, 60_000);
+
   test("filters Expo push notifications per device token using two-knob preferences and per-plugin mute when away", async () => {
     const home = await mkdtemp(path.join(tmpdir(), "paseo-plugin-push-home-"));
     roots.push(home);
@@ -514,6 +599,7 @@ describe("plugin notifications E2E", () => {
             open: { type: "screen", screenId: "dashboard", params: { tab: "alerts" } },
             data: { source: "alpha" },
           },
+          tag: expect.stringMatching(/^paseo-plugin:.+:plugin-alpha:/),
         },
       });
 
@@ -530,6 +616,7 @@ describe("plugin notifications E2E", () => {
             open: { type: "workspace", workspaceId: "wks_123" },
             data: { source: "beta" },
           },
+          tag: expect.stringMatching(/^paseo-plugin:.+:plugin-beta:/),
         },
       });
     } finally {

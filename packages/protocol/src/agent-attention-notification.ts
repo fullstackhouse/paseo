@@ -276,6 +276,41 @@ export function isAgentAttentionSettled(
   return notifiedFor === "permission" || agent.lifecycle !== "running";
 }
 
+/**
+ * Data of the silent push that removes a notification its plugin withdrew. It shares the agent
+ * push's kind because app builds that know only that kind keep it off the screen and, finding no
+ * `agentId`, do nothing; an unknown kind would show them an empty notification.
+ */
+export interface PluginNotificationWithdrawnPushData {
+  [key: string]: unknown;
+  kind: typeof AGENT_ATTENTION_CLEARED_PUSH_KIND;
+  serverId: string;
+  pluginId: string;
+  notificationId: string;
+}
+
+export function buildPluginNotificationWithdrawnPushData(input: {
+  serverId: string;
+  pluginId: string;
+  notificationId: string;
+}): PluginNotificationWithdrawnPushData {
+  return {
+    kind: AGENT_ATTENTION_CLEARED_PUSH_KIND,
+    serverId: input.serverId,
+    pluginId: input.pluginId,
+    notificationId: input.notificationId,
+  };
+}
+
+/** Android tag of a plugin's push, for the same reason as `agentAttentionNotificationTag`. */
+export function pluginNotificationTag(input: {
+  serverId: string;
+  pluginId: string;
+  notificationId: string;
+}): string {
+  return `paseo-plugin:${input.serverId}:${input.pluginId}:${input.notificationId}`;
+}
+
 export function buildAgentAttentionClearedPushData(input: {
   serverId: string;
   agentId: string;

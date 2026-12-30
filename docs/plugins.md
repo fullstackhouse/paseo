@@ -700,7 +700,8 @@ the number of tracked scopes small. Stopping a plugin clears all of this state.
 `open.type === "agent"`), filters Expo pushes per token with `{ kind: "plugin", pluginId }`, and
 publishes `plugin.notification` to sessions subscribed to that event category. Only those sessions
 count as watching the agent, and native apps do not subscribe. A suppressed notification is still
-published, with `shouldNotify: false`. Clients gate their
+published, with `shouldNotify: false`. `server.notifications.withdraw(notificationId)`
+[removes one from phones](notifications.md#removing-read-notifications). Clients gate their
 `"plugin.notification"` subscription on `server_info.features.pluginNotifications` (`COMPAT(pluginNotifications)`).
 See [notifications.md](notifications.md) for tap routing and cold-launch catalog readiness, and the
 [public notifications reference](../public-docs/reference/plugins.md#notifications) for the author

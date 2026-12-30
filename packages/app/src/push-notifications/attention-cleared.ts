@@ -3,6 +3,7 @@ import {
   type AgentAttentionReason,
   agentAttentionNotificationTag,
   isAgentAttentionSettled,
+  pluginNotificationTag,
 } from "@getpaseo/protocol/agent-attention-notification";
 import type { AgentLifecycleStatus } from "@getpaseo/protocol/agent-lifecycle";
 
@@ -12,6 +13,14 @@ export interface AgentNotificationTarget {
   serverId: string;
   agentId: string;
 }
+
+export interface PluginNotificationTarget {
+  serverId: string;
+  pluginId: string;
+  notificationId: string;
+}
+
+export type RemovalTarget = AgentNotificationTarget | PluginNotificationTarget;
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   if (typeof value === "string") {
@@ -32,18 +41,27 @@ function readTarget(data: Record<string, unknown>): AgentNotificationTarget | nu
   return { serverId, agentId };
 }
 
+function readPluginTarget(data: Record<string, unknown>): PluginNotificationTarget | null {
+  const { serverId, pluginId, notificationId } = data;
+  if (typeof serverId !== "string" || typeof pluginId !== "string") return null;
+  if (typeof notificationId !== "string") return null;
+  if (!serverId || !pluginId || !notificationId) return null;
+  return { serverId, pluginId, notificationId };
+}
+
 /**
- * Reads the daemon's "agent attention cleared" silent push from a background task payload.
+ * Reads the daemon's silent removal push, for an agent or for one plugin notification, from a background task payload.
  * Expo hands the push data over as `dataString` or `body` (a JSON string on Android, an object on
  * iOS), depending on platform and app state.
  */
-export function parseAttentionClearedPush(payload: unknown): AgentNotificationTarget | null {
+export function parseAttentionClearedPush(payload: unknown): RemovalTarget | null {
   const root = asRecord(payload);
   const data = asRecord(root?.data);
   if (!data) return null;
   for (const candidate of [data.dataString, data.body, data]) {
     const record = asRecord(candidate);
-    if (record?.kind === AGENT_ATTENTION_CLEARED_PUSH_KIND) return readTarget(record);
+    if (record?.kind === AGENT_ATTENTION_CLEARED_PUSH_KIND)
+      return readPluginTarget(record) ?? readTarget(record);
   }
   return null;
 }
@@ -85,6 +103,27 @@ export function isAgentAttentionNotification(
   if (!record || typeof record.reason !== "string" || "pluginId" in record) return false;
   const shown = readTarget(record);
   return shown?.serverId === target.serverId && shown.agentId === target.agentId;
+}
+
+function isPluginNotification(
+  notification: ShownNotification,
+  target: PluginNotificationTarget,
+): boolean {
+  if (readForeignTag(notification.identifier) === pluginNotificationTag(target)) return true;
+  const record = asRecord(notification.data);
+  const shown = record && readPluginTarget(record);
+  return (
+    shown?.serverId === target.serverId &&
+    shown.pluginId === target.pluginId &&
+    shown.notificationId === target.notificationId
+  );
+}
+
+/** Whether a removal of `target` takes this shown notification away. */
+export function isRemovedBy(notification: ShownNotification, target: RemovalTarget): boolean {
+  return "pluginId" in target
+    ? isPluginNotification(notification, target)
+    : isAgentAttentionNotification(notification, target);
 }
 
 interface AgentSnapshot {
