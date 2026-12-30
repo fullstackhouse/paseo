@@ -6,6 +6,7 @@ import { useRevealedText } from "@/hooks/use-revealed-text";
 import { useSettings } from "./settings/use-settings";
 import { useBlockMobilePanelOpenGestures } from "@/mobile-panels/provider";
 import { usePluginDictation } from "./dictation";
+import { usePluginScreenRecorder } from "./screen-recording/use-screen-recorder";
 import { usePluginSendKeys } from "./send-keys";
 import * as pluginSharedRuntime from "@getpaseo/plugin";
 import * as pluginClientRuntime from "@getpaseo/plugin/client";
@@ -1073,6 +1074,8 @@ export function runPluginClientBundle(
           forkPluginAgentInNewWorkspace({ ...input, serverId: input.serverId ?? runtime.serverId }),
         useBlockPanelSwipes: useBlockMobilePanelOpenGestures,
         useDictation: () => usePluginDictation(runtime.serverId),
+        useScreenRecorder: (serverId?: string) =>
+          usePluginScreenRecorder(serverId ?? runtime.serverId),
         useSendKeys: usePluginSendKeys,
         useHosts: () =>
           React.useSyncExternalStore(

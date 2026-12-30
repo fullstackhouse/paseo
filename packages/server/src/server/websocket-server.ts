@@ -2688,6 +2688,8 @@ export class VoiceAssistantWebSocketServer {
         pluginWorkspaceTitles: true,
         // COMPAT(speechSynthesis): FSH-only, added after v0.17.1, remove gate after 2027-11-29.
         speechSynthesis: true,
+        // COMPAT(screenRecordings): FSH-only, added after v0.22.4, remove gate after 2027-12-30.
+        screenRecordings: true,
         usageSources: true,
         // COMPAT(daemonToolsConfig): added in v0.18.2, remove gate after 2027-06-01.
         daemonToolsConfig: true,

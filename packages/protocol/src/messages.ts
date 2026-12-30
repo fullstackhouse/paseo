@@ -4179,6 +4179,8 @@ export const FileUploadRequestSchema = z.object({
   mimeType: z.string().min(1),
   size: z.number().int().nonnegative(),
   modifiedAt: z.string(),
+  // The host deletes screen recordings after 30 days; other uploads stay.
+  purpose: z.literal("screen_recording").optional(),
   requestId: z.string(),
 });
 
@@ -5069,6 +5071,8 @@ export const ServerInfoStatusPayloadSchema = z
         pluginWorkspaceTitles: z.boolean().optional(),
         // COMPAT(speechSynthesis): FSH-only, added after v0.17.1, remove gate after 2027-11-29.
         speechSynthesis: z.boolean().optional(),
+        // COMPAT(screenRecordings): FSH-only, added after v0.22.4, remove gate after 2027-12-30.
+        screenRecordings: z.boolean().optional(),
         usageSources: z.boolean().optional(),
         // COMPAT(daemonToolsConfig): added in v0.18.2, remove gate after 2027-06-01.
         daemonToolsConfig: z.boolean().optional(),

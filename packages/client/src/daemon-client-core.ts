@@ -953,6 +953,8 @@ export interface FileUploadInput {
   modifiedAt?: string;
   requestId?: string;
   chunkSize?: number;
+  /** The host deletes uploads marked as screen recordings after 30 days. */
+  purpose?: "screen_recording";
 }
 export type FileUploadResult = FileUploadResponse["payload"];
 type FileDownloadTokenPayload = FileDownloadTokenResponse["payload"];
@@ -7327,6 +7329,7 @@ export class DaemonClientCore {
         mimeType: input.mimeType,
         size: bytes.byteLength,
         modifiedAt,
+        ...(input.purpose ? { purpose: input.purpose } : {}),
         requestId: resolvedRequestId,
       },
       responseType: "file.upload.response",

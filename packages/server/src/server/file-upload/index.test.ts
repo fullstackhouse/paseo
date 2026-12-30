@@ -25,6 +25,7 @@ import {
 } from "@getpaseo/protocol/binary-frames/index";
 import type { FileUploadResponse } from "../messages.js";
 import { FileUploadStore } from "./index.js";
+import { deleteExpiredScreenRecordings } from "./screen-recording-retention.js";
 
 const tempDirs: string[] = [];
 
@@ -69,6 +70,40 @@ describe("file uploads", () => {
       },
     });
     expect(readFileSync(path, "utf8")).toBe("hello world");
+  });
+
+  it("deletes screen recordings after 30 days and keeps every other upload", async () => {
+    const paseoHome = makePaseoHome();
+    const uploads = new FileUploadStore({ paseoHome });
+    const upload = async (requestId: string, purpose?: "screen_recording") => {
+      uploads.beginUpload({
+        type: "file.upload.request",
+        fileName: "part.mp4",
+        mimeType: "video/mp4",
+        size: 5,
+        modifiedAt: "2026-12-30T00:00:00.000Z",
+        requestId,
+        ...(purpose ? { purpose } : {}),
+      });
+      await uploads.receiveFrame(uploadBegins(requestId));
+      await uploads.receiveFrame(uploadChunk(requestId, "hello"));
+      const response = await uploads.receiveFrame(uploadEnds(requestId));
+      return response!.payload.file!;
+    };
+    const recording = await upload("req-recording", "screen_recording");
+    const attachment = await upload("req-attachment");
+    const day = 24 * 60 * 60 * 1000;
+
+    await expect(
+      deleteExpiredScreenRecordings({ paseoHome, now: Date.now() + 29 * day }),
+    ).resolves.toEqual([]);
+    expect(existsSync(recording.path)).toBe(true);
+
+    await expect(
+      deleteExpiredScreenRecordings({ paseoHome, now: Date.now() + 31 * day }),
+    ).resolves.toEqual([recording.id]);
+    expect(existsSync(recording.path)).toBe(false);
+    expect(existsSync(attachment.path)).toBe(true);
   });
 
   it("keeps the original file name for non-ASCII and punctuated names", async () => {

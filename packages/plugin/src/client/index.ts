@@ -304,6 +304,67 @@ export interface PluginDictation {
  */
 export declare const useDictation: (() => PluginDictation) | undefined;
 
+/** `processing` covers finding the remarks, transcribing them and uploading. */
+export type PluginScreenRecorderStatus = "idle" | "starting" | "recording" | "processing";
+
+/** A file on the installation's host. With `role: "image"` it is a prompt attachment the agent sees as a picture. */
+export interface PluginUploadedFile {
+  readonly type: "uploaded_file";
+  readonly id: string;
+  readonly fileName: string;
+  readonly mimeType: string;
+  readonly size: number;
+  readonly path: string;
+}
+
+export interface PluginScreenRecording {
+  readonly durationMs: number;
+  /** What was said, split at the pauses. Times count from the start of the recording. */
+  readonly remarks: readonly {
+    readonly startMs: number;
+    readonly endMs: number;
+    /** Null when the host couldn't transcribe this remark; the video still has it. */
+    readonly text: string | null;
+    /** The screen when the remark started, and again when it changed. */
+    readonly stills: readonly { readonly atMs: number; readonly file: PluginUploadedFile }[];
+  }[];
+  /** The whole recording, in parts below the upload limit. The host deletes recordings after 30 days. */
+  readonly videos: readonly {
+    readonly startMs: number;
+    readonly durationMs: number;
+    readonly file: PluginUploadedFile;
+  }[];
+  /** Why some or all of the video didn't reach the host. */
+  readonly videoError?: string;
+}
+
+export interface PluginScreenRecorder {
+  /** False where recording never works (everything but the Android app), so there is no point in a button. */
+  readonly supported: boolean;
+  /** False when it can't record now (dictation off, host offline or too old); see `unavailableReason`. */
+  readonly available: boolean;
+  readonly unavailableReason?: string;
+  /** One recording at a time for the whole app, so this also changes for a recording started elsewhere. */
+  readonly status: PluginScreenRecorderStatus;
+  readonly startedAt: number | null;
+  /**
+   * Asks to share the screen, records it with the microphone, and resolves once the recording ended and
+   * reached the host. It ends with `stop`, the notification's Stop or Android's own. Null when the person
+   * declined or cancelled. Keeps going when the component unmounts.
+   */
+  record(): Promise<PluginScreenRecording | null>;
+  stop(): Promise<void>;
+  /** Stops and deletes the recording. */
+  cancel(): Promise<void>;
+}
+
+/**
+ * Records the phone's screen with the person's voice and turns it into remarks with pictures. The files go to
+ * the installation's host, or to `serverId` when the agent that reads them runs on another one. Undefined on
+ * apps older than the export; check `useScreenRecorder !== undefined` before calling it.
+ */
+export declare const useScreenRecorder: ((serverId?: string) => PluginScreenRecorder) | undefined;
+
 /**
  * While `blocked` is true, swipes on a phone no longer open the app's sidebar or side panel; a swipe that closes an
  * open one still works. For a surface with its own horizontal gestures, such as swipeable cards. Undefined on apps
