@@ -1,6 +1,7 @@
 import { pluginOverviewUrl } from "@getpaseo/protocol/plugin-overview";
 import { classifyAssistantFileLink } from "@/assistant-file-links";
 import { ASSISTANT_FILE_EXTENSIONS } from "@/assistant-file-links/extensions";
+import { detachEmbeddedImages } from "./embedded-images";
 import { CELL_LINE_BREAK, normalizeMarkdownHtml } from "./html";
 import { adaptMarkdownMath, isOffsetInRanges } from "./math";
 import { gfmTable } from "micromark-extension-gfm-table";
@@ -241,7 +242,8 @@ export function prepareMarkdownSource(
     destinations?: MarkdownDestinations;
   } = {},
 ) {
-  source = normalizeMarkdownHtml(source);
+  const { source: detachedSource, restore } = detachEmbeddedImages(source);
+  source = normalizeMarkdownHtml(detachedSource);
   const { source: adaptedSource, mathRanges } = adaptMarkdownMath(source);
   source = adaptedSource;
   const images: MarkdownImage[] = [];
@@ -276,7 +278,7 @@ export function prepareMarkdownSource(
     !(!httpsOnly && mayLinkIntoWorkspace(source, workspaceRoot)) &&
     !(httpsOnly && /\]|<[a-z]+:/i.test(source))
   ) {
-    return { images, ...metadata, render: () => source };
+    return { images, ...metadata, render: () => restore(source) };
   }
 
   const definitions = new Map<string, { url: string; title?: string | null }>();
@@ -303,7 +305,7 @@ export function prepareMarkdownSource(
     }
     if (target)
       images.push({
-        source: target.url,
+        source: restore(target.url),
         alt: node.alt ?? "",
         title: target.title ?? null,
         start,
@@ -454,7 +456,7 @@ export function prepareMarkdownSource(
       for (const edit of replacements.sort((a, b) => b.start - a.start)) {
         result = result.slice(0, edit.start) + edit.text + result.slice(edit.end);
       }
-      return result;
+      return restore(result);
     },
   };
 }

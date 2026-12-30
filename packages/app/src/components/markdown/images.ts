@@ -15,6 +15,7 @@ import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import type { AttachmentMetadata } from "@/attachments/types";
 import { resolveMarkdownPreviewImageSource } from "./image-source";
 import { prepareMarkdownSource, type MarkdownDestinations } from "./source";
+import { readEmbeddedImageDimensions } from "./embedded-images";
 import { decodeMarkdownImage, getMarkdownImageStatus } from "./image-decoding";
 import { useMarkdownOccurrenceContext } from "./occurrence-context";
 
@@ -98,6 +99,12 @@ export function useMarkdownSource(
     () => [...new Set(prepared.images.map((image) => image.source))],
     [prepared],
   );
+  // Embedded images whose own bytes give their size need no query. A page can hold dozens, and each
+  // query would hash the whole image into its key and rebuild the page when it settles.
+  const measured = useMemo(
+    () => sources.map((source) => readEmbeddedImageDimensions(source) !== null),
+    [sources],
+  );
   // Memoized: fresh acquisitions every render restart the image queries and can freeze the app.
   const { client, filePath, serverId } = context;
   const contextWorkspaceRoot = context.workspaceRoot;
@@ -143,7 +150,7 @@ export function useMarkdownSource(
   );
   const results = useFetchQueries(
     acquisitions.map((acquisition, index) => ({
-      queryKey: ["markdownImage", acquisition?.key ?? sources[index]],
+      queryKey: ["markdownImage", acquisition?.key ?? (measured[index] ? index : sources[index])],
       // A host that hasn't connected yet has no client. Its images stay pending until it does: the
       // key doesn't change when the client arrives, so a read that already failed would not run
       // again. Markdown with no host has no client to wait for and falls back to its alt text.
@@ -196,7 +203,7 @@ export function useMarkdownSource(
   }, [itemTimestampMs, retainedSignature]);
   const resolved = new Map<string, string>();
   const preDecodedFlags = sources.map(
-    (_source, index) => results[index]?.data?.preDecoded === true,
+    (_source, index) => measured[index] || results[index]?.data?.preDecoded === true,
   );
   results.forEach((result, index) => {
     if (result.data) resolved.set(sources[index]!, result.data.uri);
@@ -207,7 +214,11 @@ export function useMarkdownSource(
   );
   const decoded = useFetchQueries(
     displayUrls.map((uri, index) => ({
-      queryKey: ["markdownImageDecode", occurrenceKey, uri ?? sources[index]],
+      queryKey: [
+        "markdownImageDecode",
+        occurrenceKey,
+        measured[index] ? index : (uri ?? sources[index]),
+      ],
       refetchOnReconnect: true,
       enabled: uri !== undefined && !preDecodedFlags[index],
       immutableWhen: () => true,

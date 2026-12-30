@@ -10,6 +10,19 @@ import type { AttachmentStore } from "@/attachments/types";
 import { useMarkdownSource, type MarkdownImageContext } from "./images";
 import { PENDING_MARKDOWN_IMAGE } from "./source";
 
+const { parsedLengths } = vi.hoisted(() => ({ parsedLengths: [] as number[] }));
+// The real parser, recording how much text it is given.
+vi.mock("mdast-util-from-markdown", async (importOriginal) => {
+  const original = await importOriginal<typeof import("mdast-util-from-markdown")>();
+  return {
+    ...original,
+    fromMarkdown: ((...args: Parameters<typeof original.fromMarkdown>) => {
+      parsedLengths.push(String(args[0]).length);
+      return original.fromMarkdown(...args);
+    }) as typeof original.fromMarkdown,
+  };
+});
+
 const memoryStore: AttachmentStore = {
   storageType: "web-indexeddb",
   async save(input) {
@@ -55,7 +68,18 @@ function createHostFiles() {
   };
 }
 
+// A PNG's first and last chunks around filler, so its size is known without decoding pixels.
+function embeddedPng(byteLength: number): string {
+  const png = Buffer.alloc(byteLength, 7);
+  png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+  png.writeUInt32BE(1440, 16);
+  png.writeUInt32BE(1000, 20);
+  png.set([0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82], byteLength - 12);
+  return `data:image/png;base64,${png.toString("base64")}`;
+}
+
 beforeEach(() => {
+  parsedLengths.length = 0;
   __setAttachmentStoreForTests(memoryStore);
 });
 
@@ -308,4 +332,33 @@ it("seeds coordinator snapshots when a live-streamed message completes so older 
   );
   await waitFor(() => expect(Object.keys(older.result.current.imageSources)).toHaveLength(1));
   expect(files.reads).toHaveLength(1);
+});
+
+it("shows a page of embedded screenshots at once, without parsing or decoding their bytes", () => {
+  const getSize = vi.spyOn(Image, "getSize");
+  const page = Array.from(
+    { length: 35 },
+    (_, index) => `## Step ${index}\n\n![Step ${index}](${embeddedPng(30_000 + index)})`,
+  ).join("\n\n");
+
+  const { result } = renderMarkdownSource(page, {});
+
+  // Compared as a boolean: a failure would print every image.
+  expect(result.current.markdown === page).toBe(true);
+  expect(getSize).not.toHaveBeenCalled();
+  expect(parsedLengths.length).toBeGreaterThan(0);
+  expect(Math.max(...parsedLengths)).toBeLessThan(10_000);
+});
+
+it("leaves an embedded image it can't measure to the platform decoder", async () => {
+  const getSize = vi
+    .spyOn(Image, "getSize")
+    .mockImplementation(((_uri: string, _success: unknown, failure: (error: Error) => void) =>
+      failure(new Error("broken"))) as typeof Image.getSize);
+  const truncated = embeddedPng(30_000).slice(0, -400);
+
+  const { result } = renderMarkdownSource(`![Broken](${truncated})`, {});
+
+  await waitFor(() => expect(result.current.markdown).toBe("Broken"));
+  expect(getSize.mock.calls[0]?.[0]).toBe(truncated);
 });
