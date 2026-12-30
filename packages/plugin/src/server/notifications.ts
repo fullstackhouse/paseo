@@ -28,4 +28,10 @@ export type PluginNotificationSendResult =
 
 export interface PluginNotifications {
   send(input: PluginNotificationSendInput): Promise<PluginNotificationSendResult>;
+  /**
+   * Removes a notification this plugin sent from the user's phones, once what it reported is dealt
+   * with. Best effort and also works after a restart, so keep the `notificationId`. FSH-only:
+   * undefined on hosts without it.
+   */
+  withdraw(notificationId: string): void;
 }

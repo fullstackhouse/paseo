@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createAttentionTracker,
   isAgentAttentionNotification,
+  isRemovedBy,
   parseAttentionClearedPush,
 } from "./attention-cleared";
 
@@ -67,6 +68,31 @@ describe("isAgentAttentionNotification", () => {
         TARGET,
       ),
     ).toBe(false);
+  });
+});
+
+describe("a withdrawn plugin notification", () => {
+  const target = { serverId: "srv", pluginId: "paseo-asks", notificationId: "n-1" };
+
+  it("is read from the daemon's silent push", () => {
+    const push = { kind: "agent_attention_cleared", ...target };
+    expect(parseAttentionClearedPush({ data: { body: JSON.stringify(push) } })).toEqual(target);
+  });
+
+  it("is matched by its data, and by its tag when Firebase drew it", () => {
+    const pushed = { kind: "plugin", ...target, open: { type: "agent", agentId: "agent-1" } };
+    expect(isRemovedBy(shown(pushed), target)).toBe(true);
+    expect(isRemovedBy(shown({ ...pushed, notificationId: "n-2" }), target)).toBe(false);
+    expect(isRemovedBy(shown({ ...pushed, pluginId: "other" }), target)).toBe(false);
+    const foreign = (id: string) =>
+      `expo-notifications://foreign_notifications?tag=${encodeURIComponent(`paseo-plugin:srv:paseo-asks:${id}`)}&id=0`;
+    expect(isRemovedBy(shown({}, foreign("n-1")), target)).toBe(true);
+    expect(isRemovedBy(shown({}, foreign("n-2")), target)).toBe(false);
+  });
+
+  it("leaves the agent's own notification, and the agent's removal leaves it", () => {
+    expect(isRemovedBy(shown({ ...TARGET, reason: "finished" }), target)).toBe(false);
+    expect(isRemovedBy(shown({ kind: "plugin", ...target }), TARGET)).toBe(false);
   });
 });
 

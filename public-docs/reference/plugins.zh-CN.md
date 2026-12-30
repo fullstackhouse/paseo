@@ -965,6 +965,12 @@ export default function contribute(server: PluginServerContext) {
 
 iOS 和 Android 应用不计入。被抑制的通知既不弹出系统通知，也不发送推送。它仍计入速率限制，但不会占用 `key`，因此用户移开视线后，同样的发送会正常投递。Paseo 不会替你重试。
 
+### 撤回通知 {#withdraw-a-notification}
+
+用户处理完通知所报告的事项后，调用 `server.notifications.withdraw(notificationId)`，Paseo 会将其从用户的手机上移除。请保存 `send()` 返回的 `notificationId`：插件或 daemon 重启后仍可撤回。
+
+移除是尽力而为的。iOS 会限制为此唤醒应用的频率，Android 会等到手机被使用时才处理，不支持此功能的应用版本会保留通知。桌面通知不会被移除。
+
 ### 在客户端处理通知点击 {#handle-notification-taps-on-the-client}
 
 如需根据 `data` 自定义点击跳转逻辑，请在 `index.client.tsx` 中注册 `client.onNotificationOpen(handler)`：

@@ -285,9 +285,12 @@ describe("push notifications", () => {
       events: { ...DEFAULT_NOTIFICATION_PREFERENCES.events, agentFinished: true },
     });
 
-    await pushNotifications.send({ title: "secret-title", body: "secret-body", data }, kind);
+    await pushNotifications.send(
+      { title: "secret-title", body: "secret-body", data, tag: "routing-ids" },
+      kind,
+    );
 
-    expect(delivered).toEqual([{ ...expected, body: "Open Paseo to view." }]);
+    expect(delivered).toEqual([{ ...expected, body: "Open Paseo to view.", tag: "routing-ids" }]);
   });
 
   test("silent pushes reach only app builds that registered for them", async () => {

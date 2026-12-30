@@ -198,6 +198,8 @@ import {
   type AgentAttentionReason,
   agentAttentionNotificationTag,
   buildAgentAttentionNotificationPayload,
+  buildPluginNotificationWithdrawnPushData,
+  pluginNotificationTag,
   findLatestPermissionRequest,
   isAgentAttentionSettled,
 } from "@getpaseo/protocol/agent-attention-notification";
@@ -684,6 +686,7 @@ interface ClosePhysicalSocketParams {
 
 const SLOW_REQUEST_THRESHOLD_MS = 500;
 const NOTIFIED_UNREAD_FINISH_MAX_ENTRIES = 2048;
+const UNPUSHED_PLUGIN_NOTIFICATIONS_MAX_ENTRIES = 2048;
 const EXTERNAL_SESSION_DISCONNECT_GRACE_MS = 90_000;
 const HELLO_TIMEOUT_MS = 15_000;
 // Leave time for the rest of daemon cleanup before the worker's shutdown deadline.
@@ -859,6 +862,11 @@ export class VoiceAssistantWebSocketServer {
   private readonly pushNotificationSender: PushNotificationSender;
   private readonly attentionPushDismissal: AttentionPushDismissal;
   private unsubscribeAttentionPushDismissal: (() => void) | null = null;
+  // Plugin notifications no phone got, so withdrawing them needs no push; Apple allows only a few
+  // silent ones an hour. An id missing here, such as one sent before a restart, gets the push.
+  private readonly unpushedPluginNotifications = new LRUCache<string, true>({
+    max: UNPUSHED_PLUGIN_NOTIFICATIONS_MAX_ENTRIES,
+  });
   // Per agent, the unread finish (by its attention timestamp) that a notification was delivered for.
   private readonly notifiedUnreadFinishAt = new LRUCache<string, number>({
     max: NOTIFIED_UNREAD_FINISH_MAX_ENTRIES,
@@ -4324,6 +4332,15 @@ export class VoiceAssistantWebSocketServer {
     }
   }
 
+  /** Removes a plugin's notification from phones, once the plugin reports it dealt with. */
+  public withdrawPluginNotification(params: { pluginId: string; notificationId: string }): void {
+    if (this.unpushedPluginNotifications.delete(params.notificationId)) return;
+    const data = buildPluginNotificationWithdrawnPushData({ ...params, serverId: this.serverId });
+    void this.pushNotificationSender.send({ silent: true, data }).catch((err) => {
+      this.logger.warn({ err, ...params }, "Failed to send plugin notification removal push");
+    });
+  }
+
   public sendPluginNotification(params: {
     pluginId: string;
     notificationId: string;
@@ -4381,6 +4398,7 @@ export class VoiceAssistantWebSocketServer {
               ...(params.open ? { open: params.open } : {}),
               ...(params.data ? { data: params.data } : {}),
             },
+            tag: pluginNotificationTag({ ...params, serverId: this.serverId }),
           },
           { kind: "plugin", pluginId: params.pluginId },
         )
@@ -4390,6 +4408,8 @@ export class VoiceAssistantWebSocketServer {
             "Failed to send plugin push notification",
           );
         });
+    } else {
+      this.unpushedPluginNotifications.set(params.notificationId, true);
     }
 
     for (const { ws } of clientEntries) {
