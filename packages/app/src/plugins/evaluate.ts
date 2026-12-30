@@ -1074,7 +1074,8 @@ export function runPluginClientBundle(
           forkPluginAgentInNewWorkspace({ ...input, serverId: input.serverId ?? runtime.serverId }),
         useBlockPanelSwipes: useBlockMobilePanelOpenGestures,
         useDictation: () => usePluginDictation(runtime.serverId),
-        useScreenRecorder: () => usePluginScreenRecorder(runtime.serverId),
+        useScreenRecorder: (serverId?: string) =>
+          usePluginScreenRecorder(serverId ?? runtime.serverId),
         useSendKeys: usePluginSendKeys,
         useHosts: () =>
           React.useSyncExternalStore(

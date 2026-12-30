@@ -359,10 +359,11 @@ export interface PluginScreenRecorder {
 }
 
 /**
- * Records the phone's screen with the person's voice and turns it into remarks with pictures. Undefined on
+ * Records the phone's screen with the person's voice and turns it into remarks with pictures. The files go to
+ * the installation's host, or to `serverId` when the agent that reads them runs on another one. Undefined on
  * apps older than the export; check `useScreenRecorder !== undefined` before calling it.
  */
-export declare const useScreenRecorder: (() => PluginScreenRecorder) | undefined;
+export declare const useScreenRecorder: ((serverId?: string) => PluginScreenRecorder) | undefined;
 
 /**
  * While `blocked` is true, swipes on a phone no longer open the app's sidebar or side panel; a swipe that closes an

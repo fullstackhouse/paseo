@@ -79,7 +79,7 @@ function recordingHost(serverId: string): RecordingHost {
   };
 }
 
-/** `useScreenRecorder` from `@getpaseo/plugin/client`, bound to the installation's host. */
+/** `useScreenRecorder` from `@getpaseo/plugin/client`, sending to one host. */
 export function usePluginScreenRecorder(serverId: string): PluginScreenRecorder {
   const client = useHostRuntimeClient(serverId);
   const serverInfo = useSessionStore(
