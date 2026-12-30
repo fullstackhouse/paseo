@@ -1,6 +1,6 @@
 import { useSessionStore } from "@/stores/session-store";
 import { createAttentionTracker } from "../attention-cleared";
-import { dismissAgentNotifications } from "../background-task";
+import { dismissNotifications } from "../background-task";
 
 /**
  * Removes an agent's notifications once this app sees the user dealt with it, so a foreground app
@@ -11,7 +11,7 @@ export function watchAgentAttention(serverId: string): () => void {
   function check(agents: Parameters<typeof tracker.update>[0] | undefined): void {
     if (!agents) return;
     for (const agentId of tracker.update(agents)) {
-      dismissAgentNotifications({ serverId, agentId }).catch((error: unknown) =>
+      dismissNotifications({ serverId, agentId }).catch((error: unknown) =>
         console.warn("[PushNotifications] Failed to remove agent notifications", error),
       );
     }

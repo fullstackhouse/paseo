@@ -2,18 +2,18 @@ import * as Notifications from "expo-notifications";
 import * as TaskManager from "expo-task-manager";
 import {
   ATTENTION_CLEARED_TASK,
-  type AgentNotificationTarget,
-  isAgentAttentionNotification,
+  isRemovedBy,
   parseAttentionClearedPush,
+  type RemovalTarget,
 } from "./attention-cleared";
 
-/** Removes the attention notifications this device shows for one agent. */
-export async function dismissAgentNotifications(target: AgentNotificationTarget): Promise<void> {
+/** Removes the notifications this device shows for one agent, or one plugin notification. */
+export async function dismissNotifications(target: RemovalTarget): Promise<void> {
   const presented = await Notifications.getPresentedNotificationsAsync();
   await Promise.all(
     presented
       .filter((notification) =>
-        isAgentAttentionNotification(
+        isRemovedBy(
           { identifier: notification.request.identifier, data: notification.request.content.data },
           target,
         ),
@@ -32,10 +32,10 @@ TaskManager.defineTask<Notifications.NotificationTaskPayload>(
     const target = parseAttentionClearedPush(data);
     if (!target) return Notifications.BackgroundNotificationTaskResult.NoData;
     try {
-      await dismissAgentNotifications(target);
+      await dismissNotifications(target);
       return Notifications.BackgroundNotificationTaskResult.NewData;
     } catch (error) {
-      console.warn("[PushNotifications] Failed to remove agent notifications", error);
+      console.warn("[PushNotifications] Failed to remove notifications", error);
       return Notifications.BackgroundNotificationTaskResult.Failed;
     }
   },

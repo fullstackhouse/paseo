@@ -62,9 +62,15 @@ function withOptionalData(title: string, data: Record<string, unknown>): PushPay
 
 /**
  * Strips previews, paths, and arbitrary payload data before a push leaves the daemon.
- * Uses a strict per-kind allowlist on `data` so future emitter fields cannot leak.
+ * Uses a strict per-kind allowlist on `data` so future emitter fields cannot leak. The Android
+ * `tag` stays: it holds only routing ids, and the app finds the notification to remove by it.
  */
 export function redactPushPayload(payload: PushPayload, kind?: NotificationKind): PushPayload {
+  const redacted = redactContent(payload, kind);
+  return "tag" in payload && payload.tag ? { ...redacted, tag: payload.tag } : redacted;
+}
+
+function redactContent(payload: PushPayload, kind?: NotificationKind): PushPayload {
   if (!kind) {
     return withOptionalData("New notification", pickStringFields(payload.data, ["serverId"]));
   }

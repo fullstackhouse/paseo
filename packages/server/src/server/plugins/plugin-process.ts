@@ -3,6 +3,7 @@ import { PluginHookHandlers } from "./lifecycle/index.js";
 import { evaluateBundle } from "./bundle-evaluator.js";
 import { safeParseSkippingUnknownVariants } from "@getpaseo/protocol/validation/unknown-variants";
 import {
+  MAX_NOTIFICATION_ID_CHARS,
   PluginProcessRequestSchema,
   TunnelEventSchema,
   TunnelProviderStatusSchema,
@@ -409,6 +410,17 @@ export function createPluginWorker(options: {
           input: payload,
         });
       });
+    },
+    withdraw(notificationId: string): void {
+      // Checked here: the daemon stops a plugin whose message it can't parse.
+      if (
+        typeof notificationId !== "string" ||
+        notificationId.length === 0 ||
+        notificationId.length > MAX_NOTIFICATION_ID_CHARS
+      ) {
+        throw new Error("Plugin notificationId must be the id a send returned");
+      }
+      if (!stopping) send({ type: "notification.withdraw", notificationId });
     },
   };
 

@@ -76,7 +76,10 @@ Once the user deals with an agent the daemon pushed about (reads it, answers its
 prompt, replies, or removes it) on any client, the daemon sends a silent push
 (`buildAgentAttentionClearedPushData`: no title, body or sound). The app's
 `expo-task-manager` task, defined at module scope from `index.ts`, removes that
-agent's attention notifications. Plugin notifications naming the agent stay.
+agent's attention notifications. Plugin notifications naming the agent stay, until
+their plugin calls `server.notifications.withdraw(notificationId)`, which sends the
+same silent push naming the plugin notification instead of the agent. It keeps the
+agent push's `kind`, because app builds that don't know a kind show an empty notification.
 `isAgentAttentionSettled` decides "dealt with" for the daemon and the app alike.
 
 - A turn's start clears unread state and a quiet turn puts it back, so an unread
@@ -94,7 +97,9 @@ agent's attention notifications. Plugin notifications naming the agent stay.
   delivered to an app you swiped away. Android holds them until the phone
   leaves Doze. A reliable iOS path needs a Notification Service Extension with
   Apple's filtering entitlement.
-- The daemon tracks pushed agents in memory, so a daemon restart forgets them.
+- The daemon tracks pushed agents in memory, so a daemon restart forgets them. For
+  plugin notifications it remembers the ones no phone got, so one sent before a restart
+  can still be withdrawn.
 - A running app also removes them when it sees an agent it saw needing you
   settle. An agent it first sees already settled, such as after a cold start,
   stays: that snapshot can't tell an old read from a newer push.

@@ -315,6 +315,7 @@ export interface PluginPaseoSessionHost {
     socket: PluginSessionSocket,
   ): Promise<{ closed: Promise<void> }>;
   sendPluginNotification(notification: ValidatedPluginNotification): PluginNotificationDelivery;
+  withdrawPluginNotification(input: { pluginId: string; notificationId: string }): void;
 }
 
 function resolveWorkerUrl(): URL {
@@ -1558,6 +1559,13 @@ export class PluginRuntime {
     }
     if (message.type === "notification.send") {
       void this.handleNotificationSend(loaded, message);
+      return;
+    }
+    if (message.type === "notification.withdraw") {
+      this.requireSessionHost().withdrawPluginNotification({
+        pluginId: loaded.id,
+        notificationId: message.notificationId,
+      });
       return;
     }
     if (message.type !== "result" && message.type !== "error") return;

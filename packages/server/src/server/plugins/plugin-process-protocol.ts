@@ -74,6 +74,9 @@ export interface PluginTunnelProviderMetadata {
   docsUrl?: string;
 }
 
+/** Paseo's own ids are UUIDs; a longer one can't be one a send returned. */
+export const MAX_NOTIFICATION_ID_CHARS = 128;
+
 export const TunnelTargetSchema: z.ZodType<TunnelTarget> = z
   .object({
     id: z.string().min(1),
@@ -264,6 +267,7 @@ export type PluginProcessMessage =
   | { type: "provider.event"; connectionId: string; event: ProviderEvent }
   | { type: "provider.closed"; connectionId: string; error?: string }
   | { type: "notification.send"; requestId: string; input: unknown }
+  | { type: "notification.withdraw"; notificationId: string }
   | { type: "paseo_frame"; data: string | Uint8Array; isBinary: boolean }
   | { type: "paseo_close" };
 
@@ -664,6 +668,12 @@ export const PluginProcessMessageSchema: z.ZodType<PluginProcessMessage> = z.dis
         type: z.literal("notification.send"),
         requestId: z.string().min(1),
         input: z.unknown(),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal("notification.withdraw"),
+        notificationId: z.string().min(1).max(MAX_NOTIFICATION_ID_CHARS),
       })
       .strict(),
     z.object({ type: z.literal("paseo_frame"), ...frameFields }).strict(),

@@ -1200,6 +1200,12 @@ Paseo suppresses a notification only when `open.type` is `"agent"` and a desktop
 
 The iOS and Android apps do not count. A suppressed notification raises no system notification and sends no push. It counts against the rate limit and does not use up `key`, so the same send is delivered after the user looks away. Paseo does not retry it for you.
 
+### Withdraw a notification {#withdraw-a-notification}
+
+Call `server.notifications.withdraw(notificationId)` once the user has dealt with what a notification reported. Paseo removes it from their phones. Store the `notificationId` that `send()` returned: withdrawing works after your plugin or the daemon restarts.
+
+Removal is best effort. iOS limits how often an app is woken for it, Android waits until the phone is in use, and app versions without support keep the notification. Desktop notifications stay.
+
 ### Handle notification taps on the client
 
 Register `client.onNotificationOpen(handler)` in `index.client.tsx` when you need custom tap routing based on `data`:
