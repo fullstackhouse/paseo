@@ -12,6 +12,7 @@ import { approveClientPluginsInUi } from "../support/helpers/plugin-execution-ap
 import { pluginRequirements } from "../support/helpers/plugin-fixture";
 import { getServerId } from "../support/helpers/server-id";
 import { expectNoSheetOpen } from "../support/helpers/sheet";
+import { waitForSettledPosition } from "../support/helpers/sheet-layout";
 import { openMobileAgentSidebar } from "../support/helpers/sidebar";
 
 const PLUGIN_ID = "workspaces-screen-test";
@@ -282,4 +283,74 @@ test("on a phone the details cover the list, and Back returns to it", async ({ p
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await expect(row).toBeVisible();
   });
+});
+
+test("on a phone the category filter fits a long name beside the host filter", async ({ page }) => {
+  test.setTimeout(180_000);
+  const name = "Client websites and online shops for the spring season";
+  const secondary = await startIsolatedHostDaemon("workspaces-screen-phone");
+  try {
+    await withBooklet("card", async (workspaceId) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await gotoAppShell(page);
+      await approveClientPluginsInUi(page, [PLUGIN_ID]);
+      await page.evaluate(
+        (category) => {
+          const state = { categories: [category], assignments: {}, selection: category.id };
+          localStorage.setItem("project-categories", JSON.stringify({ state, version: 1 }));
+        },
+        { id: "long", name },
+      );
+      await addConnectedHostAndReload(page, {
+        serverId: secondary.serverId,
+        label: "garden-box",
+        port: secondary.port,
+        primaryLabel: "studio-mac",
+      });
+      await openMobileAgentSidebar(page);
+      await chooseFromPhoneMore(page, "Workspaces");
+      await expectNoSheetOpen(page);
+
+      const filter = page.getByTestId("workspaces-category-filter");
+      const row = rowOf(page, workspaceId);
+      await expect(page.getByTestId("workspaces-host-filter")).toBeVisible();
+      await expect(filter).toContainText(name);
+      // Nothing is in the category yet, so the way out is offered.
+      await expect(page.getByTestId("workspaces-show-all-projects")).toBeVisible({
+        timeout: 30_000,
+      });
+      for (const testId of [
+        "workspaces-host-filter",
+        "workspaces-category-filter",
+        "workspaces-group-by",
+        "workspaces-search",
+      ]) {
+        const box = await page.getByTestId(testId).boundingBox();
+        expect(box!.x, testId).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width, testId).toBeLessThanOrEqual(390);
+      }
+      // The long name is cut, and the icons beside it keep their size.
+      const hostIcon = page.getByTestId("workspaces-host-filter").locator("svg").last();
+      const iconWidth = (await hostIcon.boundingBox())!.width;
+      for (const icon of await filter.locator("svg").all()) {
+        expect((await icon.boundingBox())!.width).toBe(iconWidth);
+      }
+      await page.screenshot({ path: test.info().outputPath("workspaces-phone-category.png") });
+
+      await filter.click();
+      const uncategorized = page.getByTestId("workspaces-category-uncategorized");
+      await expect(uncategorized).toBeInViewport({ ratio: 1 });
+      await waitForSettledPosition(uncategorized);
+      await page.screenshot({
+        path: test.info().outputPath("workspaces-phone-category-sheet.png"),
+      });
+      await uncategorized.click();
+      await expectNoSheetOpen(page);
+      await expect(filter).toContainText("Uncategorized");
+      await expect(row).toBeVisible();
+      await page.screenshot({ path: test.info().outputPath("workspaces-phone-uncategorized.png") });
+    });
+  } finally {
+    await secondary.close();
+  }
 });

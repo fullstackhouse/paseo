@@ -1,6 +1,6 @@
 import { useCallback, useMemo, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import { Text, type PressableStateCallbackType } from "react-native";
+import { Text, View, type PressableStateCallbackType } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useShallow } from "zustand/shallow";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
@@ -79,11 +79,15 @@ export function CategoryFilter({
         accessibilityLabel={`${t("sidebar.categories.switcher")}: ${label}`}
         testID="workspaces-category-filter"
       >
-        <ThemedFolders size={ICON_SIZE.sm} uniProps={mutedColorMapping} />
+        <View style={styles.icon}>
+          <ThemedFolders size={ICON_SIZE.sm} uniProps={mutedColorMapping} />
+        </View>
         <Text style={styles.label} numberOfLines={1}>
           {label}
         </Text>
-        <ThemedChevronDown size={ICON_SIZE.sm} uniProps={mutedColorMapping} />
+        <View style={styles.icon}>
+          <ThemedChevronDown size={ICON_SIZE.sm} uniProps={mutedColorMapping} />
+        </View>
       </MenuTrigger>
       <MenuSurface
         side="bottom"
@@ -116,6 +120,8 @@ const styles = StyleSheet.create((theme) => ({
     borderRadius: theme.borderRadius.lg,
   },
   triggerActive: { backgroundColor: theme.colors.surface2 },
+  // A long name gives way, not the icons.
+  icon: { flexShrink: 0 },
   label: {
     flexShrink: 1,
     minWidth: 0,
