@@ -251,6 +251,7 @@ import { DaemonStateGuard } from "./daemon-state-guard.js";
 import { checkoutFromPersistedWorkspacePlacement } from "./workspace-registry-model.js";
 import { resolveWorkspaceIdForPath } from "./resolve-workspace-id-for-path.js";
 import {
+  hasAutomaticWorkspaceTitle,
   resolveProjectDisplayName,
   resolveWorkspaceDisplayName,
   resolveWorkspaceName,
@@ -4313,6 +4314,8 @@ export class Session {
   /** FSH workspace messages. */
   private dispatchWorkspaceSnoozeMessage(msg: SessionInboundMessage): Promise<void> | undefined {
     switch (msg.type) {
+      case "workspace.title.automatic.set.request":
+        return this.handleWorkspaceTitleAutomaticSetRequest(msg);
       case "workspace.background.set.request":
         return this.handleWorkspaceBackgroundSetRequest(msg);
       case "workspace.snooze.set.request":
@@ -5390,6 +5393,8 @@ export class Session {
       const updated = await this.workspaceRegistry.update(workspaceId, (existing) => ({
         ...existing,
         title: nextTitle,
+        // Typing the automatic title makes it a chosen one.
+        automaticTitle: undefined,
         updatedAt,
       }));
       if (!updated) {
@@ -5443,6 +5448,51 @@ export class Session {
         },
       });
     }
+  }
+
+  /** FSH: a plugin names the workspace, unless someone chose its current title. */
+  private async handleWorkspaceTitleAutomaticSetRequest(
+    request: Extract<SessionInboundMessage, { type: "workspace.title.automatic.set.request" }>,
+  ): Promise<void> {
+    const { workspaceId, title, requestId } = request;
+    const logContext = { workspaceId, requestId };
+    this.sessionLogger.info(logContext, "session: workspace.title.automatic.set.request");
+    const emitResponse = (applied: boolean, error: string | null) => {
+      this.emit({
+        type: "workspace.title.automatic.set.response",
+        payload: { requestId, workspaceId, applied, error },
+      });
+    };
+
+    try {
+      emitResponse(await this.applyAutomaticWorkspaceTitle(workspaceId, title.trim()), null);
+    } catch (error) {
+      this.sessionLogger.error(
+        { ...logContext, err: error },
+        "session: workspace.title.automatic.set.request error",
+      );
+      emitResponse(false, getErrorMessageOr(error, "Failed to set the workspace title"));
+    }
+  }
+
+  private async applyAutomaticWorkspaceTitle(workspaceId: string, title: string): Promise<boolean> {
+    const isReplaceable = (record: PersistedWorkspaceRecord) =>
+      !record.archivedAt && hasAutomaticWorkspaceTitle(record);
+    const current = await this.workspaceRegistry.get(workspaceId);
+    if (!current) throw new Error(`Workspace not found: ${workspaceId}`);
+    if (!title || !isReplaceable(current)) return false;
+    if (current.title === title) return true;
+
+    let applied = false;
+    await this.workspaceRegistry.update(workspaceId, (existing) => {
+      // Checked again inside the write: a rename since the read above wins.
+      applied = isReplaceable(existing);
+      return applied
+        ? { ...existing, title, automaticTitle: title, updatedAt: new Date().toISOString() }
+        : existing;
+    });
+    if (applied) await this.emitWorkspaceUpdatesForWorkspaceIds([workspaceId]);
+    return applied;
   }
 
   private async handleAgentMetadataUpdateRequest(
@@ -9739,7 +9789,8 @@ export class Session {
     );
     const workspace = await this.workspaceProvisioning.createWorkspaceForManagedDirectory({
       workspaceId,
-      title: explicitTitle ?? promptTitle,
+      title: explicitTitle,
+      automaticTitle: promptTitle,
       metadata: request.metadata,
       expectsInitialAgent: Boolean(request.firstAgentContext),
       ...backgroundIntent,
@@ -9803,9 +9854,10 @@ export class Session {
       }
       return this.workspaceProvisioning.createWorkspaceForDirectory(
         cwd,
-        explicitTitle ?? promptTitle,
+        explicitTitle,
         source.projectId,
         {
+          automaticTitle: promptTitle,
           expectsInitialAgent: Boolean(request.firstAgentContext),
           workspaceId,
           metadata: request.metadata,

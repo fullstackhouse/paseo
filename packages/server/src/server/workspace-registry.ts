@@ -85,6 +85,10 @@ const PersistedWorkspaceRecordSchema = z.object({
     .nullable()
     .optional()
     .transform((value) => value ?? null),
+  // COMPAT(pluginWorkspaceTitles): FSH-only. The last title Paseo or a plugin gave the workspace.
+  // The title is automatic only while it still equals this, so whatever sets another title makes it
+  // a chosen one without touching this field. Absent when unknown, which counts as chosen.
+  automaticTitle: z.string().optional(),
   // The worktree's git branch. Decoupled from displayName/title by construction:
   // displayName holds the human name (title), branch holds the git branch. Only
   // worktree workspaces carry a branch; directory/local_checkout leave it null.
@@ -1065,6 +1069,8 @@ export function createPersistedWorkspaceRecord(input: {
   kind: PersistedWorkspaceKind;
   displayName: string;
   title?: string | null;
+  /** Names the workspace when nobody passed a `title`, and stays replaceable by later automatic titles. */
+  automaticTitle?: string | null;
   branch?: string | null;
   worktreeRoot?: string | null;
   baseBranch?: string | null;
@@ -1087,11 +1093,11 @@ export function createPersistedWorkspaceRecord(input: {
   untrustedSource?: UntrustedWorkspaceSource;
   background?: boolean;
 }): PersistedWorkspaceRecord {
-  const { background, worktreeManagerPluginId, ...rest } = input;
+  const { background, worktreeManagerPluginId, automaticTitle, ...rest } = input;
   return PersistedWorkspaceRecordSchema.parse({
     ...rest,
     background: background ?? false,
-    title: input.title ?? null,
+    ...initialWorkspaceTitle(input.title, automaticTitle),
     branch: input.branch ?? null,
     worktreeRoot: input.worktreeRoot ?? null,
     baseBranch: input.baseBranch ?? null,
@@ -1111,6 +1117,22 @@ export function createPersistedWorkspaceRecord(input: {
     manualGroup: input.manualGroup ?? null,
     appearance: input.appearance ?? null,
   });
+}
+
+function initialWorkspaceTitle(
+  chosen: string | null | undefined,
+  automatic: string | null | undefined,
+): Pick<PersistedWorkspaceRecord, "title" | "automaticTitle"> {
+  const title = chosen?.trim() || null;
+  if (title || !automatic) return { title };
+  return { title: automatic, automaticTitle: automatic };
+}
+
+/** Whether a later automatic title may replace this one: nobody renamed the workspace or passed its title. */
+export function hasAutomaticWorkspaceTitle(
+  record: Pick<PersistedWorkspaceRecord, "title" | "automaticTitle">,
+): boolean {
+  return record.title !== null && record.title === record.automaticTitle;
 }
 
 // The single workspace-name rule: the title always wins; otherwise fall back to

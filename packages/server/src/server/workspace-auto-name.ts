@@ -246,14 +246,18 @@ export class WorkspaceAutoName {
     const soleAgent = agents.length === 1 ? agents[0] : null;
     const agentHasOwnTitle = Boolean(soleAgent?.title && soleAgent.title !== promptTitle);
     const candidateTitle = agentHasOwnTitle && soleAgent?.title ? soleAgent.title : input.title;
+    // A name someone gave the chat stays chosen when the workspace takes it.
+    const candidateIsChosen = agentHasOwnTitle && soleAgent?.titleSource === "manual";
 
     const updated = await this.workspaceRegistry.update(workspaceId, (current) => {
-      const title = isReplaceableWorkspaceTitle(current.title, promptTitle)
-        ? candidateTitle
-        : current.title;
       return {
         ...current,
-        title,
+        ...(isReplaceableWorkspaceTitle(current.title, promptTitle)
+          ? {
+              title: candidateTitle,
+              automaticTitle: candidateIsChosen ? undefined : candidateTitle,
+            }
+          : {}),
         ...(input.branch ? { branch: input.branch } : {}),
         updatedAt: new Date().toISOString(),
       };

@@ -5165,6 +5165,46 @@ test("sets an automatic chat title only on hosts that advertise pluginChatTitles
   await expect(result).resolves.toEqual({ applied: false });
 });
 
+test("sets an automatic workspace title only on hosts that advertise pluginWorkspaceTitles", async () => {
+  const openClient = async (features: Record<string, boolean>) => {
+    const mock = createMockTransport();
+    const client = new DaemonClient({
+      url: "ws://test",
+      clientId: "clsk_unit_test",
+      logger: createMockLogger(),
+      reconnect: { enabled: false },
+      transportFactory: () => mock.transport,
+    });
+    clients.push(client);
+    const connectPromise = client.connect();
+    mock.triggerOpen({ features });
+    await connectPromise;
+    return { client, mock };
+  };
+
+  const old = await openClient({});
+  await expect(old.client.setWorkspaceAutomaticTitle("ws-1", "Reviewing")).rejects.toThrow(
+    "Update the host to let plugins name workspaces.",
+  );
+  expect(old.mock.sent).toHaveLength(0);
+
+  const { client, mock } = await openClient({ pluginWorkspaceTitles: true });
+  const result = client.setWorkspaceAutomaticTitle("ws-1", "Reviewing");
+  const request = parseSentFrame(mock.sent[0]);
+  expect(request).toMatchObject({
+    type: "workspace.title.automatic.set.request",
+    workspaceId: "ws-1",
+    title: "Reviewing",
+  });
+  mock.triggerMessage(
+    wrapSessionMessage({
+      type: "workspace.title.automatic.set.response",
+      payload: { requestId: request.requestId, workspaceId: "ws-1", applied: false, error: null },
+    }),
+  );
+  await expect(result).resolves.toEqual({ applied: false });
+});
+
 test("reads text aloud only on hosts that advertise speechSynthesis", async () => {
   const openClient = async (features: Record<string, boolean>) => {
     const mock = createMockTransport();

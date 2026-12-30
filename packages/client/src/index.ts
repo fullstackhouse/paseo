@@ -282,6 +282,12 @@ export interface PaseoWorkspaceHandle {
   current(): PaseoWorkspace | null;
   refresh(options?: { requestId?: string }): Promise<PaseoWorkspace | null>;
   setTitle(title: string | null, requestId?: string): Promise<{ title: string | null }>;
+  /**
+   * Replaces the workspace's automatic title (the first prompt, a generated title or an earlier
+   * automatic one). `applied` is false when someone chose the current title: renamed the workspace
+   * or passed a title when creating it. Needs `server_info.features.pluginWorkspaceTitles`.
+   */
+  setAutomaticTitle(title: string, requestId?: string): Promise<{ applied: boolean }>;
   /** Top-level keys replace; `null` removes the key. Needs a host with `entityMetadata`. */
   setMetadata(patch: Record<string, JsonValue>): Promise<void>;
   setPinned(pinned: boolean): Promise<{ pinnedAt: string | null }>;
@@ -1246,6 +1252,8 @@ function createWorkspaceHandleFactory(
       current: () => current,
       refresh,
       setTitle: (title, requestId) => daemonClient.setWorkspaceTitle(id, title, requestId),
+      setAutomaticTitle: (title, requestId) =>
+        daemonClient.setWorkspaceAutomaticTitle(id, title, requestId),
       setMetadata: async (patch) => {
         const metadata = await daemonClient.setWorkspaceMetadata(id, patch);
         if (current) current = { ...current, metadata };

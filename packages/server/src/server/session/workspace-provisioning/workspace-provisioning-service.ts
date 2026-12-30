@@ -52,6 +52,8 @@ export interface ImportWorkspaceResult<T> {
 }
 
 interface CreateDirectoryWorkspaceContext {
+  /** Names the workspace when no title is passed; a later automatic title may replace it. */
+  automaticTitle?: string | null;
   expectsInitialAgent?: boolean;
   workspaceId?: string;
   metadata?: Record<string, JsonValue>;
@@ -63,6 +65,8 @@ interface CreateDirectoryWorkspaceContext {
 export interface CreateManagedDirectoryWorkspaceInput {
   workspaceId?: string;
   title?: string | null;
+  /** Names the workspace when no title is passed; a later automatic title may replace it. */
+  automaticTitle?: string | null;
   metadata?: Record<string, JsonValue>;
   expectsInitialAgent?: boolean;
   background?: boolean;
@@ -82,6 +86,8 @@ export interface CreateWorktreeWorkspaceInput {
   baseBranch: string | null;
   worktreeManagerPluginId?: string | null;
   title: string | null;
+  /** Names the workspace when no title is passed; a later automatic title may replace it. */
+  automaticTitle?: string | null;
   metadata?: Record<string, JsonValue>;
   expectsInitialAgent?: boolean;
   untrustedSource?: UntrustedWorkspaceSource;
@@ -89,12 +95,22 @@ export interface CreateWorktreeWorkspaceInput {
   callerWorkspaceId?: string;
 }
 
+export interface ImportedWorkspaceTitle {
+  title: string;
+  /** Nobody chose the imported chat's title, so a later automatic title may replace the workspace's. */
+  isAutomatic: boolean;
+}
+
+type ImportTitleResolver<T> = (
+  value: T,
+) => Promise<ImportedWorkspaceTitle | null> | ImportedWorkspaceTitle | null;
+
 export interface WorkspaceProvisioningService {
   runInImportWorkspace<T>(
     input: ImportWorkspaceInput,
     operation: (workspace: PersistedWorkspaceRecord) => Promise<T>,
     options?: {
-      resolveTitle?: (value: T) => Promise<string | null> | string | null;
+      resolveTitle?: ImportTitleResolver<T>;
     },
   ): Promise<ImportWorkspaceResult<T>>;
   findOrCreateWorkspaceForDirectory(cwd: string): Promise<PersistedWorkspaceRecord>;
@@ -167,7 +183,7 @@ export function createWorkspaceProvisioningService(deps: {
     input: ImportWorkspaceInput,
     operation: (workspace: PersistedWorkspaceRecord) => Promise<T>,
     options?: {
-      resolveTitle?: (value: T) => Promise<string | null> | string | null;
+      resolveTitle?: ImportTitleResolver<T>;
     },
   ): Promise<ImportWorkspaceResult<T>> {
     if (input.requestedWorkspaceId) {
@@ -236,22 +252,23 @@ export function createWorkspaceProvisioningService(deps: {
   async function seedCreatedImportWorkspaceTitle<T>(
     createdWorkspace: PersistedWorkspaceRecord | null,
     value: T,
-    resolveTitle?: (value: T) => Promise<string | null> | string | null,
+    resolveTitle?: ImportTitleResolver<T>,
   ): Promise<PersistedWorkspaceRecord | null> {
     if (!createdWorkspace || createdWorkspace.title || !resolveTitle) {
       return createdWorkspace;
     }
-    const rawTitle = await resolveTitle(value);
-    const title = typeof rawTitle === "string" ? rawTitle.trim() : "";
-    if (!title) {
+    const imported = await resolveTitle(value);
+    if (!imported) {
       return createdWorkspace;
     }
+    const { title, isAutomatic } = imported;
     return (
       (await workspaceRegistry.update(createdWorkspace.workspaceId, (current) => {
         if (current.title) return current;
         return {
           ...current,
           title,
+          ...(isAutomatic ? { automaticTitle: title } : {}),
           updatedAt: new Date().toISOString(),
         };
       })) ?? createdWorkspace
@@ -404,7 +421,8 @@ export function createWorkspaceProvisioningService(deps: {
       isPaseoOwnedDirectory: isExactManagedRoot,
       baseBranch: defaults.baseBranch,
       worktreeManagerPluginId: defaults.worktreeManagerPluginId,
-      title: title?.trim() || null,
+      title,
+      automaticTitle: context?.automaticTitle,
       metadata: context?.metadata,
       ...(defaults.inheritedUntrustedSource
         ? { untrustedSource: defaults.inheritedUntrustedSource }
@@ -488,7 +506,8 @@ export function createWorkspaceProvisioningService(deps: {
         cwd,
         kind: "directory",
         displayName: "New workspace",
-        title: input?.title?.trim() || null,
+        title: input?.title,
+        automaticTitle: input?.automaticTitle,
         branch: null,
         worktreeRoot: null,
         baseBranch: null,
@@ -543,6 +562,7 @@ export function createWorkspaceProvisioningService(deps: {
       }),
       worktreeManagerPluginId: input.worktreeManagerPluginId ?? null,
       title: input.title,
+      automaticTitle: input.automaticTitle,
       metadata: input.metadata,
       createdAt: timestamp,
       updatedAt: timestamp,
@@ -666,7 +686,8 @@ export function createWorkspaceProvisioningService(deps: {
     if (input.createdWorktree) return input.createdWorktree.workspace.workspaceId;
     if (input.requestedWorkspaceId) return input.requestedWorkspaceId;
     return (
-      await createWorkspaceForDirectory(input.cwd, input.initialTitle, undefined, {
+      await createWorkspaceForDirectory(input.cwd, null, undefined, {
+        automaticTitle: input.initialTitle,
         expectsInitialAgent: true,
         background: input.background,
         callerWorkspaceId: input.callerWorkspaceId,

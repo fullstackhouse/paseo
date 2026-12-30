@@ -1487,6 +1487,16 @@ export const WorkspaceAttentionReportRequestSchema = z.object({
   requestId: z.string(),
 });
 
+// COMPAT(pluginWorkspaceTitles): FSH-only, added after v0.22.4, remove gate after 2027-12-30.
+// Sets an automatic workspace title. The host applies it only while the workspace's title is
+// automatic: nobody renamed it, and whoever created it passed no title.
+export const WorkspaceTitleAutomaticSetRequestSchema = z.object({
+  type: z.literal("workspace.title.automatic.set.request"),
+  workspaceId: z.string(),
+  title: z.string(),
+  requestId: z.string(),
+});
+
 // COMPAT(pluginChatTitles): FSH-only, added after v0.17.1, remove gate after 2027-11-27.
 // Sets an automatic chat title. The host applies it only while the chat's title is automatic: not
 // renamed by hand, and not passed by whoever created the chat.
@@ -2945,6 +2955,16 @@ export const WorkspaceMetadataUpdateResponseSchema = z.object({
     workspaceId: z.string(),
     accepted: z.boolean(),
     metadata: EntityMetadataSchema.nullable(),
+    error: z.string().nullable(),
+  }),
+});
+
+export const WorkspaceTitleAutomaticSetResponseSchema = z.object({
+  type: z.literal("workspace.title.automatic.set.response"),
+  payload: z.object({
+    requestId: z.string(),
+    workspaceId: z.string(),
+    applied: z.boolean(),
     error: z.string().nullable(),
   }),
 });
@@ -4612,6 +4632,7 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   WorkspaceBaseBranchSetRequestSchema,
   WorkspaceBackgroundSetRequestSchema,
   AgentTitleAutomaticSetRequestSchema,
+  WorkspaceTitleAutomaticSetRequestSchema,
   WorkspaceSnoozeSetRequestSchema,
   WorkspaceGroupSetRequestSchema,
   WorkspaceAppearanceSetRequestSchema,
@@ -5044,6 +5065,8 @@ export const ServerInfoStatusPayloadSchema = z
         chatTitles: z.boolean().optional(),
         // COMPAT(pluginChatTitles): FSH-only, added after v0.17.1, remove gate after 2027-11-27.
         pluginChatTitles: z.boolean().optional(),
+        // COMPAT(pluginWorkspaceTitles): FSH-only, added after v0.22.4, remove gate after 2027-12-30.
+        pluginWorkspaceTitles: z.boolean().optional(),
         // COMPAT(speechSynthesis): FSH-only, added after v0.17.1, remove gate after 2027-11-29.
         speechSynthesis: z.boolean().optional(),
         usageSources: z.boolean().optional(),
@@ -9534,6 +9557,7 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   WorkspaceBaseBranchSetResponseSchema,
   WorkspaceBackgroundSetResponseSchema,
   AgentTitleAutomaticSetResponseSchema,
+  WorkspaceTitleAutomaticSetResponseSchema,
   WorkspaceSnoozeSetResponseSchema,
   WorkspaceGroupSetResponseSchema,
   WorkspaceAppearanceSetResponseSchema,

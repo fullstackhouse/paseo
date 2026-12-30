@@ -53,6 +53,7 @@ import {
 import {
   createPersistedProjectRecord,
   createPersistedWorkspaceRecord,
+  hasAutomaticWorkspaceTitle,
   type PersistedProjectRecord,
   type PersistedWorkspaceRecord,
   type ProjectRegistry,
@@ -7038,6 +7039,42 @@ describe("rename_workspace MCP tool", () => {
       title: "Payments flow",
     });
     expect(emittedWorkspaceIds).toEqual([["wks_other"]]);
+  });
+
+  it("protects the name from automatic titles, even when it repeats the current one", async () => {
+    const { agentManager, agentStorage } = createTestDeps();
+    let workspace = createPersistedWorkspaceRecord({
+      workspaceId: "wks_automatic",
+      projectId: "proj_parent",
+      cwd: REPO_CWD,
+      kind: "local_checkout",
+      displayName: "main",
+      automaticTitle: "Payments flow",
+      createdAt: "2026-07-03T09:00:00.000Z",
+      updatedAt: "2026-07-03T09:00:00.000Z",
+    });
+    expect(hasAutomaticWorkspaceTitle(workspace)).toBe(true);
+    const server = await createAgentMcpServer({
+      agentManager,
+      agentStorage,
+      providerSnapshotManager: createOpenCodeManager().manager,
+      workspaceRegistry: {
+        get: async () => workspace,
+        upsert: async (record) => {
+          workspace = record;
+        },
+      },
+      emitWorkspaceUpdatesForWorkspaceIds: async () => {},
+      logger,
+    });
+
+    await invokeToolWithParsedInput(registeredTool(server, "rename_workspace"), {
+      workspaceId: "wks_automatic",
+      title: "Payments flow",
+    });
+
+    expect(workspace.title).toBe("Payments flow");
+    expect(hasAutomaticWorkspaceTitle(workspace)).toBe(false);
   });
 
   it("rejects archived workspaces", async () => {

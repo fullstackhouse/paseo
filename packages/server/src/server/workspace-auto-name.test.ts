@@ -5,7 +5,11 @@ import type { StoredAgentRecord } from "./agent/agent-storage.js";
 import type { ProviderSnapshotManager } from "./agent/provider-snapshot-manager.js";
 import { createTestProjectConfigStore } from "../test-utils/project-config-store.js";
 import { WorkspaceAutoName } from "./workspace-auto-name.js";
-import { createPersistedWorkspaceRecord, type WorkspaceRegistry } from "./workspace-registry.js";
+import {
+  createPersistedWorkspaceRecord,
+  hasAutomaticWorkspaceTitle,
+  type WorkspaceRegistry,
+} from "./workspace-registry.js";
 import type { WorkspaceGitService } from "./workspace-git-service.js";
 
 function deferred(): { promise: Promise<void>; resolve(): void } {
@@ -74,6 +78,7 @@ interface TitleHarnessAgent {
   title: string | null;
   internal?: boolean;
   archivedAt?: string;
+  titleSource?: "manual";
 }
 
 function createTitleHarness(input: {
@@ -113,6 +118,7 @@ function createTitleHarness(input: {
               id: agent.id,
               title: agentTitles.get(agent.id) ?? null,
               internal: agent.internal,
+              titleSource: agent.titleSource,
               archivedAt: agent.archivedAt ?? null,
             }) as StoredAgentRecord,
         ),
@@ -147,6 +153,7 @@ function createTitleHarness(input: {
     autoName,
     generate,
     workspaceTitle: () => workspace.title,
+    hasAutomaticTitle: () => hasAutomaticWorkspaceTitle(workspace),
     agentTitle: (id: string) => agentTitles.get(id) ?? null,
     workspaceId: workspace.workspaceId,
   };
@@ -177,6 +184,23 @@ describe("single-agent workspaces share one name with their agent", () => {
 
     expect(harness.workspaceTitle()).toBe("Fix: login redirect");
     expect(harness.agentTitle("agent-1")).toBe("Fix: login redirect");
+  });
+
+  test("a generated title stays automatic, one taken from a chat someone named doesn't", async () => {
+    const generated = createTitleHarness({
+      workspaceTitle: PROMPT,
+      agents: [{ id: "agent-1", title: PROMPT }],
+    });
+    await generated.generate(PROMPT);
+    expect(generated.hasAutomaticTitle()).toBe(true);
+
+    const chosen = createTitleHarness({
+      workspaceTitle: PROMPT,
+      agents: [{ id: "agent-1", title: "Fix: login redirect", titleSource: "manual" }],
+    });
+    await chosen.generate(PROMPT);
+    expect(chosen.workspaceTitle()).toBe("Fix: login redirect");
+    expect(chosen.hasAutomaticTitle()).toBe(false);
   });
 
   test("a workspace title set by hand is kept and the prompt-named agent follows it", async () => {

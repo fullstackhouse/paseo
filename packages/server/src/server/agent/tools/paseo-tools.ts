@@ -3320,6 +3320,7 @@ function createToolCatalog(
       await options.workspaceRegistry.upsert({
         ...existing,
         title,
+        automaticTitle: undefined,
         updatedAt: new Date().toISOString(),
       });
       await options.emitWorkspaceUpdatesForWorkspaceIds([workspaceId]);
