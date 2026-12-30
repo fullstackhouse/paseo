@@ -231,6 +231,16 @@ REACT_NATIVE_PACKAGER_HOSTNAME=localhost \
 
 This is the Android counterpart of the iOS local-simulator flow in [development.md](development.md): on iOS the simulator shares the Mac's loopback so `localhost:<port>` works directly; on Android you need `10.0.2.2` or `adb reverse`.
 
+## Testing the screen recorder
+
+`packages/app/modules/paseo-screen-recorder` reads the remarks and pictures out of the finished video,
+because Android 14 allows one capture per consent. Run its unit tests from `packages/app/android` with
+`./gradlew :paseo-screen-recorder:testDebugUnitTest`.
+
+Redroid has no microphone. To test speech there, put a clip into the running recording: as root, copy an
+MP4 with speech to `files/screen-recordings/<recording>/part-000.mp4` in the app's data directory, owned
+by the app's user, before you stop. The recorder reads every `part-*.mp4` in name order.
+
 ## Scroll view corrections
 
 `modules/paseo-scroll` replaces React Native's vertical scroll view with `PaseoScrollView`, which

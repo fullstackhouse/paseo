@@ -310,6 +310,41 @@ function DictateButton({ onText }: { onText: (text: string) => void }) {
 - 麦克风或主机无法启动时 `start()` 会 reject。`stop()` resolve 为最终转写文本；没有听到内容或先调用了 `cancel()` 时为 `null`；转写失败时 reject。
 - 在早于此钩子的应用中，它是 undefined。调用前先检查。
 
+### 屏幕录制 {#screen-recordings}
+
+`@getpaseo/plugin/client` 的 `useScreenRecorder` 会录制手机屏幕和说话的声音，切换到其他应用时也会继续录制。它返回按停顿切分的讲话内容、对应的屏幕截图，以及完整视频。仅支持 Android。
+
+```tsx
+import { useScreenRecorder } from "@getpaseo/plugin/client";
+
+function RecordButton({ onRecorded }: { onRecorded: (recording: PluginScreenRecording) => void }) {
+  const recorder = useScreenRecorder?.();
+  if (!recorder?.supported) return null; // Not the Android app, or older than the hook.
+  if (!recorder.available) return <Text>{recorder.unavailableReason}</Text>;
+  if (recorder.status === "recording") {
+    return <Button title="Stop" onPress={() => void recorder.stop()} />;
+  }
+  return (
+    <Button
+      title={recorder.status === "processing" ? "Sending…" : "Record"}
+      disabled={recorder.status !== "idle"}
+      onPress={async () => {
+        const recording = await recorder.record();
+        if (recording) onRecorded(recording);
+      }}
+    />
+  );
+}
+```
+
+- `record()` 在录制结束并送达主机后完成；用户拒绝或取消时返回 `null`。录制也可能不经你的 `stop()` 就结束：通过通知、Android 自带的停止按钮，或 Android 锁屏。即使调用它的组件已卸载，这个 Promise 仍会完成。
+- 每次开始时，Android 都会请求共享屏幕。应用无法跳过这一步。
+- `remarks` 按停顿切分。每条包含 `startMs`、`endMs`、来自主机听写的 `text`（无法转写时为 `null`）和 `stills`，截图取自该条开始时以及屏幕变化时。
+- 每个 `file` 都是主机上的已上传文件。在 Agent 消息的 `attachments` 中加上 `role: "image"`，Agent 就能看到这张图片。其他文件由 Agent 按 `path` 读取。
+- `videos` 是分段的完整录像，每段都低于上传上限。上传失败时，`videoError` 说明原因，`remarks` 仍然可用。
+- 文件会发送到安装插件的主机。如果读取文件的 Agent 运行在另一台主机上，请传入服务器 ID：`useScreenRecorder(serverId)`。
+- 主机会在 30 天后删除录制文件。主机必须支持听写并报告 `server_info.features.screenRecordings`；`unavailableReason` 会说明缺少什么。
+
 ### 面板滑动 {#panel-swipes}
 
 在手机上，水平滑动会打开应用的侧边栏或侧面板。带有自己水平手势的界面（例如可滑动的卡片）在显示期间可用 `@getpaseo/plugin/client` 中的 `useBlockPanelSwipes` 关闭这一行为：

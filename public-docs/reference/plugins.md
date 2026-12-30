@@ -383,6 +383,41 @@ function DictateButton({ onText }: { onText: (text: string) => void }) {
 - `start()` rejects when the microphone or the host can't start. `stop()` resolves the final transcript, or `null` when nothing was heard or `cancel()` ran first, and rejects when transcription fails.
 - The hook is undefined in apps older than it. Check it before calling.
 
+### Screen recordings {#screen-recordings}
+
+`useScreenRecorder` from `@getpaseo/plugin/client` records the phone's screen and the person's voice, in Paseo and in any app they switch to. It returns what they said as remarks with pictures of the screen, plus the full video. Android only.
+
+```tsx
+import { useScreenRecorder } from "@getpaseo/plugin/client";
+
+function RecordButton({ onRecorded }: { onRecorded: (recording: PluginScreenRecording) => void }) {
+  const recorder = useScreenRecorder?.();
+  if (!recorder?.supported) return null; // Not the Android app, or older than the hook.
+  if (!recorder.available) return <Text>{recorder.unavailableReason}</Text>;
+  if (recorder.status === "recording") {
+    return <Button title="Stop" onPress={() => void recorder.stop()} />;
+  }
+  return (
+    <Button
+      title={recorder.status === "processing" ? "Sending…" : "Record"}
+      disabled={recorder.status !== "idle"}
+      onPress={async () => {
+        const recording = await recorder.record();
+        if (recording) onRecorded(recording);
+      }}
+    />
+  );
+}
+```
+
+- `record()` resolves when the recording ended and reached the host, or `null` when the person declined or cancelled. It can end without your `stop()`: from the notification, from Android's own Stop, or when Android locks the screen. The promise outlives the component that called it.
+- Android asks to share the screen at every start. An app can't skip that.
+- `remarks` are split at the pauses. Each has `startMs`, `endMs`, `text` from the host's dictation (`null` when a remark couldn't be transcribed) and `stills`, taken when the remark starts and again when the screen changes.
+- Every `file` is an uploaded file on the host. Pass one with `role: "image"` in an agent message's `attachments` to show the agent the picture. The agent reads the others by `path`.
+- `videos` holds the recording in parts below the upload limit. When it doesn't upload, `videoError` says why and the remarks are still there.
+- The files go to the installation's host. Pass a server ID, `useScreenRecorder(serverId)`, when the agent that reads them runs on another host.
+- The host deletes recordings after 30 days. It must be able to dictate and report `server_info.features.screenRecordings`; `unavailableReason` says what is missing.
+
 ### Panel swipes {#panel-swipes}
 
 On a phone, a horizontal swipe opens the app's sidebar or side panel. A surface with its own horizontal gestures, such as swipeable cards, turns that off while it is shown with `useBlockPanelSwipes` from `@getpaseo/plugin/client`:
