@@ -10587,6 +10587,150 @@ test("workspace.attention.report.request passes the report to the host and repli
   });
 });
 
+describe("workspace.title.automatic.set.request", () => {
+  function openWorkspace(
+    input: Partial<Parameters<typeof createPersistedWorkspaceRecord>[0]>,
+    duringRead?: (rename: (title: string) => void) => void,
+  ) {
+    const emitted: SessionOutboundMessage[] = [];
+    const session = asTestSession(
+      createSessionForWorkspaceTests({ onMessage: (message) => emitted.push(message) }),
+    );
+    const project = createPersistedProjectRecord({
+      projectId: "proj-1",
+      rootPath: REPO_CWD,
+      kind: "git",
+      displayName: "acme/repo",
+      createdAt: "2026-03-01T12:00:00.000Z",
+      updatedAt: "2026-03-01T12:00:00.000Z",
+    });
+    let workspace = createPersistedWorkspaceRecord({
+      workspaceId: "ws-1",
+      projectId: project.projectId,
+      cwd: REPO_CWD,
+      kind: "local_checkout",
+      displayName: "main",
+      createdAt: "2026-03-01T12:00:00.000Z",
+      updatedAt: "2026-03-01T12:00:00.000Z",
+      ...input,
+    });
+    session.projectRegistry.get = async () => project;
+    session.projectRegistry.list = async () => [project];
+    session.workspaceRegistry.listAll = session.workspaceRegistry.listActive = async () => [
+      workspace,
+    ];
+    session.workspaceRegistry.get = async (id: string) => {
+      if (id !== workspace.workspaceId) return null;
+      const read = workspace;
+      duringRead?.((title) => {
+        workspace = { ...workspace, title };
+      });
+      return read;
+    };
+    session.workspaceRegistry.update = async (_id, updater) => {
+      workspace = updater(workspace);
+      return workspace;
+    };
+    return {
+      emitted,
+      session,
+      title: () => workspace.title,
+      async nameAutomatically(title: string, workspaceId = "ws-1") {
+        emitted.length = 0;
+        await session.handleMessage({
+          type: "workspace.title.automatic.set.request",
+          workspaceId,
+          title,
+          requestId: "req-title",
+        });
+        return findByType(emitted, "workspace.title.automatic.set.response")?.payload;
+      },
+    };
+  }
+
+  test("replaces a title made from the first prompt, and its own earlier title", async () => {
+    const workspace = openWorkspace({ automaticTitle: "fix the login redirect" });
+    await workspace.session.handleMessage({
+      type: "fetch_workspaces_request",
+      requestId: "sub-workspaces",
+      subscribe: { subscriptionId: "sub-workspaces" },
+    });
+
+    expect(await workspace.nameAutomatically("  Login redirect  ")).toEqual({
+      requestId: "req-title",
+      workspaceId: "ws-1",
+      applied: true,
+      error: null,
+    });
+    expect(findByType(workspace.emitted, "workspace_update")?.payload).toMatchObject({
+      kind: "upsert",
+      workspace: { id: "ws-1", title: "Login redirect" },
+    });
+    expect(await workspace.nameAutomatically("Invoice export")).toMatchObject({ applied: true });
+    expect(workspace.title()).toBe("Invoice export");
+  });
+
+  test("keeps a title renamed by hand, even one retyped as it was", async () => {
+    const workspace = openWorkspace({ automaticTitle: "Login redirect" });
+    await workspace.session.handleMessage({
+      type: "workspace.title.set.request",
+      workspaceId: "ws-1",
+      title: "Login redirect",
+      requestId: "req-rename",
+    });
+
+    expect(await workspace.nameAutomatically("Invoice export")).toMatchObject({
+      applied: false,
+      error: null,
+    });
+    expect(workspace.title()).toBe("Login redirect");
+  });
+
+  test("keeps a rename that lands while the automatic title is being set", async () => {
+    const workspace = openWorkspace({ automaticTitle: "Login redirect" }, (rename) =>
+      rename("Release 4"),
+    );
+
+    expect(await workspace.nameAutomatically("Invoice export")).toMatchObject({ applied: false });
+    expect(workspace.title()).toBe("Release 4");
+  });
+
+  test.each([
+    ["a title passed at creation", { title: "Release 4", automaticTitle: "prepare the release" }],
+    ["a title of unknown origin", { title: "Release 4" }],
+    ["no title", {}],
+    [
+      "an archived workspace's title",
+      { automaticTitle: "Release 4", archivedAt: "2026-03-02T12:00:00.000Z" },
+    ],
+  ])("keeps %s", async (_case, input) => {
+    const workspace = openWorkspace(input);
+    const before = workspace.title();
+
+    expect(await workspace.nameAutomatically("Invoice export")).toMatchObject({
+      applied: false,
+      error: null,
+    });
+    expect(workspace.title()).toBe(before);
+  });
+
+  test("ignores a blank title", async () => {
+    const workspace = openWorkspace({ automaticTitle: "Login redirect" });
+
+    expect(await workspace.nameAutomatically("   ")).toMatchObject({ applied: false });
+    expect(workspace.title()).toBe("Login redirect");
+  });
+
+  test("replies with the error when the workspace is missing", async () => {
+    const workspace = openWorkspace({});
+
+    expect(await workspace.nameAutomatically("Invoice export", "ws-gone")).toMatchObject({
+      applied: false,
+      error: "Workspace not found: ws-gone",
+    });
+  });
+});
+
 describe("agent.title.automatic.set.request", () => {
   async function requestPluginTitle(
     setPluginTitle: (agentId: string, title: string) => Promise<boolean>,

@@ -1419,9 +1419,9 @@ async function assemblePaseoDaemon({
   ): Promise<string> => {
     const workspace = await workspaceProvisioning.createWorkspaceForDirectory(
       cwd,
-      resolveFirstAgentPromptTitle(firstAgentContext),
+      null,
       undefined,
-      context,
+      { ...context, automaticTitle: resolveFirstAgentPromptTitle(firstAgentContext) },
     );
     if (firstAgentContext) {
       workspaceAutoName.scheduleForDirectory({
@@ -1730,9 +1730,13 @@ async function assemblePaseoDaemon({
   }) => {
     const workspace = await workspaceProvisioning.createWorkspaceForDirectory(
       input.cwd,
-      resolveFirstAgentPromptTitle(input.firstAgentContext),
+      null,
       undefined,
-      { inheritWorktreeProject: true, background: input.background },
+      {
+        automaticTitle: resolveFirstAgentPromptTitle(input.firstAgentContext),
+        inheritWorktreeProject: true,
+        background: input.background,
+      },
     );
     workspaceAutoName.scheduleForDirectory({
       workspaceId: workspace.workspaceId,

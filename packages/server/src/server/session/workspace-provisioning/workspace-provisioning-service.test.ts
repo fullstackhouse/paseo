@@ -745,7 +745,30 @@ test("resolveOrCreateWorkspaceIdForCreateAgent creates a titled workspace when n
 
   const created = await workspaceRegistry.get(id);
   expect(created?.cwd).toBe(dir);
-  expect(created?.title).toBe("My Title");
+  expect(created).toMatchObject({ title: "My Title", automaticTitle: "My Title" });
+});
+
+test("a title passed at creation wins over the automatic one and isn't recorded as automatic", async () => {
+  const chosen = await provisioning.createWorkspaceForDirectory(
+    path.join(tmpDir, "chosen"),
+    "Release 4",
+    undefined,
+    { automaticTitle: "prepare the release" },
+  );
+  const unnamed = await provisioning.createWorkspaceForDirectory(
+    path.join(tmpDir, "unnamed"),
+    "  ",
+    undefined,
+    { automaticTitle: "prepare the release" },
+  );
+
+  const stored = await workspaceRegistry.get(chosen.workspaceId);
+  expect(stored?.title).toBe("Release 4");
+  expect(stored).not.toHaveProperty("automaticTitle");
+  expect(await workspaceRegistry.get(unnamed.workspaceId)).toMatchObject({
+    title: "prepare the release",
+    automaticTitle: "prepare the release",
+  });
 });
 
 test("createWorkspaceForDirectory always mints a fresh workspace even when one already occupies the cwd", async () => {

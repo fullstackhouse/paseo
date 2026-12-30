@@ -4548,6 +4548,28 @@ export class DaemonClientCore {
   }
 
   /**
+   * Replaces the workspace's automatic title. `applied` is false when someone chose the current
+   * title: renamed the workspace or passed a title when creating it.
+   */
+  async setWorkspaceAutomaticTitle(
+    workspaceId: string,
+    title: string,
+    requestId?: string,
+  ): Promise<{ applied: boolean }> {
+    // COMPAT(pluginWorkspaceTitles): FSH-only, added after v0.22.4, remove gate after 2027-12-30.
+    if (this.lastServerInfoMessage?.features?.pluginWorkspaceTitles !== true) {
+      throw new Error("Update the host to let plugins name workspaces.");
+    }
+    const payload =
+      await this.sendNamespacedCorrelatedSessionRequest<"workspace.title.automatic.set.response">({
+        requestId,
+        message: { type: "workspace.title.automatic.set.request", workspaceId, title },
+      });
+    if (payload.error !== null) throw new Error(payload.error);
+    return { applied: payload.applied };
+  }
+
+  /**
    * Replaces the chat's automatic title. `applied` is false when someone chose the current title:
    * renamed by hand or passed when the chat was created.
    */
