@@ -441,6 +441,31 @@ openBrowser({ url, workspaceId: remoteWorkspaceId, serverId: remoteServerId });
 | 应用内浏览器的工作区 ID 为空                        | 在创建标签页之前抛出 `workspaceId is required.`                        |
 | 目标主机/工作区未知，或其工作区列表尚未加载         | 在创建标签页之前抛出 `Workspace is unavailable on the requested host.` |
 
+#### 在聚焦的浏览器中填写登录信息 {#fill-login}
+
+客户端 context 和每个命令 context 上的 `browsers` 可以访问桌面应用的工作区浏览器。在浏览器网页版、iOS、Android 以及较旧的应用上，它是 `undefined`。
+
+```ts
+client.addCommandCenterItem({
+  id: "fill-login",
+  title: "Fill login",
+  icon: "KeyRound",
+  context: "workspace",
+  async onSelect({ browsers, workspace, rpc }) {
+    const tab = await browsers?.focused(workspace.id);
+    if (!tab) throw new Error("Focus a browser tab first.");
+    const login = await rpc(findLogin, { origin: new URL(tab.url).origin });
+    await tab.fillLogin({ username: login.username, password: login.password });
+  },
+});
+```
+
+`focused(workspaceId)` 返回该工作区布局中聚焦的浏览器标签页；聚焦的标签页不是浏览器时返回 `null`。命令中心和 Explorer 面板不会改变焦点；Composer 斜杠命令会聚焦 Agent 标签页，因此得到 `null`。
+
+`fillLogin({ username, password })` 先聚焦用户名字段，再聚焦密码字段，并用输入的值覆盖字段中原有的文本。`username: null` 会跳过用户名字段。如果页面只显示其中一个字段（例如先输入账号的登录页），就只填写那一个。它返回 `{ filled }`，即已填写的字段。
+
+请用 `tab.url` 的 origin 匹配凭据。填写每个字段之前，`fillLogin` 会检查页面是否仍在该 origin 上，并聚焦该字段。如果页面已离开、没有登录字段或拒绝聚焦，它会 reject，并且不再输入任何内容。检查和输入是两个独立的步骤，因此在两者之间跳转或移动焦点的页面仍可能收到文本。值以文本输入的方式插入，绝不会嵌入页面脚本。它只搜索顶层 frame，因此找不到 iframe 中的登录表单。
+
 跨客户端的、带类型的主机范围持久化请使用[设置 API](#settings-screens)。打开你自己注册的贡献请使用 `openSettings` 和 `openScreen`，打开面板请使用[工作区布局](#workspace-layout)句柄。
 
 ### 服务端运行时 {#server-runtime}

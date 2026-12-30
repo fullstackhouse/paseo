@@ -521,6 +521,42 @@ for remote workspaces; `localhost` URLs refer to that desktop.
 | In-app browser workspace ID is empty                                      | Throws `workspaceId is required.` before creating a tab                        |
 | Target host/workspace is unknown or its workspace list has not loaded     | Throws `Workspace is unavailable on the requested host.` before creating a tab |
 
+#### Fill a login in the focused browser {#fill-login}
+
+`browsers` on the client context and on every command context reaches the workspace browsers of
+the desktop app. It is `undefined` in browser web, on iOS and Android, and on older apps.
+
+```ts
+client.addCommandCenterItem({
+  id: "fill-login",
+  title: "Fill login",
+  icon: "KeyRound",
+  context: "workspace",
+  async onSelect({ browsers, workspace, rpc }) {
+    const tab = await browsers?.focused(workspace.id);
+    if (!tab) throw new Error("Focus a browser tab first.");
+    const login = await rpc(findLogin, { origin: new URL(tab.url).origin });
+    await tab.fillLogin({ username: login.username, password: login.password });
+  },
+});
+```
+
+`focused(workspaceId)` resolves the browser tab focused in that workspace's layout, or `null`
+when the focused tab is not a browser. The Command Center and Explorer panels leave the focus where
+it was; a composer slash command focuses the agent tab, so it gets `null`.
+
+`fillLogin({ username, password })` focuses the username field and then the password field, and
+types each value over the field's text. `username: null` skips the username field. A page that
+shows only one of the fields, such as an identifier-first sign-in, gets that one. It resolves
+`{ filled }`, the fields it typed into.
+
+Match credentials against the origin of `tab.url`. Before each field, `fillLogin` checks that the
+page is still on that origin and focuses the field. It rejects without typing anything more when the
+page has left, has no login field, or refuses focus. The check and the typing are separate steps, so
+a page that navigates or moves focus between them can still receive the text. Values are inserted as
+text input and never embedded in a page script. Only the top frame is searched, so a login form
+inside an iframe is not found.
+
 Use the [settings API](#settings-screens) for typed host-scoped persistence across clients.
 Use `openSettings` and `openScreen` for your own registered contributions, and the
 [workspace layout](#workspace-layout) handle to open panels.

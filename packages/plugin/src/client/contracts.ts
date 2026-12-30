@@ -998,6 +998,41 @@ export interface PluginCommandCapabilities {
   /** @deprecated Use `openScreen`. */
   openSurface(id: string): void;
   openSettings(id: string): void;
+  /** The desktop app's workspace browsers. Undefined outside the desktop app and on older hosts. */
+  readonly browsers?: PluginBrowsers;
+}
+
+export interface PluginBrowsers {
+  /**
+   * The browser tab focused in the workspace's layout on this desktop app, or null when the
+   * focused tab is not a browser. Explorer panels and the Command Center leave it focused.
+   */
+  focused(workspaceId: string): Promise<PluginBrowserTab | null>;
+}
+
+export interface PluginBrowserTab {
+  readonly browserId: string;
+  /** The page's URL when `focused` resolved. Match credentials against its origin. */
+  readonly url: string;
+  readonly title: string;
+  /**
+   * Types credentials into the page's login form: the username into the text field before the
+   * password field, the password into the password field. Either may be missing from the page,
+   * as on an identifier-first login; the result says what was typed. Before each field it checks
+   * that the page is still on the origin of `url` and rejects without typing more when it is not.
+   * A page that navigates between that check and the typing can still receive the text.
+   */
+  fillLogin(credentials: PluginLoginCredentials): Promise<PluginLoginFillResult>;
+}
+
+export interface PluginLoginCredentials {
+  /** Null skips the username field. */
+  readonly username: string | null;
+  readonly password: string;
+}
+
+export interface PluginLoginFillResult {
+  readonly filled: readonly ("username" | "password")[];
 }
 
 export interface PluginGlobalCommandContext extends PluginCommandCapabilities {
