@@ -95,12 +95,22 @@ export interface CreateWorktreeWorkspaceInput {
   callerWorkspaceId?: string;
 }
 
+export interface ImportedWorkspaceTitle {
+  title: string;
+  /** Nobody chose the imported chat's title, so a later automatic title may replace the workspace's. */
+  isAutomatic: boolean;
+}
+
+type ImportTitleResolver<T> = (
+  value: T,
+) => Promise<ImportedWorkspaceTitle | null> | ImportedWorkspaceTitle | null;
+
 export interface WorkspaceProvisioningService {
   runInImportWorkspace<T>(
     input: ImportWorkspaceInput,
     operation: (workspace: PersistedWorkspaceRecord) => Promise<T>,
     options?: {
-      resolveTitle?: (value: T) => Promise<string | null> | string | null;
+      resolveTitle?: ImportTitleResolver<T>;
     },
   ): Promise<ImportWorkspaceResult<T>>;
   findOrCreateWorkspaceForDirectory(cwd: string): Promise<PersistedWorkspaceRecord>;
@@ -173,7 +183,7 @@ export function createWorkspaceProvisioningService(deps: {
     input: ImportWorkspaceInput,
     operation: (workspace: PersistedWorkspaceRecord) => Promise<T>,
     options?: {
-      resolveTitle?: (value: T) => Promise<string | null> | string | null;
+      resolveTitle?: ImportTitleResolver<T>;
     },
   ): Promise<ImportWorkspaceResult<T>> {
     if (input.requestedWorkspaceId) {
@@ -242,22 +252,23 @@ export function createWorkspaceProvisioningService(deps: {
   async function seedCreatedImportWorkspaceTitle<T>(
     createdWorkspace: PersistedWorkspaceRecord | null,
     value: T,
-    resolveTitle?: (value: T) => Promise<string | null> | string | null,
+    resolveTitle?: ImportTitleResolver<T>,
   ): Promise<PersistedWorkspaceRecord | null> {
     if (!createdWorkspace || createdWorkspace.title || !resolveTitle) {
       return createdWorkspace;
     }
-    const rawTitle = await resolveTitle(value);
-    const title = typeof rawTitle === "string" ? rawTitle.trim() : "";
-    if (!title) {
+    const imported = await resolveTitle(value);
+    if (!imported) {
       return createdWorkspace;
     }
+    const { title, isAutomatic } = imported;
     return (
       (await workspaceRegistry.update(createdWorkspace.workspaceId, (current) => {
         if (current.title) return current;
         return {
           ...current,
           title,
+          ...(isAutomatic ? { automaticTitle: title } : {}),
           updatedAt: new Date().toISOString(),
         };
       })) ?? createdWorkspace

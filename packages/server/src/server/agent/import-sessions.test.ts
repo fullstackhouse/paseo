@@ -27,6 +27,7 @@ import {
   createPersistedWorkspaceRecord,
   FileBackedProjectRegistry,
   FileBackedWorkspaceRegistry,
+  hasAutomaticWorkspaceTitle,
   resolveWorkspaceDisplayName,
 } from "../workspace-registry.js";
 import {
@@ -1951,6 +1952,9 @@ test("importProviderSession seeds titles for auto-created workspaces from the sa
   const persistedSecond = await env.workspaceRegistry.get(second.createdWorkspace!.workspaceId);
   expect(persistedFirst?.title).toBe("Compare two projects");
   expect(persistedSecond?.title).toBe("Upgrade multi-agent workflow");
+  // The first chat brought its own title; the second is only named after its first prompt.
+  expect(hasAutomaticWorkspaceTitle(persistedFirst!)).toBe(false);
+  expect(hasAutomaticWorkspaceTitle(persistedSecond!)).toBe(true);
 });
 
 test("importProviderSession preserves existing workspace titles when targeting or reusing a workspace", async () => {

@@ -1230,7 +1230,7 @@ function projectImportedTimelineEntries(
  * FSH: whether an automatic title may replace this one. An older record doesn't say where its
  * title came from, so only one that follows the agent's own title, or has none yet, counts.
  */
-function hasAutomaticTitle(record: StoredAgentRecord): boolean {
+export function hasAutomaticTitle(record: StoredAgentRecord): boolean {
   if (record.titleSource) return record.titleSource !== "manual";
   return record.titleFollowsAgent === true || !record.title;
 }

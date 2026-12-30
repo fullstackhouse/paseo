@@ -1,17 +1,21 @@
 import type { z } from "zod";
 import type { Logger } from "pino";
 import type { ProviderSnapshotManager } from "./provider-snapshot-manager.js";
-import type {
-  AgentManager,
-  ManagedAgent,
-  ManagedImportableProviderSession,
+import {
+  hasAutomaticTitle,
+  type AgentManager,
+  type ManagedAgent,
+  type ManagedImportableProviderSession,
 } from "./agent-manager.js";
 import type { AgentStorage, StoredAgentRecord } from "./agent-storage.js";
 import type { AgentPersistenceHandle, AgentProvider } from "./agent-sdk-types.js";
 import { ensureAgentLoaded, type AgentLoaderManager } from "./agent-loading.js";
 import { unarchiveAgentState } from "./agent-prompt.js";
 import { toRecentProviderSessionDescriptorPayload } from "./agent-projections.js";
-import type { WorkspaceProvisioningService } from "../session/workspace-provisioning/workspace-provisioning-service.js";
+import type {
+  ImportedWorkspaceTitle,
+  WorkspaceProvisioningService,
+} from "../session/workspace-provisioning/workspace-provisioning-service.js";
 import type { PersistedWorkspaceRecord } from "../workspace-registry.js";
 import type {
   FetchRecentProviderSessionsRequestMessage,
@@ -232,12 +236,13 @@ export async function importProviderSession(
 async function resolveImportedWorkspaceTitle(
   agentStorage: Pick<AgentStorage, "get">,
   snapshot: ManagedAgent,
-): Promise<string | null> {
+): Promise<ImportedWorkspaceTitle | null> {
   const stored = await agentStorage.get(snapshot.id);
   const raw = stored?.title ?? snapshot.config.title ?? null;
   if (typeof raw !== "string") return null;
-  const trimmed = raw.trim();
-  return trimmed.length > 0 ? trimmed : null;
+  const title = raw.trim();
+  if (!title) return null;
+  return { title, isAutomatic: stored?.title ? hasAutomaticTitle(stored) : false };
 }
 
 async function importProviderSessionNow(
