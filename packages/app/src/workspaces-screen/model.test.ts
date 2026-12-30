@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   filterWorkspaceRows,
   groupWorkspaceRows,
+  hostNotices,
   workspaceGroup,
   type WorkspaceRow,
 } from "./model";
@@ -137,5 +138,38 @@ describe("filterWorkspaceRows", () => {
 
   it("keeps one host's rows", () => {
     expect(names({ ...all, serverId: "box" })).toEqual(["CI bill"]);
+  });
+});
+
+describe("hostNotices", () => {
+  const notices = (patch: Partial<Parameters<typeof hostNotices>[0]>) =>
+    hostNotices({
+      hosts: [
+        { serverId: "mac", label: "studio-mac" },
+        { serverId: "box", label: "build-box" },
+      ],
+      rows: [row("a")],
+      offlineIds: new Set(),
+      failedIds: new Set(),
+      ...patch,
+    });
+
+  it("names an offline host only when none of its workspaces are listed", () => {
+    expect(notices({ offlineIds: new Set(["mac", "box"]) })).toEqual([
+      { serverId: "box", label: "build-box", kind: "offline" },
+    ]);
+  });
+
+  it("names a host whose workspaces didn't load, with or without rows", () => {
+    expect(
+      notices({ failedIds: new Set(["mac", "box"]) }).map((n) => [n.serverId, n.kind]),
+    ).toEqual([
+      ["mac", "failed"],
+      ["box", "failed"],
+    ]);
+  });
+
+  it("says nothing while every host is online and loaded", () => {
+    expect(notices({})).toEqual([]);
   });
 });

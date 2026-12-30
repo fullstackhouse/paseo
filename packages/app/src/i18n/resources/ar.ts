@@ -2873,7 +2873,6 @@ export const ar: TranslationResources = {
     open: "فتح مساحة العمل",
     closeDetails: "إغلاق التفاصيل",
     hostOffline: "{{host}} غير متصل.",
-    hostOfflineRows: "{{host}} غير متصل. تعرض مساحات عمله آخر حالة معروفة.",
     hostFailed: "تعذّر تحميل مساحات العمل من {{host}}.",
   },
   workspacePlan: {

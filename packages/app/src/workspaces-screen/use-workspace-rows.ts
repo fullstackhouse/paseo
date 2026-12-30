@@ -24,15 +24,7 @@ import {
   useWorkspaceStructure,
 } from "@/stores/session-store-hooks";
 import { buildRow, type MoveLabels } from "./build-row";
-import type { WorkspaceRow } from "./model";
-
-export interface WorkspaceHostNotice {
-  serverId: string;
-  label: string;
-  /** Offline: its rows show their last known state. Failed: it is online, but its workspaces didn't load. */
-  kind: "offline" | "failed";
-  count: number;
-}
+import { hostNotices, type WorkspaceHostNotice, type WorkspaceRow } from "./model";
 
 export interface WorkspaceRowsState {
   rows: readonly WorkspaceRow[];
@@ -103,14 +95,10 @@ export function useWorkspaceRows(): WorkspaceRowsState {
   }, [agents, connections, entries, hosts, labels, serverIds, summaryItems, workspaces]);
 
   return useMemo(() => {
-    const notices = hosts.flatMap(({ serverId, label }): WorkspaceHostNotice[] => {
-      const count = rows.filter((row) => row.serverId === serverId).length;
-      if (isOffline(connections.get(serverId)))
-        return [{ serverId, label, kind: "offline", count }];
-      return failedIds.has(serverId) ? [{ serverId, label, kind: "failed", count }] : [];
-    });
+    const offlineIds = new Set(serverIds.filter((id) => isOffline(connections.get(id))));
+    const notices = hostNotices({ hosts, rows, offlineIds, failedIds });
     const settled = (serverId: string) =>
-      loadedIds.includes(serverId) || notices.some((notice) => notice.serverId === serverId);
+      loadedIds.includes(serverId) || offlineIds.has(serverId) || failedIds.has(serverId);
     return {
       rows,
       notices,

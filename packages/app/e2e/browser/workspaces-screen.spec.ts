@@ -234,12 +234,10 @@ test("lists every host's workspaces, with details beside the list", async ({ pag
 
       await test.step("a host that goes offline keeps its rows, which can't open", async () => {
         await secondary.close();
-        await expect(page.getByTestId("workspaces-host-notices")).toContainText(
-          "garden-box is offline",
-          { timeout: 60_000 },
-        );
         await remoteRow.click();
+        await expect(details).toContainText("garden-box is offline", { timeout: 60_000 });
         await expect(details.getByTestId("workspaces-details-open")).toBeDisabled();
+        await expect(page.getByTestId("workspaces-host-notices")).toHaveCount(0);
       });
 
       await test.step("Open workspace goes there, and a plugin can lead back", async () => {

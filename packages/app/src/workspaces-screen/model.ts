@@ -132,6 +132,28 @@ export function groupWorkspaceRows(
   return [...sections.values()];
 }
 
+export interface WorkspaceHostNotice {
+  serverId: string;
+  label: string;
+  /** Offline: none of its workspaces are known. Failed: it is online, but its workspaces didn't load. */
+  kind: "offline" | "failed";
+}
+
+/** An offline host with rows gets no notice: its rows are dimmed, and their details name it. */
+export function hostNotices(input: {
+  hosts: readonly { serverId: string; label: string }[];
+  rows: readonly Pick<WorkspaceRow, "serverId">[];
+  offlineIds: ReadonlySet<string>;
+  failedIds: ReadonlySet<string>;
+}): WorkspaceHostNotice[] {
+  const withRows = new Set(input.rows.map((row) => row.serverId));
+  return input.hosts.flatMap(({ serverId, label }): WorkspaceHostNotice[] => {
+    if (input.offlineIds.has(serverId))
+      return withRows.has(serverId) ? [] : [{ serverId, label, kind: "offline" }];
+    return input.failedIds.has(serverId) ? [{ serverId, label, kind: "failed" }] : [];
+  });
+}
+
 /** Every word has to be somewhere in what the row says it is. */
 export function filterWorkspaceRows(
   rows: readonly WorkspaceRow[],

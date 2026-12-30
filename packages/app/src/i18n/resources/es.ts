@@ -2867,8 +2867,6 @@ export const es: TranslationResources = {
     open: "Abrir espacio de trabajo",
     closeDetails: "Cerrar detalles",
     hostOffline: "{{host}} está sin conexión.",
-    hostOfflineRows:
-      "{{host}} está sin conexión. Sus espacios de trabajo muestran el último estado conocido.",
     hostFailed: "No se pudieron cargar los espacios de trabajo de {{host}}.",
   },
   workspacePlan: {

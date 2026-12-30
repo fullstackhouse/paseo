@@ -147,8 +147,8 @@ project, a group's rows follow the status order first.
   - Several asks are open → the first one's title and "+2 more".
   - A date has passed → it reads "29 Dec · overdue" in red.
   - Nothing needs you → the screen starts with "Nothing needs you right now."
-  - A host is offline → a banner, "build-box is offline. Its workspaces show their last known state."
-    Its rows stay, dimmed.
+  - A host is offline → its rows stay, dimmed. Only a host with no rows here gets a line above the
+    list: "build-box is offline."
   - A host with an older paseo-status → its rows show no count.
   - Nothing is left after the current milestone → no Left line.
   - Everything is done → Now reads "Everything is finished".
@@ -296,3 +296,4 @@ See Decisions above.
 | 2026-12-29 | Built: the out-of-date rule is Overview's, snoozed rows wait, background ones don't show |
 | 2026-12-29 | Rows are cards: whose move it is comes before the plan, and nothing is said twice        |
 | 2026-12-29 | The list can be narrowed to a project category, starting with the sidebar's              |
+| 2026-12-30 | An offline host with rows gets no line above the list                                    |

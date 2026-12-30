@@ -2830,8 +2830,6 @@ export const ko: TranslationResources = {
     open: "워크스페이스 열기",
     closeDetails: "세부 정보 닫기",
     hostOffline: "{{host}}이(가) 오프라인입니다.",
-    hostOfflineRows:
-      "{{host}}이(가) 오프라인입니다. 워크스페이스는 마지막으로 확인된 상태를 표시합니다.",
     hostFailed: "{{host}}의 워크스페이스를 불러오지 못했습니다.",
   },
   workspacePlan: {

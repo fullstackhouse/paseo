@@ -2834,8 +2834,6 @@ export const ja: TranslationResources = {
     open: "ワークスペースを開く",
     closeDetails: "詳細を閉じる",
     hostOffline: "{{host}} はオフラインです。",
-    hostOfflineRows:
-      "{{host}} はオフラインです。ワークスペースは最後に確認された状態を表示しています。",
     hostFailed: "{{host}} のワークスペースを読み込めませんでした。",
   },
   workspacePlan: {
