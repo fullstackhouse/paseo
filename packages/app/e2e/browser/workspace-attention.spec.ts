@@ -260,8 +260,11 @@ test("an open ask puts a workspace whose agent only waits on a monitor in Ready 
       page
         .getByTestId(`sidebar-status-group-rows-${group}`)
         .getByTestId(`sidebar-workspace-row-${getServerId()}:${agent.workspaceId}`);
+    const waitingRing = rowIn("running")
+      .getByTestId("project-status-badge")
+      .getByTestId("status-waiting-ring");
     // Nothing waits on the human yet, so the watch alone keeps it Working.
-    await expect(rowIn("running").getByTestId("status-waiting-ring")).toBeVisible({
+    await expect(waitingRing).toBeVisible({
       timeout: 30_000,
     });
 
@@ -275,7 +278,7 @@ test("an open ask puts a workspace whose agent only waits on a monitor in Ready 
     await expect(rowIn("running")).toHaveCount(0);
 
     await callAgentTool("paseo-asks", agent, "ask_resolve", { id: askId });
-    await expect(rowIn("running").getByTestId("status-waiting-ring")).toBeVisible({
+    await expect(waitingRing).toBeVisible({
       timeout: 30_000,
     });
   } finally {
