@@ -7,10 +7,15 @@ export interface MarkdownImageSize {
   height: string | null;
 }
 
-/** Declared sizes of the rendered document's images, by the URL each one displays. */
-export const MarkdownImageSizesContext = createContext<ReadonlyMap<string, MarkdownImageSize>>(
-  new Map(),
-);
+/**
+ * Declared sizes of the rendered document's images, by the URL each one displays. Null in the chat
+ * timeline, where every block image keeps a fixed box: the size of an image is unknown until it
+ * loads, and a box that changed then would move the text being read.
+ */
+export const MarkdownImageSizesContext = createContext<ReadonlyMap<
+  string,
+  MarkdownImageSize
+> | null>(null);
 
 /** Size from the `width` and `height` attributes of an `<img>`, or null when it declares none. */
 export function parseMarkdownImageSize(

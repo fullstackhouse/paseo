@@ -374,7 +374,7 @@ it("reports an HTML image's declared size under the URL it is displayed from", a
   );
 
   await waitFor(() =>
-    expect([...result.current.imageSizes]).toEqual([
+    expect([...(result.current.imageSizes ?? [])]).toEqual([
       ["blob:chart", { width: "100px", height: null }],
       ["https://example.com/a.png?x=1&y=2", { width: null, height: "40px" }],
     ]),

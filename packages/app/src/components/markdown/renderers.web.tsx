@@ -53,11 +53,12 @@ function WebCodeBlock({ code, language }: CodeBlockRendererProps) {
 }
 
 /**
- * A block image keeps its natural or declared size and only shrinks to fit. The library's fixed
- * box would stretch a small badge across the whole column; its height is the limit here.
+ * Outside the chat, a block image keeps its natural or declared size and only shrinks to fit. The
+ * library's fixed box would stretch a small badge across the whole column; its height is the limit.
  */
 function WebImage({ isInline, imageProps }: ImageRendererProps) {
-  const size = useContext(MarkdownImageSizesContext).get(imageProps.src ?? "");
+  const sizes = useContext(MarkdownImageSizesContext);
+  const size = sizes?.get(imageProps.src ?? "");
   const { style } = imageProps;
   const blockStyle = useMemo(() => {
     const maxHeight = `${style?.height}px`;
@@ -71,7 +72,7 @@ function WebImage({ isInline, imageProps }: ImageRendererProps) {
       maxHeight: size?.height ? `min(${maxHeight}, ${size.height})` : maxHeight,
     };
   }, [size, style]);
-  return <img {...imageProps} style={isInline ? style : blockStyle} />;
+  return <img {...imageProps} style={isInline || !sizes ? style : blockStyle} />;
 }
 
 // The library styles links inline, so a stylesheet :hover rule cannot underline them.

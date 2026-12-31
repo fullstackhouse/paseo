@@ -247,13 +247,14 @@ export function useMarkdownSource(
   const unavailableImages = new Set(
     sources.filter((_source, index) => statuses[index] === "unavailable"),
   );
-  const imageSizes = new Map<string, MarkdownImageSize>();
+  // Chat rows keep a fixed image box; see MarkdownImageSizesContext.
+  const imageSizes = isEphemeral ? new Map<string, MarkdownImageSize>() : null;
   for (const { source, size } of prepared.images) {
-    if (size) imageSizes.set(resolved.get(source) ?? source, size);
+    if (size) imageSizes?.set(resolved.get(source) ?? source, size);
   }
   const pendingImages = new Set(sources.filter((_source, index) => statuses[index] === "pending"));
   const nativeImageSizes = new Map<string, RasterImageDimensions>();
-  if (isNative) {
+  if (isNative && isEphemeral) {
     sources.forEach((source, index) => {
       const dimensions = naturalDimensions[index];
       if (dimensions) nativeImageSizes.set(source, dimensions);
