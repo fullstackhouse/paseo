@@ -304,15 +304,28 @@ function parseHeldToolCallMs(prompt: AgentPromptInput): number | null {
   return Number.isSafeInteger(holdMs) ? Math.min(holdMs, MAX_HELD_TOOL_CALL_MS) : null;
 }
 
-// A turn that starts a shell command in the background and ends. The command stays in the
-// agent's background work for the given time, so the agent is waiting with no turn running.
-function parseBackgroundShellMs(prompt: AgentPromptInput): number | null {
-  const match = /start a background shell command for (\d+)ms/i.exec(promptToText(prompt));
+interface MockBackgroundWork {
+  kind: "shell" | "monitor";
+  durationMs: number;
+}
+
+// A turn that starts a shell command or a monitor watch in the background and ends. It stays in
+// the agent's background work for the given time, so the agent is waiting with no turn running.
+function parseBackgroundWork(prompt: AgentPromptInput): MockBackgroundWork | null {
+  const match = /start a (background shell command|monitor watch) for (\d+)ms/i.exec(
+    promptToText(prompt),
+  );
   if (!match) {
     return null;
   }
-  const durationMs = Number(match[1]);
-  return Number.isSafeInteger(durationMs) ? Math.min(durationMs, MAX_HELD_TOOL_CALL_MS) : null;
+  const durationMs = Number(match[2]);
+  if (!Number.isSafeInteger(durationMs)) {
+    return null;
+  }
+  return {
+    kind: match[1]?.toLowerCase() === "monitor watch" ? "monitor" : "shell",
+    durationMs: Math.min(durationMs, MAX_HELD_TOOL_CALL_MS),
+  };
 }
 
 function parseSettledAssistantImageMarkdown(prompt: AgentPromptInput): string | null {
@@ -1006,7 +1019,7 @@ export class MockLoadTestAgentSession implements AgentSession {
     const settledAssistantImageMarkdown = parseSettledAssistantImageMarkdown(prompt);
     const steeringReplayShape = parseSteeringReplayShape(prompt);
     const heldToolCallMs = parseHeldToolCallMs(prompt);
-    const backgroundShellMs = parseBackgroundShellMs(prompt);
+    const backgroundWork = parseBackgroundWork(prompt);
     const turnFailureMessage = parseTurnFailureMessage(prompt);
     const scheduleTurn = () => {
       if (turnFailureMessage !== null) {
@@ -1026,8 +1039,8 @@ export class MockLoadTestAgentSession implements AgentSession {
         }, 1000);
       } else if (heldToolCallMs !== null) {
         this.scheduleHeldToolCallTurn(turn, heldToolCallMs);
-      } else if (backgroundShellMs !== null) {
-        this.scheduleBackgroundShellTurn(turn, backgroundShellMs);
+      } else if (backgroundWork !== null) {
+        this.scheduleBackgroundWorkTurn(turn, backgroundWork);
       } else if (steeringReplayShape) {
         this.scheduleSteeringReplayTurn(turn, steeringReplayShape);
       } else if (this.streamingAssistantResponse !== null) {
@@ -1428,7 +1441,10 @@ export class MockLoadTestAgentSession implements AgentSession {
     turn.timer.unref?.();
   }
 
-  private scheduleBackgroundShellTurn(turn: ActiveTurn, durationMs: number): void {
+  private scheduleBackgroundWorkTurn(
+    turn: ActiveTurn,
+    { kind, durationMs }: MockBackgroundWork,
+  ): void {
     turn.timer = setTimeout(() => {
       if (this.activeTurn !== turn) return;
       this.clearTurnTimer(turn);
@@ -1438,14 +1454,17 @@ export class MockLoadTestAgentSession implements AgentSession {
         provider: this.provider,
         items: [
           {
-            id: `${turn.turnId}:background-shell`,
-            kind: "shell",
+            id: `${turn.turnId}:background-${kind}`,
+            kind,
             description: `sleep ${Math.ceil(durationMs / 1000)}`,
             command: `sleep ${Math.ceil(durationMs / 1000)}`,
           },
         ],
       });
-      this.emitSettledAssistantTurn(turn, "Started a background shell command.");
+      this.emitSettledAssistantTurn(
+        turn,
+        kind === "monitor" ? "Started a monitor watch." : "Started a background shell command.",
+      );
       const finish = setTimeout(() => {
         this.emit({ type: "background_work", provider: this.provider, items: [] });
       }, durationMs);

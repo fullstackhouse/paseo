@@ -243,6 +243,46 @@ test("a done worktree with leftover files offers Archive beside Review changes",
   }
 });
 
+test("an open ask puts a workspace whose agent only waits on a monitor in Ready to review", async ({
+  page,
+}) => {
+  const agent = await seedMockAgentWorkspace({
+    repoPrefix: "attention-",
+    title: "PR watcher",
+    initialPrompt: "Please start a monitor watch for 200000ms.",
+  });
+  try {
+    await gotoAppShell(page);
+    await approveAttentionPluginsInUi(page);
+    await waitForSidebarHydration(page);
+    await selectSidebarStatusGrouping(page);
+    const rowIn = (group: string) =>
+      page
+        .getByTestId(`sidebar-status-group-rows-${group}`)
+        .getByTestId(`sidebar-workspace-row-${getServerId()}:${agent.workspaceId}`);
+    // Nothing waits on the human yet, so the watch alone keeps it Working.
+    await expect(rowIn("running").getByTestId("status-waiting-ring")).toBeVisible({
+      timeout: 30_000,
+    });
+
+    const askId = askIdOf(
+      await callAgentTool("paseo-asks", agent, "ask_create", {
+        kind: "question",
+        title: "Ship it without the banner?",
+      }),
+    );
+    await expect(rowIn("attention")).toBeVisible({ timeout: 30_000 });
+    await expect(rowIn("running")).toHaveCount(0);
+
+    await callAgentTool("paseo-asks", agent, "ask_resolve", { id: askId });
+    await expect(rowIn("running").getByTestId("status-waiting-ring")).toBeVisible({
+      timeout: 30_000,
+    });
+  } finally {
+    await agent.cleanup();
+  }
+});
+
 test("a plugin nudge leaves a waiting card waiting; a person's reply answers it everywhere", async ({
   page,
 }) => {

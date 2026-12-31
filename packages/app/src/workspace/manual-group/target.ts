@@ -13,7 +13,7 @@ export interface MoveTarget {
  * The workspace to offer Move to for, or null: the host can't store a move, or the turn is live
  * (running, failed, waiting on a permission), where a move would change nothing. Decided on the
  * turn, not on where the workspace shows: an idle workspace held in Working by a plugin report or
- * by background work (a dev server) can be moved, and is where a move is most wanted.
+ * by background work (a dev server, a PR watcher) can be moved, and is where a move is most wanted.
  */
 export function resolveMoveTarget(input: {
   serverId: string | undefined;
