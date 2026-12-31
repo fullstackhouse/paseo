@@ -203,11 +203,17 @@ function Fact({
       <View style={styles.factIcon}>
         <Icon size={ICON_SIZE.sm} uniProps={FACT_ICON_COLORS[tone]} />
       </View>
-      <Text style={[styles.factText, FACT_TEXT_STYLES[tone]]} numberOfLines={1}>
+      <Text style={[styles.factText, factTone(tone)]} numberOfLines={1}>
         {children}
       </Text>
     </View>
   );
+}
+
+/** Read on each render: a style read once at module scope keeps its first theme. */
+function factTone(tone: FactTone) {
+  if (tone === "danger") return styles.factDanger;
+  return tone === "warning" ? styles.factWarning : styles.factMuted;
 }
 
 const styles = StyleSheet.create((theme) => ({
@@ -263,9 +269,3 @@ const styles = StyleSheet.create((theme) => ({
     paddingBottom: theme.spacing[3],
   },
 }));
-
-const FACT_TEXT_STYLES = {
-  muted: styles.factMuted,
-  warning: styles.factWarning,
-  danger: styles.factDanger,
-};
