@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Paint
 import android.text.SpannableString
+import android.text.Spanned
+import android.util.SizeF
 import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.uimanager.DisplayMetricsHolder
 import com.swmansion.enriched.markdown.spans.ImageSpan
@@ -96,6 +98,45 @@ class ImageSpanMeasureOnlyTest {
     val fm = Paint.FontMetricsInt()
     span.chooseHeight(SpannableString("\uFFFC"), 0, 1, 0, 0, fm)
     assertEquals(style.imageStyle.height.toInt(), fm.descent - fm.ascent)
+  }
+
+  private fun boxHeightAtWidth(
+    displaySize: SizeF,
+    lineWidth: Int,
+  ): Int {
+    val span =
+      ImageSpan(
+        context = RuntimeEnvironment.getApplication(),
+        imageUrl = "https://example.com/not-loaded.png",
+        styleConfig = imageStyleConfig(320.0),
+        isInline = false,
+        altText = "",
+        measureOnly = true,
+        localImageLoader = LocalImageLoader.defaultAsyncLoader,
+        displaySize = displaySize,
+      )
+    val text = SpannableString("\uFFFC")
+    text.setSpan(span, 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    span.prepareForMeasurement(text, lineWidth)
+    val fm = Paint.FontMetricsInt()
+    span.chooseHeight(text, 0, 1, 0, 0, fm)
+    return fm.descent - fm.ascent
+  }
+
+  @Test
+  fun blockImageWithDisplaySizeKeepsItsHeightBeforeLoading() {
+    assertEquals(28, boxHeightAtWidth(SizeF(129f, 28f), lineWidth = 400))
+  }
+
+  @Test
+  fun blockImageWiderThanTheLineShrinksWithItsAspectRatio() {
+    assertEquals(100, boxHeightAtWidth(SizeF(1600f, 400f), lineWidth = 400))
+  }
+
+  @Test
+  fun tallBlockImageStopsAtTheConfiguredHeight() {
+    val maxHeight = imageStyleConfig(320.0).imageStyle.height.toInt()
+    assertEquals(maxHeight, boxHeightAtWidth(SizeF(1000f, 2000f), lineWidth = 4000))
   }
 
   @Test

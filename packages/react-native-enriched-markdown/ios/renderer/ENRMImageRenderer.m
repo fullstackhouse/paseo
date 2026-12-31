@@ -20,7 +20,11 @@ static const unichar kZeroWidthSpace = 0x200B;
   }
 
   BOOL isInline = [self isInlineImageInOutput:output];
-  ENRMImageAttachment *attachment = [ENRMImageAttachment attachmentForURL:imageURL config:_config isInline:isInline];
+  CGSize displaySize = CGSizeMake([node.attributes[@"width"] doubleValue], [node.attributes[@"height"] doubleValue]);
+  ENRMImageAttachment *attachment = [ENRMImageAttachment attachmentForURL:imageURL
+                                                                   config:_config
+                                                                 isInline:isInline
+                                                              displaySize:displaySize];
 
   NSUInteger startIndex = output.length;
 

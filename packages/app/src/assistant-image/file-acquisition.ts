@@ -16,7 +16,11 @@ import {
   createAssistantImageFilePreviewAttachmentId,
   createAssistantImageFileReadKey,
 } from "./acquisition-cache";
-import { computeSampledByteFingerprint, parseRasterImageDimensions } from "./raster-dimensions";
+import {
+  computeSampledByteFingerprint,
+  parseRasterImageDimensions,
+  type RasterImageDimensions,
+} from "./raster-dimensions";
 
 export interface AssistantImageFileAcquisitionPort {
   readFileConditional(
@@ -35,8 +39,8 @@ export interface AssistantImageFileAcquisitionPort {
 
 export interface LocatedAssistantImage {
   attachment: AttachmentMetadata;
-  /** True when raster header dimensions were validated directly from the acquired bytes. */
-  preDecoded: boolean;
+  /** Size read from the acquired bytes' raster header, or null when the platform must decode it. */
+  dimensions: RasterImageDimensions | null;
 }
 
 export interface AssistantImageAcquisition {
@@ -264,6 +268,14 @@ export const defaultWorkspaceImageReadCoordinator = createWorkspaceImageReadCoor
   onClear: () => defaultWorkspaceFileCache.clear(),
 });
 
+function cachedDimensions(cached: {
+  width?: number;
+  height?: number;
+}): RasterImageDimensions | null {
+  const { width, height } = cached;
+  return width !== undefined && height !== undefined ? { width, height } : null;
+}
+
 async function readAssistantImageFile(input: {
   port: AssistantImageFileAcquisitionPort;
   hostKey: string;
@@ -314,7 +326,7 @@ async function readAssistantImageFile(input: {
     if (stillExists && cached) {
       return {
         attachment: stillExists,
-        preDecoded: cached.width !== undefined && cached.height !== undefined,
+        dimensions: cachedDimensions(cached),
       };
     }
     await fileCache.delete(target);
@@ -363,7 +375,7 @@ async function readAssistantImageFile(input: {
     });
   }
 
-  return { attachment, preDecoded: dimensions !== null };
+  return { attachment, dimensions };
 }
 
 export function createAssistantImageFileAcquisition(input: {

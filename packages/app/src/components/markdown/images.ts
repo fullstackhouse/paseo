@@ -1,4 +1,4 @@
-import { isWeb } from "@/constants/platform";
+import { isNative, isWeb } from "@/constants/platform";
 import { useMemo, useEffect, useId, useRef } from "react";
 import { useFetchQueries } from "@/data/query";
 import { createAssistantImageFileAcquisition } from "@/assistant-image/file-acquisition";
@@ -10,19 +10,21 @@ import {
 import { createAssistantImageAcquisitionCache } from "@/assistant-image/acquisition-cache";
 import { retainAttachmentForGarbageCollection } from "@/attachments/gc-retention";
 import { resolveAssistantImageSource } from "@/utils/assistant-image-source";
+import type { RasterImageDimensions } from "@/assistant-image/raster-dimensions";
 import { getImageSize } from "@/utils/image-size";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import type { AttachmentMetadata } from "@/attachments/types";
 import { resolveMarkdownPreviewImageSource } from "./image-source";
 import { prepareMarkdownSource, type MarkdownDestinations } from "./source";
 import { readEmbeddedImageDimensions } from "./embedded-images";
+import type { MarkdownImageSize } from "./image-size";
 import { decodeMarkdownImage, getMarkdownImageStatus } from "./image-decoding";
 import { useMarkdownOccurrenceContext } from "./occurrence-context";
 
 interface AcquiredMarkdownImage {
   uri: string;
   attachment: AttachmentMetadata;
-  preDecoded: boolean;
+  dimensions: RasterImageDimensions | null;
 }
 
 function retainAcquiredImage({ uri, attachment }: AcquiredMarkdownImage) {
@@ -102,7 +104,7 @@ export function useMarkdownSource(
   // Embedded images whose own bytes give their size need no query. A page can hold dozens, and each
   // query would hash the whole image into its key and rebuild the page when it settles.
   const measured = useMemo(
-    () => sources.map((source) => readEmbeddedImageDimensions(source) !== null),
+    () => sources.map((source) => readEmbeddedImageDimensions(source)),
     [sources],
   );
   // Memoized: fresh acquisitions every render restart the image queries and can freeze the app.
@@ -163,9 +165,9 @@ export function useMarkdownSource(
         return targetCache.acquire(
           acquisition.key,
           async () => {
-            const { attachment, preDecoded } = await acquisition.locate();
+            const { attachment, dimensions } = await acquisition.locate();
             const uri = await resolveAttachmentPreviewUrl(attachment);
-            return { attachment, uri, preDecoded };
+            return { attachment, uri, dimensions };
           },
           isEphemeral ? occurrenceKey : undefined,
         );
@@ -196,14 +198,14 @@ export function useMarkdownSource(
     }
     for (const { acquisition, value } of retainedEntriesRef.current) {
       acquisition.seedSnapshot?.(
-        { attachment: value.attachment, preDecoded: value.preDecoded },
+        { attachment: value.attachment, dimensions: value.dimensions },
         itemTimestampMs,
       );
     }
   }, [itemTimestampMs, retainedSignature]);
   const resolved = new Map<string, string>();
-  const preDecodedFlags = sources.map(
-    (_source, index) => measured[index] || results[index]?.data?.preDecoded === true,
+  const headerDimensions = sources.map(
+    (_source, index) => measured[index] ?? results[index]?.data?.dimensions ?? null,
   );
   results.forEach((result, index) => {
     if (result.data) resolved.set(sources[index]!, result.data.uri);
@@ -220,7 +222,7 @@ export function useMarkdownSource(
         measured[index] ? index : (uri ?? sources[index]),
       ],
       refetchOnReconnect: true,
-      enabled: uri !== undefined && !preDecodedFlags[index],
+      enabled: uri !== undefined && headerDimensions[index] === null,
       immutableWhen: () => true,
       dataShape: "value",
       gcTime: 0,
@@ -230,23 +232,39 @@ export function useMarkdownSource(
       },
     })),
   );
+  const naturalDimensions = sources.map(
+    (_source, index) => headerDimensions[index] ?? decoded[index].data ?? null,
+  );
   const statuses = sources.map((_source, index) =>
     getMarkdownImageStatus({
       canAcquire: acquisitions[index] !== null,
       url: displayUrls[index],
       acquisitionFailed: results[index].isError,
-      decodeFailed: !preDecodedFlags[index] && decoded[index].isError,
-      decoded: preDecodedFlags[index] || decoded[index].data === true,
+      decodeFailed: headerDimensions[index] === null && decoded[index].isError,
+      decoded: naturalDimensions[index] !== null,
     }),
   );
   const unavailableImages = new Set(
     sources.filter((_source, index) => statuses[index] === "unavailable"),
   );
+  // Chat rows keep a fixed image box; see MarkdownImageSizesContext.
+  const imageSizes = isEphemeral ? new Map<string, MarkdownImageSize>() : null;
+  for (const { source, size } of prepared.images) {
+    if (size) imageSizes?.set(resolved.get(source) ?? source, size);
+  }
   const pendingImages = new Set(sources.filter((_source, index) => statuses[index] === "pending"));
+  const nativeImageSizes = new Map<string, RasterImageDimensions>();
+  if (isNative && isEphemeral) {
+    sources.forEach((source, index) => {
+      const dimensions = naturalDimensions[index];
+      if (dimensions) nativeImageSizes.set(source, dimensions);
+    });
+  }
   return {
-    markdown: prepared.render(resolved, unavailableImages, pendingImages),
+    markdown: prepared.render(resolved, unavailableImages, pendingImages, nativeImageSizes),
     linkRecognition: prepared.linkRecognition,
     linkSource: prepared.linkSource,
+    imageSizes,
     imageSources: Object.fromEntries([...resolved].map(([source, url]) => [url, source])),
   };
 }

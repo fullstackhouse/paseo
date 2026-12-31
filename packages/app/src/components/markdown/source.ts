@@ -2,7 +2,9 @@ import { pluginOverviewUrl } from "@getpaseo/protocol/plugin-overview";
 import { classifyAssistantFileLink } from "@/assistant-file-links";
 import { ASSISTANT_FILE_EXTENSIONS } from "@/assistant-file-links/extensions";
 import { detachEmbeddedImages } from "./embedded-images";
-import { CELL_LINE_BREAK, normalizeMarkdownHtml } from "./html";
+import { CELL_LINE_BREAK, markdownUrl, normalizeMarkdownHtml } from "./html";
+import type { RasterImageDimensions } from "@/assistant-image/raster-dimensions";
+import { nativeImageSizeFragment, type MarkdownImageSize } from "./image-size";
 import { adaptMarkdownMath, isOffsetInRanges } from "./math";
 import { gfmTable } from "micromark-extension-gfm-table";
 import { gfmTableFromMarkdown } from "mdast-util-gfm-table";
@@ -203,10 +205,20 @@ export const PENDING_MARKDOWN_IMAGE =
 
 export interface MarkdownImage {
   source: string;
+  /** `source` as written in the adapted text, where embedded bytes are still detached. */
+  destination: string;
   alt: string;
   title: string | null;
+  size: MarkdownImageSize | null;
   start: number;
   end: number;
+}
+
+/** The image showing `url`, or its alt text when there is nothing to show. */
+function imageMarkdown({ alt, title }: MarkdownImage, url: string | undefined): string {
+  if (!url) return escapeMarkdownText(alt);
+  const label = alt.replace(/[[\]\\]/g, "\\$&");
+  return `![${label}](<${url}>${title ? ` ${JSON.stringify(title)}` : ""})`;
 }
 
 function workspaceHoverTitle(link: Link, markup: string, workspaceRoot?: string): string | null {
@@ -243,7 +255,8 @@ export function prepareMarkdownSource(
   } = {},
 ) {
   const { source: detachedSource, restore } = detachEmbeddedImages(source);
-  source = normalizeMarkdownHtml(detachedSource);
+  const imageSizes = new Map<string, MarkdownImageSize>();
+  source = normalizeMarkdownHtml(detachedSource, imageSizes);
   const { source: adaptedSource, mathRanges } = adaptMarkdownMath(source);
   source = adaptedSource;
   const images: MarkdownImage[] = [];
@@ -306,8 +319,10 @@ export function prepareMarkdownSource(
     if (target)
       images.push({
         source: restore(target.url),
+        destination: target.url,
         alt: node.alt ?? "",
         title: target.title ?? null,
+        size: imageSizes.get(target.url) ?? null,
         start,
         end,
       });
@@ -436,21 +451,23 @@ export function prepareMarkdownSource(
       urls: ReadonlyMap<string, string> = new Map(),
       unavailableImages: ReadonlySet<string> = new Set(),
       pendingImages: ReadonlySet<string> = new Set(),
+      /** Natural sizes to pass to the native renderers; the web reads sizes from the DOM. */
+      nativeImageSizes: ReadonlyMap<string, RasterImageDimensions> = new Map(),
     ) {
       const replacements = [...edits];
       for (const image of images) {
+        let url: string | undefined;
         const unavailable = unavailableImages.has(image.source);
-        const pending = pendingImages.has(image.source);
-        if (!unavailable && !pending && /^(https?:|data:|blob:)/i.test(image.source)) continue;
-        let url = unavailable ? undefined : urls.get(image.source);
-        if (pending && !unavailable) url = PENDING_MARKDOWN_IMAGE;
-        replacements.push({
-          start: image.start,
-          end: image.end,
-          text: url
-            ? `![${image.alt.replace(/[[\]\\]/g, "\\$&")}](<${url}>${image.title ? ` ${JSON.stringify(image.title)}` : ""})`
-            : escapeMarkdownText(image.alt),
-        });
+        if (!unavailable && pendingImages.has(image.source)) {
+          url = PENDING_MARKDOWN_IMAGE;
+        } else if (!unavailable) {
+          const natural = nativeImageSizes.get(image.source);
+          const displaysSource = /^(https?:|data:|blob:)/i.test(image.source);
+          if (displaysSource && !natural) continue;
+          url = displaysSource ? markdownUrl(image.destination) : urls.get(image.source);
+          if (url && natural) url += nativeImageSizeFragment(natural, image.size);
+        }
+        replacements.push({ start: image.start, end: image.end, text: imageMarkdown(image, url) });
       }
       let result = source;
       for (const edit of replacements.sort((a, b) => b.start - a.start)) {

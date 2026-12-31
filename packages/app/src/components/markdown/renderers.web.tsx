@@ -11,6 +11,7 @@ import {
 import {
   registerKaTeXStyleLoader,
   type CodeBlockRendererProps,
+  type ImageRendererProps,
   type LinkRendererProps,
   type MarkdownRenderers,
 } from "react-native-enriched-markdown";
@@ -29,6 +30,7 @@ import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip
 import { HighlightedCodeBlock } from "@/components/highlighted-code-block";
 import type { Theme } from "@/styles/theme";
 import { useStableEvent } from "@/hooks/use-stable-event";
+import { MarkdownImageSizesContext } from "./image-size";
 import { useOpenLinkMenu } from "./link-menu";
 import { MermaidFence } from "./fence/mermaid";
 import { isRecognizedLink, markdownLinkSource } from "./source";
@@ -48,6 +50,29 @@ const codeStyle = (theme: Theme) => ({
 function WebCodeBlock({ code, language }: CodeBlockRendererProps) {
   if (language?.toLowerCase() === "mermaid") return <MermaidFence code={code} />;
   return <ThemedCodeBlock code={code} language={language} uniProps={codeStyle} />;
+}
+
+/**
+ * Outside the chat, a block image keeps its natural or declared size and only shrinks to fit. The
+ * library's fixed box would stretch a small badge across the whole column; its height is the limit.
+ */
+function WebImage({ isInline, imageProps }: ImageRendererProps) {
+  const sizes = useContext(MarkdownImageSizesContext);
+  const size = sizes?.get(imageProps.src ?? "");
+  const { style } = imageProps;
+  const blockStyle = useMemo(() => {
+    const maxHeight = `${style?.height}px`;
+    return {
+      ...style,
+      // The library stacks blocks in a flex column, which would stretch an auto width.
+      alignSelf: "flex-start",
+      width: "auto",
+      height: "auto",
+      maxWidth: size?.width ? `min(100%, ${size.width})` : "100%",
+      maxHeight: size?.height ? `min(${maxHeight}, ${size.height})` : maxHeight,
+    };
+  }, [size, style]);
+  return <img {...imageProps} style={isInline || !sizes ? style : blockStyle} />;
 }
 
 // The library styles links inline, so a stylesheet :hover rule cannot underline them.
@@ -312,6 +337,7 @@ registerKaTeXStyleLoader(async () => {
 
 export const WEB_RENDERERS: MarkdownRenderers = {
   codeBlock: WebCodeBlock,
+  image: WebImage,
   link: WebLink,
   blockquote: WebBlockquote,
 };

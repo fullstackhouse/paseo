@@ -1,15 +1,20 @@
+import type { RasterImageDimensions } from "@/assistant-image/raster-dimensions";
+
 type ImageDecoder = (
   uri: string,
   success: (width: number, height: number) => void,
   failure: (error: unknown) => void,
 ) => void;
 
-export function decodeMarkdownImage(uri: string, decode: ImageDecoder): Promise<true> {
+export function decodeMarkdownImage(
+  uri: string,
+  decode: ImageDecoder,
+): Promise<RasterImageDimensions> {
   return new Promise((resolve, reject) => {
     decode(
       uri,
       (width, height) => {
-        if (width > 0 && height > 0) resolve(true);
+        if (width > 0 && height > 0) resolve({ width, height });
         else reject(new Error("Image has no decodable dimensions"));
       },
       reject,

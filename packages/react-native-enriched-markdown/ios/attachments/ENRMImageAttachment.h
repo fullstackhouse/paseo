@@ -41,7 +41,14 @@ NS_ASSUME_NONNULL_BEGIN
  */
 @property (nonatomic, copy, nullable) void (^onImageLoaded)(void);
 
-+ (instancetype)attachmentForURL:(NSString *)imageURL config:(StyleConfig *)config isInline:(BOOL)isInline;
+/**
+ * displaySize is the size in points a block image is drawn at when it fits; it only shrinks, to the
+ * line width and the configured height. CGSizeZero keeps the box from the image style.
+ */
++ (instancetype)attachmentForURL:(NSString *)imageURL
+                          config:(StyleConfig *)config
+                        isInline:(BOOL)isInline
+                     displaySize:(CGSize)displaySize;
 
 + (NSCache<NSString *, RCTUIImage *> *)originalImageCache;
 + (NSCache<NSString *, RCTUIImage *> *)processedImageCache;
