@@ -2860,6 +2860,9 @@ export const fr: TranslationResources = {
     openAll: "Ouvrir tous les espaces de travail",
     search: "Rechercher des espaces de travail",
     clearSearch: "Effacer la recherche",
+    view: "Affichage",
+    layout: { list: "Liste", board: "Tableau" },
+    emptyColumn: "Aucun",
     groupBy: "Grouper par",
     group: {
       needs_you: "Vous attendent",

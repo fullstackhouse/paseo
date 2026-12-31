@@ -2778,6 +2778,9 @@ export const zhCN: TranslationResources = {
     openAll: "打开所有工作区",
     search: "搜索工作区",
     clearSearch: "清除搜索",
+    view: "视图",
+    layout: { list: "列表", board: "看板" },
+    emptyColumn: "无",
     groupBy: "分组方式",
     group: {
       needs_you: "需要你处理",

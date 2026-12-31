@@ -2,14 +2,12 @@ import { memo, useCallback, useMemo, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
-import { Button } from "@/components/ui/button";
 import { PressHighlight } from "@/components/ui/press-highlight";
-import { useTimeAgo } from "@/hooks/use-time-ago";
 import type { WorkspacePlan } from "@/workspace-plan/plan";
 import { PlanCount, PlanLine, PlanSteps } from "@/workspace-plan/plan-view";
-import { useStatusRequest } from "@/workspace-plan/use-status-request";
 import type { WorkspaceRow } from "./model";
 import { noStatusText } from "./no-status-text";
+import { AskForStatus, lacksStatus, rowLabel, StatusAge } from "./parts";
 import { rowPlan } from "./row-plan";
 
 export interface WorkspaceRowViewProps {
@@ -37,24 +35,11 @@ export const WorkspaceRowView = memo(function WorkspaceRowView({
   const accessibilityState = useMemo(() => ({ selected }), [selected]);
   const goal = row.status?.goal;
   const plan = useMemo(() => rowPlan(row), [row]);
-  // A label replaces what the row holds, so it has to say the parts you decide by.
-  const [move] = row.moves;
-  const [waitsFor] = row.waitsFor;
-  const label = [
-    row.name,
-    t(`workspacesScreen.group.${row.group}`),
-    goal,
-    move ? `${t("workspacesScreen.you")}: ${move}` : null,
-    !move && waitsFor ? `${t("workspacesScreen.waitsFor")}: ${waitsFor}` : null,
-    row.outdated ? t("workspacesScreen.outdated") : null,
-  ]
-    .filter(Boolean)
-    .join(", ");
   return (
     <View style={[styles.row, selected ? styles.selected : null]}>
       <PressHighlight
         accessibilityRole="button"
-        accessibilityLabel={label}
+        accessibilityLabel={rowLabel(row, goal, t)}
         accessibilityState={accessibilityState}
         onPress={open}
         style={[styles.face, stacked ? null : styles.beside, row.offline ? styles.dimmed : null]}
@@ -81,7 +66,7 @@ export const WorkspaceRowView = memo(function WorkspaceRowView({
           <RowPlan row={row} plan={plan} />
         </View>
       </PressHighlight>
-      {row.status === null && row.hasAgent && !row.offline ? (
+      {lacksStatus(row) ? (
         // Beside the row's face, not in it: a button can't hold another button.
         <View style={[styles.ask, stacked ? null : styles.askBeside]}>
           <AskForStatus row={row} />
@@ -124,11 +109,6 @@ function RowFacts({
   );
 }
 
-function StatusAge({ updatedAt }: { updatedAt: number }): ReactElement {
-  const date = useMemo(() => new Date(updatedAt), [updatedAt]);
-  return <Text>{useTimeAgo(date)}</Text>;
-}
-
 function RowPlan({ row, plan }: { row: WorkspaceRow; plan: WorkspacePlan | null }): ReactElement {
   const { t } = useTranslation();
   const hasMove = row.moves.length > 0 || row.waitsFor.length > 0;
@@ -148,7 +128,7 @@ function RowPlan({ row, plan }: { row: WorkspaceRow; plan: WorkspacePlan | null 
 function MoveLine({ row }: { row: WorkspaceRow }): ReactElement | null {
   const { t } = useTranslation();
   const yours = row.moves.length > 0;
-  const [first, ...rest] = yours ? row.moves : row.waitsFor;
+  const [first, ...rest] = yours ? row.moves.map((move) => move.title) : row.waitsFor;
   if (!first) return null;
   return (
     <PlanLine
@@ -158,27 +138,6 @@ function MoveLine({ row }: { row: WorkspaceRow }): ReactElement | null {
     >
       {first}
     </PlanLine>
-  );
-}
-
-function AskForStatus({ row }: { row: WorkspaceRow }): ReactElement | null {
-  const { t } = useTranslation();
-  const request = useStatusRequest({
-    serverId: row.serverId,
-    workspaceId: row.workspaceId,
-    agentId: null,
-  });
-  if (!request) return null;
-  return (
-    <Button
-      variant="secondary"
-      size="sm"
-      disabled={request.pending}
-      onPress={request.send}
-      testID={`workspaces-ask-status-${row.key}`}
-    >
-      {t("panels.overview.askForStatus")}
-    </Button>
   );
 }
 

@@ -2848,6 +2848,9 @@ export const es: TranslationResources = {
     openAll: "Abrir todos los espacios de trabajo",
     search: "Buscar espacios de trabajo",
     clearSearch: "Borrar búsqueda",
+    view: "Vista",
+    layout: { list: "Lista", board: "Tablero" },
+    emptyColumn: "Ninguno",
     groupBy: "Agrupar por",
     group: {
       needs_you: "Te necesitan",

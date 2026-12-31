@@ -2869,6 +2869,9 @@ export const ru: TranslationResources = {
     openAll: "Открыть все рабочие пространства",
     search: "Поиск рабочих пространств",
     clearSearch: "Очистить поиск",
+    view: "Вид",
+    layout: { list: "Список", board: "Доска" },
+    emptyColumn: "Нет",
     groupBy: "Группировать по",
     group: {
       needs_you: "Ждут вас",

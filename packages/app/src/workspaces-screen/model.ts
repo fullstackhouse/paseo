@@ -9,6 +9,18 @@ export const GROUP_ORDER: readonly WorkspaceGroup[] = ["needs_you", "moving", "w
 
 export type GroupBy = "status" | "project";
 
+/** A list says what each workspace plans; a board has a column per status and says where it stands. */
+export type WorkspacesLayout = "list" | "board";
+
+/** One thing that waits on the human. */
+export interface WorkspaceMove {
+  /** The same thing keeps it while others come and go. */
+  key: string;
+  title: string;
+  /** The plugin entry it comes from, which can be answered in place. */
+  entry: { pluginId: string; itemId: string; entryId: string } | null;
+}
+
 export interface WorkspaceRow {
   /** `serverId:workspaceId`. */
   key: string;
@@ -32,7 +44,7 @@ export interface WorkspaceRow {
   /** Someone replied since the card was written. */
   outdated: boolean;
   /** What waits on the human, first one first. */
-  moves: readonly string[];
+  moves: readonly WorkspaceMove[];
   /** Every move is something an agent asked, not a permission, a failure or an unread result. */
   movesAreAsks: boolean;
   /** What else it waits on. */
@@ -130,6 +142,20 @@ export function groupWorkspaceRows(
     }
   }
   return [...sections.values()];
+}
+
+export interface BoardColumn {
+  group: WorkspaceGroup;
+  rows: readonly WorkspaceRow[];
+}
+
+/** Every status in order. An empty one stays, so the others keep their place. */
+export function boardColumns(rows: readonly WorkspaceRow[]): BoardColumn[] {
+  const sections = groupWorkspaceRows(rows, "status");
+  return GROUP_ORDER.map((group) => ({
+    group,
+    rows: sections.find((section) => section.group === group)?.rows ?? [],
+  }));
 }
 
 export interface WorkspaceHostNotice {

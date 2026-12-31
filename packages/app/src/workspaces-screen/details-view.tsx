@@ -15,6 +15,7 @@ import { PlanView } from "@/workspace-plan/plan-view";
 import { useStatusRequest } from "@/workspace-plan/use-status-request";
 import type { WorkspaceRow } from "./model";
 import { noStatusText } from "./no-status-text";
+import { YourMove } from "./your-move";
 
 const ThemedX = withUnistyles(X);
 const mutedColorMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
@@ -44,6 +45,7 @@ export function WorkspaceDetailsView({
           <View style={styles.fill}>
             <Text style={styles.name}>{row.name}</Text>
             {facts ? <Text style={styles.muted}>{facts}</Text> : null}
+            {status?.goal ? <Text style={styles.goal}>{status.goal}</Text> : null}
           </View>
           {onClose ? (
             <PressHighlight
@@ -73,18 +75,7 @@ export function WorkspaceDetailsView({
             </Text>
           ) : null}
         </View>
-        {row.moves.length > 0 ? (
-          <View style={styles.section}>
-            <Text style={styles.heading}>{t("panels.overview.yourMove")}</Text>
-            {row.moves.map((move, index) => (
-              // Two asks can share a title, and rows have no state.
-              // oxlint-disable-next-line react/no-array-index-key
-              <Text key={index} style={styles.move}>
-                {move}
-              </Text>
-            ))}
-          </View>
-        ) : null}
+        <YourMove row={row} />
         {status ? (
           <DetailsPlan row={row} status={status} />
         ) : (
@@ -143,6 +134,11 @@ const styles = StyleSheet.create((theme) => ({
     color: theme.colors.foreground,
   },
   muted: { fontSize: theme.fontSize.sm, color: theme.colors.foregroundMuted },
+  goal: {
+    paddingTop: theme.spacing[2],
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.foreground,
+  },
   close: { padding: theme.spacing[1], borderRadius: theme.borderRadius.md },
   pressed: { backgroundColor: theme.colors.surface2 },
   openLine: {
@@ -153,6 +149,5 @@ const styles = StyleSheet.create((theme) => ({
   },
   section: { gap: theme.spacing[2] },
   heading: { fontSize: theme.fontSize.sm, color: theme.colors.foregroundMuted },
-  move: { fontSize: theme.fontSize.sm, color: theme.colors.statusWarning },
   summary: { fontSize: theme.fontSize.sm, color: theme.colors.foreground },
 }));

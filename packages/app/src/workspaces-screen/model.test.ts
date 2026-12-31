@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  boardColumns,
   filterWorkspaceRows,
   groupWorkspaceRows,
   hostNotices,
@@ -31,6 +32,7 @@ function row(name: string, patch: Partial<WorkspaceRow> = {}): WorkspaceRow {
   };
 }
 
+const namesOf = (rows: readonly WorkspaceRow[]) => rows.map((r) => r.name);
 const layout = (rows: WorkspaceRow[], by: "status" | "project") =>
   groupWorkspaceRows(rows, by).map((section) => [section.key, section.rows.map((r) => r.name)]);
 
@@ -65,6 +67,22 @@ describe("workspaceGroup", () => {
 
   it("doesn't ask for you while it is snoozed", () => {
     expect(group({ bucket: "attention", snoozed: true })).toBe("waiting");
+  });
+});
+
+describe("boardColumns", () => {
+  it("keeps a column for every status, in order, with the rows sorted as in the list", () => {
+    const columns = boardColumns([
+      row("new", { since: 20 }),
+      row("old", { since: 10 }),
+      row("done", { group: "ready" }),
+    ]);
+    expect(columns.map(({ group, rows }) => [group, namesOf(rows)])).toEqual([
+      ["needs_you", []],
+      ["moving", ["old", "new"]],
+      ["waiting", []],
+      ["ready", ["done"]],
+    ]);
   });
 });
 

@@ -2854,6 +2854,9 @@ export const ar: TranslationResources = {
     openAll: "فتح كل مساحات العمل",
     search: "البحث في مساحات العمل",
     clearSearch: "مسح البحث",
+    view: "العرض",
+    layout: { list: "قائمة", board: "لوحة" },
+    emptyColumn: "لا شيء",
     groupBy: "التجميع حسب",
     group: {
       needs_you: "تحتاج إليك",

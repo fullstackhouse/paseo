@@ -2815,6 +2815,9 @@ export const ja: TranslationResources = {
     openAll: "すべてのワークスペースを開く",
     search: "ワークスペースを検索",
     clearSearch: "検索をクリア",
+    view: "表示",
+    layout: { list: "リスト", board: "ボード" },
+    emptyColumn: "なし",
     groupBy: "グループ化",
     group: {
       needs_you: "対応が必要",
