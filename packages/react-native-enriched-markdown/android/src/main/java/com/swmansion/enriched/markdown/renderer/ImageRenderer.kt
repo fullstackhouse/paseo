@@ -1,6 +1,8 @@
 package com.swmansion.enriched.markdown.renderer
 
 import android.text.SpannableStringBuilder
+import android.util.SizeF
+import com.facebook.react.uimanager.PixelUtil
 import com.swmansion.enriched.markdown.parser.MarkdownASTNode
 import com.swmansion.enriched.markdown.utils.text.extensions.isInlineImage
 import com.swmansion.enriched.markdown.utils.text.span.SPAN_FLAGS_EXCLUSIVE_EXCLUSIVE
@@ -29,6 +31,7 @@ class ImageRenderer : NodeRenderer {
         imageUrl = imageUrl,
         isInline = isInline,
         altText = altText,
+        displaySize = displaySizePx(node),
       )
 
     builder.setSpan(
@@ -40,6 +43,13 @@ class ImageRenderer : NodeRenderer {
 
     // Notify factory for external span tracking/collection
     factory.registerImageSpan(span)
+  }
+
+  private fun displaySizePx(node: MarkdownASTNode): SizeF? {
+    val width = node.getAttribute("width")?.toFloatOrNull() ?: return null
+    val height = node.getAttribute("height")?.toFloatOrNull() ?: return null
+    if (width <= 0f || height <= 0f) return null
+    return SizeF(PixelUtil.toPixelFromDIP(width), PixelUtil.toPixelFromDIP(height))
   }
 
   /**

@@ -13,6 +13,7 @@ struct HtmlTag {
 };
 HtmlTag parseHtmlOpenTag(const std::string &html);
 std::shared_ptr<MarkdownASTNode> tryPromoteHtmlBlock(const std::string &html);
+void setImageUrl(MarkdownASTNode &node, std::string url);
 } // namespace
 
 class MD4CParser::Impl {
@@ -354,7 +355,7 @@ public:
           auto *imgDetail = static_cast<MD_SPAN_IMG_DETAIL *>(detail);
           std::string url = impl->getAttributeText(&imgDetail->src);
           if (!url.empty()) {
-            node->setAttribute(ATTR_URL, url);
+            setImageUrl(*node, std::move(url));
           }
           std::string title = impl->getAttributeText(&imgDetail->title);
           if (!title.empty()) {
@@ -919,6 +920,27 @@ std::shared_ptr<MarkdownASTNode> MD4CParser::parse(const std::string &markdown, 
 
   return impl_->root ? impl_->root : std::make_shared<MarkdownASTNode>(NodeType::Document);
 }
+
+namespace {
+// Paseo passes a block image's display size to the native renderers in the URL, because Markdown
+// has no syntax for it: `#paseo-image-size=129x28`. The web build never receives it.
+void setImageUrl(MarkdownASTNode &node, std::string url) {
+#ifndef __EMSCRIPTEN__
+  static const std::string marker = "#paseo-image-size=";
+  const size_t start = url.rfind(marker);
+  if (start != std::string::npos) {
+    const std::string size = url.substr(start + marker.size());
+    const size_t separator = size.find('x');
+    if (separator != std::string::npos) {
+      node.setAttribute("width", size.substr(0, separator));
+      node.setAttribute("height", size.substr(separator + 1));
+    }
+    url.erase(start);
+  }
+#endif
+  node.setAttribute("url", url);
+}
+} // namespace
 
 // Static member definitions
 const std::string MD4CParser::Impl::ATTR_LEVEL = "level";

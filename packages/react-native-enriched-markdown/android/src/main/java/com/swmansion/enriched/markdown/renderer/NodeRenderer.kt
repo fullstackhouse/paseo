@@ -4,6 +4,7 @@ import android.content.Context
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.MetricAffectingSpan
+import android.util.SizeF
 import com.swmansion.enriched.markdown.math.LatexErrorReporter
 import com.swmansion.enriched.markdown.parser.MarkdownASTNode
 import com.swmansion.enriched.markdown.spans.ImageSpan
@@ -111,6 +112,7 @@ class RendererFactory(
     imageUrl: String,
     isInline: Boolean,
     altText: String,
+    displaySize: SizeF?,
   ): ImageSpan =
     ImageSpan(
       context = context,
@@ -120,6 +122,7 @@ class RendererFactory(
       altText = altText,
       measureOnly = config.measureOnly,
       localImageLoader = config.localImageLoader,
+      displaySize = displaySize,
     )
 
   private val textRenderer = TextRenderer()

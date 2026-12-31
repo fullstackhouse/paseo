@@ -156,7 +156,7 @@ function attributes(tag: string): Record<string, string> {
   return result;
 }
 
-function markdownUrl(url: string): string {
+export function markdownUrl(url: string): string {
   return url.replace(/[<>\r\n]/g, (character) => encodeURIComponent(character));
 }
 

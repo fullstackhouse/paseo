@@ -29,6 +29,7 @@ static NSCache<NSString *, RCTUIImage *> *_processedImageCache;
 @property (nonatomic, copy, nullable) NSDictionary<NSString *, NSString *> *requestHeaders;
 @property (nonatomic, copy) NSString *cacheKey;
 @property (nonatomic, assign) BOOL isInline;
+@property (nonatomic, assign) CGSize displaySize;
 @property (nonatomic, assign) CGFloat cachedHeight;
 @property (nonatomic, assign) CGFloat cachedMaxHeight;
 @property (nonatomic, assign) CGFloat cachedAspectRatio;
@@ -67,16 +68,22 @@ static NSCache<NSString *, RCTUIImage *> *_processedImageCache;
   return _processedImageCache;
 }
 
-+ (instancetype)attachmentForURL:(NSString *)imageURL config:(StyleConfig *)config isInline:(BOOL)isInline
++ (instancetype)attachmentForURL:(NSString *)imageURL
+                          config:(StyleConfig *)config
+                        isInline:(BOOL)isInline
+                     displaySize:(CGSize)displaySize
 {
   // Always a fresh instance, never shared across positions: the table renderer can draw
   // the same image URL at a different width than a copy outside the table, and a shared
   // NSTextAttachment would thrash its single last-processed width into a redraw loop. The
   // image caches keep fresh instances cheap (no re-fetch or re-scale).
-  return [[self alloc] initWithImageURL:imageURL config:config isInline:isInline];
+  return [[self alloc] initWithImageURL:imageURL config:config isInline:isInline displaySize:displaySize];
 }
 
-- (instancetype)initWithImageURL:(NSString *)imageURL config:(StyleConfig *)config isInline:(BOOL)isInline
+- (instancetype)initWithImageURL:(NSString *)imageURL
+                          config:(StyleConfig *)config
+                        isInline:(BOOL)isInline
+                     displaySize:(CGSize)displaySize
 {
   self = [super init];
   if (self) {
@@ -84,6 +91,7 @@ static NSCache<NSString *, RCTUIImage *> *_processedImageCache;
     _requestHeaders = [[config imageRequestHeaders] copy];
     _cacheKey = ENRMImageCacheKey(imageURL, _requestHeaders);
     _isInline = isInline;
+    _displaySize = isInline ? CGSizeZero : displaySize;
 
     _cachedHeight = isInline ? [config inlineImageSize] : [config imageHeight];
     _cachedMaxHeight = [config imageMaxHeight];
@@ -97,8 +105,25 @@ static NSCache<NSString *, RCTUIImage *> *_processedImageCache;
   return self;
 }
 
+- (BOOL)hasDisplaySize
+{
+  return self.displaySize.width > 0 && self.displaySize.height > 0;
+}
+
+- (CGFloat)resolvedBoxWidthForLineWidth:(CGFloat)lineWidth
+{
+  if (![self hasDisplaySize])
+    return lineWidth;
+  CGFloat widthAtMaxHeight = self.cachedHeight * self.displaySize.width / self.displaySize.height;
+  return MIN(MIN(self.displaySize.width, lineWidth), widthAtMaxHeight);
+}
+
 - (CGFloat)resolvedBoxHeightForWidth:(CGFloat)width
 {
+  if ([self hasDisplaySize]) {
+    return width * self.displaySize.height / self.displaySize.width;
+  }
+
   if (self.cachedAspectRatio > 0 && width > 0) {
     return width / self.cachedAspectRatio;
   }
@@ -133,6 +158,7 @@ static NSCache<NSString *, RCTUIImage *> *_processedImageCache;
   CGFloat width = self.isInline ? height : (lineFragment.size.width > 0 ? lineFragment.size.width : height);
 
   if (!self.isInline) {
+    width = [self resolvedBoxWidthForLineWidth:width];
     height = [self resolvedBoxHeightForWidth:width];
     return CGRectMake(0, 0, width, height);
   }

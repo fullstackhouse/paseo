@@ -1466,7 +1466,7 @@ it("retries transient image decoding failures instead of caching an unavailable 
         else success(20, 20);
       }),
   });
-  expect(decoded).toBe(true);
+  expect(decoded).toEqual({ width: 20, height: 20 });
   expect(attempts).toBe(2);
   client.clear();
 });
@@ -1963,5 +1963,45 @@ describe("Markdown block annotations", () => {
         title: "Title",
       });
     }
+  });
+});
+
+describe("image sizes for the native renderers", () => {
+  const natural = { width: 387, height: 84 };
+  const renderWithSizes = (source: string, sizes: [string, { width: number; height: number }][]) =>
+    prepareMarkdownSource(source).render(new Map(), new Set(), new Set(), new Map(sizes));
+
+  it("adds an image's natural size to the URL it displays", () => {
+    const url = "https://example.com/a.png?x=1&y=2";
+    expect(renderWithSizes(`![A](${url} "Title")`, [[url, natural]])).toBe(
+      `![A](<${url}#paseo-image-size=387x84> "Title")`,
+    );
+  });
+
+  it.each([
+    ['width="129" height="28"', "129x28"],
+    ['height="42"', "194x42"],
+    ['width="800"', "387x84"],
+    ['width="50%"', "387x84"],
+  ])("limits the natural size to a declared %s", (attributes, size) => {
+    const url = "https://example.com/a.png";
+    expect(renderWithSizes(`<img alt="A" src="${url}" ${attributes}>`, [[url, natural]])).toBe(
+      `![A](<${url}#paseo-image-size=${size}>)`,
+    );
+  });
+
+  it("leaves pending and unavailable images without a size", () => {
+    const source = "![A](https://example.com/a.png)\n\n![B](https://example.com/b.png)";
+    const [a, b] = ["https://example.com/a.png", "https://example.com/b.png"];
+    const rendered = prepareMarkdownSource(source).render(
+      new Map(),
+      new Set([a]),
+      new Set([b]),
+      new Map([
+        [a, natural],
+        [b, natural],
+      ]),
+    );
+    expect(rendered).toBe(`A\n\n![B](<${PENDING_MARKDOWN_IMAGE}>)`);
   });
 });

@@ -82,7 +82,7 @@ describe("assistant image file acquisition", () => {
     await expect(disconnected?.locate()).rejects.toThrow("Image unavailable");
     await expect(connected?.locate()).resolves.toMatchObject({
       attachment: { mimeType: "image/png" },
-      preDecoded: false,
+      dimensions: null,
     });
     expect(connectedPort.reads).toEqual([{ cwd: "/workspace", path: "reconnect.png" }]);
   });
@@ -124,7 +124,7 @@ describe("assistant image file acquisition", () => {
 
     expect(port.reads).toHaveLength(1);
     expect(r1.attachment.id).toBe(r2.attachment.id);
-    expect(r1.preDecoded).toBe(true);
+    expect(r1.dimensions).not.toBeNull();
   });
 
   it("reuses snapshots for older completed history messages while reading fresh for newer replies", async () => {
@@ -632,7 +632,7 @@ describe("assistant image file acquisition", () => {
     ]);
     expect(fullPayloadsTransferred).toHaveLength(1);
     expect(res2.attachment.id).toBe(res1.attachment.id);
-    expect(res2.preDecoded).toBe(true);
+    expect(res2.dimensions).not.toBeNull();
 
     // Delete local attachment file -> must fall back to unconditional full read without trusting notModified!
     await store.delete({ attachment: res2.attachment });

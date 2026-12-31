@@ -13,6 +13,7 @@ import android.text.Spannable
 import android.text.Spanned
 import android.text.style.LeadingMarginSpan
 import android.util.Log
+import android.util.SizeF
 import android.widget.TextView
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
@@ -27,6 +28,7 @@ import com.swmansion.enriched.markdown.utils.text.LocalImageAsyncLoader
 import com.swmansion.enriched.markdown.utils.text.LocalImageLoader
 import java.lang.ref.WeakReference
 import java.util.concurrent.Executors
+import kotlin.math.roundToInt
 import android.text.style.ImageSpan as AndroidImageSpan
 import android.text.style.LineHeightSpan as AndroidLineHeightSpan
 
@@ -38,6 +40,7 @@ class ImageSpan internal constructor(
   val altText: String,
   val measureOnly: Boolean,
   private val localImageLoader: LocalImageAsyncLoader,
+  displaySize: SizeF? = null,
 ) : AndroidImageSpan(
     Color.TRANSPARENT.toDrawable(),
     imageUrl,
@@ -62,6 +65,14 @@ class ImageSpan internal constructor(
 
   // so legacy always implies a fixed height box.
   private val legacySizing: Boolean = resizeMode.isEmpty()
+
+  // Size in pixels a block image is drawn at when it fits; it only shrinks, to the line
+  // width and the configured height. Null keeps the box from the image style.
+  private val displaySize: SizeF? = displaySize.takeUnless { isInline }
+
+  // Known before the image loads, unlike dynamicBoxHeight, so loading never moves the layout.
+  private val boxDependsOnWidth: Boolean
+    get() = dynamicBoxHeight || displaySize != null
 
   private val dynamicBoxHeight: Boolean = !isInline && (maxHeightPx > 0 || aspectRatio > 0f)
 
@@ -100,10 +111,19 @@ class ImageSpan internal constructor(
     return 0 to 0
   }
 
+  private fun resolveBoxWidth(lineWidth: Int): Int {
+    val size = displaySize ?: return lineWidth
+    val widthAtMaxHeight = height * size.width / size.height
+    return minOf(size.width, lineWidth.toFloat(), widthAtMaxHeight).roundToInt().coerceAtLeast(1)
+  }
+
   // Sizing precedence: aspectRatio > maxHeight > height. Returns the legacy fixed
   // height when no new knob is set.
   private fun resolveBoxHeight(targetWidth: Int): Int {
     if (isInline) return height
+    displaySize?.let {
+      return (targetWidth * it.height / it.width).roundToInt().coerceAtLeast(1)
+    }
     if (aspectRatio > 0f && targetWidth > 0) {
       return (targetWidth / aspectRatio).toInt().coerceAtLeast(1)
     }
@@ -122,9 +142,9 @@ class ImageSpan internal constructor(
     text: Spanned,
     widthPx: Int,
   ) {
-    if (!dynamicBoxHeight || widthPx <= 0) return
+    if (!boxDependsOnWidth || widthPx <= 0) return
     val available = availableWidthIn(text, widthPx)
-    if (available > 0) boxHeight = resolveBoxHeight(available)
+    if (available > 0) boxHeight = resolveBoxHeight(resolveBoxWidth(available))
   }
 
   init {
@@ -166,7 +186,7 @@ class ImageSpan internal constructor(
         height
       } else {
         val available = viewRef?.get()?.let { getAvailableWidth(it) } ?: cachedWidth
-        available.coerceAtLeast(0)
+        if (available > 0) resolveBoxWidth(available) else 0
       }
 
     boxHeight = resolveBoxHeight(targetWidth)
@@ -259,8 +279,8 @@ class ImageSpan internal constructor(
       wrapAndAssignDrawable()
       return
     }
-    if (dynamicBoxHeight) {
-      val newBoxHeight = resolveBoxHeight(newWidth)
+    if (boxDependsOnWidth) {
+      val newBoxHeight = resolveBoxHeight(resolveBoxWidth(newWidth))
       if (newBoxHeight != boxHeight) {
         boxHeight = newBoxHeight
         requestReflow()
@@ -293,7 +313,7 @@ class ImageSpan internal constructor(
   override fun getDrawable(): Drawable {
     val drawable = loadedDrawable ?: transparentDrawable
     if (drawable !is ScaledImageDrawable) {
-      val drawableWidth = if (isInline) height else cachedWidth.takeIf { it > 0 } ?: drawable.intrinsicWidth
+      val drawableWidth = if (isInline) height else cachedWidth.takeIf { it > 0 }?.let(::resolveBoxWidth) ?: drawable.intrinsicWidth
       drawable.setBounds(0, 0, drawableWidth.coerceAtLeast(0), boxHeight.coerceAtLeast(0))
     }
     return drawable
