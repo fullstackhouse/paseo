@@ -53,7 +53,7 @@ export default function contribute(client) {
     status,
     cards: [{ agentId: ${JSON.stringify(agentId)}, state: status.state, updatedAt: status.updatedAt, status }],
   });
-  client.addWorkspaceSummaryItem({
+  const questions = client.addWorkspaceSummaryItem({
     id: "questions",
     workspaceId,
     title: "Questions",
@@ -62,6 +62,29 @@ export default function contribute(client) {
       { id: "Q1", title: "Which cover?", agentId: ${JSON.stringify(agentId)} },
       { id: "Q2", title: "Which paper?", agentId: ${JSON.stringify(agentId)} },
     ],
+    EntryComponent: ({ entryId, expanded, onExpandedChange }) => {
+      const title = entryId === "Q1" ? "Which cover?" : "Which paper?";
+      if (!expanded) {
+        return (
+          <Pressable accessibilityRole="button" onPress={() => onExpandedChange(true)}>
+            <Text>{title}</Text>
+          </Pressable>
+        );
+      }
+      return (
+        <>
+          <Text>{title}</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => questions.update({
+              entries: [{ id: "Q2", title: "Which paper?", agentId: ${JSON.stringify(agentId)} }],
+            })}
+          >
+            <Text>{"Answer " + title}</Text>
+          </Pressable>
+        </>
+      );
+    },
   });
   client.addStatusRequestHandler(async () => ({ asked: 1 }));
   client.addStatusHistoryHandler(async () => ({
@@ -230,6 +253,44 @@ test("lists every host's workspaces, with details beside the list", async ({ pag
         await page.screenshot({ path: test.info().outputPath("workspaces-details.png") });
         await details.getByTestId("workspaces-details-close").click();
         await expect(details).toHaveCount(0);
+      });
+
+      await test.step("the board has a column per status, and a card says where the work stands", async () => {
+        await page.getByTestId("workspaces-layout-board").click();
+        for (const status of ["needs_you", "moving", "waiting", "ready"]) {
+          await expect(page.getByTestId(`workspaces-section-${status}`)).toBeVisible();
+        }
+        await expect(
+          page.getByTestId("workspaces-section-needs_you").getByTestId(/^workspaces-row-/),
+        ).toHaveCount(1);
+        for (const text of ["The cover is yours to pick", "Which cover?", "+1 more", "1 of 3"]) {
+          await expect(row).toContainText(text);
+        }
+        await expect(row).not.toContainText("All pages are drawn");
+        await expect(page.getByTestId("workspaces-group-by")).toHaveCount(0);
+        await page.screenshot({ path: test.info().outputPath("workspaces-board.png") });
+      });
+
+      await test.step("a question is answered in the details, and the next one opens", async () => {
+        await row.click();
+        await expect(details).toContainText(GOAL);
+        await page.screenshot({ path: test.info().outputPath("workspaces-board-details.png") });
+        await details.getByRole("button", { name: "Answer Which cover?" }).click();
+        await expect(details.getByRole("button", { name: "Answer Which paper?" })).toBeVisible();
+        await expect(row).toContainText("Which paper?");
+        await expect(row).not.toContainText("Which cover?");
+        await details.getByTestId("workspaces-details-close").click();
+      });
+
+      await test.step("a narrow window falls back to the list, and the board is kept", async () => {
+        await page.setViewportSize({ width: 1100, height: 900 });
+        await expect(page.getByTestId("workspaces-board")).toHaveCount(0);
+        await expect(page.getByTestId("workspaces-layout")).toHaveCount(0);
+        await expect(row).toBeVisible();
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await expect(page.getByTestId("workspaces-board")).toBeVisible();
+        await page.getByTestId("workspaces-layout-list").click();
+        await expect(page.getByTestId("workspaces-board")).toHaveCount(0);
       });
 
       await test.step("a host that goes offline keeps its rows, which can't open", async () => {

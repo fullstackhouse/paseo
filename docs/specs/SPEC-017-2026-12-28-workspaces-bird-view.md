@@ -89,7 +89,7 @@ flowchart LR
 7. **The groups come from `deriveWorkspaceAttention`**, the rule the sidebar uses, so the two never
    disagree. This screen adds no rule of its own.
 8. **The screen is read-only.** To change a milestone you tell the agent, as with the rest of its
-   card.
+   card. [SPEC-018](SPEC-018-2026-12-30-workspaces-list-easier-to-read.md) lets you answer an agent's question in the details.
 9. **Details open in a panel beside the list** (Q1 → a, A2). The list stays and the next row is one
    press away; it gets narrower, so what happens now moves under the name. On the phone the details
    fill the screen.

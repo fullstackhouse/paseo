@@ -9,7 +9,7 @@ import type { WorkspaceSummaryItem } from "@/plugins/workspace-summary/store";
 import type { Agent } from "@/stores/session-store";
 import { deriveAttentionItems, type AttentionItem } from "@/workspace-attention/model";
 import { deriveStatusCard } from "@/workspace-status/attention";
-import { currentDue, workspaceGroup, type WorkspaceRow } from "./model";
+import { currentDue, workspaceGroup, type WorkspaceMove, type WorkspaceRow } from "./model";
 
 /** Titles for what waits on the human without words of its own. */
 export interface MoveLabels {
@@ -47,10 +47,12 @@ export function buildRow(input: {
   const attention = snoozed
     ? []
     : deriveAttentionItems({ agents, summaryItems: items, pullRequest: null });
-  const moves = attention.flatMap((wait) => moveTitles(wait, agents, labels));
+  const moves = attention.flatMap((wait) => movesFor(wait, agents, labels));
   const movesAreAsks =
     moves.length > 0 && attention.every(({ kind }) => kind === "plugin" || kind === "unrecorded");
-  if (group === "needs_you" && moves.length === 0) moves.push(labels.finished);
+  if (group === "needs_you" && moves.length === 0) {
+    moves.push({ key: "finished", title: labels.finished, entry: null });
+  }
   return {
     key: entry.workspaceKey,
     serverId: entry.serverId,
@@ -84,29 +86,44 @@ export function buildRow(input: {
 }
 
 /** What one thing asks of the human, in the words Overview's Your move uses. */
-function moveTitles(
+function movesFor(
   attention: AttentionItem,
   agents: readonly Agent[],
   labels: MoveLabels,
-): string[] {
+): WorkspaceMove[] {
+  const { key } = attention;
   switch (attention.kind) {
     case "permission": {
       const pending = agents.find((agent) => agent.id === attention.agentId)?.pendingPermissions;
       const request = pending?.find(({ id }) => attention.key.endsWith(`:${id}`));
-      return [request?.title || request?.name || labels.permission];
+      return [{ key, title: request?.title || request?.name || labels.permission, entry: null }];
     }
     case "plugin": {
-      const entries = attention.item.entries ?? [];
-      return entries.length > 0 ? entries.map((entry) => entry.title) : [attention.item.title];
+      const { pluginId, itemId, title, entries = [] } = attention.item;
+      if (entries.length === 0) return [{ key, title, entry: null }];
+      // Not `key`: a plugin changes its item's key when a new entry arrives.
+      return entries.map((entry) => ({
+        key: `entry:${pluginId}:${itemId}:${entry.id}`,
+        title: entry.title,
+        entry: { pluginId, itemId, entryId: entry.id },
+      }));
     }
     case "unrecorded": {
       // Its card says what it waits for, even though no ask does. The item's own status may be
       // another chat's.
       const card = attention.item.cards?.find(({ agentId }) => agentId === attention.agentId);
-      return [card?.status?.summary ?? labels.unrecorded];
+      const { pluginId, itemId } = attention.item;
+      // The card's plugin renders it with the agent as the entry.
+      return [
+        {
+          key: `entry:${pluginId}:${itemId}:${attention.agentId}`,
+          title: card?.status?.summary ?? labels.unrecorded,
+          entry: { pluginId, itemId, entryId: attention.agentId },
+        },
+      ];
     }
     case "failed":
-      return [labels.failed];
+      return [{ key, title: labels.failed, entry: null }];
     default:
       return [];
   }

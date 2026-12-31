@@ -2829,6 +2829,9 @@ export const ptBR: TranslationResources = {
     openAll: "Abrir todos os espaços de trabalho",
     search: "Buscar espaços de trabalho",
     clearSearch: "Limpar busca",
+    view: "Visualização",
+    layout: { list: "Lista", board: "Quadro" },
+    emptyColumn: "Nenhum",
     groupBy: "Agrupar por",
     group: {
       needs_you: "Precisam de você",

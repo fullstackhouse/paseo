@@ -2832,6 +2832,9 @@ export const en = {
     openAll: "Open all workspaces",
     search: "Search workspaces",
     clearSearch: "Clear search",
+    view: "View",
+    layout: { list: "List", board: "Board" },
+    emptyColumn: "None",
     groupBy: "Group by",
     group: {
       needs_you: "Needs you",

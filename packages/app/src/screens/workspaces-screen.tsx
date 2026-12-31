@@ -29,6 +29,7 @@ import { useWorkspacesViewStore } from "@/stores/workspaces-view-store";
 import type { Theme } from "@/styles/theme";
 import { buildNewWorkspaceRoute } from "@/utils/host-routes";
 import { CategoryFilter, useScreenCategory } from "@/workspaces-screen/category-filter";
+import { BOARD_MIN_WIDTH, WorkspacesBoard } from "@/workspaces-screen/board-view";
 import { WorkspaceDetailsView } from "@/workspaces-screen/details-view";
 import { WorkspacesList } from "@/workspaces-screen/list-view";
 import {
@@ -36,6 +37,7 @@ import {
   type GroupBy,
   type WorkspaceHostNotice,
   type WorkspaceRow,
+  type WorkspacesLayout,
 } from "@/workspaces-screen/model";
 import { useWorkspaceRows } from "@/workspaces-screen/use-workspace-rows";
 
@@ -77,6 +79,8 @@ function WorkspacesScreenContent({
   const roomy = !isCompact && width >= SIDE_BY_SIDE_WIDTH;
   const covering = openRow !== null && !roomy;
   useHardwareBack(covering ? close : null);
+  const hasBoard = !isCompact && width >= BOARD_MIN_WIDTH;
+  const showsBoard = useWorkspacesViewStore((state) => state.layout) === "board" && hasBoard;
 
   const details = openRow ? (
     <WorkspaceDetailsView
@@ -101,13 +105,23 @@ function WorkspacesScreenContent({
             rows={rows}
             notices={notices}
             loading={loading}
+            hasBoard={hasBoard}
+            showsBoard={showsBoard}
             stacked={!roomy || openRow !== null}
             showHost={showHost}
             openKey={openRow?.key ?? null}
             onOpen={onOpenKeyChange}
           />
         </View>
-        {details ? <View style={covering ? styles.list : styles.panel}>{details}</View> : null}
+        {details ? (
+          <View
+            style={
+              covering ? styles.list : [styles.panel, showsBoard ? styles.panelOverBoard : null]
+            }
+          >
+            {details}
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -127,6 +141,8 @@ function WorkspacesBody({
   rows,
   notices,
   loading,
+  hasBoard,
+  showsBoard,
   stacked,
   showHost,
   openKey,
@@ -135,6 +151,9 @@ function WorkspacesBody({
   rows: readonly WorkspaceRow[];
   notices: readonly WorkspaceHostNotice[];
   loading: boolean;
+  /** There is room for the board, so it can be picked. */
+  hasBoard: boolean;
+  showsBoard: boolean;
   stacked: boolean;
   showHost: boolean;
   openKey: string | null;
@@ -184,12 +203,15 @@ function WorkspacesBody({
       </View>
     );
   } else if (shown.length > 0) {
-    content = (
+    const namesHost = showHost && serverId === null;
+    content = showsBoard ? (
+      <WorkspacesBoard rows={shown} showHost={namesHost} selectedKey={openKey} onOpen={onOpen} />
+    ) : (
       <WorkspacesList
         rows={shown}
         groupBy={groupBy}
         stacked={stacked}
-        showHost={showHost && serverId === null}
+        showHost={namesHost}
         selectedKey={openKey}
         nothingNeedsYou={!rows.some((row) => row.group === "needs_you")}
         onOpen={onOpen}
@@ -235,7 +257,9 @@ function WorkspacesBody({
             />
           ) : null}
           <CategoryFilter selection={category.selection} onSelect={selectCategory} />
-          <GroupByControl />
+          {hasBoard ? <LayoutControl /> : null}
+          {/* The board is by status already. */}
+          {showsBoard ? null : <GroupByControl />}
           <View style={isCompact ? styles.searchCompact : null}>
             <SearchField
               value={query}
@@ -260,6 +284,38 @@ function WorkspacesBody({
         </View>
       </ScrollView>
     </>
+  );
+}
+
+function LayoutControl(): ReactElement {
+  const { t } = useTranslation();
+  const layout = useWorkspacesViewStore((state) => state.layout);
+  const setLayout = useWorkspacesViewStore((state) => state.setLayout);
+  const options = useMemo(
+    (): { value: WorkspacesLayout; label: string; testID: string }[] => [
+      {
+        value: "list",
+        label: t("workspacesScreen.layout.list"),
+        testID: "workspaces-layout-list",
+      },
+      {
+        value: "board",
+        label: t("workspacesScreen.layout.board"),
+        testID: "workspaces-layout-board",
+      },
+    ],
+    [t],
+  );
+  return (
+    <View style={styles.groupBy}>
+      <Text style={styles.message}>{t("workspacesScreen.view")}</Text>
+      <SegmentedControl
+        value={layout}
+        onValueChange={setLayout}
+        options={options}
+        testID="workspaces-layout"
+      />
+    </View>
   );
 }
 
@@ -337,6 +393,15 @@ const styles = StyleSheet.create((theme) => ({
     width: 400,
     borderLeftWidth: 1,
     borderLeftColor: theme.colors.border,
+  },
+  // The columns stay where they are.
+  panelOverBoard: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: theme.colors.surface0,
+    ...theme.shadow.lg,
   },
   filters: {
     flexDirection: "row",

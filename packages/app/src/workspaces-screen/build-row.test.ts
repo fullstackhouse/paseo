@@ -4,6 +4,7 @@ import type { SidebarWorkspaceEntry } from "@/hooks/sidebar-workspaces-view-mode
 import type { WorkspaceSummaryItem } from "@/plugins/workspace-summary/store";
 import type { Agent } from "@/stores/session-store";
 import { buildRow } from "./build-row";
+import type { WorkspaceRow } from "./model";
 
 const NOW = Date.UTC(2026, 0, 7, 12);
 const labels = {
@@ -64,6 +65,8 @@ const build = (patch: Partial<Parameters<typeof buildRow>[0]> = {}) =>
     ...patch,
   });
 
+const titles = (row: WorkspaceRow) => row.moves.map((move) => move.title);
+
 describe("buildRow", () => {
   it("has no status, and says since when, for an agent that never published one", () => {
     expect(build()).toMatchObject({
@@ -99,7 +102,8 @@ describe("buildRow", () => {
       ],
     });
     expect(row.group).toBe("needs_you");
-    expect(row.moves).toEqual(["Run the printer", "Which cover?", "Which paper?"]);
+    expect(titles(row)).toEqual(["Run the printer", "Which cover?", "Which paper?"]);
+    expect(row.moves.map((move) => move.entry?.entryId ?? null)).toEqual([null, "Q1", "Q2"]);
     expect(row.movesAreAsks).toBe(false);
   });
 
@@ -107,16 +111,17 @@ describe("buildRow", () => {
     const needsInput = entry({ statusBucket: "needs_input" });
     const waiting = statusItem({ state: "waiting_on_you", summary: "Pick a cover" });
     expect(build({ entry: needsInput, items: [waiting] })).toMatchObject({
-      moves: ["Pick a cover"],
+      moves: [{ title: "Pick a cover", entry: { entryId: "a1" } }],
       movesAreAsks: true,
     });
     expect(build({ entry: entry({ statusBucket: "attention" }) })).toMatchObject({
-      moves: ["See what it finished"],
+      moves: [{ title: "See what it finished", entry: null }],
       movesAreAsks: false,
     });
     expect(
-      build({ entry: entry({ statusBucket: "failed" }), agents: [agent({ status: "error" })] })
-        .moves,
+      titles(
+        build({ entry: entry({ statusBucket: "failed" }), agents: [agent({ status: "error" })] }),
+      ),
     ).toEqual(["Stopped"]);
   });
 
@@ -140,7 +145,7 @@ describe("buildRow", () => {
       agents: [agent(), agent({ id: "a2" })],
       items: [item],
     });
-    expect([...row.moves].sort()).toEqual(["Pick a cover", "Pick a paper"]);
+    expect(titles(row).sort()).toEqual(["Pick a cover", "Pick a paper"]);
   });
 
   it("puts a snoozed workspace in Waiting and asks nothing of you", () => {

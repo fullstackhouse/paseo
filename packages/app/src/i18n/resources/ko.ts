@@ -2811,6 +2811,9 @@ export const ko: TranslationResources = {
     openAll: "모든 워크스페이스 열기",
     search: "워크스페이스 검색",
     clearSearch: "검색 지우기",
+    view: "보기",
+    layout: { list: "목록", board: "보드" },
+    emptyColumn: "없음",
     groupBy: "그룹화 기준",
     group: {
       needs_you: "확인 필요",
