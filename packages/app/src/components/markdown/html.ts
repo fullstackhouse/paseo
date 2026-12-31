@@ -4,6 +4,7 @@ import { gfmTableFromMarkdown } from "mdast-util-gfm-table";
 import { gfmTable } from "micromark-extension-gfm-table";
 import { decodeString } from "micromark-util-decode-string";
 import type { Nodes } from "mdast";
+import { parseMarkdownImageSize, type MarkdownImageSize } from "./image-size";
 import { isOffsetInRanges, scanMarkdownMath, type MathRange } from "./math";
 
 const ATTRIBUTE = String.raw`\s+[A-Za-z_:][\w.:-]*(?:\s*=\s*(?:[^\s"'=<>\x60]+|'[^']*'|"[^"]*"))?`;
@@ -33,8 +34,14 @@ const BLOCK_TAGS = new Set([
 ]);
 const EMPHASIS: Readonly<Record<string, string>> = { b: "**", strong: "**", i: "*", em: "*" };
 
-/** Convert comment HTML to Markdown while preserving the original spelling of code. */
-export function normalizeMarkdownHtml(source: string): string {
+/**
+ * Convert comment HTML to Markdown while preserving the original spelling of code. Markdown has no
+ * syntax for an image's size, so declared sizes are added to `imageSizes` by image URL.
+ */
+export function normalizeMarkdownHtml(
+  source: string,
+  imageSizes?: Map<string, MarkdownImageSize>,
+): string {
   if (!hasHtmlTag(source)) return source;
   const htmlRanges: { start: number; end: number }[] = [];
   function findHtml(node: Nodes) {
@@ -67,7 +74,7 @@ export function normalizeMarkdownHtml(source: string): string {
     if (raw.startsWith("<!--")) return "";
     const summary = /^<summary\b[^>]*>([\s\S]*?)<\/summary\s*>$/i.exec(raw);
     if (summary) {
-      const title = normalizeMarkdownHtml(summary[1]).trim();
+      const title = normalizeMarkdownHtml(summary[1], imageSizes).trim();
       // A summary is one bold paragraph, even when its HTML title uses headings
       // or several block wrappers. Slice AST blocks so inline code stays literal.
       const inline = fromMarkdown(title)
@@ -104,7 +111,10 @@ export function normalizeMarkdownHtml(source: string): string {
     if (boundary !== null) return boundary;
     if (name === "a") return markdownAnchor(raw, closing, links);
     if (name === "img" && !closing) {
-      const { src, alt = "" } = attributes(raw);
+      const image = attributes(raw);
+      const { src, alt = "" } = image;
+      const size = src ? parseMarkdownImageSize(image) : null;
+      if (size) imageSizes?.set(src, size);
       return src ? `![${alt.replace(/[[\]\\]/g, "\\$&")}](<${markdownUrl(src)}>)` : alt;
     }
     return "";

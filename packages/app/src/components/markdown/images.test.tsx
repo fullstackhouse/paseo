@@ -362,3 +362,21 @@ it("leaves an embedded image it can't measure to the platform decoder", async ()
   await waitFor(() => expect(result.current.markdown).toBe("Broken"));
   expect(getSize.mock.calls[0]?.[0]).toBe(truncated);
 });
+
+it("reports an HTML image's declared size under the URL it is displayed from", async () => {
+  vi.spyOn(Image, "getSize").mockImplementation(((
+    _uri: string,
+    success: (width: number, height: number) => void,
+  ) => success(400, 200)) as typeof Image.getSize);
+  const { result } = renderMarkdownSource(
+    '<img src="chart.png" width="100">\n\n<img src="https://example.com/a.png?x=1&amp;y=2" height="40">\n\n![Plain](https://example.com/plain.png)',
+    { serverId: "srv_test", workspaceRoot: "/repo", client: createHostFiles() },
+  );
+
+  await waitFor(() =>
+    expect([...result.current.imageSizes]).toEqual([
+      ["blob:chart", { width: "100px", height: null }],
+      ["https://example.com/a.png?x=1&y=2", { width: null, height: "40px" }],
+    ]),
+  );
+});

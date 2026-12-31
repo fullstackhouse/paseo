@@ -16,6 +16,7 @@ import type { AttachmentMetadata } from "@/attachments/types";
 import { resolveMarkdownPreviewImageSource } from "./image-source";
 import { prepareMarkdownSource, type MarkdownDestinations } from "./source";
 import { readEmbeddedImageDimensions } from "./embedded-images";
+import type { MarkdownImageSize } from "./image-size";
 import { decodeMarkdownImage, getMarkdownImageStatus } from "./image-decoding";
 import { useMarkdownOccurrenceContext } from "./occurrence-context";
 
@@ -242,11 +243,16 @@ export function useMarkdownSource(
   const unavailableImages = new Set(
     sources.filter((_source, index) => statuses[index] === "unavailable"),
   );
+  const imageSizes = new Map<string, MarkdownImageSize>();
+  for (const { source, size } of prepared.images) {
+    if (size) imageSizes.set(resolved.get(source) ?? source, size);
+  }
   const pendingImages = new Set(sources.filter((_source, index) => statuses[index] === "pending"));
   return {
     markdown: prepared.render(resolved, unavailableImages, pendingImages),
     linkRecognition: prepared.linkRecognition,
     linkSource: prepared.linkSource,
+    imageSizes,
     imageSources: Object.fromEntries([...resolved].map(([source, url]) => [url, source])),
   };
 }

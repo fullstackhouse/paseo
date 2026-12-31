@@ -3,6 +3,7 @@ import { classifyAssistantFileLink } from "@/assistant-file-links";
 import { ASSISTANT_FILE_EXTENSIONS } from "@/assistant-file-links/extensions";
 import { detachEmbeddedImages } from "./embedded-images";
 import { CELL_LINE_BREAK, normalizeMarkdownHtml } from "./html";
+import type { MarkdownImageSize } from "./image-size";
 import { adaptMarkdownMath, isOffsetInRanges } from "./math";
 import { gfmTable } from "micromark-extension-gfm-table";
 import { gfmTableFromMarkdown } from "mdast-util-gfm-table";
@@ -205,6 +206,7 @@ export interface MarkdownImage {
   source: string;
   alt: string;
   title: string | null;
+  size: MarkdownImageSize | null;
   start: number;
   end: number;
 }
@@ -243,7 +245,8 @@ export function prepareMarkdownSource(
   } = {},
 ) {
   const { source: detachedSource, restore } = detachEmbeddedImages(source);
-  source = normalizeMarkdownHtml(detachedSource);
+  const imageSizes = new Map<string, MarkdownImageSize>();
+  source = normalizeMarkdownHtml(detachedSource, imageSizes);
   const { source: adaptedSource, mathRanges } = adaptMarkdownMath(source);
   source = adaptedSource;
   const images: MarkdownImage[] = [];
@@ -308,6 +311,7 @@ export function prepareMarkdownSource(
         source: restore(target.url),
         alt: node.alt ?? "",
         title: target.title ?? null,
+        size: imageSizes.get(target.url) ?? null,
         start,
         end,
       });

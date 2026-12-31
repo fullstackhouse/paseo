@@ -22,9 +22,17 @@ export interface BlockquoteRendererProps {
   children: ReactNode;
 }
 
+export interface ImageRendererProps {
+  /** True when the image shares its paragraph with other content. */
+  isInline: boolean;
+  /** Attributes of the library's image, including its press handlers. */
+  imageProps: ComponentProps<'img'>;
+}
+
 /** Custom web components. Overrides own their styling and interactions. */
 export interface MarkdownRenderers {
   blockquote?: ComponentType<BlockquoteRendererProps>;
   codeBlock?: ComponentType<CodeBlockRendererProps>;
+  image?: ComponentType<ImageRendererProps>;
   link?: ComponentType<LinkRendererProps>;
 }
