@@ -50,14 +50,17 @@ const REPORTED_WORK_STATUS = {
 /**
  * Whether the report, not the turn, decides the workspace's group. A running agent, a failure or a
  * permission prompt is live state and always wins; "Ready to review", "Done" and a Running held
- * only by an idle agent's background work (a dev server) are open to the report. Read/unread act
- * on the turn status, so they are hidden while this holds.
+ * only by an idle agent's background work (a dev server) are open to the report. While the agent
+ * waits on work that will wake it (a PR watcher), only "needs you" gets through: the human can act
+ * now, but Done or Blocked would hide that the agent isn't finished. Read/unread act on the turn
+ * status, so they are hidden while this holds.
  */
 export function isStatusDecidedByReport(
   turn: TurnStatus,
   reported: ReportedWork | null | undefined,
 ): reported is ReportedWork {
   if (reported == null) return false;
+  if (turn.status === "waiting" && !turn.runningFromBackgroundWork) return reported === "needs_you";
   return isOpenToRegrouping(turn);
 }
 
@@ -85,13 +88,14 @@ export function hasLiveWork(status: SidebarStateBucket): boolean {
   return status === "running" || status === "waiting";
 }
 
-/** Whether the workspace is idle enough for a report or a move by hand to decide its group. */
+/**
+ * Whether the workspace is idle enough for a move by hand to decide its group: no turn runs, failed
+ * or waits on a permission. `isStatusDecidedByReport` is stricter about what a report may do.
+ */
 export function isOpenToRegrouping(turn: TurnStatus): boolean {
   // An old host sends "running" where a new one sends "waiting" for background work.
-  if (hasLiveWork(turn.status)) {
-    return turn.runningFromBackgroundWork === true;
-  }
-  return turn.status === "attention" || turn.status === "done";
+  if (turn.status === "running") return turn.runningFromBackgroundWork === true;
+  return turn.status === "waiting" || turn.status === "attention" || turn.status === "done";
 }
 
 /**

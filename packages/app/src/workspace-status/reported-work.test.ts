@@ -73,6 +73,25 @@ describe("applyReportedWork", () => {
     expect(applyReportedWork(base, null)).toBe(base);
   });
 
+  it("moves a workspace whose agent waits on a watcher to Ready to review while it needs you", () => {
+    const base = { status: "waiting" as const, enteredAt: at };
+    expect(applyReportedWork(base, "needs_you")).toEqual({ status: "attention", enteredAt: at });
+  });
+
+  it("keeps a workspace whose agent waits on a watcher in Waiting for any other report", () => {
+    const base = { status: "waiting" as const, enteredAt: at };
+    for (const reported of ["working", "blocked", "done", null] as const) {
+      expect(applyReportedWork(base, reported)).toBe(base);
+    }
+  });
+
+  it("lets any report group a workspace waiting only on background shells", () => {
+    const base = { status: "waiting" as const, runningFromBackgroundWork: true, enteredAt: at };
+    expect(applyReportedWork(base, "needs_you").status).toBe("attention");
+    expect(applyReportedWork(base, "blocked").status).toBe("blocked");
+    expect(applyReportedWork(base, "done").status).toBe("done");
+  });
+
   it("keeps turn state when nothing is reported", () => {
     const base = { status: "attention" as const, enteredAt: at };
     expect(applyReportedWork(base, null)).toBe(base);
@@ -140,6 +159,12 @@ describe("applyManualGroup", () => {
       enteredAt: at,
     };
     expect(applyManualGroup(devServer, devServer, moved("done"), null).status).toBe("done");
+  });
+
+  it("moves a workspace whose agent waits on a watcher", () => {
+    const turn = { status: "waiting" as const, enteredAt: at };
+    const shown = applyReportedWork(turn, "needs_you");
+    expect(applyManualGroup(turn, shown, moved("done"), null).status).toBe("done");
   });
 
   it("ends once an agent status is written after the move", () => {

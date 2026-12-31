@@ -21,6 +21,9 @@ describe("resolveMoveTarget", () => {
     // Held running only by background work, such as a dev server.
     const devServer = { status: "running" as const, runningFromBackgroundWork: true };
     expect(resolveMoveTarget({ ...base, turn: devServer, current: "running" })).not.toBeNull();
+    // Its agent waits on a watcher.
+    const watcher = { status: "waiting" as const };
+    expect(resolveMoveTarget({ ...base, turn: watcher, current: "waiting" })).not.toBeNull();
   });
 
   it("offers nothing on a host that can't store a move", () => {

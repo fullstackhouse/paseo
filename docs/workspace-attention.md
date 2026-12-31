@@ -51,7 +51,14 @@ paseo-status sends `answered`, `live` and `liveChildren` because only its server
 
 The sidebar reads it through `createReportedWorkLookup` (`workspace-status/reported-work.ts`), which re-runs when time alone changes a verdict (`nextAttentionChangeAt`): a working card's grace ends or an entry stops moving.
 
-Live state still wins over all of this: a running agent, a permission prompt or a failure decides the sidebar group (`isStatusDecidedByReport`).
+Live state still wins over all of this: a running agent, a permission prompt or a failure decides the sidebar group (`isStatusDecidedByReport`). An idle agent's background work gives way to the report by kind:
+
+| What the idle agent left running                               | Reports that move the workspace out of Working |
+| -------------------------------------------------------------- | ---------------------------------------------- |
+| Background shells only, such as a dev server                   | all                                            |
+| Work that will wake it: a PR watcher (`Monitor`), other agents | needs you                                      |
+
+The second row lets only "needs you" through because you can act while the watcher runs, but Done or Blocked would hide that the agent isn't finished. **Move to** works in both.
 
 `packages/app/e2e/browser/workspace-attention.spec.ts` runs these rules against the real paseo-status, paseo-asks and paseo-prs at pinned commits, with mock agents and a fake GitHub. Bump the pins in `e2e/support/helpers/attention-plugins.ts` when a plugin change should be covered.
 
